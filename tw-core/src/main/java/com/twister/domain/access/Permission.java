@@ -14,5 +14,9 @@ public enum Permission {
     CUSTOMER_VIEW,
     /** Register and change customers and register their vehicles. */
     CUSTOMER_MANAGE,
+    /** See the service price list, the spares and their stock. Every role has it today. */
+    REFERENCES_VIEW,
+    /** Add and change services, spares and their types and brands. */
+    REFERENCES_MANAGE,
     USERS_MANAGE
 }
