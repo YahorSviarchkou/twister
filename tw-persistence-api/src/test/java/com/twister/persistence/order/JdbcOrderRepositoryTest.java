@@ -12,6 +12,7 @@ import com.twister.persistence.SqliteTables;
 import com.twister.workflow.order.OrderRepository;
 import com.twister.workflow.order.OrderRepositoryContract;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.Year;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,6 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
 class JdbcOrderRepositoryTest extends OrderRepositoryContract {
 
     private static final String AT = "2026-12-05T10:00:00.000000000Z";
+    private static final LocalDate TODAY = LocalDate.of(2026, 12, 5);
 
     @Autowired
     private OrderRepository orders;
@@ -77,6 +79,8 @@ class JdbcOrderRepositoryTest extends OrderRepositoryContract {
                 CustomerId.newId(),
                 new SubjectId(CUSTOMER.value()),
                 "Flat tyre",
+                TODAY,
+                TODAY,
                 BY,
                 Instant.parse(AT));
 
@@ -92,6 +96,43 @@ class JdbcOrderRepositoryTest extends OrderRepositoryContract {
                         "UPDATE repair_orders SET status = 'LOST' WHERE id = ?",
                         order.id().value().toString()))
                 .isInstanceOf(DataAccessException.class);
+    }
+
+    @Test
+    void dueDateIsStoredAsIsoText() {
+        RepairOrder order = savedOrder();
+
+        assertThat(jdbc.queryForObject(
+                        "SELECT due_date FROM repair_orders WHERE id = ?",
+                        String.class,
+                        order.id().value().toString()))
+                .isEqualTo("2026-12-09");
+    }
+
+    @Test
+    void malformedDueDateIsRejectedByTheTable() {
+        RepairOrder order = savedOrder();
+
+        for (String malformed : new String[] {"2026-12-9", "09.12.2026", "2026-02-30", "2026-12-09T00:00"}) {
+            assertThatThrownBy(() -> jdbc.update(
+                            "UPDATE repair_orders SET due_date = ? WHERE id = ?",
+                            malformed,
+                            order.id().value().toString()))
+                    .as(malformed)
+                    .isInstanceOf(DataAccessException.class);
+        }
+    }
+
+    @Test
+    void orderLeftWithThePlaceholderDueDateFailsOnLoading() {
+        RepairOrder order = savedOrder();
+        jdbc.update(
+                "UPDATE repair_orders SET due_date = '0001-01-01' WHERE id = ?",
+                order.id().value().toString());
+
+        assertThatThrownBy(() -> orders.find(order.id()))
+                .isInstanceOf(DomainException.class)
+                .satisfies(e -> assertThat(((DomainException) e).messageKey()).isEqualTo("order.restore.invalid"));
     }
 
     @Test
@@ -112,6 +153,8 @@ class JdbcOrderRepositoryTest extends OrderRepositoryContract {
                 CUSTOMER,
                 new SubjectId(CUSTOMER.value()),
                 "Flat tyre",
+                TODAY.plusDays(4),
+                TODAY,
                 BY,
                 Instant.parse(AT));
         orders.save(order);
