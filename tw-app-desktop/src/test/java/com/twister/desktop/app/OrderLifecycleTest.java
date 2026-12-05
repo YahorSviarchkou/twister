@@ -12,7 +12,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.twister.desktop.TwisterDesktopApplication;
 import com.twister.desktop.access.DesktopSession;
 import com.twister.domain.access.Pin;
-import com.twister.domain.customer.Customer;
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.order.ApprovalChannel;
 import com.twister.domain.order.OrderId;
@@ -28,6 +27,11 @@ import com.twister.domain.shared.StatusChange;
 import com.twister.domain.vehicle.VehicleId;
 import com.twister.workflow.access.SetUpFirstOwner;
 import com.twister.workflow.access.SetUpFirstOwnerHandler;
+import com.twister.workflow.customer.CustomerMatch;
+import com.twister.workflow.customer.FindCustomers;
+import com.twister.workflow.customer.FindCustomersHandler;
+import com.twister.workflow.customer.RegisterCustomer;
+import com.twister.workflow.customer.RegisterCustomerHandler;
 import com.twister.workflow.order.AcceptOrder;
 import com.twister.workflow.order.AcceptOrderHandler;
 import com.twister.workflow.order.AddWorkItem;
@@ -47,7 +51,6 @@ import com.twister.workflow.order.StartDiagnosis;
 import com.twister.workflow.order.StartDiagnosisHandler;
 import com.twister.workflow.order.SubmitEstimate;
 import com.twister.workflow.order.SubmitEstimateHandler;
-import com.twister.workflow.service.CustomerService;
 import com.twister.workflow.service.reference.ServiceTypeService;
 import com.twister.workflow.service.reference.SpareService;
 import com.twister.workflow.vehicle.RegisterVehicle;
@@ -122,15 +125,14 @@ class OrderLifecycleTest {
                         .warehouseQuantity(5)
                         .build())
                 .getId();
-        var anna = new Customer(CustomerId.newId(), "Petrova", "Anna", "Sergeevna", "+375 29 000 00 00", null);
-        bean(CustomerService.class).create(anna);
+        CustomerId anna = bean(RegisterCustomerHandler.class)
+                .handle(new RegisterCustomer("Petrova", "Anna", null, "+375 29 000 00 00", null));
         VehicleId bike = bean(RegisterVehicleHandler.class)
-                .handle(new RegisterVehicle(
-                        anna.id(), "Anna's bike", null, "Urban-X", 2022, null, null, null, null, null));
+                .handle(new RegisterVehicle(anna, "Anna's bike", null, "Urban-X", 2022, null, null, null, null, null));
 
         LocalDate today = LocalDate.now(bean(Clock.class));
         OrderId id = bean(AcceptOrderHandler.class)
-                .handle(new AcceptOrder(anna.id(), bike.asSubject(), "Brakes squeal", today.plusDays(2)))
+                .handle(new AcceptOrder(anna, bike.asSubject(), "Brakes squeal", today.plusDays(2)))
                 .id();
         bean(StartDiagnosisHandler.class).handle(new StartDiagnosis(id));
         bean(RecordDiagnosisHandler.class)
@@ -175,6 +177,16 @@ class OrderLifecycleTest {
         assertThat(queryFile("SELECT status FROM repair_orders")).isEqualTo("HANDED_OVER");
         assertThat(queryFile("SELECT due_date FROM repair_orders"))
                 .isEqualTo(today.plusDays(7).toString());
+
+        // The next intake finds her by the phone, with her bike and this visit.
+        CustomerMatch found = bean(FindCustomersHandler.class)
+                .handle(new FindCustomers("29 000", 5))
+                .getFirst();
+        assertThat(found.id()).isEqualTo(anna);
+        assertThat(found.phone()).isEqualTo("+375290000000");
+        assertThat(found.vehicles()).extracting(CustomerMatch.OwnedVehicle::id).containsExactly(bike);
+        assertThat(found.orderCount()).isOne();
+        assertThat(found.lastVisit()).isEqualTo(order.history().getLast().at());
     }
 
     private void change(OrderId id, WorkItemId item, WorkItemAction action) {
