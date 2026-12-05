@@ -1,0 +1,166 @@
+package com.twister.workflow.customer;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.twister.domain.customer.Customer;
+import com.twister.domain.customer.CustomerId;
+import com.twister.domain.reference.Reference;
+import com.twister.domain.shared.DomainException;
+import com.twister.domain.vehicle.VehicleBrand;
+import com.twister.domain.vehicle.VehicleId;
+import com.twister.domain.vehicle.VehicleType;
+import com.twister.workflow.customer.CustomerMatch.OwnedVehicle;
+import com.twister.workflow.shared.NotFoundException;
+import com.twister.workflow.vehicle.RegisterVehicle;
+import java.time.Instant;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+/** Intake starts with finding the customer by phone or name, or registering a new one, through the real use cases. */
+class CustomerIntakeScenarioTest {
+
+    private final CustomerTestWorkflow workflow = new CustomerTestWorkflow();
+
+    @Test
+    void registeredCustomerIsFoundByAPhoneFragmentTypedWithSpaces() {
+        CustomerId anna = workflow.register.handle(
+                new RegisterCustomer(" Petrova ", "Anna", "", "+375 (29) 123-45-67", " anna@example.com "));
+        VehicleType bike = reference(new VehicleType(), "Bike");
+        VehicleBrand cube = reference(new VehicleBrand(), "Cube");
+        VehicleId blue = workflow.registerVehicle.handle(
+                new RegisterVehicle(anna, "Blue Cube", null, "Aim", 2022, bike, cube, null, null, null));
+        Instant lastVisit = Instant.parse("2026-11-30T09:00:00Z");
+        workflow.visits.record(anna, new Visits(3, lastVisit));
+
+        List<CustomerMatch> found = workflow.find.handle(new FindCustomers("+375 29 123", 10));
+
+        assertThat(found)
+                .containsExactly(new CustomerMatch(
+                        anna,
+                        "Petrova",
+                        "Anna",
+                        null,
+                        "+375291234567",
+                        "anna@example.com",
+                        List.of(new OwnedVehicle(blue, "Blue Cube", "Bike", "Cube", "Aim")),
+                        3,
+                        lastVisit));
+        assertThat(found.getFirst().fullName()).isEqualTo("Petrova Anna");
+    }
+
+    @Test
+    void customerIsFoundByWordsOfTheirName() {
+        CustomerId anna = register("Petrova", "Anna", "Sergeevna", "+375291234567");
+        register("Petrov", "Oleg", null, "+375297654321");
+        register("Orlova", "Maria", null, null);
+
+        List<CustomerMatch> found = workflow.find.handle(new FindCustomers("anna PETR", 10));
+
+        assertThat(found).extracting(CustomerMatch::id).containsExactly(anna);
+        assertThat(found.getFirst().fullName()).isEqualTo("Petrova Anna Sergeevna");
+        assertThat(found.getFirst().vehicles()).isEmpty();
+        assertThat(found.getFirst().orderCount()).isZero();
+        assertThat(found.getFirst().lastVisit()).isNull();
+    }
+
+    @Test
+    void searchReturnsAtMostTheLimitBySurname() {
+        register("Petrova", "Anna", null, null);
+        register("Orlova", "Anna", null, null);
+        register("Smirnova", "Anna", null, null);
+
+        assertThat(workflow.find.handle(new FindCustomers("Anna", 2)))
+                .extracting(CustomerMatch::surname)
+                .containsExactly("Orlova", "Petrova");
+    }
+
+    @Test
+    void blankOrUnmatchedQueryFindsNobody() {
+        register("Petrova", "Anna", null, "+375291234567");
+
+        assertThat(workflow.find.handle(new FindCustomers("  ", 10))).isEmpty();
+        assertThat(workflow.find.handle(new FindCustomers(null, 10))).isEmpty();
+        assertThat(workflow.find.handle(new FindCustomers("+44 20", 10))).isEmpty();
+        assertThatThrownBy(() -> new FindCustomers("Anna", 0)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void phoneOfAnotherCustomerIsTakenWithOrWithoutThePlus() {
+        register("Petrova", "Anna", null, "+375 29 123 45 67");
+
+        assertRefused(new RegisterCustomer("Orlova", "Maria", null, "375291234567", null), "customer.phone.taken");
+        assertThat(workflow.customers.count()).isOne();
+    }
+
+    @Test
+    void customerNeedsASurnameAndANameButNothingElse() {
+        assertRefused(new RegisterCustomer(" ", "Anna", null, null, null), "customer.surname.missing");
+        assertRefused(new RegisterCustomer("Petrova", null, null, null, null), "customer.name.missing");
+
+        CustomerId anna = workflow.register.handle(new RegisterCustomer("Petrova", "Anna", null, " ", ""));
+
+        assertThat(workflow.customers.findById(anna)).contains(new Customer(anna, "Petrova", "Anna", null, null, null));
+    }
+
+    @Test
+    void malformedPhoneOrEmailIsRefused() {
+        assertRefused(new RegisterCustomer("Petrova", "Anna", null, "call me", null), "customer.phone.invalid");
+        assertRefused(new RegisterCustomer("Petrova", "Anna", null, "29+123", null), "customer.phone.invalid");
+        assertRefused(new RegisterCustomer("Petrova", "Anna", null, "+ ()", null), "customer.phone.invalid");
+        assertRefused(
+                new RegisterCustomer("Petrova", "Anna", null, null, "anna.example.com"), "customer.email.invalid");
+        assertRefused(new RegisterCustomer("Petrova", "Anna", null, null, "anna@example"), "customer.email.invalid");
+        assertThat(workflow.customers.count()).isZero();
+    }
+
+    @Test
+    void updateReplacesTheDetailsAndKeepsTheOwnPhone() {
+        CustomerId anna = register("Petrova", "Anna", "Sergeevna", "+375291234567");
+
+        workflow.update.handle(new UpdateCustomer(anna, "Ivanova", "Anna", null, "+375 29 123 45 67", "a@b.by"));
+
+        assertThat(workflow.customers.findById(anna))
+                .contains(new Customer(anna, "Ivanova", "Anna", null, "+375291234567", "a@b.by"));
+    }
+
+    @Test
+    void updateFollowsTheRulesOfRegistration() {
+        CustomerId anna = register("Petrova", "Anna", null, "+375291234567");
+        CustomerId maria = register("Orlova", "Maria", null, "+375297654321");
+
+        assertThatThrownBy(() -> workflow.update.handle(
+                        new UpdateCustomer(maria, "Orlova", "Maria", null, "+375291234567", null)))
+                .isInstanceOf(DomainException.class)
+                .satisfies(e -> assertThat(((DomainException) e).messageKey()).isEqualTo("customer.phone.taken"));
+        assertThatThrownBy(() -> workflow.update.handle(new UpdateCustomer(anna, "Petrova", "", null, null, null)))
+                .isInstanceOf(DomainException.class)
+                .satisfies(e -> assertThat(((DomainException) e).messageKey()).isEqualTo("customer.name.missing"));
+        assertThat(workflow.customers.findById(maria).orElseThrow().phone()).isEqualTo("+375297654321");
+    }
+
+    @Test
+    void unknownCustomerIsNotUpdated() {
+        var command = new UpdateCustomer(CustomerId.newId(), "Petrova", "Anna", null, null, null);
+
+        assertThatThrownBy(() -> workflow.update.handle(command))
+                .isInstanceOf(NotFoundException.class)
+                .satisfies(e -> assertThat(((NotFoundException) e).messageKey()).isEqualTo("customer.notFound"));
+        assertThat(workflow.customers.count()).isZero();
+    }
+
+    private CustomerId register(String surname, String name, String patronymic, String phone) {
+        return workflow.register.handle(new RegisterCustomer(surname, name, patronymic, phone, null));
+    }
+
+    private void assertRefused(RegisterCustomer command, String key) {
+        assertThatThrownBy(() -> workflow.register.handle(command))
+                .isInstanceOf(DomainException.class)
+                .satisfies(e -> assertThat(((DomainException) e).messageKey()).isEqualTo(key));
+    }
+
+    private static <T extends Reference> T reference(T reference, String name) {
+        reference.setName(name);
+        return reference;
+    }
+}

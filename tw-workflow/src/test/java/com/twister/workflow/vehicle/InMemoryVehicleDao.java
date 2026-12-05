@@ -10,7 +10,7 @@ import java.util.Objects;
 import java.util.Optional;
 
 /** Vehicles by id; the filter matches only by owner, which is all the scenarios ask for. */
-class InMemoryVehicleDao implements VehicleDao {
+public class InMemoryVehicleDao implements VehicleDao {
 
     private final Map<VehicleId, Vehicle> stored = new HashMap<>();
 
@@ -39,7 +39,7 @@ class InMemoryVehicleDao implements VehicleDao {
         return vehicle;
     }
 
-    int count() {
+    public int count() {
         return stored.size();
     }
 }

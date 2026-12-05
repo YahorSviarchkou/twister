@@ -1,5 +1,7 @@
 package com.twister.workflow.access;
 
+import static com.twister.domain.access.Permission.CUSTOMER_MANAGE;
+import static com.twister.domain.access.Permission.CUSTOMER_VIEW;
 import static com.twister.domain.access.Permission.ORDER_ACCEPT;
 import static com.twister.domain.access.Permission.ORDER_APPROVE_ESTIMATE;
 import static com.twister.domain.access.Permission.ORDER_CANCEL;
@@ -17,7 +19,7 @@ import java.util.Set;
 
 /**
  * The fixed permissions of each role (tw-docs/adr/0010). A person with several roles may do what any of them may: the
- * front desk takes and hands over bikes and talks to the customer, the mechanic diagnoses and repairs, the owner does
+ * front desk takes and hands over bikes, talks to the customer and keeps the customer records, the mechanic diagnoses and repairs, the owner does
  * everything and alone manages the staff.
  */
 public class RolePermissions implements AccessPolicy {
@@ -27,8 +29,15 @@ public class RolePermissions implements AccessPolicy {
     public RolePermissions() {
         permissions.put(Role.OWNER, EnumSet.allOf(Permission.class));
         permissions.put(
-                Role.FRONT_DESK, EnumSet.of(ORDER_ACCEPT, ORDER_APPROVE_ESTIMATE, ORDER_CANCEL, ORDER_HAND_OVER));
-        permissions.put(Role.MECHANIC, EnumSet.of(ORDER_DIAGNOSE, WORK_ITEM_CHANGE));
+                Role.FRONT_DESK,
+                EnumSet.of(
+                        ORDER_ACCEPT,
+                        ORDER_APPROVE_ESTIMATE,
+                        ORDER_CANCEL,
+                        ORDER_HAND_OVER,
+                        CUSTOMER_VIEW,
+                        CUSTOMER_MANAGE));
+        permissions.put(Role.MECHANIC, EnumSet.of(ORDER_DIAGNOSE, WORK_ITEM_CHANGE, CUSTOMER_VIEW));
     }
 
     @Override

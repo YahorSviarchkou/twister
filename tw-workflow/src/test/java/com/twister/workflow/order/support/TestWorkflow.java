@@ -8,6 +8,7 @@ import com.twister.domain.order.WorkItemId;
 import com.twister.domain.shared.Money;
 import com.twister.workflow.access.AccessPolicy;
 import com.twister.workflow.access.RolePermissions;
+import com.twister.workflow.customer.InMemoryCustomerDao;
 import com.twister.workflow.order.AcceptOrder;
 import com.twister.workflow.order.AcceptOrderHandler;
 import com.twister.workflow.order.AddWorkItem;
