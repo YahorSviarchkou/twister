@@ -1,0 +1,111 @@
+package com.twister.workflow.access;
+
+import com.twister.domain.access.Actor;
+import com.twister.domain.access.Pin;
+import com.twister.domain.access.Role;
+import com.twister.domain.access.UserAccount;
+import com.twister.domain.access.UserId;
+import com.twister.workflow.shared.CurrentActor;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.Set;
+
+/**
+ * The access use cases wired by hand over in-memory ports, with a clock the test moves. The signed-in person comes
+ * from {@link #session}, or from the app's own {@link CurrentActor} when one is given.
+ */
+public class AccessTestWorkflow {
+
+    public static final Instant NOW = Instant.parse("2026-12-05T10:00:00Z");
+
+    public final InMemoryUserAccounts users = new InMemoryUserAccounts();
+    public final FakePinHasher hasher = new FakePinHasher();
+    public final MovingClock clock = new MovingClock();
+    public final Session session = new Session();
+    public final SignInAttempts attempts = new SignInAttempts(clock);
+
+    public final SetUpFirstOwnerHandler setUpFirstOwner;
+    public final SignInHandler signIn;
+    public final SignInChoicesHandler choices;
+    public final ChangeOwnPinHandler changeOwnPin;
+    public final ListUsersHandler listUsers;
+    public final CreateUserHandler createUser;
+    public final UpdateUserHandler updateUser;
+    public final ResetPinHandler resetPin;
+    public final DeactivateUserHandler deactivate;
+    public final ReactivateUserHandler reactivate;
+
+    public AccessTestWorkflow() {
+        this(null);
+    }
+
+    /** With the app's own session, for example the one of the desktop. */
+    public AccessTestWorkflow(CurrentActor appSession) {
+        CurrentActor actor = appSession == null ? session : appSession;
+        setUpFirstOwner = new SetUpFirstOwnerHandler(users, hasher);
+        signIn = new SignInHandler(users, hasher, attempts);
+        choices = new SignInChoicesHandler(users);
+        changeOwnPin = new ChangeOwnPinHandler(users, hasher, actor);
+        var userChanges = new UserChanges(users, actor, new RolePermissions());
+        listUsers = new ListUsersHandler(users, userChanges);
+        createUser = new CreateUserHandler(userChanges, hasher);
+        updateUser = new UpdateUserHandler(userChanges);
+        resetPin = new ResetPinHandler(userChanges, hasher);
+        deactivate = new DeactivateUserHandler(userChanges);
+        reactivate = new ReactivateUserHandler(userChanges);
+    }
+
+    /** Stores a new active account and returns it as saved. */
+    public UserAccount person(String name, String pin, Role... roles) {
+        var account = UserAccount.create(UserId.newId(), name, Set.of(roles), hasher.hash(new Pin(pin)));
+        users.save(account);
+        return users.get(account.id());
+    }
+
+    /** Signs the person in to {@link #session}. */
+    public void signedInAs(UserAccount account) {
+        session.actor = users.get(account.id()).toActor();
+    }
+
+    /** The signed-in person, set by the test. */
+    public static final class Session implements CurrentActor {
+
+        public Actor actor;
+
+        @Override
+        public Actor current() {
+            if (actor == null) {
+                throw new NotSignedInException();
+            }
+            return actor;
+        }
+    }
+
+    /** A clock that stands still until the test moves it. */
+    public static final class MovingClock extends Clock {
+
+        private Instant now = NOW;
+
+        public void advance(Duration duration) {
+            now = now.plus(duration);
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public Instant instant() {
+            return now;
+        }
+    }
+}
