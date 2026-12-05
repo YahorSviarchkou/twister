@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.domain.Specification;
 
+// TODO(discuss): SQLite's lower() and LIKE fold only ASCII letters; see CustomerSpecification.
 public final class TransportSpecification {
 
     public static Specification<TransportEntity> search(VehicleFilter filter) {

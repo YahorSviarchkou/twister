@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.twister.payload.SpareFilter;
 import com.twister.payload.SpareFilter.SpareFilterBuilder;
-import com.twister.persistence.BaseIntegrationTest;
+import com.twister.persistence.SqliteJpaTest;
 import com.twister.persistence.entity.reference.CountryEntity;
 import com.twister.persistence.entity.reference.SpareBrandEntity;
 import com.twister.persistence.entity.reference.SpareEntity;
@@ -26,7 +26,8 @@ import org.springframework.test.context.TestConstructor;
 
 @RequiredArgsConstructor
 @TestConstructor(autowireMode = TestConstructor.AutowireMode.ALL)
-public class SpareSpecificationTest extends BaseIntegrationTest {
+@SqliteJpaTest
+class SpareSpecificationTest {
 
     private final SpareRepository spareRepository;
     private final SpareBrandRepository brandRepository;
@@ -99,6 +100,8 @@ public class SpareSpecificationTest extends BaseIntegrationTest {
 
     private SpareEntity saveDecoy(FilterField field) {
         SpareEntity decoy = matchingSpare();
+        // Names are unique; this one still matches the name filter.
+        decoy.setName("Spark Plug " + field);
         field.differ.accept(decoy, other);
         return spareRepository.save(decoy);
     }

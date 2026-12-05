@@ -2,7 +2,7 @@ package com.twister.persistence.reference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.twister.persistence.BaseIntegrationTest;
+import com.twister.persistence.SqliteJpaTest;
 import com.twister.persistence.entity.reference.ServiceTypeEntity;
 import com.twister.persistence.repository.reference.ServiceTypeRepository;
 import java.util.List;
@@ -14,7 +14,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 
-public class ReferenceRepositoryIntegrationTest extends BaseIntegrationTest {
+@SqliteJpaTest
+class ReferenceRepositoryIntegrationTest {
 
     @Autowired
     private ServiceTypeRepository serviceTypeRepository;

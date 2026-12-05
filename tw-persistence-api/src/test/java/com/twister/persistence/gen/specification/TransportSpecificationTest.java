@@ -4,11 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.vehicle.VehicleFilter;
-import com.twister.persistence.BaseIntegrationTest;
+import com.twister.persistence.SqliteJpaTest;
+import com.twister.persistence.entity.CustomerEntity;
 import com.twister.persistence.entity.reference.CountryEntity;
 import com.twister.persistence.entity.reference.TransportBrandEntity;
 import com.twister.persistence.entity.reference.TransportEntity;
 import com.twister.persistence.entity.reference.TransportTypeEntity;
+import com.twister.persistence.repository.CustomerRepository;
 import com.twister.persistence.repository.reference.CountryRepository;
 import com.twister.persistence.repository.reference.TransportBrandRepository;
 import com.twister.persistence.repository.reference.TransportRepository;
@@ -27,14 +29,14 @@ import org.springframework.test.context.TestConstructor;
 
 @RequiredArgsConstructor
 @TestConstructor(autowireMode = TestConstructor.AutowireMode.ALL)
-public class TransportSpecificationTest extends BaseIntegrationTest {
+@SqliteJpaTest
+class TransportSpecificationTest {
 
     private final TransportRepository transportRepository;
     private final TransportBrandRepository brandRepository;
     private final TransportTypeRepository typeRepository;
     private final CountryRepository countryRepository;
-
-    private final UUID owner = UUID.randomUUID();
+    private final CustomerRepository customerRepository;
 
     private Relations matching;
     private Relations other;
@@ -77,7 +79,7 @@ public class TransportSpecificationTest extends BaseIntegrationTest {
         // An unconditional inner join would drop this one.
         TransportEntity withoutRelations = transportRepository.save(TransportEntity.builder()
                 .id(UUID.randomUUID())
-                .ownerId(owner)
+                .ownerId(matching.owner())
                 .name("Bare")
                 .build());
         expected.add(withoutRelations.getId());
@@ -94,7 +96,7 @@ public class TransportSpecificationTest extends BaseIntegrationTest {
     private TransportEntity matchingTransport() {
         return TransportEntity.builder()
                 .id(UUID.randomUUID())
-                .ownerId(owner)
+                .ownerId(matching.owner())
                 .name("City Cruiser")
                 .model("Urban-X200")
                 .issueYear(2022)
@@ -106,6 +108,8 @@ public class TransportSpecificationTest extends BaseIntegrationTest {
 
     private TransportEntity saveDecoy(FilterField field) {
         TransportEntity decoy = matchingTransport();
+        // Names are unique; this one still matches the name filter.
+        decoy.setName("City Cruiser " + field);
         field.differ.accept(decoy, other);
         return transportRepository.save(decoy);
     }
@@ -114,10 +118,18 @@ public class TransportSpecificationTest extends BaseIntegrationTest {
         return new Relations(
                 brandRepository.save(TransportBrandEntity.builder().name(name).build()),
                 typeRepository.save(TransportTypeEntity.builder().name(name).build()),
-                countryRepository.save(CountryEntity.builder().name(name).build()));
+                countryRepository.save(CountryEntity.builder().name(name).build()),
+                customerRepository
+                        .save(CustomerEntity.builder()
+                                .id(UUID.randomUUID())
+                                .surname(name)
+                                .name(name)
+                                .patronymic(name)
+                                .build())
+                        .getId());
     }
 
-    private record Relations(TransportBrandEntity brand, TransportTypeEntity type, CountryEntity country) {}
+    private record Relations(TransportBrandEntity brand, TransportTypeEntity type, CountryEntity country, UUID owner) {}
 
     @RequiredArgsConstructor
     private enum FilterField {
@@ -135,7 +147,7 @@ public class TransportSpecificationTest extends BaseIntegrationTest {
                 (decoy, other) -> decoy.setCountry(other.country()),
                 (filter, target) -> filter.countryId(target.getCountry().getId())),
         OWNER(
-                (decoy, other) -> decoy.setOwnerId(UUID.randomUUID()),
+                (decoy, other) -> decoy.setOwnerId(other.owner()),
                 (filter, target) -> filter.owner(new CustomerId(target.getOwnerId())));
 
         private final BiConsumer<TransportEntity, Relations> differ;

@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.domain.Specification;
 
+// TODO(discuss): SQLite's lower() and LIKE fold only ASCII letters, so on SQLite a Cyrillic surname or name is found
+//  only in the exact case. Store normalised search columns, or register a Unicode lower() with the driver?
 public final class CustomerSpecification {
 
     public static Specification<CustomerEntity> search(CustomerFilter filter) {
