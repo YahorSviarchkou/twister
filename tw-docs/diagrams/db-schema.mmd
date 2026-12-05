@@ -1,0 +1,113 @@
+%% SQLite schema after migrations V1 to V5 (ADR 0009). STRICT tables, UUIDs as text, money as integer minor units,
+%% timestamps as UTC text. Audit columns (created_at, created_by, updated_at, updated_by) left out.
+%% repair_orders.subject_id is the vehicle id without a foreign key: order tables know nothing of vehicles (ADR 0005).
+erDiagram
+  customers ||--o{ vehicles : owns
+  customers ||--o{ repair_orders : brings
+  repair_orders ||--|{ order_status_changes : history
+  repair_orders ||--o{ work_items : has
+  work_items ||--o{ work_item_parts : uses
+  work_items ||--|{ work_item_status_changes : history
+  service_types ||--o{ work_items : "priced by"
+  spares ||--o{ work_item_parts : "taken from"
+  user_accounts ||--o{ user_account_roles : has
+  user_accounts ||--o{ order_status_changes : "changed by"
+  vehicle_types ||--o{ vehicles : type
+  vehicle_brands ||--o{ vehicles : brand
+  spare_types ||--o{ spares : type
+  spare_brands ||--o{ spares : brand
+  countries ||--o{ spares : origin
+  countries ||--o{ vehicles : origin
+
+  customers {
+    text id PK
+    text surname
+    text name
+    text patronymic
+    text phone
+    text email
+    integer version
+  }
+  vehicles {
+    text id PK
+    text owner_id FK
+    text name UK
+    text model
+    integer issue_year
+    integer type_id FK
+    integer brand_id FK
+    integer country_id FK
+    integer version
+  }
+  repair_orders {
+    text id PK
+    integer number_year
+    integer number_sequence
+    text customer_id FK
+    text subject_id
+    text complaint
+    text status
+    text diagnosis_findings
+    integer diagnosis_fee
+    text approval_channel
+    integer approval_total
+    integer version
+  }
+  order_number_sequences {
+    integer order_year PK
+    integer last_sequence
+  }
+  order_status_changes {
+    text order_id PK, FK
+    integer position PK
+    text from_status
+    text to_status
+    text changed_by FK
+    text changed_at
+    text note
+  }
+  work_items {
+    text id PK
+    text order_id FK
+    integer position
+    integer service_type_id FK
+    integer labour
+  }
+  work_item_parts {
+    text work_item_id PK, FK
+    integer position PK
+    integer spare_id FK
+    integer quantity
+    integer unit_price
+  }
+  work_item_status_changes {
+    text work_item_id PK, FK
+    integer position PK
+    text from_status
+    text to_status
+    text changed_by FK
+    text changed_at
+  }
+  service_types {
+    integer id PK
+    text name UK
+    integer price
+  }
+  spares {
+    integer id PK
+    text name UK
+    text material
+    integer warehouse_quantity
+    integer price
+  }
+  user_accounts {
+    text id PK
+    text display_name
+    text pin_hash
+    integer active
+    integer version
+  }
+  user_account_roles {
+    text user_id PK, FK
+    text role PK
+  }
