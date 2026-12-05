@@ -119,7 +119,7 @@ class MigrationTest {
 
     @Test
     void ordersStoredBeforeDueDatesAreDueOnTheirIntakeDay() throws SQLException {
-        Flyway.configure().dataSource(url, null, null).target("5").load().migrate();
+        flyway("5").migrate();
         try (var connection = DriverManager.getConnection(url);
                 var statement = connection.createStatement()) {
             statement.executeUpdate(
@@ -139,6 +139,44 @@ class MigrationTest {
     }
 
     @Test
+    void optionalPatronymicKeepsTheCustomersAndTheirForeignKeys() throws SQLException {
+        flyway("5").migrate();
+        try (var connection = DriverManager.getConnection(url);
+                var statement = connection.createStatement()) {
+            statement.executeUpdate(
+                    "INSERT INTO customers (id, surname, name, patronymic, phone, created_at, created_by, version)"
+                            + " VALUES ('c1', 'Petrova', 'Anna', 'Sergeevna', '+375291234567',"
+                            + " '2026-12-05T10:00:00.000000000Z', 'SYSTEM', 3)");
+            statement.executeUpdate(vehicle("v1", "c1", "Anna's bike", null));
+            statement.executeUpdate("INSERT INTO user_accounts (id, display_name, pin_hash, active, version)"
+                    + " VALUES ('a1', 'Oleg', '{bcrypt}x', 1, 1)");
+            statement.executeUpdate("INSERT INTO repair_orders (id, number_year, number_sequence, customer_id,"
+                    + " subject_id, complaint, status, version) VALUES ('o1', 2026, 1, 'c1', 'v1', 'Flat tyre',"
+                    + " 'ACCEPTED', 1)");
+        }
+
+        flyway().migrate();
+
+        assertThat(query("SELECT surname || ' ' || patronymic || ' ' || phone || ' ' || version FROM customers"))
+                .containsExactly("Petrova Sergeevna +375291234567 3");
+        assertThat(query("SELECT owner_id FROM vehicles")).containsExactly("c1");
+        assertThat(query("SELECT customer_id FROM repair_orders")).containsExactly("c1");
+        assertThat(query("SELECT * FROM pragma_foreign_key_check")).isEmpty();
+        assertThat(query("SELECT name FROM pragma_table_list WHERE name LIKE 'customers%'"))
+                .containsExactly("customers");
+        try (var connection = DriverManager.getConnection(url);
+                var statement = connection.createStatement()) {
+            statement.executeUpdate("INSERT INTO customers (id, surname, name, created_at, created_by, version)"
+                    + " VALUES ('c2', 'Orlova', 'Maria', '2026-12-05T10:00:00.000000000Z', 'SYSTEM', 0)");
+            assertThatThrownBy(() -> statement.executeUpdate(vehicle("v2", "nobody", "Lost bike", null)))
+                    .isInstanceOf(SQLException.class);
+            assertThatThrownBy(() -> statement.executeUpdate("DELETE FROM customers WHERE id = 'c1'"))
+                    .isInstanceOf(SQLException.class);
+        }
+        assertThat(query("SELECT id FROM customers WHERE patronymic IS NULL")).containsExactly("c2");
+    }
+
+    @Test
     void keepsTheDataOfAnExistingFile() throws SQLException {
         flyway().migrate();
         try (var connection = DriverManager.getConnection(url);
@@ -152,14 +190,19 @@ class MigrationTest {
         assertThat(query("SELECT value FROM app_meta")).containsExactly("kept");
     }
 
-    private static String vehicle(String id, String owner, String name, int type) {
+    private static String vehicle(String id, String owner, String name, Integer type) {
         return "INSERT INTO vehicles (id, owner_id, name, type_id, created_at, created_by, version)"
-                + " VALUES ('%s', '%s', '%s', %d, '2026-12-05T10:00:00.000000000Z', 'SYSTEM', 0)"
+                + " VALUES ('%s', '%s', '%s', %s, '2026-12-05T10:00:00.000000000Z', 'SYSTEM', 0)"
                         .formatted(id, owner, name.replace("'", "''"), type);
     }
 
     private Flyway flyway() {
         return Flyway.configure().dataSource(url, null, null).load();
+    }
+
+    /** Stops after the given version, to store rows in an older schema. */
+    private Flyway flyway(String target) {
+        return Flyway.configure().dataSource(url, null, null).target(target).load();
     }
 
     private List<String> query(String sql) throws SQLException {

@@ -8,5 +8,9 @@ public enum Permission {
     ORDER_CANCEL,
     ORDER_HAND_OVER,
     WORK_ITEM_CHANGE,
+    /** Find customers with their vehicles. Every role has it today; a role added later might not. */
+    CUSTOMER_VIEW,
+    /** Register and change customers and register their vehicles. */
+    CUSTOMER_MANAGE,
     USERS_MANAGE
 }

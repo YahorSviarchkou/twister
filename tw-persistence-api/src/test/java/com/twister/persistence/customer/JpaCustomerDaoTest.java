@@ -3,8 +3,8 @@ package com.twister.persistence.customer;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.twister.domain.customer.Customer;
+import com.twister.domain.customer.CustomerFilter;
 import com.twister.domain.customer.CustomerId;
-import com.twister.payload.CustomerFilter;
 import com.twister.persistence.SqliteJpaTest;
 import com.twister.persistence.SqliteTables;
 import com.twister.workflow.dao.CustomerDao;
@@ -59,13 +59,24 @@ class JpaCustomerDaoTest {
     }
 
     @Test
-    void findsByFilterSortedBySurname() {
+    void findsByFilterSortedBySurnameUpToTheLimit() {
         var petrova = customers.save(customer("Petrova", "Anna"));
         var orlova = customers.save(customer("Orlova", "Maria"));
-        customers.save(customer("Smirnov", "Alex"));
+        var smirnov = customers.save(customer("Smirnov", "Alex"));
 
-        assertThat(customers.find(new CustomerFilter("OVA", null, null, null))).containsExactly(orlova, petrova);
-        assertThat(customers.find(new CustomerFilter(null, null, null, null))).hasSize(3);
+        assertThat(customers.find(new CustomerFilter("OVA", null), 10)).containsExactly(orlova, petrova);
+        assertThat(customers.find(new CustomerFilter(null, null), 10)).containsExactly(orlova, petrova, smirnov);
+        assertThat(customers.find(new CustomerFilter(null, null), 2)).containsExactly(orlova, petrova);
+    }
+
+    @Test
+    void customerWithoutPatronymicIsStored() {
+        var anna = new Customer(CustomerId.newId(), "Petrova", "Anna", null, "+375291234567", null);
+
+        customers.save(anna);
+
+        assertThat(customers.findById(anna.id())).contains(anna);
+        assertThat(customers.find(new CustomerFilter(null, "29123"), 10)).containsExactly(anna);
     }
 
     @Test

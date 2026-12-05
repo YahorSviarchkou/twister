@@ -12,7 +12,7 @@ import com.twister.domain.order.RepairOrder;
 import com.twister.domain.order.SubjectId;
 import com.twister.domain.shared.DomainException;
 import com.twister.workflow.access.RolePermissions;
-import com.twister.workflow.order.support.InMemoryCustomerDao;
+import com.twister.workflow.customer.InMemoryCustomerDao;
 import com.twister.workflow.order.support.InMemoryOrderRepository;
 import com.twister.workflow.order.support.KnownSubjects;
 import com.twister.workflow.order.support.RecordingEventPublisher;

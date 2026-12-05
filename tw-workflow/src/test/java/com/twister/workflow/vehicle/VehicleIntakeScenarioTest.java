@@ -22,7 +22,8 @@ class VehicleIntakeScenarioTest {
 
     private final TestWorkflow workflow = new TestWorkflow();
     private final InMemoryVehicleDao vehicles = new InMemoryVehicleDao();
-    private final RegisterVehicleHandler register = new RegisterVehicleHandler(vehicles, workflow.customers);
+    private final RegisterVehicleHandler register =
+            new RegisterVehicleHandler(vehicles, workflow.customers, workflow.session, workflow.access);
     private final AcceptOrderHandler accept = new AcceptOrderHandler(
             workflow.orders,
             workflow.customers,

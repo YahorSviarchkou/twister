@@ -2,7 +2,7 @@ package com.twister.persistence.gen.specification;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.twister.payload.CustomerFilter;
+import com.twister.domain.customer.CustomerFilter;
 import com.twister.persistence.SqliteJpaTest;
 import com.twister.persistence.entity.CustomerEntity;
 import com.twister.persistence.repository.CustomerRepository;
@@ -12,7 +12,6 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.jpa.domain.Specification;
 
 @SqliteJpaTest
 class CustomerSpecificationTest {
@@ -20,56 +19,51 @@ class CustomerSpecificationTest {
     @Autowired
     private CustomerRepository customerRepository;
 
-    private CustomerEntity customer;
-
     @BeforeEach
     void setUp() {
         customerRepository.deleteAll();
+        save("Smirnov", "Alex", "Ivanovich", "+375291234567");
+        save("Ivanova", "Maria", null, "80297654321");
+        save("Orlov_a", "Anna", null, null);
+    }
 
-        customer = customerRepository.save(CustomerEntity.builder()
+    @Test
+    void everyWordMatchesSomePartOfTheNameIgnoringCase() {
+        assertThat(surnames(new CustomerFilter("ivan", null))).containsExactlyInAnyOrder("Smirnov", "Ivanova");
+        assertThat(surnames(new CustomerFilter("  IVAN   lex ", null))).containsExactly("Smirnov");
+        assertThat(surnames(new CustomerFilter("ivan anna", null))).isEmpty();
+    }
+
+    @Test
+    void phoneMatchesByDigits() {
+        assertThat(surnames(new CustomerFilter(null, "29123"))).containsExactly("Smirnov");
+        assertThat(surnames(new CustomerFilter(null, "29"))).containsExactlyInAnyOrder("Smirnov", "Ivanova");
+    }
+
+    @Test
+    void wildcardsAreTakenLiterally() {
+        assertThat(surnames(new CustomerFilter("v_a", null))).containsExactly("Orlov_a");
+        assertThat(surnames(new CustomerFilter("%", null))).isEmpty();
+    }
+
+    @Test
+    void emptyFilterMatchesEverybody() {
+        assertThat(surnames(new CustomerFilter(" ", ""))).hasSize(3);
+    }
+
+    private List<String> surnames(CustomerFilter filter) {
+        return customerRepository.findAll(CustomerSpecification.search(filter)).stream()
+                .map(CustomerEntity::getSurname)
+                .toList();
+    }
+
+    private void save(String surname, String name, String patronymic, String phone) {
+        customerRepository.save(CustomerEntity.builder()
                 .id(UUID.randomUUID())
-                .name("Alex")
-                .surname("Smirnov")
-                .patronymic("Ivanovich")
-                .phone("+1234567")
-                .email("alex@example.com")
+                .surname(surname)
+                .name(name)
+                .patronymic(patronymic)
+                .phone(phone)
                 .build());
-    }
-
-    @Test
-    void shouldFindCustomer_WhenNameMatches() {
-        CustomerFilter filter = CustomerFilter.builder().name("lex").build();
-        Specification<CustomerEntity> spec = CustomerSpecification.search(filter);
-
-        List<CustomerEntity> results = customerRepository.findAll(spec);
-
-        assertThat(results).hasSize(1);
-        assertThat(results.get(0).getName()).isEqualTo("Alex");
-    }
-
-    @Test
-    void shouldFindCustomer_WhenPhoneMatches() {
-        CustomerFilter filter = CustomerFilter.builder().phone("3456").build();
-        Specification<CustomerEntity> spec = CustomerSpecification.search(filter);
-
-        List<CustomerEntity> results = customerRepository.findAll(spec);
-
-        assertThat(results).hasSize(1);
-        assertThat(results.get(0).getPhone()).isEqualTo("+1234567");
-    }
-
-    @Test
-    void shouldFindCustomer_WhenAllFieldsMatch() {
-        CustomerFilter filter = CustomerFilter.builder()
-                .name("lex")
-                .surname("mir")
-                .patronymic("van")
-                .phone("345")
-                .build();
-        Specification<CustomerEntity> spec = CustomerSpecification.search(filter);
-
-        List<CustomerEntity> results = customerRepository.findAll(spec);
-
-        assertThat(results).hasSize(1);
     }
 }

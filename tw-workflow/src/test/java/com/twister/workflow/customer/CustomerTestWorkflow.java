@@ -1,0 +1,42 @@
+package com.twister.workflow.customer;
+
+import com.twister.domain.access.Actor;
+import com.twister.domain.access.Role;
+import com.twister.domain.access.UserId;
+import com.twister.workflow.access.AccessPolicy;
+import com.twister.workflow.access.RolePermissions;
+import com.twister.workflow.shared.CurrentActor;
+import com.twister.workflow.vehicle.InMemoryVehicleDao;
+import com.twister.workflow.vehicle.RegisterVehicleHandler;
+import java.util.EnumSet;
+import java.util.Set;
+
+/** The customer use cases and vehicle registration wired by hand over in-memory ports. */
+class CustomerTestWorkflow {
+
+    static final Actor OWNER = new Actor(UserId.newId(), "Owner", EnumSet.of(Role.OWNER));
+    static final Actor FRONT_DESK = new Actor(UserId.newId(), "Front desk", Set.of(Role.FRONT_DESK));
+    static final Actor MECHANIC = new Actor(UserId.newId(), "Mechanic", Set.of(Role.MECHANIC));
+
+    final InMemoryCustomerDao customers = new InMemoryCustomerDao();
+    final InMemoryVehicleDao vehicles = new InMemoryVehicleDao();
+    final InMemoryCustomerVisits visits = new InMemoryCustomerVisits();
+    final AccessPolicy access = new RolePermissions();
+
+    /** Starts as the front desk, who takes customers in. */
+    Actor actor = FRONT_DESK;
+
+    final CurrentActor session = () -> actor;
+    final FindCustomersHandler find;
+    final RegisterCustomerHandler register;
+    final UpdateCustomerHandler update;
+    final RegisterVehicleHandler registerVehicle;
+
+    CustomerTestWorkflow() {
+        var changes = new CustomerChanges(customers, session, access);
+        find = new FindCustomersHandler(customers, vehicles, visits, session, access);
+        register = new RegisterCustomerHandler(customers, changes);
+        update = new UpdateCustomerHandler(customers, changes);
+        registerVehicle = new RegisterVehicleHandler(vehicles, customers, session, access);
+    }
+}
