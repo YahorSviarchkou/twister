@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-11-21
 - **Deciders:** project owner (accepted 2026-11-22)
+- **Amended:** 2026-12-05 by the owner: an order can no longer be cancelled once Ready (the state diagram never allowed it), and a work item may go back from In progress to Waiting for parts.
 
 ## Context
 
@@ -12,8 +13,8 @@ The domain has three state machines: `RepairOrder`, `RepairTask` and `RepairTask
 
 We will remove `RepairTask` as a separate stateful entity and keep two state machines:
 
-- **Order:** Accepted → Diagnosis → Approval → In progress ⇄ Waiting for parts → Ready → Handed over; Cancelled from any state before Handed over; Diagnosis → Ready for "no repair needed" with a diagnosis-only invoice.
-- **Work item:** Created → (Waiting for parts) → In progress → Done; Cancelled.
+- **Order:** Accepted → Diagnosis → Approval → In progress ⇄ Waiting for parts → Ready → Handed over; Cancelled from any state before Ready; Diagnosis → Ready for "no repair needed" with a diagnosis-only invoice.
+- **Work item:** Created → (Waiting for parts) → In progress → Done; In progress → Waiting for parts when a part turns out to be missing during the work; Cancelled.
 
 The order becomes Ready when all non-cancelled work items are Done. See the [order state diagram](../diagrams/state-order.mmd) and [work item state diagram](../diagrams/state-work-item.mmd).
 
