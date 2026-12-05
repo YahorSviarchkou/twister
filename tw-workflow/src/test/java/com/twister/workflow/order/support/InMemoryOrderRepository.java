@@ -1,0 +1,55 @@
+package com.twister.workflow.order.support;
+
+import com.twister.domain.order.OrderId;
+import com.twister.domain.order.OrderNumber;
+import com.twister.domain.order.RepairOrder;
+import com.twister.workflow.order.OrderRepository;
+import com.twister.workflow.shared.StaleDataException;
+import java.time.Year;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * Keeps snapshots, not objects, so every use case goes through {@link RepairOrder#restore} and the version check like
+ * it will against the database.
+ */
+public class InMemoryOrderRepository implements OrderRepository {
+
+    private final Map<OrderId, RepairOrder.Snapshot> stored = new HashMap<>();
+    private final Map<Integer, Integer> lastSequence = new HashMap<>();
+
+    @Override
+    public Optional<RepairOrder> find(OrderId id) {
+        return Optional.ofNullable(stored.get(id)).map(RepairOrder::restore);
+    }
+
+    @Override
+    public void save(RepairOrder order) {
+        RepairOrder.Snapshot current = stored.get(order.id());
+        long storedVersion = current == null ? 0 : current.version();
+        if (order.version() != storedVersion) {
+            throw new StaleDataException("order", order.id());
+        }
+        RepairOrder.Snapshot s = order.snapshot();
+        stored.put(
+                order.id(),
+                new RepairOrder.Snapshot(
+                        s.id(),
+                        s.number(),
+                        s.customerId(),
+                        s.subjectId(),
+                        s.complaint(),
+                        s.diagnosis(),
+                        s.approval(),
+                        s.items(),
+                        s.history(),
+                        storedVersion + 1));
+    }
+
+    @Override
+    public OrderNumber nextNumber(Year year) {
+        int sequence = lastSequence.merge(year.getValue(), 1, Integer::sum);
+        return new OrderNumber(year.getValue(), sequence);
+    }
+}

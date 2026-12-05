@@ -1,0 +1,110 @@
+package com.twister.workflow.order.support;
+
+import com.twister.domain.customer.CustomerId;
+import com.twister.domain.order.ApprovalPolicy;
+import com.twister.domain.order.OrderId;
+import com.twister.domain.order.RepairOrder;
+import com.twister.domain.order.SubjectId;
+import com.twister.domain.order.WorkItemAction;
+import com.twister.domain.order.WorkItemId;
+import com.twister.domain.shared.Money;
+import com.twister.workflow.order.AcceptOrder;
+import com.twister.workflow.order.AcceptOrderHandler;
+import com.twister.workflow.order.AddWorkItem;
+import com.twister.workflow.order.AddWorkItemHandler;
+import com.twister.workflow.order.ApproveEstimateHandler;
+import com.twister.workflow.order.CancelOrderHandler;
+import com.twister.workflow.order.ChangeWorkItemStatus;
+import com.twister.workflow.order.ChangeWorkItemStatusHandler;
+import com.twister.workflow.order.CloseWithoutRepairHandler;
+import com.twister.workflow.order.HandOverOrderHandler;
+import com.twister.workflow.order.OrderChanges;
+import com.twister.workflow.order.OrderRepository;
+import com.twister.workflow.order.RecordDiagnosis;
+import com.twister.workflow.order.RecordDiagnosisHandler;
+import com.twister.workflow.order.StartDiagnosis;
+import com.twister.workflow.order.StartDiagnosisHandler;
+import com.twister.workflow.order.SubmitEstimateHandler;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.UUID;
+
+/** The order use cases wired by hand over in-memory ports: the real workflow, nothing mocked. */
+public class TestWorkflow {
+
+    public static final Instant NOW = Instant.parse("2026-12-05T10:00:00Z");
+
+    public final InMemoryOrderRepository orders = new InMemoryOrderRepository();
+    public final RecordingEventPublisher events = new RecordingEventPublisher();
+    public final SwitchableActor session = new SwitchableActor();
+    public final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
+
+    private ApprovalPolicy approvalPolicy = ApprovalPolicy.ALWAYS_ASK;
+
+    public final AcceptOrderHandler accept;
+    public final StartDiagnosisHandler startDiagnosis;
+    public final RecordDiagnosisHandler recordDiagnosis;
+    public final AddWorkItemHandler addWorkItem;
+    public final SubmitEstimateHandler submitEstimate;
+    public final ApproveEstimateHandler approveEstimate;
+    public final CloseWithoutRepairHandler closeWithoutRepair;
+    public final CancelOrderHandler cancel;
+    public final ChangeWorkItemStatusHandler changeWorkItem;
+    public final HandOverOrderHandler handOver;
+
+    public TestWorkflow() {
+        this(null);
+    }
+
+    /** With another repository, for example one that fails on save. */
+    public TestWorkflow(OrderRepository repository) {
+        OrderRepository store = repository == null ? orders : repository;
+        var changes = new OrderChanges(store, events, session, clock);
+        accept = new AcceptOrderHandler(store, events, session, clock);
+        startDiagnosis = new StartDiagnosisHandler(changes);
+        recordDiagnosis = new RecordDiagnosisHandler(changes);
+        addWorkItem = new AddWorkItemHandler(changes);
+        submitEstimate = new SubmitEstimateHandler(changes, () -> approvalPolicy);
+        approveEstimate = new ApproveEstimateHandler(changes);
+        closeWithoutRepair = new CloseWithoutRepairHandler(changes);
+        cancel = new CancelOrderHandler(changes);
+        changeWorkItem = new ChangeWorkItemStatusHandler(changes);
+        handOver = new HandOverOrderHandler(changes);
+    }
+
+    /** Estimates strictly below this amount are approved without a call. */
+    public void approveWithoutCallBelow(long minor) {
+        approvalPolicy = new ApprovalPolicy(new Money(minor));
+    }
+
+    /** The order as stored now. */
+    public RepairOrder stored(OrderId id) {
+        return orders.get(id);
+    }
+
+    /** A new order at intake. */
+    public OrderId newOrder() {
+        return accept.handle(new AcceptOrder(
+                        new CustomerId(UUID.randomUUID()), new SubjectId(UUID.randomUUID()), "Makes a noise"))
+                .id();
+    }
+
+    /** A new order in diagnosis with its report recorded and no work items yet. */
+    public OrderId diagnosedOrder() {
+        OrderId id = newOrder();
+        startDiagnosis.handle(new StartDiagnosis(id));
+        recordDiagnosis.handle(new RecordDiagnosis(id, "Worn chain", new Money(500)));
+        return id;
+    }
+
+    /** Adds a job without parts. */
+    public WorkItemId addItem(OrderId id, long labour) {
+        return addWorkItem.handle(new AddWorkItem(id, 1, new Money(labour), List.of()));
+    }
+
+    public void move(OrderId id, WorkItemId item, WorkItemAction action) {
+        changeWorkItem.handle(new ChangeWorkItemStatus(id, item, action));
+    }
+}
