@@ -1,0 +1,363 @@
+package com.twister.workflow.order;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
+
+import com.twister.domain.access.UserId;
+import com.twister.domain.customer.Customer;
+import com.twister.domain.customer.CustomerId;
+import com.twister.domain.order.ApprovalChannel;
+import com.twister.domain.order.ApprovalPolicy;
+import com.twister.domain.order.OrderId;
+import com.twister.domain.order.OrderNumber;
+import com.twister.domain.order.OrderStatus;
+import com.twister.domain.order.PartLine;
+import com.twister.domain.order.RepairOrder;
+import com.twister.domain.order.SubjectId;
+import com.twister.domain.order.WorkItem;
+import com.twister.domain.order.WorkItemAction;
+import com.twister.domain.order.WorkItemStatus;
+import com.twister.domain.shared.Money;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.Year;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The {@link OrderQueries} contract. Every implementation extends this class, so the in-memory fake and the storage
+ * adapter read orders the same way, and the adapter's queries agree with the rules of the aggregate the fake applies.
+ */
+public abstract class OrderQueriesContract {
+
+    protected static final UserId MECHANIC = new UserId(UUID.fromString("7a2b3c4d-0000-4000-8000-000000000001"));
+    protected static final UserId FRONT_DESK = new UserId(UUID.fromString("7a2b3c4d-0000-4000-8000-000000000002"));
+    protected static final long BRAKES = 7;
+    protected static final long CHAIN = 8;
+    protected static final long PADS = 42;
+
+    private static final Customer ANNA = new Customer(
+            new CustomerId(UUID.fromString("7a2b3c4d-0000-4000-8000-000000000003")),
+            "Petrova",
+            "Anna",
+            "Sergeevna",
+            "+375334445566",
+            null);
+    private static final Customer MARIA = new Customer(
+            new CustomerId(UUID.fromString("7a2b3c4d-0000-4000-8000-000000000004")),
+            "Orlova",
+            "Maria",
+            null,
+            "+375447778899",
+            null);
+    private static final Instant MONDAY = Instant.parse("2026-11-30T09:00:00Z");
+    private static final LocalDate TODAY = LocalDate.of(2026, 12, 10);
+
+    /** Starts every test on an empty store; called before the contract stores what it needs. */
+    protected abstract void start();
+
+    protected abstract OrderRepository orders();
+
+    protected abstract OrderQueries queries();
+
+    protected abstract void storeUser(UserId id, String displayName);
+
+    protected abstract void storeCustomer(Customer customer);
+
+    protected abstract void storeServiceType(long id, String name);
+
+    protected abstract void storeSpare(long id, String name);
+
+    @BeforeEach
+    void storeWhatOrdersPointTo() {
+        start();
+        storeUser(MECHANIC, "Oleg");
+        storeUser(FRONT_DESK, "Irina");
+        storeCustomer(ANNA);
+        storeCustomer(MARIA);
+        storeServiceType(BRAKES, "Brake service");
+        storeServiceType(CHAIN, "Chain replacement");
+        storeSpare(PADS, "Brake pads");
+    }
+
+    @Test
+    void boardRowShowsTheOrderAtAGlance() {
+        SubjectId bike = new SubjectId(UUID.randomUUID());
+        RepairOrder order = accepted(ANNA, bike, MONDAY, LocalDate.of(2026, 12, 12));
+        estimated(order);
+
+        Board board = queries().board(BoardFilter.all(TODAY, 10));
+
+        assertThat(board.total()).isOne();
+        assertThat(board.rows())
+                .containsExactly(new BoardRow(
+                        order.id(),
+                        new OrderNumber(2026, 1),
+                        OrderStatus.APPROVAL,
+                        ANNA.id(),
+                        "Petrova",
+                        "Anna",
+                        "Sergeevna",
+                        "+375334445566",
+                        bike,
+                        null,
+                        "Squeaky brakes",
+                        // Brakes 3000 + 2 x 1250 for pads, chain 2000; the cancelled wash does not count.
+                        new Money(7_500),
+                        MONDAY,
+                        LocalDate.of(2026, 12, 12),
+                        false));
+    }
+
+    @Test
+    void statusesNarrowTheBoardAndNoneShowAll() {
+        accepted(ANNA, MONDAY, TODAY);
+        RepairOrder inDiagnosis = accepted(MARIA, MONDAY, TODAY);
+        inDiagnosis.startDiagnosis(MECHANIC, MONDAY.plusSeconds(60));
+        orders().save(inDiagnosis);
+        RepairOrder cancelled = accepted(ANNA, MONDAY, TODAY);
+        cancelled.cancel("Changed their mind", FRONT_DESK, MONDAY.plusSeconds(60));
+        orders().save(cancelled);
+
+        Board open = queries().board(filter(Set.of(OrderStatus.ACCEPTED, OrderStatus.DIAGNOSIS), null, null, null));
+        Board all = queries().board(BoardFilter.all(TODAY, 10));
+
+        assertThat(open.rows())
+                .extracting(BoardRow::status)
+                .containsExactly(OrderStatus.ACCEPTED, OrderStatus.DIAGNOSIS);
+        assertThat(open.total()).isEqualTo(2);
+        assertThat(all.total()).isEqualTo(3);
+        assertThat(queries()
+                        .details(cancelled.id(), TODAY)
+                        .orElseThrow()
+                        .history()
+                        .getLast()
+                        .note())
+                .isEqualTo("Changed their mind");
+    }
+
+    @Test
+    void textFindsOrdersByNumberNameOrPhone() {
+        accepted(ANNA, MONDAY, TODAY);
+        accepted(MARIA, MONDAY, TODAY);
+        accepted(ANNA, MONDAY, TODAY);
+
+        assertThat(sequences(numberFilter(2026, 2))).containsExactly(2);
+        assertThat(sequences(numberFilter(2027, 2))).isEmpty();
+        assertThat(sequences(numberFilter(null, 3))).containsExactly(3);
+        assertThat(sequences(filter(Set.of(), "petrova", null, null))).containsExactly(1, 3);
+        assertThat(sequences(filter(Set.of(), "anna PETROVA", null, null))).containsExactly(1, 3);
+        assertThat(sequences(filter(Set.of(), "Orlova Anna", null, null))).isEmpty();
+        assertThat(sequences(filter(Set.of(), null, null, "44777"))).containsExactly(2);
+        // Plain digits are a number or a phone fragment: sequence 1, or Maria's phone with a 1 in it.
+        assertThat(sequences(filter(Set.of(), null, 1, "1"))).containsExactly(1);
+        assertThat(sequences(filter(Set.of(), null, 9, "9"))).containsExactly(2);
+        // Statuses and text both apply.
+        assertThat(sequences(filter(Set.of(OrderStatus.DIAGNOSIS), "petrova", null, null)))
+                .isEmpty();
+    }
+
+    @Test
+    void overdueOrdersComeFirstThenByDueDateAndNumber() {
+        RepairOrder lateLonger = accepted(ANNA, MONDAY, LocalDate.of(2026, 12, 5));
+        RepairOrder readyAfterDue = accepted(ANNA, MONDAY, LocalDate.of(2026, 12, 3));
+        readyAfterDue.startDiagnosis(MECHANIC, MONDAY.plusSeconds(60));
+        readyAfterDue.recordDiagnosis("Nothing wrong", Money.ZERO, MECHANIC, MONDAY.plusSeconds(90));
+        readyAfterDue.closeWithoutRepair(MECHANIC, MONDAY.plusSeconds(120));
+        orders().save(readyAfterDue);
+        RepairOrder dueLatest = accepted(MARIA, MONDAY, LocalDate.of(2026, 12, 12));
+        RepairOrder dueSoon = accepted(MARIA, MONDAY, LocalDate.of(2026, 12, 11));
+        RepairOrder dueSoonToo = accepted(ANNA, MONDAY, LocalDate.of(2026, 12, 11));
+        RepairOrder late = accepted(MARIA, MONDAY, LocalDate.of(2026, 12, 8));
+        RepairOrder dueToday = accepted(ANNA, MONDAY, TODAY);
+
+        Board board = queries().board(BoardFilter.all(TODAY, 10));
+
+        assertThat(board.rows())
+                .extracting(BoardRow::id)
+                .containsExactly(
+                        lateLonger.id(),
+                        late.id(),
+                        readyAfterDue.id(),
+                        dueToday.id(),
+                        dueSoon.id(),
+                        dueSoonToo.id(),
+                        dueLatest.id());
+        assertThat(board.rows())
+                .extracting(BoardRow::overdue)
+                .containsExactly(true, true, false, false, false, false, false);
+    }
+
+    @Test
+    void limitAndOffsetPageThroughTheBoard() {
+        for (int day = 11; day <= 15; day++) {
+            accepted(ANNA, MONDAY, LocalDate.of(2026, 12, day));
+        }
+
+        Board second = queries().board(new BoardFilter(Set.of(), null, null, null, null, TODAY, 2, 2));
+        Board beyond = queries().board(new BoardFilter(Set.of(), null, null, null, null, TODAY, 2, 6));
+
+        assertThat(second.rows()).extracting(row -> row.number().sequence()).containsExactly(3, 4);
+        assertThat(second.total()).isEqualTo(5);
+        assertThat(beyond.rows()).isEmpty();
+        assertThat(beyond.total()).isEqualTo(5);
+    }
+
+    @Test
+    void cardShowsItemsPartsHistoriesAndNames() {
+        SubjectId bike = new SubjectId(UUID.randomUUID());
+        RepairOrder order = accepted(ANNA, bike, MONDAY, LocalDate.of(2026, 12, 12));
+        List<WorkItem> items = estimated(order);
+        RepairOrder loaded = orders().get(order.id());
+        loaded.approveEstimate(ApprovalChannel.PHONE, "Anna Petrova", FRONT_DESK, MONDAY.plusSeconds(600));
+        loaded.changeWorkItem(items.getFirst().id(), WorkItemAction.START, MECHANIC, MONDAY.plusSeconds(660));
+        orders().save(loaded);
+
+        OrderCard card = queries().details(order.id(), TODAY).orElseThrow();
+
+        assertThat(card.order().id()).isEqualTo(order.id());
+        assertThat(card.order().status()).isEqualTo(OrderStatus.IN_PROGRESS);
+        assertThat(card.order().estimateTotal()).isEqualTo(new Money(7_500));
+        assertThat(card.order().subjectId()).isEqualTo(bike);
+        assertThat(card.order().subjectName()).isNull();
+        assertThat(card.diagnosis())
+                .isEqualTo(new OrderCard.Diagnosis(
+                        "Worn brake pads, loose chain", new Money(1_500), MECHANIC, "Oleg", MONDAY.plusSeconds(90)));
+        assertThat(card.approval())
+                .isEqualTo(new OrderCard.EstimateApproval(
+                        ApprovalChannel.PHONE,
+                        "Anna Petrova",
+                        new Money(7_500),
+                        FRONT_DESK,
+                        "Irina",
+                        MONDAY.plusSeconds(600)));
+        assertThat(card.items())
+                .extracting(OrderCard.Item::serviceTypeName, OrderCard.Item::status, OrderCard.Item::total)
+                .containsExactly(
+                        tuple("Brake service", WorkItemStatus.IN_PROGRESS, new Money(5_500)),
+                        tuple("Chain replacement", WorkItemStatus.CREATED, new Money(2_000)),
+                        tuple("Brake service", WorkItemStatus.CANCELLED, new Money(500)));
+        OrderCard.Item brakes = card.items().getFirst();
+        assertThat(brakes.id()).isEqualTo(items.getFirst().id());
+        assertThat(brakes.serviceTypeId()).isEqualTo(BRAKES);
+        assertThat(brakes.labour()).isEqualTo(new Money(3_000));
+        assertThat(brakes.parts())
+                .containsExactly(new OrderCard.Part(PADS, "Brake pads", 2, new Money(1_250), new Money(2_500)));
+        assertThat(brakes.history())
+                .containsExactly(
+                        new StatusEntry<>(
+                                null, WorkItemStatus.CREATED, MECHANIC, "Oleg", MONDAY.plusSeconds(120), null),
+                        new StatusEntry<>(
+                                WorkItemStatus.CREATED,
+                                WorkItemStatus.IN_PROGRESS,
+                                MECHANIC,
+                                "Oleg",
+                                MONDAY.plusSeconds(660),
+                                null));
+        assertThat(card.history())
+                .containsExactly(
+                        new StatusEntry<>(null, OrderStatus.ACCEPTED, FRONT_DESK, "Irina", MONDAY, null),
+                        new StatusEntry<>(
+                                OrderStatus.ACCEPTED,
+                                OrderStatus.DIAGNOSIS,
+                                MECHANIC,
+                                "Oleg",
+                                MONDAY.plusSeconds(60),
+                                null),
+                        new StatusEntry<>(
+                                OrderStatus.DIAGNOSIS,
+                                OrderStatus.APPROVAL,
+                                MECHANIC,
+                                "Oleg",
+                                MONDAY.plusSeconds(300),
+                                null),
+                        new StatusEntry<>(
+                                OrderStatus.APPROVAL,
+                                OrderStatus.IN_PROGRESS,
+                                FRONT_DESK,
+                                "Irina",
+                                MONDAY.plusSeconds(600),
+                                null));
+        assertThat(card.actions()).isEmpty();
+        assertThat(card.items()).allSatisfy(item -> assertThat(item.actions()).isEmpty());
+    }
+
+    @Test
+    void cardOfAnOverdueOrderSaysSo() {
+        RepairOrder order = accepted(MARIA, MONDAY, LocalDate.of(2026, 12, 1));
+
+        OrderCard card = queries().details(order.id(), TODAY).orElseThrow();
+
+        assertThat(card.order().overdue()).isTrue();
+        assertThat(card.diagnosis()).isNull();
+        assertThat(card.approval()).isNull();
+        assertThat(card.items()).isEmpty();
+        assertThat(card.order().estimateTotal()).isEqualTo(Money.ZERO);
+        assertThat(card.order().customerPatronymic()).isNull();
+    }
+
+    @Test
+    void unknownOrderHasNoCard() {
+        assertThat(queries().details(OrderId.newId(), TODAY)).isEmpty();
+    }
+
+    /**
+     * Takes the order through the diagnosis to the estimate: brakes with two pads, a chain, and a wash cancelled on
+     * the customer's wish. Returns the items in the order they were added.
+     */
+    private List<WorkItem> estimated(RepairOrder accepted) {
+        RepairOrder order = orders().get(accepted.id());
+        order.startDiagnosis(MECHANIC, MONDAY.plusSeconds(60));
+        order.recordDiagnosis("Worn brake pads, loose chain", new Money(1_500), MECHANIC, MONDAY.plusSeconds(90));
+        WorkItem brakes = order.addWorkItem(
+                BRAKES,
+                new Money(3_000),
+                List.of(new PartLine(PADS, 2, new Money(1_250))),
+                MECHANIC,
+                MONDAY.plusSeconds(120));
+        WorkItem chain = order.addWorkItem(CHAIN, new Money(2_000), List.of(), MECHANIC, MONDAY.plusSeconds(180));
+        WorkItem wash = order.addWorkItem(BRAKES, new Money(500), List.of(), MECHANIC, MONDAY.plusSeconds(240));
+        order.submitEstimate(ApprovalPolicy.ALWAYS_ASK, MECHANIC, MONDAY.plusSeconds(300));
+        order.changeWorkItem(wash.id(), WorkItemAction.CANCEL, FRONT_DESK, MONDAY.plusSeconds(360));
+        orders().save(order);
+        return List.of(brakes, chain, wash);
+    }
+
+    private RepairOrder accepted(Customer customer, Instant at, LocalDate dueDate) {
+        return accepted(customer, new SubjectId(UUID.randomUUID()), at, dueDate);
+    }
+
+    /** A stored order of the customer, accepted by the front desk; later changes are saved over the stored version. */
+    private RepairOrder accepted(Customer customer, SubjectId subject, Instant at, LocalDate dueDate) {
+        RepairOrder order = RepairOrder.accept(
+                orders().nextNumber(Year.of(2026)),
+                customer.id(),
+                subject,
+                "Squeaky brakes",
+                dueDate,
+                LocalDate.ofInstant(at, ZoneOffset.UTC),
+                FRONT_DESK,
+                at);
+        orders().save(order);
+        return orders().get(order.id());
+    }
+
+    private BoardFilter filter(Set<OrderStatus> statuses, String words, Integer sequence, String phone) {
+        return new BoardFilter(statuses, words, null, sequence, phone, TODAY, 10, 0);
+    }
+
+    private BoardFilter numberFilter(Integer year, int sequence) {
+        return new BoardFilter(Set.of(), null, year, sequence, null, TODAY, 10, 0);
+    }
+
+    private List<Integer> sequences(BoardFilter filter) {
+        return queries().board(filter).rows().stream()
+                .map(row -> row.number().sequence())
+                .sorted()
+                .toList();
+    }
+}

@@ -7,6 +7,7 @@ import com.twister.workflow.order.OrderRepository;
 import com.twister.workflow.shared.StaleDataException;
 import java.time.Year;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -22,6 +23,11 @@ public class InMemoryOrderRepository implements OrderRepository {
     @Override
     public Optional<RepairOrder> find(OrderId id) {
         return Optional.ofNullable(stored.get(id)).map(RepairOrder::restore);
+    }
+
+    /** Every stored order, restored, in no particular order. */
+    public List<RepairOrder> all() {
+        return stored.values().stream().map(RepairOrder::restore).toList();
     }
 
     @Override

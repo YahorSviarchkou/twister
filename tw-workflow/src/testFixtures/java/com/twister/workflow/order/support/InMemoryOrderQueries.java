@@ -1,0 +1,183 @@
+package com.twister.workflow.order.support;
+
+import com.twister.domain.access.UserId;
+import com.twister.domain.customer.Customer;
+import com.twister.domain.order.Approval;
+import com.twister.domain.order.DiagnosticReport;
+import com.twister.domain.order.OrderId;
+import com.twister.domain.order.PartLine;
+import com.twister.domain.order.RepairOrder;
+import com.twister.domain.order.WorkItem;
+import com.twister.domain.shared.StatusChange;
+import com.twister.workflow.dao.CustomerDao;
+import com.twister.workflow.order.Board;
+import com.twister.workflow.order.BoardFilter;
+import com.twister.workflow.order.BoardRow;
+import com.twister.workflow.order.OrderCard;
+import com.twister.workflow.order.OrderQueries;
+import com.twister.workflow.order.StatusEntry;
+import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Stream;
+
+/**
+ * {@link OrderQueries} over the in-memory order repository and customers, with the names of staff, services and spares
+ * the test gives. It applies the aggregate's own rules, such as {@link RepairOrder#isOverdue}, so the contract shows
+ * that the storage adapter's queries agree with them.
+ */
+public class InMemoryOrderQueries implements OrderQueries {
+
+    private final InMemoryOrderRepository orders;
+    private final CustomerDao customers;
+    private final Map<UserId, String> users = new HashMap<>();
+    private final Map<Long, String> serviceTypes = new HashMap<>();
+    private final Map<Long, String> spares = new HashMap<>();
+
+    public InMemoryOrderQueries(InMemoryOrderRepository orders, CustomerDao customers) {
+        this.orders = orders;
+        this.customers = customers;
+    }
+
+    public void nameUser(UserId id, String displayName) {
+        users.put(id, displayName);
+    }
+
+    public void nameServiceType(long id, String name) {
+        serviceTypes.put(id, name);
+    }
+
+    public void nameSpare(long id, String name) {
+        spares.put(id, name);
+    }
+
+    @Override
+    public Board board(BoardFilter filter) {
+        LocalDate today = filter.today();
+        List<BoardRow> matching = orders.all().stream()
+                .filter(order ->
+                        filter.statuses().isEmpty() || filter.statuses().contains(order.status()))
+                .map(order -> row(order, today))
+                .filter(row -> matchesName(row, filter.nameWords()))
+                .filter(row -> matchesNumberOrPhone(row, filter))
+                .sorted(Comparator.comparing(BoardRow::overdue)
+                        .reversed()
+                        .thenComparing(BoardRow::dueDate)
+                        .thenComparing(row -> row.number().year())
+                        .thenComparing(row -> row.number().sequence()))
+                .toList();
+        return new Board(
+                matching.stream().skip(filter.offset()).limit(filter.limit()).toList(), matching.size());
+    }
+
+    @Override
+    public Optional<OrderCard> details(OrderId id, LocalDate today) {
+        return orders.find(id).map(order -> card(order, today));
+    }
+
+    private BoardRow row(RepairOrder order, LocalDate today) {
+        Optional<Customer> customer = customers.findById(order.customerId());
+        return new BoardRow(
+                order.id(),
+                order.number(),
+                order.status(),
+                order.customerId(),
+                customer.map(Customer::surname).orElse(null),
+                customer.map(Customer::name).orElse(null),
+                customer.map(Customer::patronymic).orElse(null),
+                customer.map(Customer::phone).orElse(null),
+                order.subjectId(),
+                null,
+                order.complaint(),
+                order.estimateTotal(),
+                order.history().getFirst().at(),
+                order.dueDate(),
+                order.isOverdue(today));
+    }
+
+    private OrderCard card(RepairOrder order, LocalDate today) {
+        DiagnosticReport diagnosis = order.diagnosis().orElse(null);
+        Approval approval = order.approval().orElse(null);
+        return new OrderCard(
+                row(order, today),
+                diagnosis == null
+                        ? null
+                        : new OrderCard.Diagnosis(
+                                diagnosis.findings(),
+                                diagnosis.fee(),
+                                diagnosis.diagnosedBy(),
+                                users.get(diagnosis.diagnosedBy()),
+                                diagnosis.at()),
+                approval == null
+                        ? null
+                        : new OrderCard.EstimateApproval(
+                                approval.channel(),
+                                approval.approvedBy(),
+                                approval.total(),
+                                approval.recordedBy(),
+                                users.get(approval.recordedBy()),
+                                approval.at()),
+                order.items().stream().map(this::item).toList(),
+                entries(order.history()),
+                Set.of());
+    }
+
+    private OrderCard.Item item(WorkItem item) {
+        return new OrderCard.Item(
+                item.id(),
+                item.serviceTypeId(),
+                serviceTypes.get(item.serviceTypeId()),
+                item.status(),
+                item.labour(),
+                item.parts().stream().map(this::part).toList(),
+                item.total(),
+                entries(item.history()),
+                Set.of());
+    }
+
+    private OrderCard.Part part(PartLine line) {
+        return new OrderCard.Part(
+                line.spareId(), spares.get(line.spareId()), line.quantity(), line.unitPrice(), line.total());
+    }
+
+    private <S> List<StatusEntry<S>> entries(List<StatusChange<S>> history) {
+        return history.stream()
+                .map(change -> new StatusEntry<>(
+                        change.from(), change.to(), change.by(), users.get(change.by()), change.at(), change.note()))
+                .toList();
+    }
+
+    private static boolean matchesName(BoardRow row, String words) {
+        if (words == null) {
+            return true;
+        }
+        return Arrays.stream(words.strip().split("\\s+"))
+                .allMatch(word -> Stream.of(row.customerSurname(), row.customerName(), row.customerPatronymic())
+                        .filter(Objects::nonNull)
+                        .anyMatch(part -> lower(part).contains(lower(word))));
+    }
+
+    private static boolean matchesNumberOrPhone(BoardRow row, BoardFilter filter) {
+        if (filter.numberSequence() == null && filter.phoneDigits() == null) {
+            return true;
+        }
+        boolean number = filter.numberSequence() != null
+                && row.number().sequence() == filter.numberSequence()
+                && (filter.numberYear() == null || row.number().year() == filter.numberYear());
+        boolean phone = filter.phoneDigits() != null
+                && row.customerPhone() != null
+                && row.customerPhone().contains(filter.phoneDigits());
+        return number || phone;
+    }
+
+    private static String lower(String text) {
+        return text.toLowerCase(Locale.ROOT);
+    }
+}

@@ -1,0 +1,117 @@
+package com.twister.workflow.order;
+
+import com.twister.domain.access.UserId;
+import com.twister.domain.order.ApprovalChannel;
+import com.twister.domain.order.OrderAction;
+import com.twister.domain.order.OrderStatus;
+import com.twister.domain.order.WorkItemAction;
+import com.twister.domain.order.WorkItemId;
+import com.twister.domain.order.WorkItemStatus;
+import com.twister.domain.shared.Money;
+import java.time.Instant;
+import java.util.List;
+import java.util.Set;
+import java.util.function.Function;
+
+/**
+ * Everything the order card shows about one order, flat and with names resolved.
+ *
+ * @param order the header, as the board shows the order
+ * @param diagnosis {@code null} until recorded
+ * @param approval {@code null} until the estimate is approved
+ * @param items the work items in the order they were added, cancelled ones included
+ * @param actions what a user may do with the order now, by the aggregate's rules; who may do it is a separate
+ *     permission check. Empty from {@link OrderQueries}
+ */
+public record OrderCard(
+        BoardRow order,
+        Diagnosis diagnosis,
+        EstimateApproval approval,
+        List<Item> items,
+        List<StatusEntry<OrderStatus>> history,
+        Set<OrderAction> actions) {
+
+    public OrderCard {
+        items = List.copyOf(items);
+        history = List.copyOf(history);
+        actions = Set.copyOf(actions);
+    }
+
+    public OrderCard withSubjectName(String name) {
+        return new OrderCard(order.withSubjectName(name), diagnosis, approval, items, history, actions);
+    }
+
+    /** The card with the actions available on the order and on each of its items. */
+    public OrderCard withActions(Set<OrderAction> orderActions, Function<WorkItemId, Set<WorkItemAction>> itemActions) {
+        return new OrderCard(
+                order,
+                diagnosis,
+                approval,
+                items.stream()
+                        .map(item -> item.withActions(itemActions.apply(item.id())))
+                        .toList(),
+                history,
+                orderActions);
+    }
+
+    /**
+     * What the mechanic found.
+     *
+     * @param fee the diagnosis charge, not part of the estimate
+     * @param byName the display name of the mechanic, {@code null} if the account is unknown
+     */
+    public record Diagnosis(String findings, Money fee, UserId by, String byName, Instant at) {}
+
+    /**
+     * The customer's consent to the estimate.
+     *
+     * @param approvedBy who approved for the customer; {@code null} for an automatic approval
+     * @param total the estimate total that was approved
+     * @param recordedByName the display name of the staff member who recorded it, {@code null} if unknown
+     */
+    public record EstimateApproval(
+            ApprovalChannel channel,
+            String approvedBy,
+            Money total,
+            UserId recordedBy,
+            String recordedByName,
+            Instant at) {}
+
+    /**
+     * One work item.
+     *
+     * @param serviceTypeName the service in the price list, {@code null} if it is unknown
+     * @param total labour plus all parts
+     * @param actions what a user may do with the item now; empty from {@link OrderQueries}
+     */
+    public record Item(
+            WorkItemId id,
+            long serviceTypeId,
+            String serviceTypeName,
+            WorkItemStatus status,
+            Money labour,
+            List<Part> parts,
+            Money total,
+            List<StatusEntry<WorkItemStatus>> history,
+            Set<WorkItemAction> actions) {
+
+        public Item {
+            parts = List.copyOf(parts);
+            history = List.copyOf(history);
+            actions = Set.copyOf(actions);
+        }
+
+        Item withActions(Set<WorkItemAction> available) {
+            return new Item(id, serviceTypeId, serviceTypeName, status, labour, parts, total, history, available);
+        }
+    }
+
+    /**
+     * A spare part on a work item.
+     *
+     * @param spareName {@code null} if the spare is unknown
+     * @param unitPrice the price when the part was added
+     * @param total the unit price times the quantity
+     */
+    public record Part(long spareId, String spareName, int quantity, Money unitPrice, Money total) {}
+}

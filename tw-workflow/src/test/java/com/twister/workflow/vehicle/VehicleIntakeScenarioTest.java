@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.RepairOrder;
+import com.twister.domain.order.SubjectId;
 import com.twister.domain.shared.DomainException;
 import com.twister.domain.vehicle.Vehicle;
 import com.twister.domain.vehicle.VehicleFilter;
@@ -15,6 +16,8 @@ import com.twister.workflow.order.AcceptOrder;
 import com.twister.workflow.order.AcceptOrderHandler;
 import com.twister.workflow.order.support.TestWorkflow;
 import com.twister.workflow.shared.NotFoundException;
+import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /** A customer's vehicle is registered and taken in for repair, through the real use cases and the subject lookup. */
@@ -108,6 +111,17 @@ class VehicleIntakeScenarioTest {
                 .isInstanceOf(NotFoundException.class)
                 .satisfies(e -> assertThat(((NotFoundException) e).messageKey()).isEqualTo("customer.notFound"));
         assertThat(workflow.events.published()).isEmpty();
+    }
+
+    @Test
+    void subjectsAreNamedByTheirVehicles() {
+        CustomerId owner = workflow.customers.register("Ivanova");
+        SubjectId cube = register.handle(registration(owner, "Blue Cube")).asSubject();
+        SubjectId kugoo = register.handle(registration(owner, "Red Kugoo")).asSubject();
+        SubjectId unknown = VehicleId.newId().asSubject();
+
+        assertThat(new VehicleSubjects(vehicles).namesOf(List.of(cube, kugoo, unknown)))
+                .isEqualTo(Map.of(cube, "Blue Cube", kugoo, "Red Kugoo"));
     }
 
     private static RegisterVehicle registration(CustomerId owner, String name) {

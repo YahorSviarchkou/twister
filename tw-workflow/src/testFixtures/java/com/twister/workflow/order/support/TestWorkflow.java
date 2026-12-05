@@ -7,6 +7,7 @@ import com.twister.domain.order.WorkItemAction;
 import com.twister.domain.order.WorkItemId;
 import com.twister.domain.shared.Money;
 import com.twister.workflow.access.AccessPolicy;
+import com.twister.workflow.access.AccessTestWorkflow.MovingClock;
 import com.twister.workflow.access.RolePermissions;
 import com.twister.workflow.customer.InMemoryCustomerDao;
 import com.twister.workflow.order.AcceptOrder;
@@ -20,20 +21,23 @@ import com.twister.workflow.order.ChangeWorkItemStatus;
 import com.twister.workflow.order.ChangeWorkItemStatusHandler;
 import com.twister.workflow.order.CloseWithoutRepairHandler;
 import com.twister.workflow.order.HandOverOrderHandler;
+import com.twister.workflow.order.OpenOrderHandler;
 import com.twister.workflow.order.OrderChanges;
 import com.twister.workflow.order.OrderRepository;
 import com.twister.workflow.order.RecordDiagnosis;
 import com.twister.workflow.order.RecordDiagnosisHandler;
+import com.twister.workflow.order.ShowBoardHandler;
 import com.twister.workflow.order.StartDiagnosis;
 import com.twister.workflow.order.StartDiagnosisHandler;
 import com.twister.workflow.order.SubmitEstimateHandler;
-import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.List;
 
-/** The order use cases wired by hand over in-memory ports: the real workflow, nothing mocked. */
+/**
+ * The order use cases wired by hand over in-memory ports: the real workflow, nothing mocked. The clock stands at
+ * {@link #NOW} in UTC until the test moves it, for example to make an order overdue.
+ */
 public class TestWorkflow {
 
     public static final Instant NOW = Instant.parse("2026-12-05T10:00:00Z");
@@ -47,8 +51,10 @@ public class TestWorkflow {
     public final KnownSubjects subjects = new KnownSubjects();
     public final RecordingEventPublisher events = new RecordingEventPublisher();
     public final SwitchableActor session = new SwitchableActor();
-    public final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
+    public final MovingClock clock = new MovingClock();
     public final AccessPolicy access = new RolePermissions();
+    /** Knows the staff of {@link SwitchableActor} by name; services and spares are named by the test. */
+    public final InMemoryOrderQueries queries = new InMemoryOrderQueries(orders, customers);
 
     private ApprovalPolicy approvalPolicy = ApprovalPolicy.ALWAYS_ASK;
 
@@ -63,6 +69,8 @@ public class TestWorkflow {
     public final ChangeWorkItemStatusHandler changeWorkItem;
     public final HandOverOrderHandler handOver;
     public final ChangeDueDateHandler changeDueDate;
+    public final ShowBoardHandler showBoard;
+    public final OpenOrderHandler openOrder;
 
     public TestWorkflow() {
         this(null);
@@ -83,6 +91,11 @@ public class TestWorkflow {
         changeWorkItem = new ChangeWorkItemStatusHandler(changes);
         handOver = new HandOverOrderHandler(changes);
         changeDueDate = new ChangeDueDateHandler(changes, clock);
+        showBoard = new ShowBoardHandler(queries, subjects, session, access, clock);
+        openOrder = new OpenOrderHandler(queries, store, subjects, session, access, clock);
+        for (var actor : List.of(SwitchableActor.OWNER, SwitchableActor.FRONT_DESK, SwitchableActor.MECHANIC)) {
+            queries.nameUser(actor.userId(), actor.displayName());
+        }
     }
 
     /** Estimates strictly below this amount are approved without a call. */
