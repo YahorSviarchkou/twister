@@ -12,14 +12,18 @@ import com.twister.persistence.mapper.reference.TransportRepositoryMapperImpl;
 import com.twister.persistence.mapper.reference.TransportTypeRepositoryMapperImpl;
 import com.twister.persistence.repository.CustomerRepository;
 import com.twister.persistence.repository.access.UserAccountJpaRepository;
+import com.twister.persistence.shared.StrictSqliteDialect;
 import com.twister.workflow.access.UserAccounts;
 import java.util.Optional;
+import org.hibernate.cfg.JdbcSettings;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.data.jpa.autoconfigure.DataJpaRepositoriesAutoConfiguration;
+import org.springframework.boot.hibernate.autoconfigure.HibernatePropertiesCustomizer;
 import org.springframework.boot.persistence.autoconfigure.EntityScan;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.env.Environment;
 import org.springframework.data.domain.AuditorAware;
 import org.springframework.data.jpa.repository.config.EnableJpaAuditing;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
@@ -46,6 +50,19 @@ public class PersistenceConfiguration {
     @ConditionalOnMissingBean
     public UserAccounts userAccounts(UserAccountJpaRepository repository) {
         return new JpaUserAccounts(repository);
+    }
+
+    /**
+     * Uses {@link StrictSqliteDialect} on SQLite, so that Hibernate can validate the schema against the {@code STRICT}
+     * tables. A dialect set by the app wins.
+     */
+    @Bean
+    public HibernatePropertiesCustomizer strictSqliteDialect(Environment environment) {
+        return properties -> {
+            if (environment.getProperty("spring.datasource.url", "").startsWith("jdbc:sqlite:")) {
+                properties.putIfAbsent(JdbcSettings.DIALECT, StrictSqliteDialect.class.getName());
+            }
+        };
     }
 
     @Bean

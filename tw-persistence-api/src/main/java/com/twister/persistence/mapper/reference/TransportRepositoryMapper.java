@@ -21,6 +21,7 @@ public interface TransportRepositoryMapper extends RepositoryMapper<TransportEnt
     @Mapping(target = "createdBy", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
     @Mapping(target = "updatedBy", ignore = true)
+    @Mapping(target = "version", ignore = true)
     @Override
     TransportEntity toEntity(Vehicle domain);
 

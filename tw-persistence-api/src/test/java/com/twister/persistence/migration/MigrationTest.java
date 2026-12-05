@@ -76,6 +76,32 @@ class MigrationTest {
     }
 
     @Test
+    void vehiclesNeedAStoredOwnerAndKnownReferences() throws SQLException {
+        flyway().migrate();
+        try (var connection = DriverManager.getConnection(url);
+                var statement = connection.createStatement()) {
+            statement.executeUpdate(
+                    "INSERT INTO customers (id, surname, name, patronymic, created_at, created_by, version)"
+                            + " VALUES ('c1', 'Petrova', 'Anna', 'Sergeevna', '2026-12-05T10:00:00.000000000Z', 'SYSTEM', 0)");
+            statement.executeUpdate("INSERT INTO vehicle_types (id, name, created_at, created_by)"
+                    + " VALUES (1, 'BIKE', '2026-12-05T10:00:00.000000000Z', 'SYSTEM')");
+            statement.executeUpdate(vehicle("v1", "c1", "Anna's bike", 1));
+
+            assertThatThrownBy(() -> statement.executeUpdate(vehicle("v2", "nobody", "Lost bike", 1)))
+                    .isInstanceOf(SQLException.class);
+            assertThatThrownBy(() -> statement.executeUpdate(vehicle("v3", "c1", "Odd scooter", 99)))
+                    .isInstanceOf(SQLException.class);
+            assertThatThrownBy(() -> statement.executeUpdate(vehicle("v4", "c1", "Anna's bike", 1)))
+                    .isInstanceOf(SQLException.class);
+            assertThatThrownBy(() -> statement.executeUpdate("INSERT INTO service_types (name, price, created_at,"
+                            + " created_by) VALUES ('Brakes', -1, '2026-12-05T10:00:00.000000000Z', 'SYSTEM')"))
+                    .isInstanceOf(SQLException.class);
+        }
+
+        assertThat(query("SELECT id FROM vehicles")).containsExactly("v1");
+    }
+
+    @Test
     void keepsTheDataOfAnExistingFile() throws SQLException {
         flyway().migrate();
         try (var connection = DriverManager.getConnection(url);
@@ -87,6 +113,12 @@ class MigrationTest {
 
         assertThat(result.migrationsExecuted).isZero();
         assertThat(query("SELECT value FROM app_meta")).containsExactly("kept");
+    }
+
+    private static String vehicle(String id, String owner, String name, int type) {
+        return "INSERT INTO vehicles (id, owner_id, name, type_id, created_at, created_by, version)"
+                + " VALUES ('%s', '%s', '%s', %d, '2026-12-05T10:00:00.000000000Z', 'SYSTEM', 0)"
+                        .formatted(id, owner, name.replace("'", "''"), type);
     }
 
     private Flyway flyway() {

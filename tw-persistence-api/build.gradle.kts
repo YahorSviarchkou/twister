@@ -7,9 +7,9 @@ dependencies {
     implementation(project(":tw-workflow")) // the ports this module implements
     implementation(libs.bundles.spring.jpa)
     implementation(libs.mapstruct)
+    implementation(libs.hibernate.community.dialects) // StrictSqliteDialect extends it
     runtimeOnly(libs.spring.boot.flyway)
     runtimeOnly(libs.sqlite.jdbc)
-    runtimeOnly(libs.hibernate.community.dialects)
     compileOnly(libs.lombok)
     annotationProcessor(libs.lombok)
     annotationProcessor(libs.mapstruct.processor)

@@ -1,5 +1,7 @@
 package com.twister.persistence.entity.reference;
 
+import com.twister.persistence.entity.PriceAsMinorUnits;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
@@ -20,5 +22,6 @@ import lombok.experimental.SuperBuilder;
 @EqualsAndHashCode(callSuper = true)
 public class ServiceTypeEntity extends ReferenceEntity {
 
+    @Convert(converter = PriceAsMinorUnits.class)
     private BigDecimal price;
 }

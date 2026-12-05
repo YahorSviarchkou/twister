@@ -9,7 +9,7 @@ import lombok.Setter;
 import lombok.ToString;
 import lombok.experimental.SuperBuilder;
 
-@Table(name = "transport_brands")
+@Table(name = "vehicle_brands")
 @Entity
 @Getter
 @Setter
