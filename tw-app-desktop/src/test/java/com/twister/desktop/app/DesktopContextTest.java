@@ -27,7 +27,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.List;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
@@ -93,7 +92,7 @@ class DesktopContextTest {
     // The FXML is only read at runtime: a wrong fx:id, handler or key shows up here instead of at the desk.
     @Test
     void everyAccessScreenLoads() throws Exception {
-        startFx();
+        FxPlatform.start();
         var views = context.getBean(ViewLoader.class);
         var screens = List.of(
                 ShellView.class,
@@ -110,16 +109,5 @@ class DesktopContextTest {
                     .as(screen.getSimpleName())
                     .isNotNull();
         }
-    }
-
-    private static void startFx() throws InterruptedException {
-        var started = new CountDownLatch(1);
-        try {
-            Platform.startup(started::countDown);
-        } catch (IllegalStateException alreadyRunning) {
-            started.countDown();
-        }
-        assertThat(started.await(10, TimeUnit.SECONDS)).isTrue();
-        Platform.setImplicitExit(false);
     }
 }
