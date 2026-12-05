@@ -1,41 +1,48 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
-<?import javafx.scene.control.Separator?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Pane?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
 
+<!-- The brand block of the top bar is as wide as the side menu and has its colour: together they form one column. -->
 <StackPane xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
            fx:controller="com.twister.desktop.shell.ShellView">
-    <BorderPane fx:id="shell" visible="false">
+    <BorderPane fx:id="shell" visible="false" styleClass="tw-shell">
         <top>
-            <VBox>
-                <HBox spacing="8" alignment="CENTER_LEFT">
-                    <padding>
-                        <Insets topRightBottomLeft="8"/>
-                    </padding>
-                    <Pane HBox.hgrow="ALWAYS"/>
-                    <Label fx:id="userName" styleClass="text-bold"/>
-                    <Button text="%shell.user.changePin" styleClass="flat" onAction="#changePin"/>
-                    <Button text="%shell.user.switch" onAction="#switchUser"/>
+            <HBox styleClass="tw-topbar">
+                <HBox styleClass="tw-brand">
+                    <StackPane styleClass="tw-brand-mark">
+                        <FontIcon iconLiteral="fth-tool"/>
+                    </StackPane>
+                    <Label text="%shell.title" styleClass="tw-brand-name"/>
                 </HBox>
-                <Separator/>
-            </VBox>
+                <Pane HBox.hgrow="ALWAYS"/>
+                <HBox styleClass="tw-topbar-actions">
+                    <Label fx:id="userName" styleClass="tw-user-name">
+                        <graphic>
+                            <FontIcon iconLiteral="fth-user"/>
+                        </graphic>
+                    </Label>
+                    <Button text="%shell.user.changePin" styleClass="flat" onAction="#changePin">
+                        <graphic>
+                            <FontIcon iconLiteral="fth-key"/>
+                        </graphic>
+                    </Button>
+                    <Button text="%shell.user.switch" onAction="#switchUser">
+                        <graphic>
+                            <FontIcon iconLiteral="fth-lock"/>
+                        </graphic>
+                    </Button>
+                </HBox>
+            </HBox>
         </top>
         <left>
-            <HBox>
-                <VBox fx:id="menu" spacing="4">
-                    <padding>
-                        <Insets topRightBottomLeft="8"/>
-                    </padding>
-                </VBox>
-                <Separator orientation="VERTICAL"/>
-            </HBox>
+            <VBox fx:id="menu" styleClass="tw-nav"/>
         </left>
     </BorderPane>
     <StackPane fx:id="overlay"/>

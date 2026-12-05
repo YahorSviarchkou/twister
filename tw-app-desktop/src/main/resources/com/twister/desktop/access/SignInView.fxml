@@ -11,11 +11,11 @@
 <!-- The digits of the keypad are not translated: a PIN is ASCII digits everywhere (tw-docs/adr/0010). -->
 <VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
       fx:controller="com.twister.desktop.access.SignInView"
-      alignment="CENTER" spacing="16" styleClass="bg-default">
+      alignment="CENTER" spacing="16" styleClass="tw-access">
     <padding>
         <Insets topRightBottomLeft="32"/>
     </padding>
-    <Label text="%signIn.title" styleClass="title-2"/>
+    <Label text="%signIn.title" styleClass="tw-display"/>
     <FlowPane fx:id="tiles" alignment="CENTER" hgap="8" vgap="8"/>
     <Label text="%signIn.pin.prompt"/>
     <PasswordField fx:id="pin" onAction="#submit" maxWidth="-Infinity" prefColumnCount="8"/>
@@ -34,5 +34,5 @@
         <Button text="0" onAction="#digit" GridPane.columnIndex="1" GridPane.rowIndex="3" maxWidth="Infinity"/>
     </GridPane>
     <Button fx:id="submit" text="%signIn.submit" onAction="#submit" defaultButton="true" styleClass="accent"/>
-    <Label fx:id="error" styleClass="danger" wrapText="true"/>
+    <Label fx:id="error" styleClass="tw-error" wrapText="true"/>
 </VBox>

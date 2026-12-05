@@ -4,6 +4,10 @@ twister:
   javafx:
     window:
       state-file: ${twister.data-dir}/window-state.properties
+    # UI design v1 over AtlantaFX: tokens and components, IBM Plex fonts (OFL, see fonts/ibm-plex/OFL.txt).
+    styles:
+      stylesheets: classpath:/styles/twister.css
+      fonts: classpath*:fonts/ibm-plex/*.ttf
   access:
     # Locks the app after this long without input; 0 turns it off (tw-docs/adr/0010).
     idle-lock: 10m

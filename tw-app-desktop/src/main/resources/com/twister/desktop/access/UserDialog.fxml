@@ -9,21 +9,21 @@
 <?import javafx.scene.layout.VBox?>
 
 <VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml" fx:id="root"
-      fx:controller="com.twister.desktop.access.UserDialog" spacing="8">
+      fx:controller="com.twister.desktop.access.UserDialog" spacing="8" styleClass="tw-dialog">
     <padding>
-        <Insets topRightBottomLeft="16"/>
+        <Insets topRightBottomLeft="20"/>
     </padding>
-    <Label text="%userDialog.name"/>
+    <Label text="%userDialog.name" styleClass="tw-field-label"/>
     <TextField fx:id="name" prefColumnCount="24"/>
-    <Label text="%userDialog.roles"/>
+    <Label text="%userDialog.roles" styleClass="tw-field-label"/>
     <VBox fx:id="roles" spacing="4"/>
     <VBox fx:id="pinFields" spacing="8">
-        <Label text="%userDialog.pin"/>
+        <Label text="%userDialog.pin" styleClass="tw-field-label"/>
         <PasswordField fx:id="pin" prefColumnCount="8"/>
-        <Label text="%userDialog.pinRepeat"/>
+        <Label text="%userDialog.pinRepeat" styleClass="tw-field-label"/>
         <PasswordField fx:id="pinRepeat" prefColumnCount="8"/>
     </VBox>
-    <Label fx:id="error" styleClass="danger" wrapText="true"/>
+    <Label fx:id="error" styleClass="tw-error" wrapText="true"/>
     <HBox spacing="8" alignment="CENTER_RIGHT">
         <Button text="%javafx.dialog.ok" onAction="#save" defaultButton="true" styleClass="accent"/>
         <Button text="%javafx.dialog.cancel" onAction="#close" cancelButton="true"/>

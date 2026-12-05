@@ -9,6 +9,8 @@ dependencies {
     implementation(project(":tw-core"))
     implementation(project(":tw-workflow"))
     runtimeOnly(project(":tw-persistence-api")) // screens cannot import JPA classes, ADR 0004
+    implementation(libs.ikonli.javafx)
+    implementation(libs.ikonli.feather)
 
     compileOnly(libs.lombok)
     annotationProcessor(libs.lombok)

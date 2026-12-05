@@ -1,0 +1,365 @@
+/*
+ * Twister design tokens and components over AtlantaFX Primer Light (tw-docs/notes/2026-11-15-ui-design-v1.md).
+ * Added to every scene after the theme, so .root here redefines the theme's looked-up colours.
+ * Spacing follows the 4/8 grid; control heights are 28 (small), 32 (default) and 40 (large).
+ */
+
+.root {
+    /* Neutrals with a blue-green tint. */
+    -tw-bg: #F2F5F5;
+    -tw-surface: #FFFFFF;
+    -tw-surface-2: #F7F9F9;
+    -tw-surface-3: #EAF0F0;
+    -tw-hover: #EEF3F3;
+    -tw-sel: #DCEDED;
+    -tw-border: #D3DDDD;
+    -tw-border-strong: #AFC0C0;
+    -tw-text: #122022;
+    -tw-text-2: #3F5153;
+    -tw-text-3: #596B6D;
+
+    /* Accent and signals. */
+    -tw-accent: #136B6E;
+    -tw-accent-hover: #0D5659;
+    -tw-accent-soft: #DCEEEE;
+    -tw-accent-text: #0E5E61;
+    -tw-focus: #1A8A8E;
+    -tw-danger: #B42318;
+    -tw-warn: #8A4B00;
+    -tw-ok: #1C6B35;
+
+    /* Side navigation: dark petrol in both themes. */
+    -tw-nav-bg: #143234;
+    -tw-nav-active: #24504F;
+    -tw-nav-text: #C6D9D8;
+    -tw-nav-muted: #8FABAA;
+    -tw-nav-border: #24504F;
+
+    /* Status families: text, background, border. */
+    -tw-status-neutral-fg: #45525A;
+    -tw-status-neutral-bg: #EDF0F1;
+    -tw-status-neutral-border: #C9D2D4;
+    -tw-status-blue-fg: #1C4E8F;
+    -tw-status-blue-bg: #E4EDFA;
+    -tw-status-blue-border: #B5CAEC;
+    -tw-status-violet-fg: #673A8A;
+    -tw-status-violet-bg: #F1E8F7;
+    -tw-status-violet-border: #D6C1E5;
+    -tw-status-amber-fg: #844700;
+    -tw-status-amber-bg: #FDF0DB;
+    -tw-status-amber-border: #EECB91;
+    -tw-status-green-fg: #1A6633;
+    -tw-status-green-bg: #E2F3E7;
+    -tw-status-green-border: #B2D9BE;
+    -tw-status-graphite-fg: #FFFFFF;
+    -tw-status-graphite-bg: #3A4749;
+    -tw-status-graphite-border: #3A4749;
+    -tw-status-red-fg: #A11A11;
+    -tw-status-red-bg: #FCE7E5;
+    -tw-status-red-border: #F0BBB5;
+
+    /* AtlantaFX takes its accent and neutrals from these. */
+    -color-accent-0: #DCEEEE;
+    -color-accent-1: #B4DADB;
+    -color-accent-2: #86C2C3;
+    -color-accent-3: #55A6A8;
+    -color-accent-4: #1A8A8E;
+    -color-accent-5: #136B6E;
+    -color-accent-6: #0D5659;
+    -color-accent-7: #0E5E61;
+    -color-accent-8: #0A4547;
+    -color-accent-9: #063133;
+    -color-accent-fg: -tw-accent-text;
+    -color-accent-emphasis: -tw-accent;
+    -color-accent-muted: rgba(26, 138, 142, 0.4);
+    -color-accent-subtle: -tw-accent-soft;
+    -color-fg-default: -tw-text;
+    -color-fg-muted: -tw-text-2;
+    -color-fg-subtle: -tw-text-3;
+    -color-bg-default: -tw-surface;
+    -color-bg-subtle: -tw-surface-2;
+    -color-bg-inset: -tw-surface-2;
+    -color-border-default: -tw-border;
+    -color-border-muted: -tw-border;
+    -color-danger-fg: -tw-danger;
+    -color-danger-emphasis: -tw-danger;
+
+    -fx-font-family: "IBM Plex Sans";
+    -fx-font-size: 14px;
+}
+
+/*
+ * Type scale. JavaFX knows no weights between regular and bold, so Medium and SemiBold are separate families,
+ * under the short family names inside the font files: "IBM Plex Sans Medm", "IBM Plex Sans SmBld".
+ */
+.tw-display {
+    -fx-font-family: "IBM Plex Sans SmBld";
+    -fx-font-size: 24px;
+}
+
+.tw-title {
+    -fx-font-family: "IBM Plex Sans SmBld";
+    -fx-font-size: 20px;
+}
+
+.tw-field-label {
+    -fx-font-family: "IBM Plex Sans Medm";
+    -fx-font-size: 12px;
+    -fx-text-fill: -tw-text-2;
+}
+
+.tw-error {
+    -fx-text-fill: -tw-danger;
+}
+
+/* Numbers, money, dates and ids: JavaFX has no tabular figures, so digits come from the monospaced family. */
+.tw-num {
+    -fx-font-family: "IBM Plex Mono Medm";
+}
+
+.tw-money {
+    -fx-alignment: CENTER_RIGHT;
+}
+
+/* Controls: 32 by default, 28 small, 40 large. */
+.button,
+.toggle-button {
+    -fx-padding: 6px 12px 6px 12px;
+    -fx-min-height: 32px;
+}
+
+.button.small,
+.toggle-button.small {
+    -fx-padding: 4px 8px 4px 8px;
+    -fx-min-height: 28px;
+}
+
+.button.large,
+.toggle-button.large {
+    -fx-padding: 8px 16px 8px 16px;
+    -fx-min-height: 40px;
+}
+
+.text-input {
+    -fx-padding: 6px 10px 6px 10px;
+    -fx-min-height: 32px;
+}
+
+.table-view .column-header .label {
+    -fx-font-family: "IBM Plex Sans Cond SmBld";
+    -fx-font-size: 12px;
+    -fx-text-fill: -tw-text-2;
+}
+
+/* Shell: top bar 52, side menu 232. */
+.tw-shell {
+    -fx-background-color: -tw-bg;
+}
+
+.tw-topbar {
+    -fx-alignment: CENTER_LEFT;
+    -fx-min-height: 52px;
+    -fx-pref-height: 52px;
+    -fx-background-color: -tw-border, -tw-surface;
+    -fx-background-insets: 0, 0 0 1px 0;
+}
+
+.tw-brand {
+    -fx-alignment: CENTER_LEFT;
+    -fx-spacing: 12px;
+    -fx-padding: 0 16px 0 16px;
+    -fx-min-width: 232px;
+    -fx-pref-width: 232px;
+    -fx-max-width: 232px;
+    -fx-background-color: -tw-nav-border, -tw-nav-bg;
+    -fx-background-insets: 0, 0 0 1px 0;
+}
+
+.tw-brand-mark {
+    -fx-min-width: 28px;
+    -fx-min-height: 28px;
+    -fx-max-width: 28px;
+    -fx-max-height: 28px;
+    -fx-background-color: #2A8F8E;
+    -fx-background-radius: 6px;
+}
+
+.tw-brand-mark .ikonli-font-icon {
+    -fx-icon-color: #FFFFFF;
+    -fx-icon-size: 16px;
+}
+
+.tw-brand-name {
+    -fx-font-family: "IBM Plex Sans SmBld";
+    -fx-font-size: 16px;
+    -fx-text-fill: #FFFFFF;
+}
+
+.tw-topbar-actions {
+    -fx-alignment: CENTER_RIGHT;
+    -fx-spacing: 8px;
+    -fx-padding: 0 16px 0 16px;
+}
+
+.tw-user-name {
+    -fx-font-family: "IBM Plex Sans Medm";
+    -fx-graphic-text-gap: 8px;
+    -fx-padding: 0 8px 0 0;
+}
+
+.tw-user-name .ikonli-font-icon {
+    -fx-icon-color: -tw-text-3;
+    -fx-icon-size: 16px;
+}
+
+.tw-nav {
+    -fx-min-width: 232px;
+    -fx-pref-width: 232px;
+    -fx-max-width: 232px;
+    -fx-spacing: 2px;
+    -fx-padding: 8px 0 8px 0;
+    -fx-background-color: -tw-nav-bg;
+}
+
+/* Active entry: fill, a bar on the left and heavier text, so it reads without colour too. */
+.tw-nav-item {
+    -fx-min-height: 40px;
+    -fx-padding: 0 16px 0 16px;
+    -fx-graphic-text-gap: 12px;
+    -fx-background-color: transparent;
+    -fx-text-fill: -tw-nav-text;
+    -fx-cursor: hand;
+}
+
+.tw-nav-item .ikonli-font-icon {
+    -fx-icon-color: -tw-nav-muted;
+    -fx-icon-size: 18px;
+}
+
+.tw-nav-item:hover {
+    -fx-background-color: derive(-tw-nav-bg, 12%);
+}
+
+.tw-nav-item:focused {
+    -fx-background-color: -tw-focus, -tw-nav-bg;
+    -fx-background-insets: 0, 2px;
+}
+
+.tw-nav-item:current {
+    -fx-font-family: "IBM Plex Sans SmBld";
+    -fx-text-fill: #FFFFFF;
+    -fx-background-color: #5CC2C0, -tw-nav-active;
+    -fx-background-insets: 0, 0 0 0 3px;
+}
+
+.tw-nav-item:current .ikonli-font-icon {
+    -fx-icon-color: #FFFFFF;
+}
+
+/* Screens. */
+.tw-page {
+    -fx-background-color: -tw-bg;
+}
+
+.tw-section-header {
+    -fx-spacing: 8px;
+    -fx-min-height: 40px;
+}
+
+.tw-section-title {
+    -fx-font-family: "IBM Plex Sans SmBld";
+    -fx-font-size: 20px;
+}
+
+.tw-access {
+    -fx-background-color: -tw-bg;
+}
+
+.tw-dialog {
+    -fx-background-color: -tw-surface;
+}
+
+/* Status chips: always colour, icon and text. */
+.tw-status-chip {
+    -fx-padding: 2px 8px 2px 6px;
+    -fx-graphic-text-gap: 4px;
+    -fx-font-family: "IBM Plex Sans Medm";
+    -fx-font-size: 12px;
+    -fx-background-radius: 3px;
+    -fx-border-radius: 3px;
+    -fx-border-width: 1px;
+}
+
+.tw-status-chip .ikonli-font-icon {
+    -fx-icon-size: 14px;
+}
+
+.tw-status-neutral {
+    -fx-text-fill: -tw-status-neutral-fg;
+    -fx-background-color: -tw-status-neutral-bg;
+    -fx-border-color: -tw-status-neutral-border;
+}
+
+.tw-status-neutral .ikonli-font-icon {
+    -fx-icon-color: -tw-status-neutral-fg;
+}
+
+.tw-status-blue {
+    -fx-text-fill: -tw-status-blue-fg;
+    -fx-background-color: -tw-status-blue-bg;
+    -fx-border-color: -tw-status-blue-border;
+}
+
+.tw-status-blue .ikonli-font-icon {
+    -fx-icon-color: -tw-status-blue-fg;
+}
+
+.tw-status-violet {
+    -fx-text-fill: -tw-status-violet-fg;
+    -fx-background-color: -tw-status-violet-bg;
+    -fx-border-color: -tw-status-violet-border;
+}
+
+.tw-status-violet .ikonli-font-icon {
+    -fx-icon-color: -tw-status-violet-fg;
+}
+
+.tw-status-amber {
+    -fx-text-fill: -tw-status-amber-fg;
+    -fx-background-color: -tw-status-amber-bg;
+    -fx-border-color: -tw-status-amber-border;
+}
+
+.tw-status-amber .ikonli-font-icon {
+    -fx-icon-color: -tw-status-amber-fg;
+}
+
+.tw-status-green {
+    -fx-text-fill: -tw-status-green-fg;
+    -fx-background-color: -tw-status-green-bg;
+    -fx-border-color: -tw-status-green-border;
+}
+
+.tw-status-green .ikonli-font-icon {
+    -fx-icon-color: -tw-status-green-fg;
+}
+
+.tw-status-graphite {
+    -fx-text-fill: -tw-status-graphite-fg;
+    -fx-background-color: -tw-status-graphite-bg;
+    -fx-border-color: -tw-status-graphite-border;
+}
+
+.tw-status-graphite .ikonli-font-icon {
+    -fx-icon-color: -tw-status-graphite-fg;
+}
+
+.tw-status-red {
+    -fx-text-fill: -tw-status-red-fg;
+    -fx-background-color: -tw-status-red-bg;
+    -fx-border-color: -tw-status-red-border;
+}
+
+.tw-status-red .ikonli-font-icon {
+    -fx-icon-color: -tw-status-red-fg;
+}

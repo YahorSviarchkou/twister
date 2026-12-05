@@ -2,6 +2,7 @@ package com.twister.desktop.shell;
 
 import com.twister.fx.javafx.StageReadyEvent;
 import com.twister.fx.javafx.i18n.FxMessages;
+import com.twister.fx.javafx.theme.ThemeManager;
 import com.twister.fx.javafx.view.ViewLoader;
 import javafx.scene.Scene;
 import lombok.RequiredArgsConstructor;
@@ -18,12 +19,15 @@ class ShellWindow {
 
     private final ViewLoader views;
     private final FxMessages messages;
+    private final ThemeManager themes;
 
     @EventListener
     void show(StageReadyEvent event) {
         var stage = event.stage();
         stage.setTitle(messages.get("shell.title"));
-        stage.setScene(new Scene(views.load(ShellView.class).root(), WIDTH, HEIGHT));
+        var scene = new Scene(views.load(ShellView.class).root(), WIDTH, HEIGHT);
+        themes.style(scene);
+        stage.setScene(scene);
         stage.show();
     }
 }
