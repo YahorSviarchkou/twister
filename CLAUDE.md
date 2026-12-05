@@ -10,8 +10,8 @@ English for everything in the repository: code, identifiers, comments, commit me
 
 | Path | What |
 |---|---|
-| `tw-core` | Domain model, no Spring |
-| `tw-workflow` | Services, state machines, DAO ports |
+| `tw-core` | Domain model with the order aggregate and its state machines, no Spring |
+| `tw-workflow` | Use cases, services, ports |
 | `tw-persistence-api` | JPA entities, repositories, specifications, mappers |
 | `tw-fx-javafx-starter` | Spring Boot starter for JavaFX screens |
 | `tw-app-desktop` | Desktop assembly: the shell window on an empty SQLite database |
