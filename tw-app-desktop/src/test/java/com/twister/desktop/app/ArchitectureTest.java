@@ -44,6 +44,7 @@ class ArchitectureTest {
     private static final String PERSISTENCE = "com.twister.persistence..";
     private static final String FX_STARTER = "com.twister.fx.javafx..";
     private static final String DESKTOP = "com.twister.desktop..";
+    private static final String VEHICLE = "..vehicle..";
 
     private static JavaClasses importedClasses;
 
@@ -97,6 +98,38 @@ class ArchitectureTest {
                         .should(exposeNoTypesFrom("org.springframework.data.."))
                         .as("ports should not expose Spring Data types"))
                 .check(importedClasses);
+    }
+
+    // ADR 0005: order, work item, state machine, stock and billing code know the vehicle only by its id. Spares (stock)
+    // still live in the reference packages, so they are matched by name.
+    @Test
+    void orderCodeDoesNotDependOnVehicles() {
+        noClasses()
+                .that()
+                .resideInAnyPackage(
+                        "com.twister.domain.order..",
+                        "com.twister.domain.shared..",
+                        "com.twister.workflow.order..",
+                        "com.twister.workflow.shared..",
+                        "..stock..",
+                        "..billing..")
+                .or()
+                .haveSimpleNameStartingWith("Spare")
+                .should()
+                .dependOnClassesThat()
+                .resideInAPackage(VEHICLE)
+                .check(importedClasses);
+    }
+
+    // Without this, the boundary rule would pass if either side were moved or renamed.
+    @Test
+    void bothSidesOfTheVehicleBoundaryExist() {
+        Stream.of("com.twister.domain.order..", VEHICLE)
+                .forEach(pkg -> assertThat(importedClasses.stream()
+                                .filter(JavaClass.Predicates.resideInAPackage(pkg))
+                                .count())
+                        .as("classes in %s", pkg)
+                        .isPositive());
     }
 
     @Test
