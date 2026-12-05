@@ -1,0 +1,113 @@
+package com.twister.workflow.vehicle;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.twister.domain.customer.CustomerId;
+import com.twister.domain.order.OrderId;
+import com.twister.domain.order.RepairOrder;
+import com.twister.domain.shared.DomainException;
+import com.twister.domain.vehicle.Vehicle;
+import com.twister.domain.vehicle.VehicleFilter;
+import com.twister.domain.vehicle.VehicleId;
+import com.twister.domain.vehicle.VehicleType;
+import com.twister.workflow.order.AcceptOrder;
+import com.twister.workflow.order.AcceptOrderHandler;
+import com.twister.workflow.order.support.TestWorkflow;
+import com.twister.workflow.shared.NotFoundException;
+import org.junit.jupiter.api.Test;
+
+/** A customer's vehicle is registered and taken in for repair, through the real use cases and the subject lookup. */
+class VehicleIntakeScenarioTest {
+
+    private final TestWorkflow workflow = new TestWorkflow();
+    private final InMemoryVehicleDao vehicles = new InMemoryVehicleDao();
+    private final RegisterVehicleHandler register = new RegisterVehicleHandler(vehicles, workflow.customers);
+    private final AcceptOrderHandler accept = new AcceptOrderHandler(
+            workflow.orders,
+            workflow.customers,
+            new VehicleSubjects(vehicles),
+            workflow.events,
+            workflow.session,
+            workflow.clock);
+
+    @Test
+    void registeredVehicleIsTakenInForRepair() {
+        CustomerId owner = workflow.customers.register("Ivanova");
+        VehicleType bike = new VehicleType();
+        bike.setName("Bike");
+
+        VehicleId id = register.handle(
+                new RegisterVehicle(owner, "Blue Cube", "Scratched frame", "Aim", 2022, bike, null, null, null, null));
+        OrderId order = accept.handle(new AcceptOrder(owner, id.asSubject(), "Brakes squeal"))
+                .id();
+
+        Vehicle vehicle = vehicles.findById(id).orElseThrow();
+        assertThat(vehicle.owner()).isEqualTo(owner);
+        assertThat(vehicle.type()).isEqualTo(bike);
+        assertThat(vehicles.find(new VehicleFilter(null, null, null, null, null, null, owner)))
+                .containsExactly(vehicle);
+        RepairOrder stored = workflow.stored(order);
+        assertThat(stored.subjectId()).isEqualTo(id.asSubject());
+        assertThat(stored.customerId()).isEqualTo(owner);
+    }
+
+    @Test
+    void vehicleOfAnUnknownCustomerIsNotRegistered() {
+        var command = registration(CustomerId.newId(), "Blue Cube");
+
+        assertThatThrownBy(() -> register.handle(command))
+                .isInstanceOf(NotFoundException.class)
+                .satisfies(e -> assertThat(((NotFoundException) e).messageKey()).isEqualTo("customer.notFound"));
+        assertThat(vehicles.count()).isZero();
+    }
+
+    @Test
+    void vehicleNeedsAName() {
+        CustomerId owner = workflow.customers.register("Ivanova");
+
+        assertThatThrownBy(() -> register.handle(registration(owner, " ")))
+                .isInstanceOf(DomainException.class)
+                .satisfies(e -> assertThat(((DomainException) e).messageKey()).isEqualTo("vehicle.name.missing"));
+        assertThatThrownBy(() -> register.handle(registration(owner, null)))
+                .isInstanceOf(DomainException.class)
+                .satisfies(e -> assertThat(((DomainException) e).messageKey()).isEqualTo("vehicle.name.missing"));
+        assertThat(vehicles.count()).isZero();
+    }
+
+    @Test
+    void nameOfAnotherVehicleIsTaken() {
+        CustomerId owner = workflow.customers.register("Ivanova");
+        register.handle(registration(owner, "Blue Cube"));
+
+        assertThatThrownBy(() -> register.handle(registration(workflow.customers.register("Smirnov"), "Blue Cube")))
+                .isInstanceOf(DomainException.class)
+                .satisfies(e -> assertThat(((DomainException) e).messageKey()).isEqualTo("vehicle.name.taken"));
+        assertThat(vehicles.count()).isOne();
+    }
+
+    @Test
+    void unregisteredVehicleIsNotTakenIn() {
+        CustomerId owner = workflow.customers.register("Ivanova");
+
+        assertThatThrownBy(() ->
+                        accept.handle(new AcceptOrder(owner, VehicleId.newId().asSubject(), "Flat tyre")))
+                .isInstanceOf(NotFoundException.class)
+                .satisfies(e -> assertThat(((NotFoundException) e).messageKey()).isEqualTo("subject.notFound"));
+        assertThat(workflow.events.published()).isEmpty();
+    }
+
+    @Test
+    void vehicleOfAnUnknownCustomerIsNotTakenIn() {
+        VehicleId id = register.handle(registration(workflow.customers.register("Ivanova"), "Blue Cube"));
+
+        assertThatThrownBy(() -> accept.handle(new AcceptOrder(CustomerId.newId(), id.asSubject(), "Flat tyre")))
+                .isInstanceOf(NotFoundException.class)
+                .satisfies(e -> assertThat(((NotFoundException) e).messageKey()).isEqualTo("customer.notFound"));
+        assertThat(workflow.events.published()).isEmpty();
+    }
+
+    private static RegisterVehicle registration(CustomerId owner, String name) {
+        return new RegisterVehicle(owner, name, null, null, null, null, null, null, null, null);
+    }
+}

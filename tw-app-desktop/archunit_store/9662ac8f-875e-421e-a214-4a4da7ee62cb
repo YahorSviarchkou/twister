@@ -1,7 +1,3 @@
-com.twister.workflow.dao.CustomerDao.findAll(com.twister.payload.CustomerFilter, org.springframework.data.domain.Pageable) returns org.springframework.data.domain.Page in org.springframework.data.domain.Page<com.twister.domain.Customer>
-com.twister.workflow.dao.CustomerDao.findAll(com.twister.payload.CustomerFilter, org.springframework.data.domain.Pageable) takes org.springframework.data.domain.Pageable in org.springframework.data.domain.Pageable
-com.twister.workflow.dao.CustomerDao.findAll(org.springframework.data.domain.Pageable) returns org.springframework.data.domain.Page in org.springframework.data.domain.Page<com.twister.domain.Customer>
-com.twister.workflow.dao.CustomerDao.findAll(org.springframework.data.domain.Pageable) takes org.springframework.data.domain.Pageable in org.springframework.data.domain.Pageable
 com.twister.workflow.dao.reference.ReferenceDao.findAll(org.springframework.data.domain.Pageable) returns org.springframework.data.domain.Page in org.springframework.data.domain.Page<T>
 com.twister.workflow.dao.reference.ReferenceDao.findAll(org.springframework.data.domain.Pageable) takes org.springframework.data.domain.Pageable in org.springframework.data.domain.Pageable
 com.twister.workflow.dao.reference.ReferenceDao.findByNameContainingIgnoreCase(java.lang.String, org.springframework.data.domain.Pageable) returns org.springframework.data.domain.Page in org.springframework.data.domain.Page<T>

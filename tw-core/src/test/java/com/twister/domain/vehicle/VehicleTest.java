@@ -2,7 +2,9 @@ package com.twister.domain.vehicle;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import com.twister.domain.customer.CustomerId;
 import com.twister.domain.reference.Reference;
 import com.twister.domain.reference.SpareBrand;
 import org.junit.jupiter.api.Test;
@@ -23,16 +25,21 @@ class VehicleTest {
     }
 
     @Test
-    void vehiclesCompareByFields() {
-        Vehicle bike = new Vehicle();
-        bike.setModel("Rockhopper");
-        bike.setType(named(new VehicleType()));
-        Vehicle same = new Vehicle();
-        same.setModel("Rockhopper");
-        same.setType(named(new VehicleType()));
+    void orderRefersToTheVehicleByTheSameValue() {
+        VehicleId id = VehicleId.newId();
 
-        assertEquals(bike, same);
-        assertNotEquals(bike, new Vehicle());
+        assertEquals(id.value(), id.asSubject().value());
+        assertEquals(id, VehicleId.of(id.asSubject()));
+    }
+
+    @Test
+    void vehicleHasAnIdAndAnOwner() {
+        assertThrows(NullPointerException.class, () -> vehicle(VehicleId.newId(), null));
+        assertThrows(NullPointerException.class, () -> vehicle(null, CustomerId.newId()));
+    }
+
+    private static Vehicle vehicle(VehicleId id, CustomerId owner) {
+        return new Vehicle(id, owner, "City bike", null, null, null, null, null, null, null, null);
     }
 
     private static <R extends Reference> R named(R reference) {

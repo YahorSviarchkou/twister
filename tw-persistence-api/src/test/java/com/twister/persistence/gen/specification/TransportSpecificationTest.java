@@ -2,6 +2,7 @@ package com.twister.persistence.gen.specification;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.twister.domain.customer.CustomerId;
 import com.twister.domain.vehicle.VehicleFilter;
 import com.twister.persistence.BaseIntegrationTest;
 import com.twister.persistence.entity.reference.CountryEntity;
@@ -15,6 +16,7 @@ import com.twister.persistence.repository.reference.TransportTypeRepository;
 import com.twister.persistence.repository.specification.TransportSpecification;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.function.BiConsumer;
 import lombok.RequiredArgsConstructor;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,6 +33,8 @@ public class TransportSpecificationTest extends BaseIntegrationTest {
     private final TransportBrandRepository brandRepository;
     private final TransportTypeRepository typeRepository;
     private final CountryRepository countryRepository;
+
+    private final UUID owner = UUID.randomUUID();
 
     private Relations matching;
     private Relations other;
@@ -66,19 +70,22 @@ public class TransportSpecificationTest extends BaseIntegrationTest {
 
     @Test
     void shouldFindEverything_WhenFilterIsEmpty() {
-        List<Long> expected = new ArrayList<>(List.of(target.getId()));
+        List<UUID> expected = new ArrayList<>(List.of(target.getId()));
         for (FilterField field : FilterField.values()) {
             expected.add(saveDecoy(field).getId());
         }
         // An unconditional inner join would drop this one.
-        TransportEntity withoutRelations =
-                transportRepository.save(TransportEntity.builder().name("Bare").build());
+        TransportEntity withoutRelations = transportRepository.save(TransportEntity.builder()
+                .id(UUID.randomUUID())
+                .ownerId(owner)
+                .name("Bare")
+                .build());
         expected.add(withoutRelations.getId());
 
         assertThat(search(new FilterBuilder().build())).containsExactlyInAnyOrderElementsOf(expected);
     }
 
-    private List<Long> search(VehicleFilter filter) {
+    private List<UUID> search(VehicleFilter filter) {
         return transportRepository.findAll(TransportSpecification.search(filter)).stream()
                 .map(TransportEntity::getId)
                 .toList();
@@ -86,6 +93,8 @@ public class TransportSpecificationTest extends BaseIntegrationTest {
 
     private TransportEntity matchingTransport() {
         return TransportEntity.builder()
+                .id(UUID.randomUUID())
+                .ownerId(owner)
                 .name("City Cruiser")
                 .model("Urban-X200")
                 .issueYear(2022)
@@ -124,7 +133,10 @@ public class TransportSpecificationTest extends BaseIntegrationTest {
                 (filter, target) -> filter.vehicleTypeId(target.getType().getId())),
         COUNTRY(
                 (decoy, other) -> decoy.setCountry(other.country()),
-                (filter, target) -> filter.countryId(target.getCountry().getId()));
+                (filter, target) -> filter.countryId(target.getCountry().getId())),
+        OWNER(
+                (decoy, other) -> decoy.setOwnerId(UUID.randomUUID()),
+                (filter, target) -> filter.owner(new CustomerId(target.getOwnerId())));
 
         private final BiConsumer<TransportEntity, Relations> differ;
         private final BiConsumer<FilterBuilder, TransportEntity> select;
@@ -139,6 +151,7 @@ public class TransportSpecificationTest extends BaseIntegrationTest {
         private Long vehicleTypeId;
         private Integer issueYear;
         private Long countryId;
+        private CustomerId owner;
 
         void name(String value) {
             name = value;
@@ -164,8 +177,12 @@ public class TransportSpecificationTest extends BaseIntegrationTest {
             countryId = value;
         }
 
+        void owner(CustomerId value) {
+            owner = value;
+        }
+
         VehicleFilter build() {
-            return new VehicleFilter(name, model, brandId, vehicleTypeId, issueYear, countryId);
+            return new VehicleFilter(name, model, brandId, vehicleTypeId, issueYear, countryId, owner);
         }
     }
 }

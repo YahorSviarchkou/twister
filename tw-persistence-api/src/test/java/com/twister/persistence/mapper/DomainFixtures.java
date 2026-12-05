@@ -1,6 +1,7 @@
 package com.twister.persistence.mapper;
 
 import com.twister.domain.AuditableModel;
+import com.twister.domain.customer.CustomerId;
 import com.twister.domain.reference.Country;
 import com.twister.domain.reference.ServiceType;
 import com.twister.domain.reference.Spare;
@@ -8,6 +9,7 @@ import com.twister.domain.reference.SpareBrand;
 import com.twister.domain.reference.SpareType;
 import com.twister.domain.vehicle.Vehicle;
 import com.twister.domain.vehicle.VehicleBrand;
+import com.twister.domain.vehicle.VehicleId;
 import com.twister.domain.vehicle.VehicleType;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -91,18 +93,18 @@ final class DomainFixtures {
     }
 
     static Vehicle vehicle() {
-        Vehicle vehicle = new Vehicle();
-        vehicle.setId(22L);
-        vehicle.setName("City bike");
-        vehicle.setDescription("Blue frame");
-        vehicle.setModel("Town Pro");
-        vehicle.setIssueYear(2022);
-        vehicle.setType(vehicleType());
-        vehicle.setBrand(vehicleBrand());
-        vehicle.setCountry(country());
-        vehicle.setSku("TR-22");
-        vehicle.setUrl("https://example.com/transport");
-        return audited(22, vehicle);
+        return new Vehicle(
+                new VehicleId(EntityFixtures.VEHICLE_ID),
+                new CustomerId(EntityFixtures.OWNER_ID),
+                "City bike",
+                "Blue frame",
+                "Town Pro",
+                2022,
+                vehicleType(),
+                vehicleBrand(),
+                country(),
+                "TR-22",
+                "https://example.com/transport");
     }
 
     private static <T extends AuditableModel> T audited(long id, T model) {

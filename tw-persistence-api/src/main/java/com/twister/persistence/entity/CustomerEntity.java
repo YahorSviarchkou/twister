@@ -1,23 +1,20 @@
 package com.twister.persistence.entity;
 
-import com.twister.persistence.entity.reference.TransportEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.JoinTable;
-import jakarta.persistence.ManyToMany;
 import jakarta.persistence.Table;
-import java.util.List;
+import java.util.UUID;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
 import lombok.experimental.SuperBuilder;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
+/** A customer; the vehicles refer to it by {@link TransportEntity#getOwnerId() owner id}. */
 @Table(name = "customers")
 @Entity
 @Getter
@@ -28,9 +25,11 @@ import lombok.experimental.SuperBuilder;
 @EqualsAndHashCode(callSuper = true)
 public class CustomerEntity extends AuditableEntity {
 
+    // The domain assigns the id. UUIDs are text in SQLite (tw-docs/adr/0009), the same on every database.
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    Long id;
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(length = 36)
+    UUID id;
 
     @Column(nullable = false)
     String surname;
@@ -44,13 +43,4 @@ public class CustomerEntity extends AuditableEntity {
     String phone;
 
     String email;
-
-    @ManyToMany
-    @JoinTable(
-            name = "customer_transport",
-            joinColumns = {@JoinColumn(name = "customer_id")},
-            inverseJoinColumns = {@JoinColumn(name = "transport_id")})
-    @ToString.Exclude
-    @EqualsAndHashCode.Exclude
-    List<TransportEntity> transportList;
 }

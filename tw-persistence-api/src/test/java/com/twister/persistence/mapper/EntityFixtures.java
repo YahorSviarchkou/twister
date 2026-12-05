@@ -11,6 +11,7 @@ import com.twister.persistence.entity.reference.TransportEntity;
 import com.twister.persistence.entity.reference.TransportTypeEntity;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.UUID;
 
 /** Repeats the values of {@link DomainFixtures}, so that no mapper produces its own expected value. */
 final class EntityFixtures {
@@ -98,21 +99,27 @@ final class EntityFixtures {
                         .build());
     }
 
+    static final UUID VEHICLE_ID = UUID.fromString("00000000-0000-0000-0000-000000000022");
+    static final UUID OWNER_ID = UUID.fromString("00000000-0000-0000-0000-000000000023");
+
     static TransportEntity transport() {
-        return audited(
-                22,
-                TransportEntity.builder()
-                        .id(22L)
-                        .name("City bike")
-                        .description("Blue frame")
-                        .model("Town Pro")
-                        .issueYear(2022)
-                        .type(transportType())
-                        .brand(transportBrand())
-                        .country(country())
-                        .sku("TR-22")
-                        .url("https://example.com/transport")
-                        .build());
+        return audited(22, unauditedTransport());
+    }
+
+    static TransportEntity unauditedTransport() {
+        return TransportEntity.builder()
+                .id(VEHICLE_ID)
+                .ownerId(OWNER_ID)
+                .name("City bike")
+                .description("Blue frame")
+                .model("Town Pro")
+                .issueYear(2022)
+                .type(transportType())
+                .brand(transportBrand())
+                .country(country())
+                .sku("TR-22")
+                .url("https://example.com/transport")
+                .build();
     }
 
     private static <T extends AuditableEntity> T audited(long id, T entity) {

@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import com.twister.persistence.BaseIntegrationTest;
 import com.twister.persistence.entity.CustomerEntity;
 import com.twister.persistence.repository.CustomerRepository;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -18,6 +19,7 @@ public class EntityMappingTest extends BaseIntegrationTest {
     @Test
     void shouldMapAuditableFieldsCorrectly_WhenEntitySaved() {
         CustomerEntity customer = CustomerEntity.builder()
+                .id(UUID.randomUUID())
                 .name("Test")
                 .surname("Customer")
                 .patronymic("Jr.")
@@ -32,8 +34,11 @@ public class EntityMappingTest extends BaseIntegrationTest {
 
     @Test
     void shouldThrowException_WhenRequiredFieldIsMissing() {
-        CustomerEntity customerWithoutSurname =
-                CustomerEntity.builder().name("Test").patronymic("Jr.").build();
+        CustomerEntity customerWithoutSurname = CustomerEntity.builder()
+                .id(UUID.randomUUID())
+                .name("Test")
+                .patronymic("Jr.")
+                .build();
 
         assertThrows(
                 DataIntegrityViolationException.class, () -> customerRepository.saveAndFlush(customerWithoutSurname));

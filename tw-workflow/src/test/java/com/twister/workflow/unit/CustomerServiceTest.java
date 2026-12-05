@@ -3,17 +3,18 @@ package com.twister.workflow.unit;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.twister.domain.Customer;
-import com.twister.domain.vehicle.Vehicle;
+import com.twister.domain.customer.Customer;
+import com.twister.domain.customer.CustomerId;
+import com.twister.payload.CustomerFilter;
 import com.twister.workflow.dao.CustomerDao;
 import com.twister.workflow.service.CustomerService;
-import com.twister.workflow.vehicle.VehicleService;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -26,14 +27,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 @ExtendWith(MockitoExtension.class)
 public class CustomerServiceTest {
 
-    private static final Long ID = 1L;
-    private static final Long VEHICLE_ID = 10L;
+    private static final CustomerId ID = CustomerId.newId();
 
     @Mock
     private CustomerDao customerDao;
-
-    @Mock
-    private VehicleService vehicleService;
 
     @InjectMocks
     private CustomerService customerService;
@@ -44,20 +41,15 @@ public class CustomerServiceTest {
     @Test
     void testCreateCustomerWhenAllDataValid() {
         // Given
-        Customer customer = Customer.builder()
-                .name("John")
-                .surname("Doe")
-                .patronymic("Jr.")
-                .phone("12345")
-                .build();
+        Customer customer = new Customer(ID, "Doe", "John", "Jr.", "12345", null);
         // When
+        when(customerDao.findById(ID)).thenReturn(Optional.empty());
         when(customerDao.save(any(Customer.class))).thenAnswer(inv -> inv.getArgument(0));
         // Then
         customerService.create(customer);
 
         verify(customerDao, times(1)).save(customerCaptor.capture());
-        Customer result = customerCaptor.getValue();
-        assertEquals(customer, result);
+        assertEquals(customer, customerCaptor.getValue());
     }
 
     @Test
@@ -69,32 +61,40 @@ public class CustomerServiceTest {
     @Test
     void testCreateCustomerWhenDataIsEmpty() {
         // Given
-        Customer customer = Customer.builder().build();
+        Customer customer = new Customer(ID, null, null, null, null, null);
         // Then
         assertThrows(IllegalStateException.class, () -> customerService.create(customer));
     }
 
     @Test
-    void testCreateCustomerWhenVehiclesNotEmpty() {
+    void testCreateCustomerWhenOnlySomeNamesAreSet() {
+        assertThrows(
+                IllegalStateException.class,
+                () -> customerService.create(new Customer(ID, "Doe", "John", " ", null, null)));
+        assertThrows(
+                IllegalStateException.class,
+                () -> customerService.create(new Customer(ID, "Doe", "", "Jr.", null, null)));
+        assertThrows(
+                IllegalStateException.class,
+                () -> customerService.create(new Customer(ID, "", "John", "Jr.", null, null)));
+    }
+
+    @Test
+    void testCreateCustomerWhenIdIsTaken() {
         // Given
-        Customer customer =
-                Customer.builder().transportList(List.of(new Vehicle())).build();
+        Customer customer = new Customer(ID, "Doe", "John", "Jr.", "12345", null);
+        // When
+        when(customerDao.findById(ID)).thenReturn(Optional.of(customer));
         // Then
         assertThrows(IllegalStateException.class, () -> customerService.create(customer));
+        verify(customerDao, never()).save(any(Customer.class));
     }
 
     @Test
     void testUpdateCustomerWhenDataIsValid() {
         // Given
-        Customer customer =
-                Customer.builder().id(ID).name("John").surname("Doe").build();
-        Customer dbCustomer = Customer.builder()
-                .id(ID)
-                .name("Test")
-                .surname("Test")
-                .patronymic("Jr.")
-                .phone("12345")
-                .build();
+        Customer customer = new Customer(ID, "Doe", "John", null, null, "john@example.com");
+        Customer dbCustomer = new Customer(ID, "Test", "Test", "Jr.", "12345", null);
         // When
         when(customerDao.findById(ID)).thenReturn(Optional.of(dbCustomer));
         when(customerDao.save(any(Customer.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -102,13 +102,18 @@ public class CustomerServiceTest {
         customerService.update(customer);
 
         verify(customerDao, times(1)).save(customerCaptor.capture());
-        Customer result = customerCaptor.getValue();
+        assertEquals(new Customer(ID, "Doe", "John", "Jr.", "12345", "john@example.com"), customerCaptor.getValue());
+    }
 
-        assertEquals(ID, result.getId());
-        assertEquals(customer.getName(), result.getName());
-        assertEquals(customer.getSurname(), result.getSurname());
-        assertEquals(dbCustomer.getPatronymic(), result.getPatronymic());
-        assertEquals(dbCustomer.getPhone(), result.getPhone());
+    @Test
+    void testFindCustomersPassesTheFilterOn() {
+        // Given
+        CustomerFilter filter = CustomerFilter.builder().surname("Doe").build();
+        List<Customer> found = List.of(new Customer(ID, "Doe", "John", "Jr.", null, null));
+        // When
+        when(customerDao.find(filter)).thenReturn(found);
+        // Then
+        assertEquals(found, customerService.findCustomers(filter));
     }
 
     @Test
@@ -118,72 +123,12 @@ public class CustomerServiceTest {
     }
 
     @Test
-    void testUpdateCustomerWhenIdIsNull() {
-        // Given
-        Customer customer = Customer.builder().build();
-        // Then
-        assertThrows(IllegalArgumentException.class, () -> customerService.update(customer));
-    }
-
-    @Test
-    void testUpdateCustomerWhenVehiclesNotEmpty() {
-        // Given
-        Customer customer =
-                Customer.builder().id(ID).transportList(List.of(new Vehicle())).build();
-        // Then
-        assertThrows(IllegalStateException.class, () -> customerService.update(customer));
-    }
-
-    @Test
-    void testAddVehicleToCustomerWhenDataIsValid() {
-        // Given
-        Customer customer =
-                Customer.builder().id(ID).transportList(new ArrayList<>()).build();
-        Vehicle vehicle = vehicle(VEHICLE_ID);
+    void testUpdateCustomerWhenCustomerIsUnknown() {
         // When
-        when(customerDao.findById(ID)).thenReturn(Optional.of(customer));
-        when(vehicleService.getVehicleById(VEHICLE_ID)).thenReturn(vehicle);
-        when(customerDao.save(any(Customer.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(customerDao.findById(ID)).thenReturn(Optional.empty());
         // Then
-        customerService.addVehicle(ID, VEHICLE_ID);
-
-        verify(customerDao, times(1)).save(customerCaptor.capture());
-        Customer result = customerCaptor.getValue();
-
-        assertEquals(1, result.getTransportList().size());
-        assertEquals(vehicle, result.getTransportList().getFirst());
-    }
-
-    @Test
-    void testAddVehicleToCustomerWhenVehicleAlreadyExist() {
-        // Given
-        Vehicle vehicle = vehicle(VEHICLE_ID);
-        Customer customer =
-                Customer.builder().id(ID).transportList(List.of(vehicle)).build();
-        // When
-        when(customerDao.findById(ID)).thenReturn(Optional.of(customer));
-        when(vehicleService.getVehicleById(VEHICLE_ID)).thenReturn(vehicle);
-        // Then
-        assertThrows(IllegalStateException.class, () -> customerService.addVehicle(ID, VEHICLE_ID));
-
-        verify(customerDao, times(0)).save(any(Customer.class));
-    }
-
-    @Test
-    void testAddVehicleToCustomerWhenCustomerIdIsNull() {
-        // Then
-        assertThrows(IllegalArgumentException.class, () -> customerService.addVehicle(null, VEHICLE_ID));
-    }
-
-    @Test
-    void testAddVehicleToCustomerWhenVehicleIdIsNull() {
-        // Then
-        assertThrows(IllegalArgumentException.class, () -> customerService.addVehicle(ID, null));
-    }
-
-    private static Vehicle vehicle(Long id) {
-        var vehicle = new Vehicle();
-        vehicle.setId(id);
-        return vehicle;
+        assertThrows(
+                NoSuchElementException.class,
+                () -> customerService.update(new Customer(ID, "Doe", null, null, null, null)));
     }
 }

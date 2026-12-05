@@ -8,6 +8,7 @@ import com.twister.persistence.entity.CustomerEntity;
 import com.twister.persistence.repository.CustomerRepository;
 import com.twister.persistence.repository.specification.CustomerSpecification;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,6 +26,7 @@ public class CustomerSpecificationTest extends BaseIntegrationTest {
         customerRepository.deleteAll();
 
         customer = customerRepository.save(CustomerEntity.builder()
+                .id(UUID.randomUUID())
                 .name("Alex")
                 .surname("Smirnov")
                 .patronymic("Ivanovich")

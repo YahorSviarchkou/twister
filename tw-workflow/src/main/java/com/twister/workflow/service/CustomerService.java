@@ -1,16 +1,13 @@
 package com.twister.workflow.service;
 
-import com.twister.domain.Customer;
-import com.twister.domain.vehicle.Vehicle;
+import com.twister.domain.customer.Customer;
+import com.twister.domain.customer.CustomerId;
 import com.twister.payload.CustomerFilter;
 import com.twister.workflow.dao.CustomerDao;
-import com.twister.workflow.vehicle.VehicleService;
+import java.util.List;
 import java.util.NoSuchElementException;
-import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 @Slf4j
@@ -21,83 +18,59 @@ public class CustomerService {
     @SuppressWarnings("SpringJavaInjectionPointsAutowiringInspection")
     private final CustomerDao customerDao;
 
-    private final VehicleService vehicleService;
-
-    public Customer getCustomerById(Long id) {
+    public Customer getCustomerById(CustomerId id) {
         return customerDao
                 .findById(id)
                 .orElseThrow(() -> new NoSuchElementException("Customer not found by id: " + id));
     }
 
-    public Page<Customer> getAllCustomers(CustomerFilter filter, Pageable pageable) {
-        return customerDao.findAll(filter, pageable);
+    public List<Customer> findCustomers(CustomerFilter filter) {
+        return customerDao.find(filter);
     }
 
-    public Page<Customer> getAllCustomers(Pageable pageable) {
-        return customerDao.findAll(pageable);
-    }
-
+    /** Stores a new customer; the caller gives it a {@linkplain CustomerId#newId() new id}. */
     public void create(Customer customer) {
         if (customer == null) {
             throw new IllegalArgumentException("Customer not exist for creating");
         }
-        if (customer.getTransportList() != null && !customer.getTransportList().isEmpty()) {
-            throw new IllegalStateException("Customer must not contain vehicles on creating");
-        }
 
         log.info("Creating customer");
-        if (customer.getName() == null
-                || customer.getName().isBlank()
-                || customer.getSurname() == null
-                || customer.getSurname().isBlank()
-                || customer.getPatronymic() == null
-                || customer.getPatronymic().isBlank()) {
+        if (isBlank(customer.name()) || isBlank(customer.surname()) || isBlank(customer.patronymic())) {
             throw new IllegalStateException("Customer name, surname, patronymic must exist");
         }
+        // Ids come from the caller, so a stale or copied id must not overwrite another customer.
+        if (customerDao.findById(customer.id()).isPresent()) {
+            throw new IllegalStateException("Customer[id: %s] already exists".formatted(customer.id()));
+        }
 
-        customer.setId(null);
-        Customer dbCustomer = customerDao.save(customer);
-        log.info("Customer successfully created with id: {}", dbCustomer.getId());
+        customerDao.save(customer);
+        log.info("Customer successfully created with id: {}", customer.id());
     }
 
-    public void update(Customer customer) {
-        if (customer == null || customer.getId() == null) {
+    /** Changes the stored customer with the same id; {@code null} values keep what is stored. */
+    public void update(Customer changes) {
+        if (changes == null) {
             throw new IllegalArgumentException("Customer not exist for updating");
         }
-        if (customer.getTransportList() != null && !customer.getTransportList().isEmpty()) {
-            throw new IllegalStateException("Customer must not contain vehicles on updating");
-        }
 
-        log.info("Updating customer with id: {}", customer.getId());
-        Customer dbCustomer = getCustomerById(customer.getId());
+        log.info("Updating customer with id: {}", changes.id());
+        Customer stored = getCustomerById(changes.id());
 
-        Optional.ofNullable(customer.getSurname()).ifPresent(dbCustomer::setSurname);
-        Optional.ofNullable(customer.getName()).ifPresent(dbCustomer::setName);
-        Optional.ofNullable(customer.getPatronymic()).ifPresent(dbCustomer::setPatronymic);
-        Optional.ofNullable(customer.getPhone()).ifPresent(dbCustomer::setPhone);
-
-        customerDao.save(dbCustomer);
-        log.info("Customer with id: {}, successfully updated", customer.getId());
+        customerDao.save(new Customer(
+                stored.id(),
+                orStored(changes.surname(), stored.surname()),
+                orStored(changes.name(), stored.name()),
+                orStored(changes.patronymic(), stored.patronymic()),
+                orStored(changes.phone(), stored.phone()),
+                orStored(changes.email(), stored.email())));
+        log.info("Customer with id: {}, successfully updated", changes.id());
     }
 
-    // TODO(discuss): linking a vehicle to its owner is a vehicle use case and belongs in the vehicle package, together
-    //  with Customer.transportList.
-    public void addVehicle(Long customerId, Long vehicleId) {
-        if (customerId == null || vehicleId == null) {
-            throw new IllegalArgumentException("customerId and vehicleId must exist");
-        }
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
+    }
 
-        Customer customer = getCustomerById(customerId);
-        Vehicle vehicle = vehicleService.getVehicleById(vehicleId);
-
-        log.info("Adding vehicle[id: {}] to customer[id: {}]", vehicleId, customerId);
-        if (customer.getTransportList().contains(vehicle)) {
-            throw new IllegalStateException(
-                    "Customer[id: %s] already has vehicle[id: %s]".formatted(customerId, vehicleId));
-        }
-
-        customer.getTransportList().add(vehicle);
-        customerDao.save(customer);
-        log.info("Vehicle [id: {}] successfully added to customer[id: {}]", vehicleId, customerId);
+    private static <T> T orStored(T value, T stored) {
+        return value == null ? stored : value;
     }
 }

@@ -2,14 +2,16 @@ package com.twister.workflow.vehicle;
 
 import com.twister.domain.vehicle.Vehicle;
 import com.twister.domain.vehicle.VehicleFilter;
+import com.twister.domain.vehicle.VehicleId;
 import com.twister.workflow.service.reference.CountryService;
 import java.util.List;
 import java.util.NoSuchElementException;
-import java.util.Optional;
+import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+/** Reads and edits vehicles; new vehicles are registered through {@link RegisterVehicleHandler}. */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -20,7 +22,7 @@ public class VehicleService {
     private final VehicleBrandService vehicleBrandService;
     private final CountryService countryService;
 
-    public Vehicle getVehicleById(Long id) {
+    public Vehicle getVehicleById(VehicleId id) {
         return vehicleDao.findById(id).orElseThrow(() -> new NoSuchElementException("Vehicle not found by id: " + id));
     }
 
@@ -28,54 +30,46 @@ public class VehicleService {
         return vehicleDao.find(filter);
     }
 
-    public Vehicle create(Vehicle vehicle) {
-        if (vehicle == null) {
-            throw new IllegalArgumentException("Vehicle not exist for creating");
-        }
-
-        log.info("Creating vehicle");
-        updateNotNull(vehicle, vehicle);
-
-        vehicle.setId(null);
-        Vehicle dbVehicle = vehicleDao.save(vehicle);
-        log.info("Vehicle successfully created with id: {}", dbVehicle.getId());
-        return dbVehicle;
-    }
-
-    public void update(Vehicle vehicle) {
-        if (vehicle == null || vehicle.getId() == null) {
+    /**
+     * Changes the stored vehicle with the same id; {@code null} values keep what is stored. The owner is kept too: a
+     * vehicle does not change hands by an edit.
+     */
+    public void update(Vehicle changes) {
+        if (changes == null) {
             throw new IllegalArgumentException("Vehicle not exist for updating");
         }
 
-        log.info("Updating vehicle with id: {}", vehicle.getId());
-        Vehicle dbVehicle = getVehicleById(vehicle.getId());
-        updateNotNull(vehicle, dbVehicle);
+        log.info("Updating vehicle with id: {}", changes.id());
+        Vehicle stored = getVehicleById(changes.id());
+        if (changes.name() != null
+                && vehicleDao
+                        .findByName(changes.name())
+                        .filter(other -> !other.id().equals(stored.id()))
+                        .isPresent()) {
+            throw new IllegalArgumentException("Vehicle with name: " + changes.name() + ", already exist");
+        }
 
-        vehicleDao.save(dbVehicle);
-        log.info("Vehicle with id: {}, successfully updated", vehicle.getId());
+        vehicleDao.save(new Vehicle(
+                stored.id(),
+                stored.owner(),
+                orStored(changes.name(), stored.name()),
+                orStored(changes.description(), stored.description()),
+                orStored(changes.model(), stored.model()),
+                orStored(changes.issueYear(), stored.issueYear()),
+                resolved(changes.type(), stored.type(), type -> vehicleTypeService.getById(type.getId())),
+                resolved(changes.brand(), stored.brand(), brand -> vehicleBrandService.getById(brand.getId())),
+                resolved(changes.country(), stored.country(), country -> countryService.getById(country.getId())),
+                orStored(changes.sku(), stored.sku()),
+                orStored(changes.url(), stored.url())));
+        log.info("Vehicle with id: {}, successfully updated", changes.id());
     }
 
-    private void updateNotNull(Vehicle source, Vehicle target) {
-        Optional.ofNullable(source.getName()).ifPresent(name -> {
-            if (vehicleDao.findByName(name).isPresent()) {
-                throw new IllegalArgumentException("Vehicle with name: " + name + ", already exist");
-            }
-            target.setName(name);
-        });
-        Optional.ofNullable(source.getModel()).ifPresent(target::setModel);
-        Optional.ofNullable(source.getDescription()).ifPresent(target::setDescription);
-        Optional.ofNullable(source.getSku()).ifPresent(target::setSku);
-        Optional.ofNullable(source.getUrl()).ifPresent(target::setUrl);
-        Optional.ofNullable(source.getIssueYear()).ifPresent(target::setIssueYear);
+    private static <T> T orStored(T value, T stored) {
+        return value == null ? stored : value;
+    }
 
-        Optional.ofNullable(source.getType())
-                .map(type -> vehicleTypeService.getById(type.getId()))
-                .ifPresent(target::setType);
-        Optional.ofNullable(source.getBrand())
-                .map(brand -> vehicleBrandService.getById(brand.getId()))
-                .ifPresent(target::setBrand);
-        Optional.ofNullable(source.getCountry())
-                .map(country -> countryService.getById(country.getId()))
-                .ifPresent(target::setCountry);
+    /** A changed reference is loaded again, so that only stored reference data is linked. */
+    private static <T> T resolved(T value, T stored, Function<T, T> load) {
+        return value == null ? stored : load.apply(value);
     }
 }
