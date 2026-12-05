@@ -1,10 +1,8 @@
 package com.twister.workflow.order.support;
 
-import com.twister.domain.customer.CustomerId;
 import com.twister.domain.order.ApprovalPolicy;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.RepairOrder;
-import com.twister.domain.order.SubjectId;
 import com.twister.domain.order.WorkItemAction;
 import com.twister.domain.order.WorkItemId;
 import com.twister.domain.shared.Money;
@@ -29,7 +27,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
-import java.util.UUID;
 
 /** The order use cases wired by hand over in-memory ports: the real workflow, nothing mocked. */
 public class TestWorkflow {
@@ -37,6 +34,8 @@ public class TestWorkflow {
     public static final Instant NOW = Instant.parse("2026-12-05T10:00:00Z");
 
     public final InMemoryOrderRepository orders = new InMemoryOrderRepository();
+    public final InMemoryCustomerDao customers = new InMemoryCustomerDao();
+    public final KnownSubjects subjects = new KnownSubjects();
     public final RecordingEventPublisher events = new RecordingEventPublisher();
     public final SwitchableActor session = new SwitchableActor();
     public final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
@@ -62,7 +61,7 @@ public class TestWorkflow {
     public TestWorkflow(OrderRepository repository) {
         OrderRepository store = repository == null ? orders : repository;
         var changes = new OrderChanges(store, events, session, clock);
-        accept = new AcceptOrderHandler(store, events, session, clock);
+        accept = new AcceptOrderHandler(store, customers, subjects, events, session, clock);
         startDiagnosis = new StartDiagnosisHandler(changes);
         recordDiagnosis = new RecordDiagnosisHandler(changes);
         addWorkItem = new AddWorkItemHandler(changes);
@@ -84,11 +83,14 @@ public class TestWorkflow {
         return orders.get(id);
     }
 
+    /** Intake of a registered customer's registered vehicle. */
+    public AcceptOrder intake(String complaint) {
+        return new AcceptOrder(customers.register("Ivanova"), subjects.register(), complaint);
+    }
+
     /** A new order at intake. */
     public OrderId newOrder() {
-        return accept.handle(new AcceptOrder(
-                        new CustomerId(UUID.randomUUID()), new SubjectId(UUID.randomUUID()), "Makes a noise"))
-                .id();
+        return accept.handle(intake("Makes a noise")).id();
     }
 
     /** A new order in diagnosis with its report recorded and no work items yet. */

@@ -1,20 +1,19 @@
 package com.twister.workflow.dao;
 
-import com.twister.domain.Customer;
+import com.twister.domain.customer.Customer;
+import com.twister.domain.customer.CustomerId;
 import com.twister.payload.CustomerFilter;
+import java.util.List;
 import java.util.Optional;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 
 public interface CustomerDao {
 
-    Optional<Customer> findById(Long id);
+    Optional<Customer> findById(CustomerId id);
 
-    Page<Customer> findAll(CustomerFilter filter, Pageable pageable);
-
-    Page<Customer> findAll(Pageable pageable);
+    /** Customers matching every field of the filter that is set; an empty filter matches all. */
+    List<Customer> find(CustomerFilter filter);
 
     Customer save(Customer customer);
 
-    void deleteById(Long customerId);
+    void deleteById(CustomerId customerId);
 }

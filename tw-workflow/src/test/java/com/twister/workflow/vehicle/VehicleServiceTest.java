@@ -7,10 +7,12 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.twister.domain.customer.CustomerId;
 import com.twister.domain.reference.Country;
 import com.twister.domain.vehicle.Vehicle;
 import com.twister.domain.vehicle.VehicleBrand;
 import com.twister.domain.vehicle.VehicleFilter;
+import com.twister.domain.vehicle.VehicleId;
 import com.twister.domain.vehicle.VehicleType;
 import com.twister.workflow.service.reference.CountryService;
 import java.util.List;
@@ -27,7 +29,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 @ExtendWith(MockitoExtension.class)
 class VehicleServiceTest {
 
-    private static final Long ID = 1L;
+    private static final Long REFERENCE_ID = 1L;
+    private static final VehicleId ID = VehicleId.newId();
+    private static final CustomerId OWNER = CustomerId.newId();
     private static final String NAME = "TEST";
 
     @Mock
@@ -65,7 +69,7 @@ class VehicleServiceTest {
 
     @Test
     void findVehiclesPassesTheFilterOn() {
-        var filter = new VehicleFilter(null, "STELS", null, ID, null, null);
+        var filter = new VehicleFilter(null, "STELS", null, REFERENCE_ID, null, null, OWNER);
         List<Vehicle> found = List.of(vehicle(ID, NAME));
         when(vehicleDao.find(filter)).thenReturn(found);
 
@@ -73,95 +77,78 @@ class VehicleServiceTest {
     }
 
     @Test
-    void createSavesANewVehicle() {
-        Vehicle creating = vehicle(5L, NAME);
-        Vehicle saved = vehicle(ID, NAME);
-        when(vehicleDao.findByName(NAME)).thenReturn(Optional.empty());
-        when(vehicleDao.save(creating)).thenReturn(saved);
-
-        Vehicle result = vehicleService.create(creating);
-
-        assertEquals(saved, result);
-        assertEquals(null, creating.getId());
-    }
-
-    @Test
-    void createRejectsNull() {
-        assertThrows(IllegalArgumentException.class, () -> vehicleService.create(null));
-
-        verify(vehicleDao, never()).save(any());
-    }
-
-    @Test
-    void createRejectsATakenName() {
-        when(vehicleDao.findByName(NAME)).thenReturn(Optional.of(vehicle(ID, NAME)));
-
-        assertThrows(IllegalArgumentException.class, () -> vehicleService.create(vehicle(null, NAME)));
-
-        verify(vehicleDao, never()).save(any());
-    }
-
-    @Test
     void updateCopiesEveryFieldThatIsSet() {
         var type = new VehicleType();
-        type.setId(ID);
+        type.setId(REFERENCE_ID);
         var brand = new VehicleBrand();
-        brand.setId(ID);
-        Country country = Country.builder().id(ID).build();
-        Vehicle updating = vehicle(ID, NAME);
-        updating.setModel("STELS");
-        updating.setDescription("city bike");
-        updating.setSku("xxyyzz");
-        updating.setUrl("www.vehicle.com");
-        updating.setIssueYear(2026);
-        updating.setType(type);
-        updating.setBrand(brand);
-        updating.setCountry(country);
+        brand.setId(REFERENCE_ID);
+        Country country = Country.builder().id(REFERENCE_ID).build();
+        var updating = new Vehicle(
+                ID,
+                CustomerId.newId(),
+                NAME,
+                "city bike",
+                "STELS",
+                2026,
+                type,
+                brand,
+                country,
+                "xxyyzz",
+                "www.vehicle.com");
         when(vehicleDao.findById(ID)).thenReturn(Optional.of(vehicle(ID, "EXISTED")));
-        when(vehicleTypeService.getById(ID)).thenReturn(type);
-        when(vehicleBrandService.getById(ID)).thenReturn(brand);
-        when(countryService.getById(ID)).thenReturn(country);
+        when(vehicleTypeService.getById(REFERENCE_ID)).thenReturn(type);
+        when(vehicleBrandService.getById(REFERENCE_ID)).thenReturn(brand);
+        when(countryService.getById(REFERENCE_ID)).thenReturn(country);
 
         vehicleService.update(updating);
 
         verify(vehicleDao).save(vehicleCaptor.capture());
-        Vehicle result = vehicleCaptor.getValue();
-        assertEquals(NAME, result.getName());
-        assertEquals("STELS", result.getModel());
-        assertEquals("city bike", result.getDescription());
-        assertEquals("xxyyzz", result.getSku());
-        assertEquals("www.vehicle.com", result.getUrl());
-        assertEquals(2026, result.getIssueYear());
-        assertEquals(type, result.getType());
-        assertEquals(brand, result.getBrand());
-        assertEquals(country, result.getCountry());
+        assertEquals(
+                new Vehicle(
+                        ID, OWNER, NAME, "city bike", "STELS", 2026, type, brand, country, "xxyyzz", "www.vehicle.com"),
+                vehicleCaptor.getValue());
     }
 
     @Test
     void updateKeepsFieldsThatAreNotSet() {
-        Vehicle existed = vehicle(ID, "EXISTED");
-        existed.setModel("STELS");
+        var existed = new Vehicle(ID, OWNER, "EXISTED", null, "STELS", null, null, null, null, null, null);
         when(vehicleDao.findById(ID)).thenReturn(Optional.of(existed));
 
         vehicleService.update(vehicle(ID, null));
 
         verify(vehicleDao).save(vehicleCaptor.capture());
-        assertEquals("EXISTED", vehicleCaptor.getValue().getName());
-        assertEquals("STELS", vehicleCaptor.getValue().getModel());
+        assertEquals(existed, vehicleCaptor.getValue());
     }
 
     @Test
-    void updateRejectsNullAndMissingId() {
-        assertThrows(IllegalArgumentException.class, () -> vehicleService.update(null));
-        assertThrows(IllegalArgumentException.class, () -> vehicleService.update(vehicle(null, NAME)));
+    void updateKeepsItsOwnName() {
+        Vehicle existed = vehicle(ID, NAME);
+        when(vehicleDao.findById(ID)).thenReturn(Optional.of(existed));
+        when(vehicleDao.findByName(NAME)).thenReturn(Optional.of(existed));
+
+        vehicleService.update(vehicle(ID, NAME));
+
+        verify(vehicleDao).save(existed);
+    }
+
+    @Test
+    void updateRejectsTheNameOfAnotherVehicle() {
+        when(vehicleDao.findById(ID)).thenReturn(Optional.of(vehicle(ID, "EXISTED")));
+        when(vehicleDao.findByName(NAME)).thenReturn(Optional.of(vehicle(VehicleId.newId(), NAME)));
+
+        assertThrows(IllegalArgumentException.class, () -> vehicleService.update(vehicle(ID, NAME)));
 
         verify(vehicleDao, never()).save(any());
     }
 
-    private static Vehicle vehicle(Long id, String name) {
-        var vehicle = new Vehicle();
-        vehicle.setId(id);
-        vehicle.setName(name);
-        return vehicle;
+    @Test
+    void updateRejectsNull() {
+        assertThrows(IllegalArgumentException.class, () -> vehicleService.update(null));
+
+        verify(vehicleDao, never()).save(any());
+    }
+
+    private static Vehicle vehicle(VehicleId id, String name) {
+        return new Vehicle(id, OWNER, name, null, null, null, null, null, null, null, null);
     }
 }

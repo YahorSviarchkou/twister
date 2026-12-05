@@ -11,7 +11,9 @@ import com.twister.domain.order.OrderStatus;
 import com.twister.domain.order.RepairOrder;
 import com.twister.domain.order.SubjectId;
 import com.twister.domain.shared.DomainException;
+import com.twister.workflow.order.support.InMemoryCustomerDao;
 import com.twister.workflow.order.support.InMemoryOrderRepository;
+import com.twister.workflow.order.support.KnownSubjects;
 import com.twister.workflow.order.support.RecordingEventPublisher;
 import com.twister.workflow.order.support.SwitchableActor;
 import com.twister.workflow.order.support.TestWorkflow;
@@ -35,6 +37,29 @@ class OrderUseCaseTest {
         assertThatThrownBy(() -> workflow.startDiagnosis.handle(new StartDiagnosis(unknown)))
                 .isInstanceOf(NotFoundException.class)
                 .satisfies(e -> assertThat(((NotFoundException) e).messageKey()).isEqualTo("order.notFound"));
+    }
+
+    @Test
+    void orderForAnUnknownCustomerIsRejected() {
+        var command = new AcceptOrder(new CustomerId(UUID.randomUUID()), workflow.subjects.register(), "Makes a noise");
+
+        assertThatThrownBy(() -> workflow.accept.handle(command))
+                .isInstanceOf(NotFoundException.class)
+                .satisfies(e -> assertThat(((NotFoundException) e).messageKey()).isEqualTo("customer.notFound"));
+        assertThat(workflow.events.published()).isEmpty();
+    }
+
+    @Test
+    void orderForAnUnknownSubjectIsRejectedWithoutUsingANumber() {
+        var command = new AcceptOrder(
+                workflow.customers.register("Ivanova"), new SubjectId(UUID.randomUUID()), "Makes a noise");
+
+        assertThatThrownBy(() -> workflow.accept.handle(command))
+                .isInstanceOf(NotFoundException.class)
+                .satisfies(e -> assertThat(((NotFoundException) e).messageKey()).isEqualTo("subject.notFound"));
+        assertThat(workflow.events.published()).isEmpty();
+        assertThat(workflow.accept.handle(workflow.intake("Flat tyre")).number())
+                .isEqualTo(new OrderNumber(2026, 1));
     }
 
     @Test
@@ -94,11 +119,18 @@ class OrderUseCaseTest {
     void orderNumberTakesTheYearOfTheWorkshopZone() {
         // 22:30 UTC on 31 December is already 1 January in Moscow.
         var newYearInMoscow = Clock.fixed(Instant.parse("2026-12-31T22:30:00Z"), ZoneId.of("Europe/Moscow"));
+        var customers = new InMemoryCustomerDao();
+        var subjects = new KnownSubjects();
         var handler = new AcceptOrderHandler(
-                new InMemoryOrderRepository(), new RecordingEventPublisher(), new SwitchableActor(), newYearInMoscow);
+                new InMemoryOrderRepository(),
+                customers,
+                subjects,
+                new RecordingEventPublisher(),
+                new SwitchableActor(),
+                newYearInMoscow);
 
-        AcceptedOrder accepted = handler.handle(
-                new AcceptOrder(new CustomerId(UUID.randomUUID()), new SubjectId(UUID.randomUUID()), "Flat tyre"));
+        AcceptedOrder accepted =
+                handler.handle(new AcceptOrder(customers.register("Smirnov"), subjects.register(), "Flat tyre"));
 
         assertThat(accepted.number()).isEqualTo(new OrderNumber(2027, 1));
     }

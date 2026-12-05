@@ -11,7 +11,6 @@ import static com.twister.workflow.order.support.SwitchableActor.FRONT_DESK;
 import static com.twister.workflow.order.support.SwitchableActor.MECHANIC;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.twister.domain.customer.CustomerId;
 import com.twister.domain.order.ApprovalChannel;
 import com.twister.domain.order.EstimateApproved;
 import com.twister.domain.order.EstimateReady;
@@ -21,7 +20,6 @@ import com.twister.domain.order.OrderNumber;
 import com.twister.domain.order.OrderStatusChanged;
 import com.twister.domain.order.PartLine;
 import com.twister.domain.order.RepairOrder;
-import com.twister.domain.order.SubjectId;
 import com.twister.domain.order.WorkItemAction;
 import com.twister.domain.order.WorkItemId;
 import com.twister.domain.order.WorkItemStatus;
@@ -29,7 +27,6 @@ import com.twister.domain.shared.Money;
 import com.twister.domain.shared.StatusChange;
 import com.twister.workflow.order.support.TestWorkflow;
 import java.util.List;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 /** The done-when of #10: one order from intake to handover, through the real use cases. */
@@ -42,8 +39,7 @@ class IntakeToHandOverScenarioTest {
         workflow.approveWithoutCallBelow(10_000);
 
         // The front desk takes the bike in.
-        AcceptedOrder accepted = workflow.accept.handle(
-                new AcceptOrder(new CustomerId(UUID.randomUUID()), new SubjectId(UUID.randomUUID()), "Brakes squeal"));
+        AcceptedOrder accepted = workflow.accept.handle(workflow.intake("Brakes squeal"));
         OrderId id = accepted.id();
         assertThat(accepted.number()).isEqualTo(new OrderNumber(2026, 1));
 
@@ -113,7 +109,7 @@ class IntakeToHandOverScenarioTest {
 
     @Test
     void orderNumbersCountUpWithinTheYear() {
-        var command = new AcceptOrder(new CustomerId(UUID.randomUUID()), new SubjectId(UUID.randomUUID()), "Flat tyre");
+        var command = workflow.intake("Flat tyre");
 
         workflow.accept.handle(command);
         AcceptedOrder second = workflow.accept.handle(command);

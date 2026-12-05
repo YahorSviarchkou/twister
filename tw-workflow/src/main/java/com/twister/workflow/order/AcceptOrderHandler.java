@@ -2,8 +2,10 @@ package com.twister.workflow.order;
 
 import com.twister.domain.access.UserId;
 import com.twister.domain.order.RepairOrder;
+import com.twister.workflow.dao.CustomerDao;
 import com.twister.workflow.shared.CurrentActor;
 import com.twister.workflow.shared.DomainEventPublisher;
+import com.twister.workflow.shared.NotFoundException;
 import com.twister.workflow.shared.UseCase;
 import java.time.Clock;
 import java.time.Instant;
@@ -13,20 +15,39 @@ import java.time.Year;
 public class AcceptOrderHandler {
 
     private final OrderRepository orders;
+    private final CustomerDao customers;
+    private final OrderSubjects subjects;
     private final DomainEventPublisher events;
     private final CurrentActor actor;
     private final Clock clock;
 
-    public AcceptOrderHandler(OrderRepository orders, DomainEventPublisher events, CurrentActor actor, Clock clock) {
+    public AcceptOrderHandler(
+            OrderRepository orders,
+            CustomerDao customers,
+            OrderSubjects subjects,
+            DomainEventPublisher events,
+            CurrentActor actor,
+            Clock clock) {
         this.orders = orders;
+        this.customers = customers;
+        this.subjects = subjects;
         this.events = events;
         this.actor = actor;
         this.clock = clock;
     }
 
-    // TODO(discuss): the customer and the vehicle are not checked to exist: their ids are still Long in storage while
-    //  the order refers to them by UUID (ADR 0009).
+    /**
+     * Opens the order for a registered customer and subject.
+     *
+     * @throws NotFoundException if either is not registered; no order number is used up then
+     */
     public AcceptedOrder handle(AcceptOrder command) {
+        if (customers.findById(command.customerId()).isEmpty()) {
+            throw new NotFoundException("customer", command.customerId());
+        }
+        if (!subjects.exists(command.subjectId())) {
+            throw new NotFoundException("subject", command.subjectId());
+        }
         UserId by = actor.current().userId();
         Instant at = clock.instant();
         var order = RepairOrder.accept(
