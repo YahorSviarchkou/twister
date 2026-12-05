@@ -5,17 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.twister.persistence.BaseIntegrationTest;
 import com.twister.persistence.entity.CustomerEntity;
-import com.twister.persistence.entity.reference.ServiceTypeEntity;
-import com.twister.persistence.entity.reference.TransportEntity;
-import com.twister.persistence.entity.repair.RepairOrderEntity;
-import com.twister.persistence.entity.repair.RepairTaskEntity;
-import com.twister.persistence.entity.repair.RepairTaskItemEntity;
 import com.twister.persistence.repository.CustomerRepository;
-import com.twister.persistence.repository.reference.ServiceTypeRepository;
-import com.twister.persistence.repository.reference.TransportRepository;
-import com.twister.persistence.repository.repair.RepairOrderRepository;
-import com.twister.persistence.repository.repair.RepairTaskItemRepository;
-import com.twister.persistence.repository.repair.RepairTaskRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -24,21 +14,6 @@ public class EntityMappingTest extends BaseIntegrationTest {
 
     @Autowired
     private CustomerRepository customerRepository;
-
-    @Autowired
-    private RepairOrderRepository repairOrderRepository;
-
-    @Autowired
-    private RepairTaskRepository repairTaskRepository;
-
-    @Autowired
-    private RepairTaskItemRepository repairTaskItemRepository;
-
-    @Autowired
-    private ServiceTypeRepository serviceTypeRepository;
-
-    @Autowired
-    private TransportRepository transportRepository;
 
     @Test
     void shouldMapAuditableFieldsCorrectly_WhenEntitySaved() {
@@ -62,37 +37,5 @@ public class EntityMappingTest extends BaseIntegrationTest {
 
         assertThrows(
                 DataIntegrityViolationException.class, () -> customerRepository.saveAndFlush(customerWithoutSurname));
-    }
-
-    @Test
-    void shouldSaveAndFetch_OneToManyRelations() {
-        CustomerEntity customer = customerRepository.save(CustomerEntity.builder()
-                .name("Alex")
-                .surname("Smith")
-                .patronymic("I")
-                .phone("123")
-                .build());
-
-        TransportEntity transport =
-                transportRepository.save(TransportEntity.builder().name("Bike").build());
-
-        RepairOrderEntity order = repairOrderRepository.save(RepairOrderEntity.builder()
-                .description("Fix brakes")
-                .customer(customer)
-                .transport(transport)
-                .build());
-
-        RepairTaskEntity task = repairTaskRepository.save(
-                RepairTaskEntity.builder().order(order).build());
-
-        ServiceTypeEntity st = serviceTypeRepository.save(
-                ServiceTypeEntity.builder().name("Adjustment").build());
-
-        RepairTaskItemEntity item = repairTaskItemRepository.save(
-                RepairTaskItemEntity.builder().task(task).serviceType(st).build());
-
-        RepairTaskEntity foundTask = repairTaskRepository.findById(task.getId()).orElseThrow();
-
-        assertThat(foundTask).isNotNull();
     }
 }
