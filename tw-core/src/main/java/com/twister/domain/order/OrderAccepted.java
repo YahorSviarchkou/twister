@@ -1,7 +1,6 @@
 package com.twister.domain.order;
 
 import com.twister.domain.customer.CustomerId;
-import com.twister.domain.shared.DomainEvent;
 import java.time.Instant;
 import java.time.LocalDate;
 
@@ -17,4 +16,4 @@ public record OrderAccepted(
         SubjectId subjectId,
         LocalDate dueDate,
         Instant occurredAt)
-        implements DomainEvent {}
+        implements OrderEvent {}

@@ -26,6 +26,7 @@ import com.twister.persistence.mapper.reference.TransportRepositoryMapper;
 import com.twister.persistence.mapper.reference.TransportRepositoryMapperImpl;
 import com.twister.persistence.mapper.reference.TransportTypeRepositoryMapper;
 import com.twister.persistence.mapper.reference.TransportTypeRepositoryMapperImpl;
+import com.twister.persistence.order.JdbcOrderQueries;
 import com.twister.persistence.order.JdbcOrderRepository;
 import com.twister.persistence.reference.JpaReferenceDao;
 import com.twister.persistence.reference.JpaSpareDao;
@@ -47,6 +48,7 @@ import com.twister.workflow.customer.CustomerVisits;
 import com.twister.workflow.dao.CustomerDao;
 import com.twister.workflow.dao.reference.ReferenceDao;
 import com.twister.workflow.dao.reference.SpareDao;
+import com.twister.workflow.order.OrderQueries;
 import com.twister.workflow.order.OrderRepository;
 import com.twister.workflow.vehicle.VehicleDao;
 import java.util.Optional;
@@ -93,6 +95,12 @@ public class PersistenceConfiguration {
     @ConditionalOnMissingBean
     public OrderRepository orderRepository(DataSource dataSource) {
         return new JdbcOrderRepository(dataSource);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public OrderQueries orderQueries(DataSource dataSource) {
+        return new JdbcOrderQueries(dataSource);
     }
 
     @Bean

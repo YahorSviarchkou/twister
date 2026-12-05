@@ -1,0 +1,302 @@
+package com.twister.persistence.order;
+
+import com.twister.domain.access.UserId;
+import com.twister.domain.customer.CustomerId;
+import com.twister.domain.order.ApprovalChannel;
+import com.twister.domain.order.OrderId;
+import com.twister.domain.order.OrderNumber;
+import com.twister.domain.order.OrderStatus;
+import com.twister.domain.order.SubjectId;
+import com.twister.domain.order.WorkItemId;
+import com.twister.domain.order.WorkItemStatus;
+import com.twister.domain.shared.Money;
+import com.twister.persistence.shared.StoredInstants;
+import com.twister.workflow.order.Board;
+import com.twister.workflow.order.BoardFilter;
+import com.twister.workflow.order.BoardRow;
+import com.twister.workflow.order.OrderCard;
+import com.twister.workflow.order.OrderQueries;
+import com.twister.workflow.order.StatusEntry;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Function;
+import javax.sql.DataSource;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * {@link OrderQueries} with plain SQL over the order tables of {@code V5__repair_orders.sql}, one query for a board
+ * page and one for its count, joined with the customers and the names of staff, services and spares. The rules the
+ * aggregate applies are repeated in SQL, and {@code OrderQueriesContract} keeps the two in step: the status is the
+ * copy in {@code repair_orders}, the estimate leaves out cancelled items, and an order is overdue while its due date
+ * has passed and it is not ready, handed over or cancelled. Due dates are ISO text, so they compare as text.
+ *
+ * <p>No index is added for the board: its order starts with the overdue flag, which no index can serve, and a
+ * workshop's orders fit in memory.
+ */
+// TODO(tw-45): SQLite's lower() and LIKE fold only ASCII letters, so a Cyrillic name is found only in the exact case.
+public class JdbcOrderQueries implements OrderQueries {
+
+    private static final String ROW_COLUMNS =
+            "o.id, o.number_year, o.number_sequence, o.status, o.customer_id, c.surname, c.name, c.patronymic,"
+                    + " c.phone, o.subject_id, o.complaint, o.due_date,"
+                    + " (SELECT a.changed_at FROM order_status_changes a"
+                    + " WHERE a.order_id = o.id AND a.position = 0) AS accepted_at,"
+                    + " (SELECT coalesce(sum(w.labour + (SELECT coalesce(sum(p.quantity * p.unit_price), 0)"
+                    + " FROM work_item_parts p WHERE p.work_item_id = w.id)), 0)"
+                    + " FROM work_items w WHERE w.order_id = o.id"
+                    + " AND (SELECT s.to_status FROM work_item_status_changes s WHERE s.work_item_id = w.id"
+                    + " ORDER BY s.position DESC LIMIT 1) <> 'CANCELLED') AS estimate_total,"
+                    + " (o.status NOT IN ('READY', 'HANDED_OVER', 'CANCELLED') AND o.due_date < :today) AS overdue";
+    private static final String FROM = " FROM repair_orders o JOIN customers c ON c.id = o.customer_id";
+
+    private final JdbcClient jdbc;
+
+    public JdbcOrderQueries(DataSource dataSource) {
+        this.jdbc = JdbcClient.create(dataSource);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Board board(BoardFilter filter) {
+        Map<String, Object> params = new HashMap<>();
+        String where = where(filter, params);
+        int total = jdbc.sql("SELECT count(*)" + FROM + where)
+                .params(params)
+                .query(Integer.class)
+                .single();
+        params.put("today", filter.today().toString());
+        params.put("limit", filter.limit());
+        params.put("offset", filter.offset());
+        List<BoardRow> rows = jdbc.sql("SELECT " + ROW_COLUMNS + FROM + where
+                        + " ORDER BY overdue DESC, o.due_date, o.number_year, o.number_sequence"
+                        + " LIMIT :limit OFFSET :offset")
+                .params(params)
+                .query(JdbcOrderQueries::row)
+                .list();
+        return new Board(rows, total);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<OrderCard> details(OrderId id, LocalDate today) {
+        String key = id.value().toString();
+        return jdbc.sql("SELECT " + ROW_COLUMNS + ", o.diagnosis_findings, o.diagnosis_fee, o.diagnosed_by,"
+                        + " o.diagnosed_at, d.display_name AS diagnosed_by_name, o.approval_channel, o.approved_by,"
+                        + " o.approval_total, o.approval_recorded_by, o.approved_at,"
+                        + " r.display_name AS recorded_by_name" + FROM
+                        + " LEFT JOIN user_accounts d ON d.id = o.diagnosed_by"
+                        + " LEFT JOIN user_accounts r ON r.id = o.approval_recorded_by WHERE o.id = :id")
+                .param("id", key)
+                .param("today", today.toString())
+                .query((rows, number) -> new Header(row(rows, number), diagnosis(rows), approval(rows)))
+                .optional()
+                .map(header -> new OrderCard(
+                        header.row(),
+                        header.diagnosis(),
+                        header.approval(),
+                        items(key),
+                        history(
+                                "SELECT h.from_status, h.to_status, h.changed_by, u.display_name, h.changed_at, h.note"
+                                        + " FROM order_status_changes h"
+                                        + " LEFT JOIN user_accounts u ON u.id = h.changed_by"
+                                        + " WHERE h.order_id = :id ORDER BY h.position",
+                                key,
+                                OrderStatus::valueOf),
+                        Set.of()));
+    }
+
+    private static String where(BoardFilter filter, Map<String, Object> params) {
+        List<String> conditions = new ArrayList<>();
+        if (!filter.statuses().isEmpty()) {
+            conditions.add("o.status IN (:statuses)");
+            params.put(
+                    "statuses",
+                    filter.statuses().stream().map(OrderStatus::name).toList());
+        }
+        if (filter.nameWords() != null) {
+            String[] words = filter.nameWords().strip().split("\\s+");
+            for (int i = 0; i < words.length; i++) {
+                String param = "word" + i;
+                conditions.add("(" + nameLike("c.surname", param) + " OR " + nameLike("c.name", param) + " OR "
+                        + nameLike("c.patronymic", param) + ")");
+                params.put(param, contains(words[i].toLowerCase(Locale.ROOT)));
+            }
+        }
+        List<String> numberOrPhone = new ArrayList<>();
+        if (filter.numberSequence() != null) {
+            params.put("sequence", filter.numberSequence());
+            if (filter.numberYear() == null) {
+                numberOrPhone.add("o.number_sequence = :sequence");
+            } else {
+                numberOrPhone.add("(o.number_sequence = :sequence AND o.number_year = :year)");
+                params.put("year", filter.numberYear());
+            }
+        }
+        // Phones are stored as digits with a leading plus, so the digits are a plain fragment of them.
+        if (filter.phoneDigits() != null) {
+            numberOrPhone.add("c.phone LIKE :phone ESCAPE '\\'");
+            params.put("phone", contains(filter.phoneDigits()));
+        }
+        if (!numberOrPhone.isEmpty()) {
+            conditions.add("(" + String.join(" OR ", numberOrPhone) + ")");
+        }
+        return conditions.isEmpty() ? "" : " WHERE " + String.join(" AND ", conditions);
+    }
+
+    private static String nameLike(String column, String param) {
+        return "lower(" + column + ") LIKE :" + param + " ESCAPE '\\'";
+    }
+
+    // A % or _ typed by the user is meant literally.
+    private static String contains(String text) {
+        return "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+    }
+
+    private List<OrderCard.Item> items(String orderKey) {
+        Map<String, ItemRows> items = new LinkedHashMap<>();
+        jdbc.sql("SELECT w.id, w.service_type_id, s.name, w.labour FROM work_items w"
+                        + " LEFT JOIN service_types s ON s.id = w.service_type_id"
+                        + " WHERE w.order_id = :id ORDER BY w.position")
+                .param("id", orderKey)
+                .query(rows -> {
+                    items.put(
+                            rows.getString("id"),
+                            new ItemRows(
+                                    rows.getLong("service_type_id"),
+                                    rows.getString("name"),
+                                    new Money(rows.getLong("labour"))));
+                });
+        jdbc.sql("SELECT p.work_item_id, p.spare_id, s.name, p.quantity, p.unit_price FROM work_item_parts p"
+                        + " JOIN work_items w ON w.id = p.work_item_id LEFT JOIN spares s ON s.id = p.spare_id"
+                        + " WHERE w.order_id = :id ORDER BY w.position, p.position")
+                .param("id", orderKey)
+                .query(rows -> {
+                    Money unitPrice = new Money(rows.getLong("unit_price"));
+                    int quantity = rows.getInt("quantity");
+                    items.get(rows.getString("work_item_id"))
+                            .parts()
+                            .add(new OrderCard.Part(
+                                    rows.getLong("spare_id"),
+                                    rows.getString("name"),
+                                    quantity,
+                                    unitPrice,
+                                    unitPrice.times(quantity)));
+                });
+        jdbc.sql("SELECT h.work_item_id, h.from_status, h.to_status, h.changed_by, u.display_name, h.changed_at,"
+                        + " h.note FROM work_item_status_changes h JOIN work_items w ON w.id = h.work_item_id"
+                        + " LEFT JOIN user_accounts u ON u.id = h.changed_by"
+                        + " WHERE w.order_id = :id ORDER BY w.position, h.position")
+                .param("id", orderKey)
+                .query(rows -> {
+                    items.get(rows.getString("work_item_id")).history().add(entry(rows, WorkItemStatus::valueOf));
+                });
+        return items.entrySet().stream()
+                .map(item -> item.getValue().item(new WorkItemId(UUID.fromString(item.getKey()))))
+                .toList();
+    }
+
+    private <S> List<StatusEntry<S>> history(String sql, String key, Function<String, S> status) {
+        return jdbc.sql(sql)
+                .param("id", key)
+                .query((rows, number) -> entry(rows, status))
+                .list();
+    }
+
+    private static <S> StatusEntry<S> entry(ResultSet rows, Function<String, S> status) throws SQLException {
+        String from = rows.getString("from_status");
+        return new StatusEntry<>(
+                from == null ? null : status.apply(from),
+                status.apply(rows.getString("to_status")),
+                userId(rows.getString("changed_by")),
+                rows.getString("display_name"),
+                StoredInstants.parse(rows.getString("changed_at")),
+                rows.getString("note"));
+    }
+
+    private static BoardRow row(ResultSet rows, int number) throws SQLException {
+        return new BoardRow(
+                new OrderId(UUID.fromString(rows.getString("id"))),
+                new OrderNumber(rows.getInt("number_year"), rows.getInt("number_sequence")),
+                OrderStatus.valueOf(rows.getString("status")),
+                new CustomerId(UUID.fromString(rows.getString("customer_id"))),
+                rows.getString("surname"),
+                rows.getString("name"),
+                rows.getString("patronymic"),
+                rows.getString("phone"),
+                new SubjectId(UUID.fromString(rows.getString("subject_id"))),
+                null,
+                rows.getString("complaint"),
+                new Money(rows.getLong("estimate_total")),
+                StoredInstants.parse(rows.getString("accepted_at")),
+                LocalDate.parse(rows.getString("due_date")),
+                rows.getBoolean("overdue"));
+    }
+
+    private static OrderCard.Diagnosis diagnosis(ResultSet rows) throws SQLException {
+        String by = rows.getString("diagnosed_by");
+        return by == null
+                ? null
+                : new OrderCard.Diagnosis(
+                        rows.getString("diagnosis_findings"),
+                        new Money(rows.getLong("diagnosis_fee")),
+                        userId(by),
+                        rows.getString("diagnosed_by_name"),
+                        StoredInstants.parse(rows.getString("diagnosed_at")));
+    }
+
+    private static OrderCard.EstimateApproval approval(ResultSet rows) throws SQLException {
+        String channel = rows.getString("approval_channel");
+        return channel == null
+                ? null
+                : new OrderCard.EstimateApproval(
+                        ApprovalChannel.valueOf(channel),
+                        rows.getString("approved_by"),
+                        new Money(rows.getLong("approval_total")),
+                        userId(rows.getString("approval_recorded_by")),
+                        rows.getString("recorded_by_name"),
+                        StoredInstants.parse(rows.getString("approved_at")));
+    }
+
+    private static UserId userId(String text) {
+        return new UserId(UUID.fromString(text));
+    }
+
+    private record Header(BoardRow row, OrderCard.Diagnosis diagnosis, OrderCard.EstimateApproval approval) {}
+
+    private record ItemRows(
+            long serviceTypeId,
+            String serviceTypeName,
+            Money labour,
+            List<OrderCard.Part> parts,
+            List<StatusEntry<WorkItemStatus>> history) {
+
+        ItemRows(long serviceTypeId, String serviceTypeName, Money labour) {
+            this(serviceTypeId, serviceTypeName, labour, new ArrayList<>(), new ArrayList<>());
+        }
+
+        OrderCard.Item item(WorkItemId id) {
+            Money total = parts.stream().map(OrderCard.Part::total).reduce(labour, Money::plus);
+            return new OrderCard.Item(
+                    id,
+                    serviceTypeId,
+                    serviceTypeName,
+                    history.getLast().to(),
+                    labour,
+                    parts,
+                    total,
+                    history,
+                    Set.of());
+        }
+    }
+}

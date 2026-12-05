@@ -1,0 +1,57 @@
+package com.twister.workflow.order;
+
+import com.twister.domain.customer.CustomerId;
+import com.twister.domain.order.OrderId;
+import com.twister.domain.order.OrderNumber;
+import com.twister.domain.order.OrderStatus;
+import com.twister.domain.order.SubjectId;
+import com.twister.domain.shared.Money;
+import java.time.Instant;
+import java.time.LocalDate;
+
+/**
+ * An order on the board, flat for a list; the order card shows the same as its header.
+ *
+ * @param customerPatronymic {@code null} when the customer has none; the same for the phone
+ * @param subjectName how the vertical names the subject, for example the vehicle's name; {@code null} from
+ *     {@link OrderQueries} and for a subject the vertical does not know
+ * @param estimateTotal the sum of the work items that are not cancelled, without the diagnosis fee
+ * @param acceptedAt when the order was accepted
+ * @param overdue whether the due date has passed and the work is not done, see {@code RepairOrder.isOverdue}
+ */
+public record BoardRow(
+        OrderId id,
+        OrderNumber number,
+        OrderStatus status,
+        CustomerId customerId,
+        String customerSurname,
+        String customerName,
+        String customerPatronymic,
+        String customerPhone,
+        SubjectId subjectId,
+        String subjectName,
+        String complaint,
+        Money estimateTotal,
+        Instant acceptedAt,
+        LocalDate dueDate,
+        boolean overdue) {
+
+    public BoardRow withSubjectName(String name) {
+        return new BoardRow(
+                id,
+                number,
+                status,
+                customerId,
+                customerSurname,
+                customerName,
+                customerPatronymic,
+                customerPhone,
+                subjectId,
+                name,
+                complaint,
+                estimateTotal,
+                acceptedAt,
+                dueDate,
+                overdue);
+    }
+}

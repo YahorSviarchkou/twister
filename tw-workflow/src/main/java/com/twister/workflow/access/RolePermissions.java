@@ -7,6 +7,7 @@ import static com.twister.domain.access.Permission.ORDER_APPROVE_ESTIMATE;
 import static com.twister.domain.access.Permission.ORDER_CANCEL;
 import static com.twister.domain.access.Permission.ORDER_DIAGNOSE;
 import static com.twister.domain.access.Permission.ORDER_HAND_OVER;
+import static com.twister.domain.access.Permission.ORDER_VIEW;
 import static com.twister.domain.access.Permission.WORK_ITEM_CHANGE;
 
 import com.twister.domain.access.Actor;
@@ -18,9 +19,9 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The fixed permissions of each role (tw-docs/adr/0010). A person with several roles may do what any of them may: the
- * front desk takes and hands over bikes, talks to the customer and keeps the customer records, the mechanic diagnoses and repairs, the owner does
- * everything and alone manages the staff.
+ * The fixed permissions of each role (tw-docs/adr/0010). A person with several roles may do what any of them may:
+ * everybody sees the orders, the front desk takes and hands over bikes, talks to the customer and keeps the customer
+ * records, the mechanic diagnoses and repairs, the owner does everything and alone manages the staff.
  */
 public class RolePermissions implements AccessPolicy {
 
@@ -31,13 +32,14 @@ public class RolePermissions implements AccessPolicy {
         permissions.put(
                 Role.FRONT_DESK,
                 EnumSet.of(
+                        ORDER_VIEW,
                         ORDER_ACCEPT,
                         ORDER_APPROVE_ESTIMATE,
                         ORDER_CANCEL,
                         ORDER_HAND_OVER,
                         CUSTOMER_VIEW,
                         CUSTOMER_MANAGE));
-        permissions.put(Role.MECHANIC, EnumSet.of(ORDER_DIAGNOSE, WORK_ITEM_CHANGE, CUSTOMER_VIEW));
+        permissions.put(Role.MECHANIC, EnumSet.of(ORDER_VIEW, ORDER_DIAGNOSE, WORK_ITEM_CHANGE, CUSTOMER_VIEW));
     }
 
     @Override

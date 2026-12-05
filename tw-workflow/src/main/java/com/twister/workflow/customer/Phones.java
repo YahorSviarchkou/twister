@@ -7,7 +7,7 @@ import java.util.regex.Pattern;
  * Phone numbers as stored: only digits and a leading {@code +}, so that a search can compare digits and the same
  * number typed with spaces, dashes or brackets is the same number.
  */
-final class Phones {
+public final class Phones {
 
     // Separators people type between the digits; a plus only in front.
     private static final Pattern TYPED = Pattern.compile("\\+?[\\d\\s().-]+");
@@ -15,7 +15,7 @@ final class Phones {
 
     private Phones() {}
 
-    static String digits(String text) {
+    public static String digits(String text) {
         return NOT_DIGIT.matcher(text).replaceAll("");
     }
 

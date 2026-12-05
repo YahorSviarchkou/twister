@@ -29,7 +29,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 /**
  * Every order use case against every role (tw-docs/adr/0010). An allowed action goes through; a denied one leaves the
- * stored order as it was and publishes nothing.
+ * stored order as it was and publishes nothing. Every role may read orders.
  */
 class PermissionMatrixTest {
 
@@ -151,6 +151,29 @@ class PermissionMatrixTest {
                 assertThat(snapshot(workflow, prepared.order())).isEqualTo(before);
             }
         }
+    }
+
+    static Stream<Arguments> everyRole() {
+        return Stream.of(
+                Arguments.of("owner", OWNER),
+                Arguments.of("front desk", FRONT_DESK),
+                Arguments.of("mechanic", MECHANIC));
+    }
+
+    @ParameterizedTest(name = "{0} sees the board and opens an order")
+    @MethodSource("everyRole")
+    void everyRoleMayReadOrders(String who, Actor actor) {
+        var workflow = new TestWorkflow();
+        OrderId id = workflow.newOrder();
+
+        workflow.session.switchTo(actor);
+
+        assertThat(workflow.showBoard
+                        .handle(new ShowBoard(Set.of(), null, 10, 0))
+                        .rows())
+                .extracting(BoardRow::id)
+                .containsExactly(id);
+        assertThat(workflow.openOrder.handle(new OpenOrder(id)).order().id()).isEqualTo(id);
     }
 
     private static RepairOrder.Snapshot snapshot(TestWorkflow workflow, OrderId id) {
