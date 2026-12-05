@@ -89,14 +89,14 @@ class ArchitectureTest {
                 .check(importedClasses);
     }
 
-    // Frozen: the DAO ports use Page and Pageable today (ADR 0004). Every workflow interface counts as a port,
-    // because packages are by feature and a port can sit next to its use cases.
+    // ADR 0004. Every workflow interface counts as a port, because packages are by feature and a port can sit next
+    // to its use cases.
     @Test
     void portsExposeNoSpringDataTypes() {
-        FreezingArchRule.freeze(classes()
-                        .that(arePorts())
-                        .should(exposeNoTypesFrom("org.springframework.data.."))
-                        .as("ports should not expose Spring Data types"))
+        classes()
+                .that(arePorts())
+                .should(exposeNoTypesFrom("org.springframework.data.."))
+                .as("ports should not expose Spring Data types")
                 .check(importedClasses);
     }
 

@@ -1,5 +1,7 @@
 package com.twister.persistence.entity.reference;
 
+import com.twister.persistence.entity.PriceAsMinorUnits;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
@@ -24,5 +26,6 @@ public class SpareEntity extends CompositeReferenceEntity<SpareTypeEntity, Spare
 
     private Integer warehouseQuantity;
 
+    @Convert(converter = PriceAsMinorUnits.class)
     private BigDecimal price;
 }

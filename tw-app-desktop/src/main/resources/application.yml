@@ -7,6 +7,11 @@ twister:
   access:
     # Locks the app after this long without input; 0 turns it off (tw-docs/adr/0010).
     idle-lock: 10m
+  backup:
+    # Copies of the database: before the migrations, every interval while running and on exit (ADR 0009).
+    directory: ${twister.data-dir}/backups
+    keep: 14
+    interval: 24h
 
 spring:
   application:
@@ -22,8 +27,8 @@ spring:
   jpa:
     open-in-view: false
     hibernate:
-      # TODO(tw-31): change to validate (ADR 0009) once migrations create the tables of the entities (M2 persistence).
-      ddl-auto: none
+      # Flyway creates the tables; Hibernate only checks that the entities match them (ADR 0009).
+      ddl-auto: validate
 
 logging:
   file:

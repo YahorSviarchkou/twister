@@ -25,7 +25,7 @@ Repair workshop for personal light vehicles (bikes, kick scooters, e-scooters): 
 
 ## Known gaps
 
-No payment or invoice (handover does not check payment yet), no approval of extra work found during repair, orders are not persisted (no `OrderRepository` adapter or tables), no recovery of a forgotten owner PIN, spares are not linked to vehicle types.
+No payment or invoice (handover does not check payment yet), no approval of extra work found during repair, no recovery of a forgotten owner PIN, spares are not linked to vehicle types.
 
 ## Vertical boundary
 

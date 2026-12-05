@@ -8,6 +8,7 @@ import com.twister.persistence.mapper.RepositoryMapper;
 import java.util.UUID;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
+import org.mapstruct.MappingTarget;
 
 /** The vehicle has no audit fields: JPA auditing fills them in the entity. */
 @Mapper(
@@ -21,12 +22,23 @@ public interface TransportRepositoryMapper extends RepositoryMapper<TransportEnt
     @Mapping(target = "createdBy", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
     @Mapping(target = "updatedBy", ignore = true)
+    @Mapping(target = "version", ignore = true)
     @Override
     TransportEntity toEntity(Vehicle domain);
 
     @Mapping(target = "owner", source = "ownerId")
     @Override
     Vehicle toDomain(TransportEntity entity);
+
+    /** Copies the vehicle into a stored row, keeping its id, version and audit fields. */
+    @Mapping(target = "id", ignore = true)
+    @Mapping(target = "ownerId", source = "owner")
+    @Mapping(target = "version", ignore = true)
+    @Mapping(target = "createdAt", ignore = true)
+    @Mapping(target = "createdBy", ignore = true)
+    @Mapping(target = "updatedAt", ignore = true)
+    @Mapping(target = "updatedBy", ignore = true)
+    void update(Vehicle domain, @MappingTarget TransportEntity entity);
 
     default UUID fromVehicleId(VehicleId id) {
         return id == null ? null : id.value();

@@ -3,7 +3,7 @@ package com.twister.persistence.gen.specification;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.twister.payload.CustomerFilter;
-import com.twister.persistence.BaseIntegrationTest;
+import com.twister.persistence.SqliteJpaTest;
 import com.twister.persistence.entity.CustomerEntity;
 import com.twister.persistence.repository.CustomerRepository;
 import com.twister.persistence.repository.specification.CustomerSpecification;
@@ -14,7 +14,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.jpa.domain.Specification;
 
-public class CustomerSpecificationTest extends BaseIntegrationTest {
+@SqliteJpaTest
+class CustomerSpecificationTest {
 
     @Autowired
     private CustomerRepository customerRepository;

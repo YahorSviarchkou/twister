@@ -1,0 +1,316 @@
+package com.twister.persistence.order;
+
+import com.twister.domain.access.UserId;
+import com.twister.domain.customer.CustomerId;
+import com.twister.domain.order.Approval;
+import com.twister.domain.order.ApprovalChannel;
+import com.twister.domain.order.DiagnosticReport;
+import com.twister.domain.order.OrderId;
+import com.twister.domain.order.OrderNumber;
+import com.twister.domain.order.OrderStatus;
+import com.twister.domain.order.PartLine;
+import com.twister.domain.order.RepairOrder;
+import com.twister.domain.order.SubjectId;
+import com.twister.domain.order.WorkItem;
+import com.twister.domain.order.WorkItemId;
+import com.twister.domain.order.WorkItemStatus;
+import com.twister.domain.shared.Money;
+import com.twister.domain.shared.StatusChange;
+import com.twister.persistence.shared.StoredInstants;
+import com.twister.workflow.order.OrderRepository;
+import com.twister.workflow.shared.StaleDataException;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Year;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Function;
+import javax.sql.DataSource;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * {@link OrderRepository} on the tables of {@code V5__repair_orders.sql}, with plain SQL over the
+ * {@link RepairOrder.Snapshot}: the aggregate is a tree of immutable values, and the version check is one conditional
+ * {@code UPDATE}.
+ *
+ * <p>Every successful save raises the stored version by one, even when nothing changed, as the in-memory fake does.
+ * The children of an order only grow: status histories are appended, and work items and their part lines never change
+ * once added. So a save inserts the rows that are not stored yet and leaves the others; if items ever become editable
+ * (tw-34), their rows must be replaced instead.
+ *
+ * <p>Runs in the caller's transaction, which also holds the JPA writes: those adapters flush at once, so the foreign
+ * keys of an order see the customer and the reference rows.
+ */
+public class JdbcOrderRepository implements OrderRepository {
+
+    private static final String ORDER_COLUMNS = "id, number_year, number_sequence, customer_id, subject_id, complaint,"
+            + " diagnosis_findings, diagnosis_fee, diagnosed_by, diagnosed_at,"
+            + " approval_channel, approved_by, approval_total, approval_recorded_by, approved_at, version";
+
+    private final JdbcClient jdbc;
+
+    public JdbcOrderRepository(DataSource dataSource) {
+        this.jdbc = JdbcClient.create(dataSource);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<RepairOrder> find(OrderId id) {
+        String key = text(id.value());
+        return jdbc.sql("SELECT " + ORDER_COLUMNS + " FROM repair_orders WHERE id = ?")
+                .param(key)
+                .query(JdbcOrderRepository::orderRow)
+                .optional()
+                .map(row -> RepairOrder.restore(row.snapshot(items(key), history(key))));
+    }
+
+    @Override
+    @Transactional
+    public void save(RepairOrder order) {
+        RepairOrder.Snapshot snapshot = order.snapshot();
+        String key = text(snapshot.id().value());
+        int written = snapshot.version() == 0 ? insertOrder(snapshot) : updateOrder(snapshot);
+        if (written == 0) {
+            throw new StaleDataException("order", snapshot.id());
+        }
+        insertHistory(
+                "INSERT INTO order_status_changes (order_id, position, from_status, to_status, changed_by,"
+                        + " changed_at, note) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (order_id, position) DO NOTHING",
+                key,
+                snapshot.history());
+        List<WorkItem.Snapshot> items = snapshot.items();
+        for (int position = 0; position < items.size(); position++) {
+            insertItem(key, position, items.get(position));
+        }
+    }
+
+    @Override
+    @Transactional
+    public OrderNumber nextNumber(Year year) {
+        jdbc.sql("INSERT INTO order_number_sequences (order_year, last_sequence) VALUES (?, 1)"
+                        + " ON CONFLICT (order_year) DO UPDATE SET last_sequence = last_sequence + 1")
+                .param(year.getValue())
+                .update();
+        int sequence = jdbc.sql("SELECT last_sequence FROM order_number_sequences WHERE order_year = ?")
+                .param(year.getValue())
+                .query(Integer.class)
+                .single();
+        return new OrderNumber(year.getValue(), sequence);
+    }
+
+    private int insertOrder(RepairOrder.Snapshot order) {
+        DiagnosticReport diagnosis = order.diagnosis();
+        Approval approval = order.approval();
+        return jdbc.sql("INSERT INTO repair_orders (" + ORDER_COLUMNS + ", status)"
+                        + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?) ON CONFLICT (id) DO NOTHING")
+                .params(
+                        text(order.id().value()),
+                        order.number().year(),
+                        order.number().sequence(),
+                        text(order.customerId().value()),
+                        text(order.subjectId().value()),
+                        order.complaint(),
+                        diagnosis == null ? null : diagnosis.findings(),
+                        diagnosis == null ? null : diagnosis.fee().minor(),
+                        diagnosis == null ? null : text(diagnosis.diagnosedBy().value()),
+                        diagnosis == null ? null : StoredInstants.format(diagnosis.at()),
+                        approval == null ? null : approval.channel().name(),
+                        approval == null ? null : approval.approvedBy(),
+                        approval == null ? null : approval.total().minor(),
+                        approval == null ? null : text(approval.recordedBy().value()),
+                        approval == null ? null : StoredInstants.format(approval.at()),
+                        status(order).name())
+                .update();
+    }
+
+    private int updateOrder(RepairOrder.Snapshot order) {
+        DiagnosticReport diagnosis = order.diagnosis();
+        Approval approval = order.approval();
+        return jdbc.sql("UPDATE repair_orders SET status = ?,"
+                        + " diagnosis_findings = ?, diagnosis_fee = ?, diagnosed_by = ?, diagnosed_at = ?,"
+                        + " approval_channel = ?, approved_by = ?, approval_total = ?, approval_recorded_by = ?,"
+                        + " approved_at = ?, version = version + 1 WHERE id = ? AND version = ?")
+                .params(
+                        status(order).name(),
+                        diagnosis == null ? null : diagnosis.findings(),
+                        diagnosis == null ? null : diagnosis.fee().minor(),
+                        diagnosis == null ? null : text(diagnosis.diagnosedBy().value()),
+                        diagnosis == null ? null : StoredInstants.format(diagnosis.at()),
+                        approval == null ? null : approval.channel().name(),
+                        approval == null ? null : approval.approvedBy(),
+                        approval == null ? null : approval.total().minor(),
+                        approval == null ? null : text(approval.recordedBy().value()),
+                        approval == null ? null : StoredInstants.format(approval.at()),
+                        text(order.id().value()),
+                        order.version())
+                .update();
+    }
+
+    private void insertItem(String orderKey, int position, WorkItem.Snapshot item) {
+        String itemKey = text(item.id().value());
+        jdbc.sql("INSERT INTO work_items (id, order_id, position, service_type_id, labour) VALUES (?, ?, ?, ?, ?)"
+                        + " ON CONFLICT (id) DO NOTHING")
+                .params(
+                        itemKey,
+                        orderKey,
+                        position,
+                        item.serviceTypeId(),
+                        item.labour().minor())
+                .update();
+        List<PartLine> parts = item.parts();
+        for (int part = 0; part < parts.size(); part++) {
+            PartLine line = parts.get(part);
+            jdbc.sql("INSERT INTO work_item_parts (work_item_id, position, spare_id, quantity, unit_price)"
+                            + " VALUES (?, ?, ?, ?, ?) ON CONFLICT (work_item_id, position) DO NOTHING")
+                    .params(
+                            itemKey,
+                            part,
+                            line.spareId(),
+                            line.quantity(),
+                            line.unitPrice().minor())
+                    .update();
+        }
+        insertHistory(
+                "INSERT INTO work_item_status_changes (work_item_id, position, from_status, to_status, changed_by,"
+                        + " changed_at, note) VALUES (?, ?, ?, ?, ?, ?, ?)"
+                        + " ON CONFLICT (work_item_id, position) DO NOTHING",
+                itemKey,
+                item.history());
+    }
+
+    private void insertHistory(String sql, String ownerKey, List<? extends StatusChange<? extends Enum<?>>> history) {
+        for (int position = 0; position < history.size(); position++) {
+            StatusChange<? extends Enum<?>> change = history.get(position);
+            jdbc.sql(sql)
+                    .params(
+                            ownerKey,
+                            position,
+                            change.from() == null ? null : change.from().name(),
+                            change.to().name(),
+                            text(change.by().value()),
+                            StoredInstants.format(change.at()),
+                            change.note())
+                    .update();
+        }
+    }
+
+    private List<StatusChange<OrderStatus>> history(String orderKey) {
+        return jdbc.sql("SELECT from_status, to_status, changed_by, changed_at, note FROM order_status_changes"
+                        + " WHERE order_id = ? ORDER BY position")
+                .param(orderKey)
+                .query((rows, number) -> change(rows, OrderStatus::valueOf))
+                .list();
+    }
+
+    private List<WorkItem.Snapshot> items(String orderKey) {
+        Map<String, ItemRow> items = new LinkedHashMap<>();
+        jdbc.sql("SELECT id, service_type_id, labour FROM work_items WHERE order_id = ? ORDER BY position")
+                .param(orderKey)
+                .query(rows -> {
+                    items.put(
+                            rows.getString("id"),
+                            new ItemRow(rows.getLong("service_type_id"), new Money(rows.getLong("labour"))));
+                });
+        jdbc.sql("SELECT p.work_item_id, p.spare_id, p.quantity, p.unit_price FROM work_item_parts p"
+                        + " JOIN work_items w ON w.id = p.work_item_id WHERE w.order_id = ?"
+                        + " ORDER BY w.position, p.position")
+                .param(orderKey)
+                .query(rows -> {
+                    items.get(rows.getString("work_item_id"))
+                            .parts()
+                            .add(new PartLine(
+                                    rows.getLong("spare_id"),
+                                    rows.getInt("quantity"),
+                                    new Money(rows.getLong("unit_price"))));
+                });
+        jdbc.sql("SELECT h.work_item_id, h.from_status, h.to_status, h.changed_by, h.changed_at, h.note"
+                        + " FROM work_item_status_changes h JOIN work_items w ON w.id = h.work_item_id"
+                        + " WHERE w.order_id = ? ORDER BY w.position, h.position")
+                .param(orderKey)
+                .query(rows -> {
+                    items.get(rows.getString("work_item_id")).history().add(change(rows, WorkItemStatus::valueOf));
+                });
+        return items.entrySet().stream()
+                .map(item -> new WorkItem.Snapshot(
+                        new WorkItemId(UUID.fromString(item.getKey())),
+                        item.getValue().serviceTypeId(),
+                        item.getValue().labour(),
+                        item.getValue().parts(),
+                        item.getValue().history()))
+                .toList();
+    }
+
+    private static <S> StatusChange<S> change(ResultSet rows, Function<String, S> status) throws SQLException {
+        String from = rows.getString("from_status");
+        return new StatusChange<>(
+                from == null ? null : status.apply(from),
+                status.apply(rows.getString("to_status")),
+                new UserId(UUID.fromString(rows.getString("changed_by"))),
+                StoredInstants.parse(rows.getString("changed_at")),
+                rows.getString("note"));
+    }
+
+    private static OrderRow orderRow(ResultSet rows, int number) throws SQLException {
+        String diagnosedBy = rows.getString("diagnosed_by");
+        String channel = rows.getString("approval_channel");
+        return new OrderRow(
+                new OrderId(UUID.fromString(rows.getString("id"))),
+                new OrderNumber(rows.getInt("number_year"), rows.getInt("number_sequence")),
+                new CustomerId(UUID.fromString(rows.getString("customer_id"))),
+                new SubjectId(UUID.fromString(rows.getString("subject_id"))),
+                rows.getString("complaint"),
+                diagnosedBy == null
+                        ? null
+                        : new DiagnosticReport(
+                                rows.getString("diagnosis_findings"),
+                                new Money(rows.getLong("diagnosis_fee")),
+                                new UserId(UUID.fromString(diagnosedBy)),
+                                StoredInstants.parse(rows.getString("diagnosed_at"))),
+                channel == null
+                        ? null
+                        : new Approval(
+                                ApprovalChannel.valueOf(channel),
+                                rows.getString("approved_by"),
+                                new Money(rows.getLong("approval_total")),
+                                new UserId(UUID.fromString(rows.getString("approval_recorded_by"))),
+                                StoredInstants.parse(rows.getString("approved_at"))),
+                rows.getLong("version"));
+    }
+
+    private static OrderStatus status(RepairOrder.Snapshot order) {
+        return order.history().getLast().to();
+    }
+
+    private static String text(UUID id) {
+        return id.toString();
+    }
+
+    private record OrderRow(
+            OrderId id,
+            OrderNumber number,
+            CustomerId customerId,
+            SubjectId subjectId,
+            String complaint,
+            DiagnosticReport diagnosis,
+            Approval approval,
+            long version) {
+
+        RepairOrder.Snapshot snapshot(List<WorkItem.Snapshot> items, List<StatusChange<OrderStatus>> history) {
+            return new RepairOrder.Snapshot(
+                    id, number, customerId, subjectId, complaint, diagnosis, approval, items, history, version);
+        }
+    }
+
+    private record ItemRow(
+            long serviceTypeId, Money labour, List<PartLine> parts, List<StatusChange<WorkItemStatus>> history) {
+
+        ItemRow(long serviceTypeId, Money labour) {
+            this(serviceTypeId, labour, new ArrayList<>(), new ArrayList<>());
+        }
+    }
+}

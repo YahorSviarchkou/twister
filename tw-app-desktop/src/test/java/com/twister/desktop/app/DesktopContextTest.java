@@ -15,13 +15,18 @@ import com.twister.workflow.access.SetUpFirstOwnerHandler;
 import com.twister.workflow.access.SignInChoices;
 import com.twister.workflow.access.SignInChoicesHandler;
 import com.twister.workflow.access.SignInHandler;
+import com.twister.workflow.order.AcceptOrderHandler;
+import com.twister.workflow.order.HandOverOrderHandler;
+import com.twister.workflow.order.OrderRepository;
+import com.twister.workflow.service.reference.CountryService;
 import com.twister.workflow.shared.CurrentActor;
+import com.twister.workflow.vehicle.RegisterVehicleHandler;
+import com.twister.workflow.vehicle.VehicleTypeService;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.List;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
@@ -33,8 +38,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
 
 /**
- * The assembly starts on an empty data folder: the migrations run on a new SQLite file, the sign-in use cases find
- * their ports and every screen of the sign-in loads. Without the primary stage, which only the launcher opens.
+ * The assembly starts on an empty data folder: the migrations run on a new SQLite file, Hibernate validates the
+ * entities against them, the use cases find their ports and every screen of the sign-in loads. Without the primary
+ * stage, which only the launcher opens.
  */
 @SpringBootTest(
         classes = TwisterDesktopApplication.class,
@@ -67,6 +73,17 @@ class DesktopContextTest {
     }
 
     @Test
+    void startsTheOrderWorkflowOnTheDatabase() {
+        assertThat(context.getBeanNamesForType(AcceptOrderHandler.class)).hasSize(1);
+        assertThat(context.getBeanNamesForType(HandOverOrderHandler.class)).hasSize(1);
+        assertThat(context.getBeanNamesForType(RegisterVehicleHandler.class)).hasSize(1);
+        assertThat(context.getBeanNamesForType(OrderRepository.class)).hasSize(1);
+        // Each reference service gets the DAO of its own type.
+        assertThat(context.getBean(VehicleTypeService.class).getAll()).isEmpty();
+        assertThat(context.getBean(CountryService.class).getAll()).isEmpty();
+    }
+
+    @Test
     void aNewInstallationHasNobodyToSignInAs() {
         assertThat(context.getBean(SignInChoicesHandler.class).handle(new SignInChoices()))
                 .isEmpty();
@@ -75,7 +92,7 @@ class DesktopContextTest {
     // The FXML is only read at runtime: a wrong fx:id, handler or key shows up here instead of at the desk.
     @Test
     void everyAccessScreenLoads() throws Exception {
-        startFx();
+        FxPlatform.start();
         var views = context.getBean(ViewLoader.class);
         var screens = List.of(
                 ShellView.class,
@@ -92,16 +109,5 @@ class DesktopContextTest {
                     .as(screen.getSimpleName())
                     .isNotNull();
         }
-    }
-
-    private static void startFx() throws InterruptedException {
-        var started = new CountDownLatch(1);
-        try {
-            Platform.startup(started::countDown);
-        } catch (IllegalStateException alreadyRunning) {
-            started.countDown();
-        }
-        assertThat(started.await(10, TimeUnit.SECONDS)).isTrue();
-        Platform.setImplicitExit(false);
     }
 }

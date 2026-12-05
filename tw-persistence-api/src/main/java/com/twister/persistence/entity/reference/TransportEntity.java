@@ -7,6 +7,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.util.UUID;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
@@ -18,7 +19,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 /** A vehicle of one customer, mapped to {@link com.twister.domain.vehicle.Vehicle}. */
-@Table(name = "transport")
+@Table(name = "vehicles")
 @Entity
 @Getter
 @Setter
@@ -63,4 +64,8 @@ public class TransportEntity extends AuditableEntity {
     private String sku;
 
     private String url;
+
+    /** Counts the writes; {@code null} marks a row that is not stored yet. */
+    @Version
+    private Long version;
 }

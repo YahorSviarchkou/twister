@@ -1,12 +1,12 @@
 package com.twister.persistence.access;
 
 import com.twister.persistence.SqliteJpaTest;
+import com.twister.persistence.SqliteTables;
 import com.twister.workflow.access.UserAccounts;
 import com.twister.workflow.access.UserAccountsContract;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,9 +26,7 @@ class JpaUserAccountsTest extends UserAccountsContract {
 
     @BeforeEach
     void emptyTables() {
-        var jdbc = new JdbcTemplate(dataSource);
-        jdbc.update("DELETE FROM user_account_roles");
-        jdbc.update("DELETE FROM user_accounts");
+        SqliteTables.clear(dataSource);
     }
 
     @Override

@@ -32,9 +32,6 @@ import org.mockito.Captor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.Pageable;
 
 @ExtendWith(MockitoExtension.class)
 public class SpareServiceTest {
@@ -89,64 +86,22 @@ public class SpareServiceTest {
     void testGetAllSparesWithFilterWhenDataExists() {
         // Given
         Spare spare = Spare.builder().id(ID).build();
-        Page<Spare> sparePage = new PageImpl<>(List.of(spare));
+        SpareFilter filter = SpareFilter.builder().build();
         // When
-        when(spareDao.findAll(any(SpareFilter.class), any(Pageable.class))).thenReturn(sparePage);
+        when(spareDao.find(filter)).thenReturn(List.of(spare));
         // Then
-        Page<Spare> resultPage = spareService.getAllSpares(SpareFilter.builder().build(), Pageable.unpaged());
+        List<Spare> result = spareService.getAllSpares(filter);
 
-        assertNotNull(resultPage);
-        Optional<Spare> result = resultPage.stream().findFirst();
-
-        assertTrue(result.isPresent());
-        assertEquals(ID, result.get().getId());
-
-        verify(spareDao, times(1)).findAll(any(SpareFilter.class), any(Pageable.class));
+        assertEquals(1, result.size());
+        assertEquals(ID, result.getFirst().getId());
     }
 
     @Test
     void testGetAllSparesWithFilterWhenDataNotExists() {
         // When
-        when(spareDao.findAll(any(SpareFilter.class), any(Pageable.class))).thenReturn(Page.empty());
+        when(spareDao.find(any(SpareFilter.class))).thenReturn(List.of());
         // Then
-        Page<Spare> resultPage = spareService.getAllSpares(SpareFilter.builder().build(), Pageable.unpaged());
-
-        assertNotNull(resultPage);
-        assertTrue(resultPage.isEmpty());
-
-        verify(spareDao, times(1)).findAll(any(SpareFilter.class), any(Pageable.class));
-    }
-
-    @Test
-    void testGetAllSparesWhenDataExists() {
-        // Given
-        Spare spare = Spare.builder().id(ID).build();
-        Page<Spare> sparePage = new PageImpl<>(List.of(spare));
-        // When
-        when(spareDao.findAll(any(Pageable.class))).thenReturn(sparePage);
-        // Then
-        Page<Spare> resultPage = spareService.getAllSpares(Pageable.unpaged());
-
-        assertNotNull(resultPage);
-        Optional<Spare> result = resultPage.stream().findFirst();
-
-        assertTrue(result.isPresent());
-        assertEquals(ID, result.get().getId());
-
-        verify(spareDao, times(1)).findAll(any(Pageable.class));
-    }
-
-    @Test
-    void testGetAllSparesWhenDataNotExists() {
-        // When
-        when(spareDao.findAll(any(Pageable.class))).thenReturn(Page.empty());
-        // Then
-        Page<Spare> resultPage = spareService.getAllSpares(Pageable.unpaged());
-
-        assertNotNull(resultPage);
-        assertTrue(resultPage.isEmpty());
-
-        verify(spareDao, times(1)).findAll(any(Pageable.class));
+        assertTrue(spareService.getAllSpares(SpareFilter.builder().build()).isEmpty());
     }
 
     @Test

@@ -2,6 +2,7 @@ package com.twister.consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.twister.persistence.SqliteJpaTest;
 import com.twister.persistence.TestApplication;
 import com.twister.persistence.entity.reference.CountryEntity;
 import com.twister.persistence.repository.reference.CountryRepository;
@@ -13,7 +14,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
@@ -21,34 +21,25 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.type.filter.RegexPatternTypeFilter;
 import org.springframework.data.domain.AuditorAware;
+import org.springframework.test.context.ContextConfiguration;
 import org.springframework.util.ClassUtils;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * Uses the module as an application does. Cannot extend {@code BaseIntegrationTest}: its {@code @DataJpaTest} slice
- * does not read the auto-configuration imports file.
+ * Uses the module as an application does, on a SQLite file with the production migrations and schema validation. Not
+ * a {@link SqliteJpaTest}: its {@code @DataJpaTest} slice does not read the auto-configuration imports file.
  */
 @SpringBootTest(
         classes = PersistenceAutoConfigurationTest.ConsumerApplication.class,
         properties = {
-            // No Flyway: the schema comes from the entities, and the migrations are for SQLite, not PostgreSQL.
-            "spring.jpa.hibernate.ddl-auto=create",
-            "spring.flyway.enabled=false",
+            "spring.jpa.hibernate.ddl-auto=validate",
             // The use cases need ports this module does not implement, such as CurrentActor.
             "spring.autoconfigure.exclude=com.twister.workflow.WorkflowConfiguration,"
                     + "com.twister.workflow.access.AccessConfiguration"
         })
+@ContextConfiguration(initializers = SqliteJpaTest.Database.class)
 class PersistenceAutoConfigurationTest {
 
     private static final String PERSISTENCE_PACKAGE = "com.twister.persistence";
-
-    @ServiceConnection
-    static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17-alpine");
-
-    // Not stopped per class: cached contexts outlive it.
-    static {
-        postgres.start();
-    }
 
     @Test
     void savesAndReadsThroughRepository(@Autowired CountryRepository repository) {

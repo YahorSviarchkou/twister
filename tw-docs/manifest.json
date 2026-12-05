@@ -302,6 +302,18 @@
       ]
     },
     {
+      "id": "dia-db-schema",
+      "title": "Database schema",
+      "type": "mermaid",
+      "section": "diagrams",
+      "path": "diagrams/db-schema.mmd",
+      "date": "2026-12-05",
+      "description": "SQLite tables after migrations V1 to V5",
+      "tags": [
+        "persistence"
+      ]
+    },
+    {
       "id": "dia-seq-1",
       "title": "Sequence · 1 Bike intake",
       "type": "mermaid",

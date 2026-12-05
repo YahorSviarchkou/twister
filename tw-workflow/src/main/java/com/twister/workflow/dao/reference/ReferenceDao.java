@@ -3,8 +3,6 @@ package com.twister.workflow.dao.reference;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 
 public interface ReferenceDao<T> {
 
@@ -12,9 +10,11 @@ public interface ReferenceDao<T> {
 
     Optional<T> findByName(String name);
 
-    Page<T> findByNameContainingIgnoreCase(String name, Pageable pageable);
+    /** References whose name contains {@code part}, ignoring case, sorted by name. */
+    List<T> findByNameContaining(String part);
 
-    Page<T> findAll(Pageable pageable);
+    /** All references, sorted by name. */
+    List<T> findAll();
 
     List<T> findByIdIn(Set<Long> ids);
 
