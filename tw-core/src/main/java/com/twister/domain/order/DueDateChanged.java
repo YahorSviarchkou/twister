@@ -13,7 +13,7 @@ import java.time.LocalDate;
  * @param to the new due date
  * @param by the staff member who moved it
  */
-// TODO(discuss): nothing stores this event yet, so who moved a due date and when is lost once it is published;
+// TODO(tw-58): nothing stores this event yet, so who moved a due date and when is lost once it is published;
 // persist an order activity log if the workshop needs to look it up later.
 public record DueDateChanged(OrderId orderId, LocalDate from, LocalDate to, UserId by, Instant occurredAt)
         implements DomainEvent {}
