@@ -17,4 +17,9 @@ public class FxMessages {
     public String get(String key, Object... args) {
         return messages.getMessage(key, args, locale);
     }
+
+    /** The selected language, also for formatting numbers, money and dates. */
+    public Locale locale() {
+        return locale;
+    }
 }

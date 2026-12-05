@@ -2,6 +2,7 @@ package com.twister.fx.javafx.dialog;
 
 import com.twister.fx.javafx.concurrent.FxThread;
 import com.twister.fx.javafx.i18n.FxMessages;
+import com.twister.fx.javafx.theme.ThemeManager;
 import com.twister.fx.javafx.view.View;
 import com.twister.fx.javafx.view.ViewLoader;
 import java.util.Optional;
@@ -25,6 +26,7 @@ public class Dialogs {
 
     private final FxMessages messages;
     private final ViewLoader views;
+    private final ThemeManager themes;
 
     public void info(String key, Object... args) {
         FxThread.check();
@@ -92,6 +94,7 @@ public class Dialogs {
                     }
                 },
                 () -> stage.initModality(Modality.APPLICATION_MODAL));
+        themes.style(scene);
         stage.setTitle(title);
         stage.setScene(scene);
         try {
@@ -120,6 +123,9 @@ public class Dialogs {
                 pane.getStylesheets().addAll(owner.getScene().getStylesheets());
             }
         });
+        themes.stylesheets().stream()
+                .filter(stylesheet -> !pane.getStylesheets().contains(stylesheet))
+                .forEach(pane.getStylesheets()::add);
         return ActiveWindow.closingWith(activeWindow, alert::close, alert::showAndWait);
     }
 

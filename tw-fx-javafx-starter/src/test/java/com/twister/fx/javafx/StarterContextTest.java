@@ -12,6 +12,7 @@ import com.acme.app.NoFxmlView;
 import com.acme.app.TestApp;
 import com.twister.fx.javafx.stray.StrayComponent;
 import com.twister.fx.javafx.testing.Fx;
+import com.twister.fx.javafx.theme.ThemeManager;
 import com.twister.fx.javafx.view.View;
 import com.twister.fx.javafx.view.ViewLoadException;
 import com.twister.fx.javafx.view.ViewLoader;
@@ -21,6 +22,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import javafx.application.Platform;
 import javafx.scene.Scene;
+import javafx.scene.layout.Region;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DynamicTest;
@@ -125,6 +127,34 @@ class StarterContextTest {
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("@FxView");
         }
+    }
+
+    @Test
+    void addsTheStylesheetsOfTheApplicationToAScene() throws Exception {
+        try (var context = TestApp.start("--twister.javafx.styles.stylesheets=classpath:extra/look.css")) {
+            var themes = context.getBean(ThemeManager.class);
+            var scene = Fx.call(() -> {
+                var styled = new Scene(new Region());
+                styled.getStylesheets().add("data:text/css,.own{}");
+                themes.style(styled);
+                themes.style(styled);
+                return styled;
+            });
+
+            assertThat(scene.getStylesheets()).hasSize(2);
+            assertThat(scene.getStylesheets().getFirst()).startsWith("data:");
+            assertThat(scene.getStylesheets().getLast()).endsWith("extra/look.css");
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "--twister.javafx.styles.stylesheets=classpath:extra/missing.css",
+                "--twister.javafx.styles.fonts=classpath*:extra/*.ttf"
+            })
+    void aStyleLocationThatFindsNothingFailsTheStart(String argument) {
+        assertThatThrownBy(() -> TestApp.start(argument)).hasStackTraceContaining("No resource found at classpath");
     }
 
     @Test
