@@ -1,0 +1,50 @@
+name: Check
+
+# Pushes run only on the long-lived branches, and every pull request runs once on its merge result:
+# pushing to a work branch with an open pull request would otherwise run the same commit twice.
+# A work branch gets CI by opening a (draft) pull request, or on demand through workflow_dispatch.
+on:
+  push:
+    branches: [dev, sit, prod]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer commit on the same branch or pull request makes the older run pointless.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # Runs Gradle and satisfies the daemon JVM criteria (gradle/gradle-daemon-jvm.properties) and the
+      # toolchain, so foojay downloads nothing.
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+
+      # Caches the Gradle user home (written from dev only, read elsewhere) and validates the wrapper jars.
+      - uses: gradle/actions/setup-gradle@v6
+
+      # --continue: one failing module must not hide the results of the others.
+      - run: ./gradlew check --continue
+
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: reports
+          # Test reports, plus Jacoco reports, which explain a failed coverage gate.
+          path: |
+            **/build/reports/
+            **/build/test-results/
+          if-no-files-found: ignore
+          retention-days: 14
