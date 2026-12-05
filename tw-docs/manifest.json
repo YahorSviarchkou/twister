@@ -199,6 +199,19 @@
       ]
     },
     {
+      "id": "adr-0010",
+      "title": "0010 Users, roles and PIN sign-in",
+      "type": "md",
+      "section": "adr",
+      "path": "adr/0010-users-roles-and-pin-sign-in.md",
+      "date": "2026-12-05",
+      "status": "Accepted",
+      "tags": [
+        "access",
+        "security"
+      ]
+    },
+    {
       "id": "adr-template",
       "title": "ADR template",
       "type": "md",

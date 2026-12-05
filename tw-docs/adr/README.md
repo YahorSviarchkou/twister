@@ -22,6 +22,7 @@ An ADR records one decision: the context, what was decided, and the consequences
 | [0007](0007-git-workflow-and-commit-conventions.md) | Git workflow and commit conventions | Superseded by 0008 | 2026-11-21 |
 | [0008](0008-github-issues-as-tracker.md) | GitHub Issues as the task tracker | Accepted | 2026-11-21 |
 | [0009](0009-sqlite-as-embedded-database.md) | Use SQLite as the embedded database | Accepted | 2026-11-22 |
+| [0010](0010-users-roles-and-pin-sign-in.md) | Sign in staff with a PIN and check fixed role permissions | Accepted | 2026-12-05 |
 
 ## Writing a new ADR
 
