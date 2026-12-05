@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.twister.domain.access.Role;
 import com.twister.domain.order.ApprovalChannel;
 import com.twister.domain.order.OrderAction;
 import com.twister.domain.order.OrderStatus;
@@ -66,6 +67,7 @@ class MessageBundlesTest {
         displayKeys(keys, "order.approvalChannel.", ApprovalChannel.values());
         displayKeys(keys, "workItem.status.", WorkItemStatus.values());
         displayKeys(keys, "workItem.action.", WorkItemAction.values());
+        displayKeys(keys, "access.role.", Role.values());
         return keys;
     }
 
