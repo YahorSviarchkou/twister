@@ -12,6 +12,7 @@ import com.twister.workflow.shared.NotFoundException;
 import com.twister.workflow.shared.UseCase;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.Year;
 
 @UseCase
@@ -59,11 +60,14 @@ public class AcceptOrderHandler {
         }
         UserId by = current.userId();
         Instant at = clock.instant();
+        LocalDate today = LocalDate.ofInstant(at, clock.getZone());
         var order = RepairOrder.accept(
-                orders.nextNumber(Year.now(clock)),
+                orders.nextNumber(Year.from(today)),
                 command.customerId(),
                 command.subjectId(),
                 command.complaint(),
+                command.dueDate(),
+                today,
                 by,
                 at);
         orders.save(order);

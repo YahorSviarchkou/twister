@@ -81,6 +81,11 @@ class PermissionMatrixTest {
             WorkItemId item = workflow.stored(id).items().getFirst().id();
             return new Prepared(id, () -> workflow.move(id, item, WorkItemAction.START));
         }),
+        CHANGE_DUE_DATE(workflow -> {
+            OrderId id = workflow.newOrder();
+            return new Prepared(
+                    id, () -> workflow.changeDueDate.handle(new ChangeDueDate(id, TestWorkflow.DUE.plusDays(3))));
+        }),
         HAND_OVER(workflow -> {
             OrderId id = estimated(workflow);
             workflow.approveEstimate.handle(new ApproveEstimate(id, ApprovalChannel.PHONE, "Customer"));
@@ -110,7 +115,7 @@ class PermissionMatrixTest {
         List<Arguments> rows = new ArrayList<>();
         for (UseCase useCase : UseCase.values()) {
             boolean frontDesk = switch (useCase) {
-                case ACCEPT, APPROVE_ESTIMATE, CANCEL, HAND_OVER -> true;
+                case ACCEPT, CHANGE_DUE_DATE, APPROVE_ESTIMATE, CANCEL, HAND_OVER -> true;
                 default -> false;
             };
             rows.add(Arguments.of(useCase, "owner", OWNER, true));

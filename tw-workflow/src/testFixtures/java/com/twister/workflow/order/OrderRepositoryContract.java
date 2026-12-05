@@ -20,6 +20,7 @@ import com.twister.domain.shared.Money;
 import com.twister.workflow.shared.NotFoundException;
 import com.twister.workflow.shared.StaleDataException;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.Year;
 import java.util.List;
 import java.util.UUID;
@@ -43,6 +44,7 @@ public abstract class OrderRepositoryContract {
     protected static final long SPARE = 42;
 
     private static final Instant AT = Instant.parse("2026-12-05T10:00:00Z");
+    private static final LocalDate TODAY = LocalDate.of(2026, 12, 5);
 
     /** A new, empty repository for each test. */
     protected abstract OrderRepository repository();
@@ -81,6 +83,21 @@ public abstract class OrderRepositoryContract {
 
         RepairOrder found = orders.get(order.id());
         assertThat(found.status()).isEqualTo(OrderStatus.WAITING_FOR_PARTS);
+        assertThat(found.snapshot()).isEqualTo(savedAs(loaded, 2));
+    }
+
+    @Test
+    void movedDueDateIsStored() {
+        OrderRepository orders = repository();
+        RepairOrder order = newOrder(orders);
+        orders.save(order);
+
+        RepairOrder loaded = orders.get(order.id());
+        loaded.changeDueDate(LocalDate.of(2027, 1, 15), TODAY, BY, AT);
+        orders.save(loaded);
+
+        RepairOrder found = orders.get(order.id());
+        assertThat(found.dueDate()).isEqualTo(LocalDate.of(2027, 1, 15));
         assertThat(found.snapshot()).isEqualTo(savedAs(loaded, 2));
     }
 
@@ -179,7 +196,14 @@ public abstract class OrderRepositoryContract {
 
     private static RepairOrder newOrder(OrderRepository orders) {
         return RepairOrder.accept(
-                orders.nextNumber(Year.of(2026)), CUSTOMER, new SubjectId(UUID.randomUUID()), "Squeaky brakes", BY, AT);
+                orders.nextNumber(Year.of(2026)),
+                CUSTOMER,
+                new SubjectId(UUID.randomUUID()),
+                "Squeaky brakes",
+                TODAY.plusDays(2),
+                TODAY,
+                BY,
+                AT);
     }
 
     /** The snapshot a successful save of {@code order} leaves in storage. */
@@ -191,6 +215,7 @@ public abstract class OrderRepositoryContract {
                 saved.customerId(),
                 saved.subjectId(),
                 saved.complaint(),
+                saved.dueDate(),
                 saved.diagnosis(),
                 saved.approval(),
                 saved.items(),
