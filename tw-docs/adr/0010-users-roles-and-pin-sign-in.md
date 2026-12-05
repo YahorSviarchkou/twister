@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-05
 - **Deciders:** project owner (accepted 2026-12-05)
+- **Amended:** 2026-12-06 while implementing #49: customer use cases and vehicle registration join the matrix with `CUSTOMER_VIEW` (every role) and `CUSTOMER_MANAGE` (owner and front desk).
 
 ## Context
 
@@ -13,7 +14,7 @@ The MVP runs on one workshop PC that the front desk and the mechanics take turns
 We will have staff accounts with fixed roles, sign-in by PIN and a role-based permission check in the use cases.
 
 - **Roles** are fixed: `OWNER`, `FRONT_DESK`, `MECHANIC`. A person can hold several roles; their permissions are the union.
-- **Permissions** are checked by the use cases through the `AccessPolicy` port, before the order is loaded. The default matrix:
+- **Permissions** are checked by the use cases through the `AccessPolicy` port, before anything is loaded. The default matrix:
 
   | Use case | Permission | Owner | Front desk | Mechanic |
   |---|---|---|---|---|
@@ -23,6 +24,8 @@ We will have staff accounts with fixed roles, sign-in by PIN and a role-based pe
   | CancelOrder | `ORDER_CANCEL` | yes | yes | no |
   | ChangeWorkItemStatus | `WORK_ITEM_CHANGE` | yes | no | yes |
   | HandOverOrder | `ORDER_HAND_OVER` | yes | yes | no |
+  | FindCustomers | `CUSTOMER_VIEW` | yes | yes | yes |
+  | RegisterCustomer, UpdateCustomer, RegisterVehicle | `CUSTOMER_MANAGE` | yes | yes | no |
   | Users: list, create, update, reset PIN, deactivate, reactivate | `USERS_MANAGE` | yes | no | no |
 
   Signing in, the list of people to sign in as and changing one's own PIN need no permission.
