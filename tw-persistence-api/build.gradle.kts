@@ -7,14 +7,13 @@ dependencies {
     implementation(project(":tw-workflow")) // the ports this module implements
     implementation(libs.bundles.spring.jpa)
     implementation(libs.mapstruct)
+    implementation(libs.spring.boot.flyway) // the backup runs before the migrations
     implementation(libs.hibernate.community.dialects) // StrictSqliteDialect extends it
-    runtimeOnly(libs.spring.boot.flyway)
     runtimeOnly(libs.sqlite.jdbc)
     compileOnly(libs.lombok)
     annotationProcessor(libs.lombok)
     annotationProcessor(libs.mapstruct.processor)
 
-    testImplementation(libs.spring.boot.flyway)
     testCompileOnly(libs.lombok)
     testAnnotationProcessor(libs.lombok)
     testAnnotationProcessor(libs.mapstruct.processor)

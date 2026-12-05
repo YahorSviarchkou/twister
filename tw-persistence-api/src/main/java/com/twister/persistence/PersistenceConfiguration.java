@@ -39,6 +39,7 @@ import com.twister.persistence.repository.reference.TransportBrandRepository;
 import com.twister.persistence.repository.reference.TransportRepository;
 import com.twister.persistence.repository.reference.TransportTypeRepository;
 import com.twister.persistence.shared.StrictSqliteDialect;
+import com.twister.persistence.shared.backup.BackupConfiguration;
 import com.twister.persistence.vehicle.JpaVehicleDao;
 import com.twister.workflow.access.UserAccounts;
 import com.twister.workflow.dao.CustomerDao;
@@ -68,6 +69,7 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 @EntityScan(basePackageClasses = AuditableEntity.class)
 @EnableJpaAuditing
 @Import({
+    BackupConfiguration.class,
     CountryRepositoryMapperImpl.class,
     ServiceTypeRepositoryMapperImpl.class,
     SpareBrandRepositoryMapperImpl.class,
