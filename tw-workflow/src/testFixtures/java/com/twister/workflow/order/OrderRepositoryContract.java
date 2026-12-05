@@ -1,0 +1,200 @@
+package com.twister.workflow.order;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.twister.domain.access.UserId;
+import com.twister.domain.customer.CustomerId;
+import com.twister.domain.order.ApprovalChannel;
+import com.twister.domain.order.ApprovalPolicy;
+import com.twister.domain.order.OrderId;
+import com.twister.domain.order.OrderNumber;
+import com.twister.domain.order.OrderStatus;
+import com.twister.domain.order.PartLine;
+import com.twister.domain.order.RepairOrder;
+import com.twister.domain.order.SubjectId;
+import com.twister.domain.order.WorkItem;
+import com.twister.domain.order.WorkItemAction;
+import com.twister.domain.shared.DomainException;
+import com.twister.domain.shared.Money;
+import com.twister.workflow.shared.NotFoundException;
+import com.twister.workflow.shared.StaleDataException;
+import java.time.Instant;
+import java.time.Year;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The {@link OrderRepository} contract. Every implementation extends this class, so the in-memory fake the scenarios
+ * run on and the storage adapter behave the same.
+ *
+ * <p>Implementations with foreign keys store the rows these constants point to before each test: the customer
+ * {@link #CUSTOMER}, the user {@link #BY}, the service types {@link #SERVICE_TYPE} and {@link #OTHER_SERVICE_TYPE}, and
+ * the spare {@link #SPARE}.
+ */
+public abstract class OrderRepositoryContract {
+
+    protected static final CustomerId CUSTOMER =
+            new CustomerId(UUID.fromString("6f1c2a3e-0000-4000-8000-000000000001"));
+    protected static final UserId BY = new UserId(UUID.fromString("6f1c2a3e-0000-4000-8000-000000000002"));
+    protected static final long SERVICE_TYPE = 7;
+    protected static final long OTHER_SERVICE_TYPE = 8;
+    protected static final long SPARE = 42;
+
+    private static final Instant AT = Instant.parse("2026-12-05T10:00:00Z");
+
+    /** A new, empty repository for each test. */
+    protected abstract OrderRepository repository();
+
+    @Test
+    void savedOrderIsFoundAsSaved() {
+        OrderRepository orders = repository();
+        RepairOrder order = newOrder(orders);
+
+        orders.save(order);
+
+        RepairOrder found = orders.get(order.id());
+        assertThat(found.snapshot()).isEqualTo(savedAs(order, 1));
+    }
+
+    @Test
+    void aFullOrderIsRestoredAsSaved() {
+        OrderRepository orders = repository();
+        Instant at = Instant.parse("2026-12-05T10:00:00.123456789Z");
+        RepairOrder order = newOrder(orders);
+        order.startDiagnosis(BY, at);
+        order.recordDiagnosis("Worn brake pads, loose chain", new Money(1500), BY, at);
+        WorkItem brakes = order.addWorkItem(
+                SERVICE_TYPE, new Money(3000), List.of(new PartLine(SPARE, 2, new Money(1250))), BY, at);
+        WorkItem chain = order.addWorkItem(OTHER_SERVICE_TYPE, new Money(2000), List.of(), BY, at);
+        WorkItem wash = order.addWorkItem(SERVICE_TYPE, new Money(500), List.of(), BY, at);
+        orders.save(order);
+
+        RepairOrder loaded = orders.get(order.id());
+        loaded.submitEstimate(ApprovalPolicy.ALWAYS_ASK, BY, at.plusSeconds(60));
+        loaded.changeWorkItem(wash.id(), WorkItemAction.CANCEL, BY, at.plusSeconds(120));
+        loaded.approveEstimate(ApprovalChannel.PHONE, "Anna Petrova", BY, at.plusSeconds(180));
+        loaded.changeWorkItem(brakes.id(), WorkItemAction.WAIT_FOR_PARTS, BY, at.plusSeconds(240));
+        loaded.changeWorkItem(chain.id(), WorkItemAction.WAIT_FOR_PARTS, BY, at.plusSeconds(300));
+        orders.save(loaded);
+
+        RepairOrder found = orders.get(order.id());
+        assertThat(found.status()).isEqualTo(OrderStatus.WAITING_FOR_PARTS);
+        assertThat(found.snapshot()).isEqualTo(savedAs(loaded, 2));
+    }
+
+    @Test
+    void autoApprovedOrderKeepsAnApprovalWithoutApprover() {
+        OrderRepository orders = repository();
+        RepairOrder order = newOrder(orders);
+        order.startDiagnosis(BY, AT);
+        order.recordDiagnosis("Flat tyre", Money.ZERO, BY, AT);
+        order.addWorkItem(SERVICE_TYPE, new Money(800), List.of(), BY, AT);
+        order.submitEstimate(new ApprovalPolicy(new Money(1000)), BY, AT);
+
+        orders.save(order);
+
+        RepairOrder found = orders.get(order.id());
+        assertThat(found.approval()).hasValueSatisfying(approval -> {
+            assertThat(approval.channel()).isEqualTo(ApprovalChannel.AUTOMATIC);
+            assertThat(approval.approvedBy()).isNull();
+        });
+        assertThat(found.snapshot()).isEqualTo(savedAs(order, 1));
+    }
+
+    @Test
+    void cancelledOrderKeepsTheReason() {
+        OrderRepository orders = repository();
+        RepairOrder order = newOrder(orders);
+        order.cancel("Customer took the bike back", BY, AT);
+
+        orders.save(order);
+
+        assertThat(orders.get(order.id()).history().getLast().note()).isEqualTo("Customer took the bike back");
+    }
+
+    @Test
+    void unknownOrderIsNotFound() {
+        OrderRepository orders = repository();
+        OrderId unknown = OrderId.newId();
+
+        assertThat(orders.find(unknown)).isEmpty();
+        assertThatThrownBy(() -> orders.get(unknown))
+                .isInstanceOf(NotFoundException.class)
+                .satisfies(e -> assertThat(((DomainException) e).messageKey()).isEqualTo("order.notFound"));
+    }
+
+    @Test
+    void everySaveIncreasesTheStoredVersion() {
+        OrderRepository orders = repository();
+        RepairOrder order = newOrder(orders);
+        orders.save(order);
+
+        RepairOrder loaded = orders.get(order.id());
+        loaded.startDiagnosis(BY, AT);
+        orders.save(loaded);
+
+        RepairOrder reloaded = orders.get(order.id());
+        assertThat(reloaded.version()).isEqualTo(2);
+        assertThat(reloaded.status()).isEqualTo(OrderStatus.DIAGNOSIS);
+    }
+
+    @Test
+    void orderChangedBySomeoneElseSinceLoadingIsNotOverwritten() {
+        OrderRepository orders = repository();
+        RepairOrder order = newOrder(orders);
+        orders.save(order);
+        RepairOrder loadedEarlier = orders.get(order.id());
+        RepairOrder loadedLater = orders.get(order.id());
+        loadedLater.startDiagnosis(BY, AT);
+        orders.save(loadedLater);
+
+        loadedEarlier.cancel("Customer took the bike back", BY, AT);
+
+        assertThatThrownBy(() -> orders.save(loadedEarlier))
+                .isInstanceOf(StaleDataException.class)
+                .satisfies(e -> assertThat(((DomainException) e).messageKey()).isEqualTo("order.stale"));
+        assertThat(orders.get(order.id()).status()).isEqualTo(OrderStatus.DIAGNOSIS);
+    }
+
+    @Test
+    void newOrderCannotReplaceAStoredOne() {
+        OrderRepository orders = repository();
+        RepairOrder order = newOrder(orders);
+        orders.save(order);
+
+        assertThatThrownBy(() -> orders.save(order)).isInstanceOf(StaleDataException.class);
+        assertThat(orders.get(order.id()).version()).isEqualTo(1);
+    }
+
+    @Test
+    void numbersCountUpWithinAYearAndRestartInTheNext() {
+        OrderRepository orders = repository();
+
+        assertThat(orders.nextNumber(Year.of(2026))).isEqualTo(new OrderNumber(2026, 1));
+        assertThat(orders.nextNumber(Year.of(2026))).isEqualTo(new OrderNumber(2026, 2));
+        assertThat(orders.nextNumber(Year.of(2027))).isEqualTo(new OrderNumber(2027, 1));
+    }
+
+    private static RepairOrder newOrder(OrderRepository orders) {
+        return RepairOrder.accept(
+                orders.nextNumber(Year.of(2026)), CUSTOMER, new SubjectId(UUID.randomUUID()), "Squeaky brakes", BY, AT);
+    }
+
+    /** The snapshot a successful save of {@code order} leaves in storage. */
+    private static RepairOrder.Snapshot savedAs(RepairOrder order, long version) {
+        RepairOrder.Snapshot saved = order.snapshot();
+        return new RepairOrder.Snapshot(
+                saved.id(),
+                saved.number(),
+                saved.customerId(),
+                saved.subjectId(),
+                saved.complaint(),
+                saved.diagnosis(),
+                saved.approval(),
+                saved.items(),
+                saved.history(),
+                version);
+    }
+}
