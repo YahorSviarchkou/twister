@@ -30,8 +30,14 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  */
 @SpringBootTest(
         classes = PersistenceAutoConfigurationTest.ConsumerApplication.class,
-        // No Flyway: the schema comes from the entities, and the migrations are for SQLite, not PostgreSQL.
-        properties = {"spring.jpa.hibernate.ddl-auto=create", "spring.flyway.enabled=false"})
+        properties = {
+            // No Flyway: the schema comes from the entities, and the migrations are for SQLite, not PostgreSQL.
+            "spring.jpa.hibernate.ddl-auto=create",
+            "spring.flyway.enabled=false",
+            // The use cases need ports this module does not implement, such as CurrentActor.
+            "spring.autoconfigure.exclude=com.twister.workflow.WorkflowConfiguration,"
+                    + "com.twister.workflow.access.AccessConfiguration"
+        })
 class PersistenceAutoConfigurationTest {
 
     private static final String PERSISTENCE_PACKAGE = "com.twister.persistence";

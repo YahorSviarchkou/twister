@@ -20,12 +20,13 @@ import org.junit.jupiter.api.Test;
 /**
  * Every message key tw-workflow throws exists in the English bundle and in its Russian translation. Keys are read from
  * the sources: each kind passed to {@code NotFoundException} needs {@code <what>.notFound} and {@code <what>.stale}
- * (repositories throw the latter), and literal keys passed to {@code DomainException} are taken as they are.
+ * (repositories throw the latter), and literal keys passed to {@code DomainException} or by its subclasses to
+ * {@code super} are taken as they are.
  */
 class MessageBundlesTest {
 
     private static final Pattern STORED_KIND = Pattern.compile("new (?:NotFound|StaleData)Exception\\(\"(\\w+)\"");
-    private static final Pattern LITERAL_KEY = Pattern.compile("new DomainException\\(\"([a-z][\\w.]*)\"");
+    private static final Pattern LITERAL_KEY = Pattern.compile("(?:new DomainException|super)\\(\"([a-z][\\w.]*)\"");
 
     @Test
     void englishBundleHasEveryKey() {
@@ -45,7 +46,7 @@ class MessageBundlesTest {
 
     @Test
     void sourcesThrowMessageKeys() {
-        assertThat(expectedKeys()).contains("order.notFound", "order.stale");
+        assertThat(expectedKeys()).contains("order.notFound", "order.stale", "access.denied", "access.notSignedIn");
     }
 
     private static Set<String> expectedKeys() {

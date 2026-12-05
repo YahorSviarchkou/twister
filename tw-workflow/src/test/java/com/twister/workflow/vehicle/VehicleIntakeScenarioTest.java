@@ -29,7 +29,8 @@ class VehicleIntakeScenarioTest {
             new VehicleSubjects(vehicles),
             workflow.events,
             workflow.session,
-            workflow.clock);
+            workflow.clock,
+            workflow.access);
 
     @Test
     void registeredVehicleIsTakenInForRepair() {

@@ -1,0 +1,78 @@
+package com.twister.desktop.access;
+
+import com.twister.desktop.shared.MessageLabels;
+import com.twister.domain.access.UserId;
+import com.twister.fx.javafx.dialog.Notifier;
+import com.twister.fx.javafx.i18n.FxMessages;
+import com.twister.fx.javafx.view.FxView;
+import javafx.fxml.FXML;
+import javafx.scene.control.Label;
+import javafx.scene.control.PasswordField;
+import javafx.scene.layout.VBox;
+import lombok.RequiredArgsConstructor;
+
+/** The window for a new PIN; see {@link ChangePinViewModel}. */
+@FxView
+@RequiredArgsConstructor
+public class ChangePinDialog {
+
+    private final ChangePinViewModel model;
+    private final FxMessages messages;
+    private final Notifier notifier;
+
+    @FXML
+    private VBox root;
+
+    @FXML
+    private VBox currentFields;
+
+    @FXML
+    private PasswordField current;
+
+    @FXML
+    private PasswordField next;
+
+    @FXML
+    private PasswordField repeat;
+
+    @FXML
+    private Label error;
+
+    @FXML
+    void initialize() {
+        current.textProperty().bindBidirectional(model.currentProperty());
+        next.textProperty().bindBidirectional(model.nextProperty());
+        repeat.textProperty().bindBidirectional(model.repeatProperty());
+        MessageLabels.bind(error, model.errorKeyProperty(), messages);
+        model.savedProperty().addListener((observable, before, saved) -> {
+            if (saved) {
+                if (model.asksCurrent()) {
+                    notifier.success("pin.changed");
+                }
+                close();
+            }
+        });
+    }
+
+    /** Sets a new PIN for this person without the current one. */
+    public void resetFor(UserId user) {
+        model.resetFor(user);
+        currentFields.setVisible(false);
+        currentFields.setManaged(false);
+    }
+
+    /** Whether the PIN was stored before the window closed. */
+    public boolean saved() {
+        return model.savedProperty().get();
+    }
+
+    @FXML
+    void save() {
+        model.save();
+    }
+
+    @FXML
+    void close() {
+        root.getScene().getWindow().hide();
+    }
+}

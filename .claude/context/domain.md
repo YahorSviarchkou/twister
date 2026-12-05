@@ -9,7 +9,8 @@ Repair workshop for personal light vehicles (bikes, kick scooters, e-scooters): 
 - `domain.shared`: `Money(long minor)`, no currency (question 7a is postponed); `StatusChange` history entries; `DomainException` with i18n message keys. `domain.shared.fsm`: a table-driven `StateMachine` with guards that also lists the available actions.
 - `domain.customer`: `Customer` record (`CustomerId`, name parts, phone, email); it does not list its vehicles.
 - `domain.vehicle`: `Vehicle` record of one customer (`VehicleId`, `CustomerId` owner, name, model, year, type, brand, country, description, sku, url), `VehicleId` (its value is the order's `SubjectId`), `VehicleType` (bike, kick scooter, e-scooter as reference data), `VehicleBrand`, `VehicleFilter` (also by owner).
-- Still Lombok-based: `User`, references `Country`, `SpareBrand`, `SpareType`, `ServiceType` (price list), `Spare` (warehouse quantity and price; no longer linked to a vehicle type).
+- `domain.access` (ADR 0010): fixed `Role`s (`OWNER`, `FRONT_DESK`, `MECHANIC`, several per person, permissions are the union) and `Permission`s; the `UserAccount` aggregate (name, roles, `PinHash`, active flag, version; deactivated, never deleted); `Pin` (4 to 6 ASCII digits, hidden in `toString`); `Actor`, the signed-in person with the roles they had at sign-in.
+- Still Lombok-based: references `Country`, `SpareBrand`, `SpareType`, `ServiceType` (price list), `Spare` (warehouse quantity and price; no longer linked to a vehicle type).
 - Status is the last entry of the order's or item's history; there is no separate status field.
 
 ## Current statuses (`tw-core`, see ADR 0005 and `../../tw-docs/diagrams/state-order.mmd`, `state-work-item.mmd`)
@@ -19,10 +20,12 @@ Repair workshop for personal light vehicles (bikes, kick scooters, e-scooters): 
 - Work item: CREATED → IN_PROGRESS → DONE; WAITING_FOR_PARTS from CREATED or IN_PROGRESS, back to IN_PROGRESS when parts arrive; CANCELLED before DONE. Items are added only in DIAGNOSIS; cancelling the order cancels its open items.
 - Use cases in `tw-workflow` (`com.twister.workflow.order`): one command + handler per step, over the `OrderRepository` port. Accepting an order checks that the customer (`CustomerDao`) and the subject (`OrderSubjects` port, implemented by `vehicle.VehicleSubjects`) exist.
 - Vehicles are registered for an existing customer with `RegisterVehicle` (`com.twister.workflow.vehicle`).
+- Every order use case checks a `Permission` through the `AccessPolicy` port (`RolePermissions`) before it loads the order or, on acceptance, looks up the customer and the subject. Front desk: accept, approve the estimate, cancel, hand over. Mechanic: diagnosis, work items and the estimate, close without repair, work item status. Owner: everything, and alone manages the staff (`com.twister.workflow.access`: list, create, update, reset PIN, deactivate, reactivate; one active owner must remain, an owner cannot change their own roles or deactivate themselves).
+- Sign-in (`SignIn`, `SignInChoices`, `SetUpFirstOwner` while there are no accounts, `ChangeOwnPin`): PINs are BCrypt hashes; five wrong PINs lock that person for a minute (in memory). The desktop's `DesktopSession` is the `CurrentActor`; it locks after `twister.access.idle-lock` (10 minutes) without input.
 
 ## Known gaps
 
-No payment or invoice (handover does not check payment yet), no approval of extra work found during repair, orders are not persisted (no `OrderRepository` adapter or tables), no users, roles or `CurrentActor` implementation, spares are not linked to vehicle types.
+No payment or invoice (handover does not check payment yet), no approval of extra work found during repair, orders are not persisted (no `OrderRepository` adapter or tables), no recovery of a forgotten owner PIN, spares are not linked to vehicle types.
 
 ## Vertical boundary
 

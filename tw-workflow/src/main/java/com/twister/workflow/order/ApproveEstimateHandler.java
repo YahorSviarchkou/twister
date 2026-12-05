@@ -1,5 +1,6 @@
 package com.twister.workflow.order;
 
+import com.twister.domain.access.Permission;
 import com.twister.workflow.shared.UseCase;
 
 @UseCase
@@ -11,9 +12,9 @@ public class ApproveEstimateHandler {
         this.changes = changes;
     }
 
-    // TODO(discuss): anyone signed in may record an approval until users have roles and permissions.
     public void handle(ApproveEstimate command) {
         changes.apply(
+                Permission.ORDER_APPROVE_ESTIMATE,
                 command.orderId(),
                 (order, by, at) -> order.approveEstimate(command.channel(), command.approvedBy(), by, at));
     }

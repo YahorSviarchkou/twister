@@ -1,0 +1,126 @@
+package com.twister.desktop.access;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.twister.desktop.shared.DirectBackground;
+import com.twister.domain.access.Role;
+import com.twister.domain.access.UserAccount;
+import com.twister.workflow.access.AccessTestWorkflow;
+import com.twister.workflow.access.SignInChoices;
+import com.twister.workflow.access.UserTile;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+class SignInViewModelTest {
+
+    private final AccessTestWorkflow workflow = new AccessTestWorkflow();
+    private final DesktopSession session = new DesktopSession(Runnable::run);
+    private final SignInViewModel model = new SignInViewModel(workflow.signIn, session, new DirectBackground());
+
+    @Test
+    void personSignsInWithTheKeypad() {
+        UserAccount anna = workflow.person("Anna", "2468", Role.FRONT_DESK);
+        workflow.person("Oleg", "1111", Role.MECHANIC);
+        model.show(workflow.choices.handle(new SignInChoices()));
+        assertThat(model.selectedProperty().get()).isNull();
+
+        model.selectedProperty().set(model.people().getFirst());
+        "2468".chars().forEach(digit -> model.press((char) digit));
+        model.submit();
+
+        assertThat(session.signedIn())
+                .hasValueSatisfying(actor -> assertThat(actor.userId()).isEqualTo(anna.id()));
+        assertThat(session.actorProperty().get()).isEqualTo(session.current());
+        assertThat(model.pinProperty().get()).isEmpty();
+        assertThat(model.errorKeyProperty().get()).isNull();
+    }
+
+    @Test
+    void theOnlyPersonIsPickedAtOnce() {
+        UserAccount anna = workflow.person("Anna", "2468", Role.FRONT_DESK);
+
+        model.show(List.of(new UserTile(anna.id(), "Anna")));
+
+        assertThat(model.selectedProperty().get().userId()).isEqualTo(anna.id());
+    }
+
+    @Test
+    void wrongPinIsClearedAndExplained() {
+        UserAccount anna = workflow.person("Anna", "2468", Role.FRONT_DESK);
+        model.show(List.of(new UserTile(anna.id(), "Anna")));
+
+        model.pinProperty().set("1357");
+        model.submit();
+
+        assertThat(session.signedIn()).isEmpty();
+        assertThat(model.pinProperty().get()).isEmpty();
+        assertThat(model.errorKeyProperty().get()).isEqualTo("signIn.pin.wrong");
+    }
+
+    @Test
+    void fifthWrongPinLocksThePerson() {
+        UserAccount anna = workflow.person("Anna", "2468", Role.FRONT_DESK);
+        model.show(List.of(new UserTile(anna.id(), "Anna")));
+
+        for (int attempt = 0; attempt < 5; attempt++) {
+            model.pinProperty().set("1357");
+            model.submit();
+        }
+
+        assertThat(model.errorKeyProperty().get()).isEqualTo("signIn.locked");
+    }
+
+    @Test
+    void tooShortPinIsNotSent() {
+        UserAccount anna = workflow.person("Anna", "2468", Role.FRONT_DESK);
+        model.show(List.of(new UserTile(anna.id(), "Anna")));
+
+        model.press('2');
+        model.press('4');
+        model.submit();
+
+        assertThat(model.errorKeyProperty().get()).isEqualTo("access.pin.format");
+        assertThat(model.pinProperty().get()).isEqualTo("24");
+    }
+
+    @Test
+    void keypadTakesSixDigitsAtMostAndDeletesTheLast() {
+        model.press('x');
+        for (char digit : "1234567".toCharArray()) {
+            model.press(digit);
+        }
+        assertThat(model.pinProperty().get()).isEqualTo("123456");
+
+        model.backspace();
+        assertThat(model.pinProperty().get()).isEqualTo("12345");
+
+        model.pinProperty().set("");
+        model.backspace();
+        assertThat(model.pinProperty().get()).isEmpty();
+    }
+
+    @Test
+    void pickingSomeoneElseClearsThePinAndTheError() {
+        UserAccount anna = workflow.person("Anna", "2468", Role.FRONT_DESK);
+        UserAccount oleg = workflow.person("Oleg", "1111", Role.MECHANIC);
+        model.show(List.of(new UserTile(anna.id(), "Anna"), new UserTile(oleg.id(), "Oleg")));
+        model.selectedProperty().set(model.people().getFirst());
+        model.pinProperty().set("0000");
+        model.submit();
+
+        model.selectedProperty().set(model.people().getLast());
+
+        assertThat(model.pinProperty().get()).isEmpty();
+        assertThat(model.errorKeyProperty().get()).isNull();
+    }
+
+    @Test
+    void nothingHappensWithoutAPerson() {
+        model.pinProperty().set("2468");
+
+        model.submit();
+
+        assertThat(model.errorKeyProperty().get()).isNull();
+        assertThat(session.signedIn()).isEmpty();
+    }
+}

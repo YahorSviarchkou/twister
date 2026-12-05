@@ -11,6 +11,7 @@ import com.twister.domain.order.OrderStatus;
 import com.twister.domain.order.RepairOrder;
 import com.twister.domain.order.SubjectId;
 import com.twister.domain.shared.DomainException;
+import com.twister.workflow.access.RolePermissions;
 import com.twister.workflow.order.support.InMemoryCustomerDao;
 import com.twister.workflow.order.support.InMemoryOrderRepository;
 import com.twister.workflow.order.support.KnownSubjects;
@@ -127,7 +128,8 @@ class OrderUseCaseTest {
                 subjects,
                 new RecordingEventPublisher(),
                 new SwitchableActor(),
-                newYearInMoscow);
+                newYearInMoscow,
+                new RolePermissions());
 
         AcceptedOrder accepted =
                 handler.handle(new AcceptOrder(customers.register("Smirnov"), subjects.register(), "Flat tyre"));

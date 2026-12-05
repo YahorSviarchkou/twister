@@ -4,6 +4,9 @@ twister:
   javafx:
     window:
       state-file: ${twister.data-dir}/window-state.properties
+  access:
+    # Locks the app after this long without input; 0 turns it off (tw-docs/adr/0010).
+    idle-lock: 10m
 
 spring:
   application:

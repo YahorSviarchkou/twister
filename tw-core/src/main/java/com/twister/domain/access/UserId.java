@@ -8,4 +8,8 @@ public record UserId(UUID value) {
     public UserId {
         Objects.requireNonNull(value, "value");
     }
+
+    public static UserId newId() {
+        return new UserId(UUID.randomUUID());
+    }
 }

@@ -1,21 +1,42 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
 <?import javafx.scene.control.Separator?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Pane?>
+<?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 
-<BorderPane xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml" fx:id="shell"
-            fx:controller="com.twister.desktop.shell.ShellView">
-    <left>
-        <HBox>
-            <VBox fx:id="menu" spacing="4">
-                <padding>
-                    <Insets topRightBottomLeft="8"/>
-                </padding>
+<StackPane xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
+           fx:controller="com.twister.desktop.shell.ShellView">
+    <BorderPane fx:id="shell" visible="false">
+        <top>
+            <VBox>
+                <HBox spacing="8" alignment="CENTER_LEFT">
+                    <padding>
+                        <Insets topRightBottomLeft="8"/>
+                    </padding>
+                    <Pane HBox.hgrow="ALWAYS"/>
+                    <Label fx:id="userName" styleClass="text-bold"/>
+                    <Button text="%shell.user.changePin" styleClass="flat" onAction="#changePin"/>
+                    <Button text="%shell.user.switch" onAction="#switchUser"/>
+                </HBox>
+                <Separator/>
             </VBox>
-            <Separator orientation="VERTICAL"/>
-        </HBox>
-    </left>
-</BorderPane>
+        </top>
+        <left>
+            <HBox>
+                <VBox fx:id="menu" spacing="4">
+                    <padding>
+                        <Insets topRightBottomLeft="8"/>
+                    </padding>
+                </VBox>
+                <Separator orientation="VERTICAL"/>
+            </HBox>
+        </left>
+    </BorderPane>
+    <StackPane fx:id="overlay"/>
+</StackPane>

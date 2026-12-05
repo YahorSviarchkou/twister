@@ -1,0 +1,118 @@
+package com.twister.workflow.access;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
+
+import com.twister.domain.access.PinHash;
+import com.twister.domain.access.Role;
+import com.twister.domain.access.UserAccount;
+import com.twister.domain.access.UserId;
+import com.twister.domain.shared.DomainException;
+import com.twister.workflow.shared.NotFoundException;
+import com.twister.workflow.shared.StaleDataException;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The {@link UserAccounts} contract. Every implementation extends this class, so the in-memory fake the scenarios run
+ * on and the storage adapter behave the same.
+ */
+public abstract class UserAccountsContract {
+
+    private static final PinHash HASH = new PinHash("{fake}1234");
+
+    /** A new, empty repository for each test. */
+    protected abstract UserAccounts accounts();
+
+    @Test
+    void savedAccountIsFoundAsSaved() {
+        UserAccounts accounts = accounts();
+        var account = UserAccount.create(UserId.newId(), "Anna", Set.of(Role.FRONT_DESK, Role.MECHANIC), HASH);
+
+        accounts.save(account);
+
+        UserAccount found = accounts.get(account.id());
+        assertThat(found.displayName()).isEqualTo("Anna");
+        assertThat(found.roles()).containsExactlyInAnyOrder(Role.FRONT_DESK, Role.MECHANIC);
+        assertThat(found.pinHash()).isEqualTo(HASH);
+        assertThat(found.active()).isTrue();
+        assertThat(found.version()).isEqualTo(1);
+    }
+
+    @Test
+    void unknownAccountIsNotFound() {
+        UserAccounts accounts = accounts();
+        UserId unknown = UserId.newId();
+
+        assertThat(accounts.find(unknown)).isEmpty();
+        assertThatThrownBy(() -> accounts.get(unknown))
+                .isInstanceOf(NotFoundException.class)
+                .satisfies(e -> assertThat(((DomainException) e).messageKey()).isEqualTo("user.notFound"));
+    }
+
+    @Test
+    void listsActiveAndInactiveAccounts() {
+        UserAccounts accounts = accounts();
+        var active = UserAccount.create(UserId.newId(), "Anna", Set.of(Role.OWNER), HASH);
+        var inactive = UserAccount.create(UserId.newId(), "Oleg", Set.of(Role.MECHANIC), HASH);
+        inactive.deactivate();
+
+        accounts.save(active);
+        accounts.save(inactive);
+
+        assertThat(accounts.all())
+                .extracting(UserAccount::id, UserAccount::active)
+                .containsExactlyInAnyOrder(tuple(active.id(), true), tuple(inactive.id(), false));
+    }
+
+    @Test
+    void everySaveStoresTheChangesAndIncreasesTheVersion() {
+        UserAccounts accounts = accounts();
+        var account = UserAccount.create(UserId.newId(), "Anna", Set.of(Role.FRONT_DESK, Role.MECHANIC), HASH);
+        accounts.save(account);
+
+        UserAccount loaded = accounts.get(account.id());
+        loaded.update("Anna K.", Set.of(Role.OWNER));
+        loaded.changePin(new PinHash("{fake}5678"));
+        loaded.deactivate();
+        accounts.save(loaded);
+
+        UserAccount reloaded = accounts.get(account.id());
+        assertThat(reloaded.version()).isEqualTo(2);
+        assertThat(reloaded.displayName()).isEqualTo("Anna K.");
+        assertThat(reloaded.roles()).containsExactly(Role.OWNER);
+        assertThat(reloaded.pinHash()).isEqualTo(new PinHash("{fake}5678"));
+        assertThat(reloaded.active()).isFalse();
+    }
+
+    @Test
+    void accountChangedBySomeoneElseSinceLoadingIsNotOverwritten() {
+        UserAccounts accounts = accounts();
+        var account = UserAccount.create(UserId.newId(), "Anna", Set.of(Role.FRONT_DESK), HASH);
+        accounts.save(account);
+        UserAccount loadedEarlier = accounts.get(account.id());
+        UserAccount loadedLater = accounts.get(account.id());
+        loadedLater.update("Anna K.", Set.of(Role.FRONT_DESK));
+        accounts.save(loadedLater);
+
+        loadedEarlier.deactivate();
+
+        assertThatThrownBy(() -> accounts.save(loadedEarlier))
+                .isInstanceOf(StaleDataException.class)
+                .satisfies(e -> assertThat(((DomainException) e).messageKey()).isEqualTo("user.stale"));
+        UserAccount stored = accounts.get(account.id());
+        assertThat(stored.active()).isTrue();
+        assertThat(stored.displayName()).isEqualTo("Anna K.");
+    }
+
+    @Test
+    void newAccountCannotReplaceAStoredOne() {
+        UserAccounts accounts = accounts();
+        var account = UserAccount.create(UserId.newId(), "Anna", Set.of(Role.FRONT_DESK), HASH);
+        accounts.save(account);
+
+        assertThatThrownBy(() -> accounts.save(account)).isInstanceOf(StaleDataException.class);
+        assertThat(accounts.get(account.id()).version()).isEqualTo(1);
+    }
+}

@@ -11,7 +11,7 @@ import java.util.Objects;
  * @param owner the customer the vehicle belongs to
  * @param type bike, kick scooter or e-scooter, as reference data
  */
-// TODO(discuss): name (unique among all vehicles), sku and url come from the catalogue-like reference this class used
+// TODO(tw-40): name (unique among all vehicles), sku and url come from the catalogue-like reference this class used
 //  to extend. Does an owned vehicle need them, or rather a frame or serial number?
 public record Vehicle(
         VehicleId id,

@@ -1,5 +1,6 @@
 package com.twister.persistence;
 
+import com.twister.persistence.access.JpaUserAccounts;
 import com.twister.persistence.entity.AuditableEntity;
 import com.twister.persistence.mapper.reference.CountryRepositoryMapperImpl;
 import com.twister.persistence.mapper.reference.ServiceTypeRepositoryMapperImpl;
@@ -10,6 +11,8 @@ import com.twister.persistence.mapper.reference.TransportBrandRepositoryMapperIm
 import com.twister.persistence.mapper.reference.TransportRepositoryMapperImpl;
 import com.twister.persistence.mapper.reference.TransportTypeRepositoryMapperImpl;
 import com.twister.persistence.repository.CustomerRepository;
+import com.twister.persistence.repository.access.UserAccountJpaRepository;
+import com.twister.workflow.access.UserAccounts;
 import java.util.Optional;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -38,6 +41,12 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
     TransportTypeRepositoryMapperImpl.class
 })
 public class PersistenceConfiguration {
+
+    @Bean
+    @ConditionalOnMissingBean
+    public UserAccounts userAccounts(UserAccountJpaRepository repository) {
+        return new JpaUserAccounts(repository);
+    }
 
     @Bean
     @ConditionalOnMissingBean
