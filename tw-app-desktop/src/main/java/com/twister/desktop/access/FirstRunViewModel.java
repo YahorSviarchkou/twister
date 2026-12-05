@@ -14,7 +14,7 @@ import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
 
 /** The first start: the owner enters their name and PIN and is signed in at once. */
-// TODO(discuss): recover owner access with a recovery code. A forgotten PIN of the only owner locks the staff
+// TODO(tw-41): recover owner access with a recovery code. A forgotten PIN of the only owner locks the staff
 //  screen for good, and the threat model of tw-docs/adr/0010 allows a code shown once at this step.
 @Component
 @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
