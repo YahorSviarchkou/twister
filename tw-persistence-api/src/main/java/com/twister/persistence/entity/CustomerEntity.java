@@ -38,7 +38,6 @@ public class CustomerEntity extends AuditableEntity {
     @Column(nullable = false)
     String name;
 
-    @Column(nullable = false)
     String patronymic;
 
     String phone;

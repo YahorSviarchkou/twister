@@ -1,8 +1,8 @@
 package com.twister.persistence.customer;
 
 import com.twister.domain.customer.Customer;
+import com.twister.domain.customer.CustomerFilter;
 import com.twister.domain.customer.CustomerId;
-import com.twister.payload.CustomerFilter;
 import com.twister.persistence.entity.CustomerEntity;
 import com.twister.persistence.repository.CustomerRepository;
 import com.twister.persistence.repository.specification.CustomerSpecification;
@@ -35,8 +35,12 @@ public class JpaCustomerDao implements CustomerDao {
 
     @Override
     @Transactional(readOnly = true)
-    public List<Customer> find(CustomerFilter filter) {
-        return repository.findAll(CustomerSpecification.search(filter), BY_NAME).stream()
+    public List<Customer> find(CustomerFilter filter, int limit) {
+        return repository
+                .findBy(
+                        CustomerSpecification.search(filter),
+                        query -> query.sortBy(BY_NAME).limit(limit).all())
+                .stream()
                 .map(JpaCustomerDao::toDomain)
                 .toList();
     }
