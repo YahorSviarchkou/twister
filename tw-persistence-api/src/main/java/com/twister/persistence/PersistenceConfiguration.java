@@ -115,8 +115,8 @@ public class PersistenceConfiguration {
         return new JdbcCustomerVisits(dataSource);
     }
 
-    // One reference DAO per kind, declared with its domain type: the reference services inject ReferenceDao<T>, and
-    // Spring tells the beans apart by the generic return type.
+    // One reference DAO per kind, declared with its domain type: use cases and reference services inject
+    // ReferenceDao<T>, and Spring tells the beans apart by the generic return type.
     @Bean
     public ReferenceDao<Country> countryDao(CountryRepository repository, CountryRepositoryMapper mapper) {
         return new JpaReferenceDao<>(repository, mapper);
