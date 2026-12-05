@@ -11,8 +11,6 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 
 @SqliteJpaTest
 class ReferenceRepositoryIntegrationTest {
@@ -36,11 +34,9 @@ class ReferenceRepositoryIntegrationTest {
 
     @Test
     void shouldFindByNameContainingIgnoreCase() {
-        Page<ServiceTypeEntity> page =
-                serviceTypeRepository.findByNameContainingIgnoreCase("oil", PageRequest.of(0, 10));
+        List<ServiceTypeEntity> found = serviceTypeRepository.findByNameContainingIgnoreCaseOrderByName("oil");
 
-        assertThat(page.getContent()).hasSize(1);
-        assertThat(page.getContent().get(0).getName()).isEqualTo("OIL CHANGE");
+        assertThat(found).extracting(ServiceTypeEntity::getName).containsExactly("OIL CHANGE");
     }
 
     @Test

@@ -1,24 +1,48 @@
 package com.twister.persistence;
 
+import com.twister.domain.reference.Country;
+import com.twister.domain.reference.ServiceType;
+import com.twister.domain.reference.SpareBrand;
+import com.twister.domain.reference.SpareType;
+import com.twister.domain.vehicle.VehicleBrand;
+import com.twister.domain.vehicle.VehicleType;
 import com.twister.persistence.access.JpaUserAccounts;
 import com.twister.persistence.customer.JpaCustomerDao;
 import com.twister.persistence.entity.AuditableEntity;
+import com.twister.persistence.mapper.reference.CountryRepositoryMapper;
 import com.twister.persistence.mapper.reference.CountryRepositoryMapperImpl;
+import com.twister.persistence.mapper.reference.ServiceTypeRepositoryMapper;
 import com.twister.persistence.mapper.reference.ServiceTypeRepositoryMapperImpl;
+import com.twister.persistence.mapper.reference.SpareBrandRepositoryMapper;
 import com.twister.persistence.mapper.reference.SpareBrandRepositoryMapperImpl;
+import com.twister.persistence.mapper.reference.SpareRepositoryMapper;
 import com.twister.persistence.mapper.reference.SpareRepositoryMapperImpl;
+import com.twister.persistence.mapper.reference.SpareTypeRepositoryMapper;
 import com.twister.persistence.mapper.reference.SpareTypeRepositoryMapperImpl;
+import com.twister.persistence.mapper.reference.TransportBrandRepositoryMapper;
 import com.twister.persistence.mapper.reference.TransportBrandRepositoryMapperImpl;
 import com.twister.persistence.mapper.reference.TransportRepositoryMapper;
 import com.twister.persistence.mapper.reference.TransportRepositoryMapperImpl;
+import com.twister.persistence.mapper.reference.TransportTypeRepositoryMapper;
 import com.twister.persistence.mapper.reference.TransportTypeRepositoryMapperImpl;
+import com.twister.persistence.reference.JpaReferenceDao;
+import com.twister.persistence.reference.JpaSpareDao;
 import com.twister.persistence.repository.CustomerRepository;
 import com.twister.persistence.repository.access.UserAccountJpaRepository;
+import com.twister.persistence.repository.reference.CountryRepository;
+import com.twister.persistence.repository.reference.ServiceTypeRepository;
+import com.twister.persistence.repository.reference.SpareBrandRepository;
+import com.twister.persistence.repository.reference.SpareRepository;
+import com.twister.persistence.repository.reference.SpareTypeRepository;
+import com.twister.persistence.repository.reference.TransportBrandRepository;
 import com.twister.persistence.repository.reference.TransportRepository;
+import com.twister.persistence.repository.reference.TransportTypeRepository;
 import com.twister.persistence.shared.StrictSqliteDialect;
 import com.twister.persistence.vehicle.JpaVehicleDao;
 import com.twister.workflow.access.UserAccounts;
 import com.twister.workflow.dao.CustomerDao;
+import com.twister.workflow.dao.reference.ReferenceDao;
+import com.twister.workflow.dao.reference.SpareDao;
 import com.twister.workflow.vehicle.VehicleDao;
 import java.util.Optional;
 import org.hibernate.cfg.JdbcSettings;
@@ -62,6 +86,47 @@ public class PersistenceConfiguration {
     @ConditionalOnMissingBean
     public CustomerDao customerDao(CustomerRepository repository) {
         return new JpaCustomerDao(repository);
+    }
+
+    // One reference DAO per kind, declared with its domain type: the reference services inject ReferenceDao<T>, and
+    // Spring tells the beans apart by the generic return type.
+    @Bean
+    public ReferenceDao<Country> countryDao(CountryRepository repository, CountryRepositoryMapper mapper) {
+        return new JpaReferenceDao<>(repository, mapper);
+    }
+
+    @Bean
+    public ReferenceDao<ServiceType> serviceTypeDao(
+            ServiceTypeRepository repository, ServiceTypeRepositoryMapper mapper) {
+        return new JpaReferenceDao<>(repository, mapper);
+    }
+
+    @Bean
+    public ReferenceDao<SpareBrand> spareBrandDao(SpareBrandRepository repository, SpareBrandRepositoryMapper mapper) {
+        return new JpaReferenceDao<>(repository, mapper);
+    }
+
+    @Bean
+    public ReferenceDao<SpareType> spareTypeDao(SpareTypeRepository repository, SpareTypeRepositoryMapper mapper) {
+        return new JpaReferenceDao<>(repository, mapper);
+    }
+
+    @Bean
+    public ReferenceDao<VehicleType> vehicleTypeDao(
+            TransportTypeRepository repository, TransportTypeRepositoryMapper mapper) {
+        return new JpaReferenceDao<>(repository, mapper);
+    }
+
+    @Bean
+    public ReferenceDao<VehicleBrand> vehicleBrandDao(
+            TransportBrandRepository repository, TransportBrandRepositoryMapper mapper) {
+        return new JpaReferenceDao<>(repository, mapper);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public SpareDao spareDao(SpareRepository repository, SpareRepositoryMapper mapper) {
+        return new JpaSpareDao(repository, mapper);
     }
 
     @Bean
