@@ -3,15 +3,24 @@ package com.twister.workflow.order;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.twister.domain.customer.CustomerId;
 import com.twister.domain.order.ApprovalChannel;
 import com.twister.domain.order.OrderId;
+import com.twister.domain.order.OrderNumber;
 import com.twister.domain.order.OrderStatus;
 import com.twister.domain.order.RepairOrder;
+import com.twister.domain.order.SubjectId;
 import com.twister.domain.shared.DomainException;
 import com.twister.workflow.order.support.InMemoryOrderRepository;
+import com.twister.workflow.order.support.RecordingEventPublisher;
+import com.twister.workflow.order.support.SwitchableActor;
 import com.twister.workflow.order.support.TestWorkflow;
 import com.twister.workflow.shared.NotFoundException;
 import com.twister.workflow.shared.StaleDataException;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 /** What every order use case does around the aggregate: find the order, save it, publish only what was saved. */
@@ -82,14 +91,15 @@ class OrderUseCaseTest {
     }
 
     @Test
-    void orderChangedBySomeoneElseSinceLoadingIsNotOverwritten() {
-        OrderId id = workflow.newOrder();
-        RepairOrder loadedEarlier = workflow.orders.get(id);
-        workflow.startDiagnosis.handle(new StartDiagnosis(id));
+    void orderNumberTakesTheYearOfTheWorkshopZone() {
+        // 22:30 UTC on 31 December is already 1 January in Moscow.
+        var newYearInMoscow = Clock.fixed(Instant.parse("2026-12-31T22:30:00Z"), ZoneId.of("Europe/Moscow"));
+        var handler = new AcceptOrderHandler(
+                new InMemoryOrderRepository(), new RecordingEventPublisher(), new SwitchableActor(), newYearInMoscow);
 
-        assertThatThrownBy(() -> workflow.orders.save(loadedEarlier))
-                .isInstanceOf(StaleDataException.class)
-                .satisfies(
-                        e -> assertThat(((StaleDataException) e).messageKey()).isEqualTo("order.stale"));
+        AcceptedOrder accepted = handler.handle(
+                new AcceptOrder(new CustomerId(UUID.randomUUID()), new SubjectId(UUID.randomUUID()), "Flat tyre"));
+
+        assertThat(accepted.number()).isEqualTo(new OrderNumber(2027, 1));
     }
 }

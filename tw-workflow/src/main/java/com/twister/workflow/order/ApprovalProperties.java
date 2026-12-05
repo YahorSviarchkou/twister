@@ -14,6 +14,14 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 @ConfigurationProperties("twister.order.approval")
 public record ApprovalProperties(@DefaultValue("0") long noCallBelow) implements ApprovalSettings {
 
+    /** Rejects a negative threshold while the properties are bound, so a wrong setting stops the start. */
+    public ApprovalProperties {
+        if (noCallBelow < 0) {
+            throw new IllegalArgumentException(
+                    "twister.order.approval.no-call-below must not be negative, was " + noCallBelow);
+        }
+    }
+
     @Override
     public ApprovalPolicy policy() {
         return new ApprovalPolicy(new Money(noCallBelow));
