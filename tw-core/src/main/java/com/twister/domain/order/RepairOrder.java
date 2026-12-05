@@ -135,7 +135,7 @@ public final class RepairOrder {
 
     /** Adds a job to the estimate; possible only during diagnosis. Prices are fixed on the item when it is added. */
     public WorkItem addWorkItem(long serviceTypeId, Money labour, List<PartLine> parts, UserId by, Instant at) {
-        // TODO(discuss): extra work found during repair cannot be added yet; it needs its own approval step.
+        // TODO(tw-34): extra work found during repair cannot be added yet; it needs its own approval step.
         requireStatus(OrderStatus.DIAGNOSIS, "order.items.locked");
         var item = WorkItem.create(serviceTypeId, labour, parts, by, at);
         items.add(item);
