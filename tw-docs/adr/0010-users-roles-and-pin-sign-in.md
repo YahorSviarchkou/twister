@@ -4,6 +4,7 @@
 - **Date:** 2026-12-05
 - **Deciders:** project owner (accepted 2026-12-05)
 - **Amended:** 2026-12-06 while implementing #49: customer use cases and vehicle registration join the matrix with `CUSTOMER_VIEW` (every role) and `CUSTOMER_MANAGE` (owner and front desk).
+- **Amended:** 2026-12-06 while implementing #48: the order board and the order card join the matrix with `ORDER_VIEW` (every role), and ChangeDueDate (from #51) is listed under `ORDER_ACCEPT`, which it has always checked.
 
 ## Context
 
@@ -18,7 +19,8 @@ We will have staff accounts with fixed roles, sign-in by PIN and a role-based pe
 
   | Use case | Permission | Owner | Front desk | Mechanic |
   |---|---|---|---|---|
-  | AcceptOrder | `ORDER_ACCEPT` | yes | yes | no |
+  | ShowBoard, OpenOrder | `ORDER_VIEW` | yes | yes | yes |
+  | AcceptOrder, ChangeDueDate | `ORDER_ACCEPT` | yes | yes | no |
   | StartDiagnosis, RecordDiagnosis, AddWorkItem, SubmitEstimate, CloseWithoutRepair | `ORDER_DIAGNOSE` | yes | no | yes |
   | ApproveEstimate | `ORDER_APPROVE_ESTIMATE` | yes | yes | no |
   | CancelOrder | `ORDER_CANCEL` | yes | yes | no |
