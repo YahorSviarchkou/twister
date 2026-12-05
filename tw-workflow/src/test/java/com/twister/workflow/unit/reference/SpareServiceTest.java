@@ -14,14 +14,12 @@ import com.twister.domain.reference.Country;
 import com.twister.domain.reference.Spare;
 import com.twister.domain.reference.SpareBrand;
 import com.twister.domain.reference.SpareType;
-import com.twister.domain.reference.TransportType;
 import com.twister.payload.SpareFilter;
 import com.twister.workflow.dao.reference.SpareDao;
 import com.twister.workflow.service.reference.CountryService;
 import com.twister.workflow.service.reference.SpareBrandService;
 import com.twister.workflow.service.reference.SpareService;
 import com.twister.workflow.service.reference.SpareTypeService;
-import com.twister.workflow.service.reference.TransportTypeService;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -55,9 +53,6 @@ public class SpareServiceTest {
 
     @Mock
     private CountryService countryService;
-
-    @Mock
-    private TransportTypeService transportTypeService;
 
     @InjectMocks
     private SpareService spareService;
@@ -234,7 +229,6 @@ public class SpareServiceTest {
         Country country = Country.builder().id(ID).build();
         SpareType type = SpareType.builder().id(ID).build();
         SpareBrand brand = SpareBrand.builder().id(ID).build();
-        TransportType transportType = TransportType.builder().id(ID).build();
         Spare updating = Spare.builder()
                 .id(ID)
                 .name(NAME)
@@ -247,7 +241,6 @@ public class SpareServiceTest {
                 .model(model)
                 .price(price)
                 .sku(sku)
-                .transportType(transportType)
                 .url(url)
                 .build();
         Spare existed = Spare.builder().id(ID).name("EXISTED").build();
@@ -255,7 +248,6 @@ public class SpareServiceTest {
         when(spareDao.findById(ID)).thenReturn(Optional.of(existed));
         when(spareTypeService.getById(ID)).thenReturn(type);
         when(spareBrandService.getById(ID)).thenReturn(brand);
-        when(transportTypeService.getById(ID)).thenReturn(transportType);
         when(countryService.getById(ID)).thenReturn(country);
         // Then
         spareService.update(updating);
@@ -275,12 +267,10 @@ public class SpareServiceTest {
         assertEquals(country, result.getCountry());
         assertEquals(material, result.getMaterial());
         assertEquals(description, result.getDescription());
-        assertEquals(transportType, result.getTransportType());
 
         verify(spareDao, times(1)).findById(ID);
         verify(spareTypeService, times(1)).getById(ID);
         verify(spareBrandService, times(1)).getById(ID);
-        verify(transportTypeService, times(1)).getById(ID);
     }
 
     @Test

@@ -8,10 +8,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.twister.domain.Customer;
-import com.twister.domain.reference.Transport;
+import com.twister.domain.vehicle.Vehicle;
 import com.twister.workflow.dao.CustomerDao;
 import com.twister.workflow.service.CustomerService;
-import com.twister.workflow.service.reference.TransportService;
+import com.twister.workflow.vehicle.VehicleService;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -27,13 +27,13 @@ import org.mockito.junit.jupiter.MockitoExtension;
 public class CustomerServiceTest {
 
     private static final Long ID = 1L;
-    private static final Long TRANSPORT_ID = 10L;
+    private static final Long VEHICLE_ID = 10L;
 
     @Mock
     private CustomerDao customerDao;
 
     @Mock
-    private TransportService transportService;
+    private VehicleService vehicleService;
 
     @InjectMocks
     private CustomerService customerService;
@@ -75,11 +75,10 @@ public class CustomerServiceTest {
     }
 
     @Test
-    void testCreateCustomerWhenTransportNotNull() {
+    void testCreateCustomerWhenVehiclesNotEmpty() {
         // Given
-        Customer customer = Customer.builder()
-                .transportList(List.of(Transport.builder().build()))
-                .build();
+        Customer customer =
+                Customer.builder().transportList(List.of(new Vehicle())).build();
         // Then
         assertThrows(IllegalStateException.class, () -> customerService.create(customer));
     }
@@ -127,60 +126,64 @@ public class CustomerServiceTest {
     }
 
     @Test
-    void testUpdateCustomerWhenTransportNotNull() {
+    void testUpdateCustomerWhenVehiclesNotEmpty() {
         // Given
-        Customer customer = Customer.builder()
-                .id(ID)
-                .transportList(List.of(Transport.builder().build()))
-                .build();
+        Customer customer =
+                Customer.builder().id(ID).transportList(List.of(new Vehicle())).build();
         // Then
         assertThrows(IllegalStateException.class, () -> customerService.update(customer));
     }
 
     @Test
-    void testAddTransportToCustomerWhenDataIsValid() {
+    void testAddVehicleToCustomerWhenDataIsValid() {
         // Given
         Customer customer =
                 Customer.builder().id(ID).transportList(new ArrayList<>()).build();
-        Transport transport = Transport.builder().id(TRANSPORT_ID).build();
+        Vehicle vehicle = vehicle(VEHICLE_ID);
         // When
         when(customerDao.findById(ID)).thenReturn(Optional.of(customer));
-        when(transportService.getTransportById(TRANSPORT_ID)).thenReturn(transport);
+        when(vehicleService.getVehicleById(VEHICLE_ID)).thenReturn(vehicle);
         when(customerDao.save(any(Customer.class))).thenAnswer(inv -> inv.getArgument(0));
         // Then
-        customerService.addTransport(ID, TRANSPORT_ID);
+        customerService.addVehicle(ID, VEHICLE_ID);
 
         verify(customerDao, times(1)).save(customerCaptor.capture());
         Customer result = customerCaptor.getValue();
 
         assertEquals(1, result.getTransportList().size());
-        assertEquals(transport, result.getTransportList().getFirst());
+        assertEquals(vehicle, result.getTransportList().getFirst());
     }
 
     @Test
-    void testAddTransportToCustomerWhenTransportAlreadyExist() {
+    void testAddVehicleToCustomerWhenVehicleAlreadyExist() {
         // Given
-        Transport transport = Transport.builder().id(TRANSPORT_ID).build();
+        Vehicle vehicle = vehicle(VEHICLE_ID);
         Customer customer =
-                Customer.builder().id(ID).transportList(List.of(transport)).build();
+                Customer.builder().id(ID).transportList(List.of(vehicle)).build();
         // When
         when(customerDao.findById(ID)).thenReturn(Optional.of(customer));
-        when(transportService.getTransportById(TRANSPORT_ID)).thenReturn(transport);
+        when(vehicleService.getVehicleById(VEHICLE_ID)).thenReturn(vehicle);
         // Then
-        assertThrows(IllegalStateException.class, () -> customerService.addTransport(ID, TRANSPORT_ID));
+        assertThrows(IllegalStateException.class, () -> customerService.addVehicle(ID, VEHICLE_ID));
 
         verify(customerDao, times(0)).save(any(Customer.class));
     }
 
     @Test
-    void testAddTransportToCustomerWhenCustomerIdIsNull() {
+    void testAddVehicleToCustomerWhenCustomerIdIsNull() {
         // Then
-        assertThrows(IllegalArgumentException.class, () -> customerService.addTransport(null, TRANSPORT_ID));
+        assertThrows(IllegalArgumentException.class, () -> customerService.addVehicle(null, VEHICLE_ID));
     }
 
     @Test
-    void testAddTransportToCustomerWhenTransportIdIsNull() {
+    void testAddVehicleToCustomerWhenVehicleIdIsNull() {
         // Then
-        assertThrows(IllegalArgumentException.class, () -> customerService.addTransport(ID, null));
+        assertThrows(IllegalArgumentException.class, () -> customerService.addVehicle(ID, null));
+    }
+
+    private static Vehicle vehicle(Long id) {
+        var vehicle = new Vehicle();
+        vehicle.setId(id);
+        return vehicle;
     }
 }
