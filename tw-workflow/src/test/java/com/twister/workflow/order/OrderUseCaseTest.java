@@ -22,6 +22,7 @@ import com.twister.workflow.shared.NotFoundException;
 import com.twister.workflow.shared.StaleDataException;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -42,7 +43,8 @@ class OrderUseCaseTest {
 
     @Test
     void orderForAnUnknownCustomerIsRejected() {
-        var command = new AcceptOrder(new CustomerId(UUID.randomUUID()), workflow.subjects.register(), "Makes a noise");
+        var command = new AcceptOrder(
+                new CustomerId(UUID.randomUUID()), workflow.subjects.register(), "Makes a noise", TestWorkflow.DUE);
 
         assertThatThrownBy(() -> workflow.accept.handle(command))
                 .isInstanceOf(NotFoundException.class)
@@ -53,7 +55,10 @@ class OrderUseCaseTest {
     @Test
     void orderForAnUnknownSubjectIsRejectedWithoutUsingANumber() {
         var command = new AcceptOrder(
-                workflow.customers.register("Ivanova"), new SubjectId(UUID.randomUUID()), "Makes a noise");
+                workflow.customers.register("Ivanova"),
+                new SubjectId(UUID.randomUUID()),
+                "Makes a noise",
+                TestWorkflow.DUE);
 
         assertThatThrownBy(() -> workflow.accept.handle(command))
                 .isInstanceOf(NotFoundException.class)
@@ -131,8 +136,8 @@ class OrderUseCaseTest {
                 newYearInMoscow,
                 new RolePermissions());
 
-        AcceptedOrder accepted =
-                handler.handle(new AcceptOrder(customers.register("Smirnov"), subjects.register(), "Flat tyre"));
+        AcceptedOrder accepted = handler.handle(new AcceptOrder(
+                customers.register("Smirnov"), subjects.register(), "Flat tyre", LocalDate.of(2027, 1, 4)));
 
         assertThat(accepted.number()).isEqualTo(new OrderNumber(2027, 1));
     }

@@ -40,6 +40,7 @@ public class InMemoryOrderRepository implements OrderRepository {
                         s.customerId(),
                         s.subjectId(),
                         s.complaint(),
+                        s.dueDate(),
                         s.diagnosis(),
                         s.approval(),
                         s.items(),

@@ -14,6 +14,7 @@ import com.twister.workflow.order.AddWorkItem;
 import com.twister.workflow.order.AddWorkItemHandler;
 import com.twister.workflow.order.ApproveEstimateHandler;
 import com.twister.workflow.order.CancelOrderHandler;
+import com.twister.workflow.order.ChangeDueDateHandler;
 import com.twister.workflow.order.ChangeWorkItemStatus;
 import com.twister.workflow.order.ChangeWorkItemStatusHandler;
 import com.twister.workflow.order.CloseWithoutRepairHandler;
@@ -27,6 +28,7 @@ import com.twister.workflow.order.StartDiagnosisHandler;
 import com.twister.workflow.order.SubmitEstimateHandler;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 
@@ -34,6 +36,10 @@ import java.util.List;
 public class TestWorkflow {
 
     public static final Instant NOW = Instant.parse("2026-12-05T10:00:00Z");
+    /** The workshop's calendar day at {@link #NOW}. */
+    public static final LocalDate TODAY = LocalDate.of(2026, 12, 5);
+    /** The due date {@link #intake} promises: four days after the intake. */
+    public static final LocalDate DUE = TODAY.plusDays(4);
 
     public final InMemoryOrderRepository orders = new InMemoryOrderRepository();
     public final InMemoryCustomerDao customers = new InMemoryCustomerDao();
@@ -55,6 +61,7 @@ public class TestWorkflow {
     public final CancelOrderHandler cancel;
     public final ChangeWorkItemStatusHandler changeWorkItem;
     public final HandOverOrderHandler handOver;
+    public final ChangeDueDateHandler changeDueDate;
 
     public TestWorkflow() {
         this(null);
@@ -74,6 +81,7 @@ public class TestWorkflow {
         cancel = new CancelOrderHandler(changes);
         changeWorkItem = new ChangeWorkItemStatusHandler(changes);
         handOver = new HandOverOrderHandler(changes);
+        changeDueDate = new ChangeDueDateHandler(changes, clock);
     }
 
     /** Estimates strictly below this amount are approved without a call. */
@@ -86,9 +94,9 @@ public class TestWorkflow {
         return orders.get(id);
     }
 
-    /** Intake of a registered customer's registered vehicle. */
+    /** Intake of a registered customer's registered vehicle, due on {@link #DUE}. */
     public AcceptOrder intake(String complaint) {
-        return new AcceptOrder(customers.register("Ivanova"), subjects.register(), complaint);
+        return new AcceptOrder(customers.register("Ivanova"), subjects.register(), complaint, DUE);
     }
 
     /** A new order at intake. */

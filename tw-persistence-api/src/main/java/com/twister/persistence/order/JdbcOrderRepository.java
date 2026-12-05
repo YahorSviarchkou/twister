@@ -21,6 +21,7 @@ import com.twister.workflow.order.OrderRepository;
 import com.twister.workflow.shared.StaleDataException;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.time.Year;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -34,9 +35,10 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * {@link OrderRepository} on the tables of {@code V5__repair_orders.sql}, with plain SQL over the
- * {@link RepairOrder.Snapshot}: the aggregate is a tree of immutable values, and the version check is one conditional
- * {@code UPDATE}.
+ * {@link OrderRepository} on the tables of {@code V5__repair_orders.sql} and {@code V6__order_due_date.sql}, with plain
+ * SQL over the {@link RepairOrder.Snapshot}: the aggregate is a tree of immutable values, and the version check is one
+ * conditional {@code UPDATE}. The due date is ISO text ({@code 2026-12-09}), as {@link LocalDate} prints and parses
+ * it.
  *
  * <p>Every successful save raises the stored version by one, even when nothing changed, as the in-memory fake does.
  * The children of an order only grow: status histories are appended, and work items and their part lines never change
@@ -49,7 +51,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class JdbcOrderRepository implements OrderRepository {
 
     private static final String ORDER_COLUMNS = "id, number_year, number_sequence, customer_id, subject_id, complaint,"
-            + " diagnosis_findings, diagnosis_fee, diagnosed_by, diagnosed_at,"
+            + " due_date, diagnosis_findings, diagnosis_fee, diagnosed_by, diagnosed_at,"
             + " approval_channel, approved_by, approval_total, approval_recorded_by, approved_at, version";
 
     private final JdbcClient jdbc;
@@ -107,7 +109,7 @@ public class JdbcOrderRepository implements OrderRepository {
         DiagnosticReport diagnosis = order.diagnosis();
         Approval approval = order.approval();
         return jdbc.sql("INSERT INTO repair_orders (" + ORDER_COLUMNS + ", status)"
-                        + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?) ON CONFLICT (id) DO NOTHING")
+                        + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?) ON CONFLICT (id) DO NOTHING")
                 .params(
                         text(order.id().value()),
                         order.number().year(),
@@ -115,6 +117,7 @@ public class JdbcOrderRepository implements OrderRepository {
                         text(order.customerId().value()),
                         text(order.subjectId().value()),
                         order.complaint(),
+                        order.dueDate().toString(),
                         diagnosis == null ? null : diagnosis.findings(),
                         diagnosis == null ? null : diagnosis.fee().minor(),
                         diagnosis == null ? null : text(diagnosis.diagnosedBy().value()),
@@ -131,12 +134,13 @@ public class JdbcOrderRepository implements OrderRepository {
     private int updateOrder(RepairOrder.Snapshot order) {
         DiagnosticReport diagnosis = order.diagnosis();
         Approval approval = order.approval();
-        return jdbc.sql("UPDATE repair_orders SET status = ?,"
+        return jdbc.sql("UPDATE repair_orders SET status = ?, due_date = ?,"
                         + " diagnosis_findings = ?, diagnosis_fee = ?, diagnosed_by = ?, diagnosed_at = ?,"
                         + " approval_channel = ?, approved_by = ?, approval_total = ?, approval_recorded_by = ?,"
                         + " approved_at = ?, version = version + 1 WHERE id = ? AND version = ?")
                 .params(
                         status(order).name(),
+                        order.dueDate().toString(),
                         diagnosis == null ? null : diagnosis.findings(),
                         diagnosis == null ? null : diagnosis.fee().minor(),
                         diagnosis == null ? null : text(diagnosis.diagnosedBy().value()),
@@ -264,6 +268,7 @@ public class JdbcOrderRepository implements OrderRepository {
                 new CustomerId(UUID.fromString(rows.getString("customer_id"))),
                 new SubjectId(UUID.fromString(rows.getString("subject_id"))),
                 rows.getString("complaint"),
+                LocalDate.parse(rows.getString("due_date")),
                 diagnosedBy == null
                         ? null
                         : new DiagnosticReport(
@@ -296,13 +301,24 @@ public class JdbcOrderRepository implements OrderRepository {
             CustomerId customerId,
             SubjectId subjectId,
             String complaint,
+            LocalDate dueDate,
             DiagnosticReport diagnosis,
             Approval approval,
             long version) {
 
         RepairOrder.Snapshot snapshot(List<WorkItem.Snapshot> items, List<StatusChange<OrderStatus>> history) {
             return new RepairOrder.Snapshot(
-                    id, number, customerId, subjectId, complaint, diagnosis, approval, items, history, version);
+                    id,
+                    number,
+                    customerId,
+                    subjectId,
+                    complaint,
+                    dueDate,
+                    diagnosis,
+                    approval,
+                    items,
+                    history,
+                    version);
         }
     }
 

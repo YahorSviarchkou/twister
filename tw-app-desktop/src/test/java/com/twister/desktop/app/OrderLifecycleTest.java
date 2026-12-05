@@ -34,6 +34,8 @@ import com.twister.workflow.order.AddWorkItem;
 import com.twister.workflow.order.AddWorkItemHandler;
 import com.twister.workflow.order.ApproveEstimate;
 import com.twister.workflow.order.ApproveEstimateHandler;
+import com.twister.workflow.order.ChangeDueDate;
+import com.twister.workflow.order.ChangeDueDateHandler;
 import com.twister.workflow.order.ChangeWorkItemStatus;
 import com.twister.workflow.order.ChangeWorkItemStatusHandler;
 import com.twister.workflow.order.HandOverOrder;
@@ -55,6 +57,8 @@ import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.SQLException;
+import java.time.Clock;
+import java.time.LocalDate;
 import java.time.Year;
 import java.util.Comparator;
 import java.util.List;
@@ -124,8 +128,9 @@ class OrderLifecycleTest {
                 .handle(new RegisterVehicle(
                         anna.id(), "Anna's bike", null, "Urban-X", 2022, null, null, null, null, null));
 
+        LocalDate today = LocalDate.now(bean(Clock.class));
         OrderId id = bean(AcceptOrderHandler.class)
-                .handle(new AcceptOrder(anna.id(), bike.asSubject(), "Brakes squeal"))
+                .handle(new AcceptOrder(anna.id(), bike.asSubject(), "Brakes squeal", today.plusDays(2)))
                 .id();
         bean(StartDiagnosisHandler.class).handle(new StartDiagnosis(id));
         bean(RecordDiagnosisHandler.class)
@@ -140,6 +145,8 @@ class OrderLifecycleTest {
         change(id, chain, WorkItemAction.START);
         change(id, chain, WorkItemAction.FINISH);
         change(id, brakes, WorkItemAction.WAIT_FOR_PARTS);
+        // The pads take a week, so the front desk moves the promised day.
+        bean(ChangeDueDateHandler.class).handle(new ChangeDueDate(id, today.plusDays(7)));
         change(id, brakes, WorkItemAction.PARTS_ARRIVED);
         change(id, brakes, WorkItemAction.FINISH);
         bean(HandOverOrderHandler.class).handle(new HandOverOrder(id));
@@ -147,6 +154,7 @@ class OrderLifecycleTest {
         RepairOrder order = bean(OrderRepository.class).get(id);
         assertThat(order.number()).hasToString(Year.now() + "-0001");
         assertThat(order.status()).isEqualTo(HANDED_OVER);
+        assertThat(order.dueDate()).isEqualTo(today.plusDays(7));
         assertThat(order.history())
                 .extracting(StatusChange::to)
                 .containsExactly(
@@ -165,6 +173,8 @@ class OrderLifecycleTest {
 
         assertThat(queryFile("SELECT count(*) FROM work_items")).isEqualTo("2");
         assertThat(queryFile("SELECT status FROM repair_orders")).isEqualTo("HANDED_OVER");
+        assertThat(queryFile("SELECT due_date FROM repair_orders"))
+                .isEqualTo(today.plusDays(7).toString());
     }
 
     private void change(OrderId id, WorkItemId item, WorkItemAction action) {

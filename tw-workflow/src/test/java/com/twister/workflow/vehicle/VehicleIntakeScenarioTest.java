@@ -40,7 +40,7 @@ class VehicleIntakeScenarioTest {
 
         VehicleId id = register.handle(
                 new RegisterVehicle(owner, "Blue Cube", "Scratched frame", "Aim", 2022, bike, null, null, null, null));
-        OrderId order = accept.handle(new AcceptOrder(owner, id.asSubject(), "Brakes squeal"))
+        OrderId order = accept.handle(new AcceptOrder(owner, id.asSubject(), "Brakes squeal", TestWorkflow.DUE))
                 .id();
 
         Vehicle vehicle = vehicles.findById(id).orElseThrow();
@@ -91,8 +91,8 @@ class VehicleIntakeScenarioTest {
     void unregisteredVehicleIsNotTakenIn() {
         CustomerId owner = workflow.customers.register("Ivanova");
 
-        assertThatThrownBy(() ->
-                        accept.handle(new AcceptOrder(owner, VehicleId.newId().asSubject(), "Flat tyre")))
+        assertThatThrownBy(() -> accept.handle(
+                        new AcceptOrder(owner, VehicleId.newId().asSubject(), "Flat tyre", TestWorkflow.DUE)))
                 .isInstanceOf(NotFoundException.class)
                 .satisfies(e -> assertThat(((NotFoundException) e).messageKey()).isEqualTo("subject.notFound"));
         assertThat(workflow.events.published()).isEmpty();
@@ -102,7 +102,8 @@ class VehicleIntakeScenarioTest {
     void vehicleOfAnUnknownCustomerIsNotTakenIn() {
         VehicleId id = register.handle(registration(workflow.customers.register("Ivanova"), "Blue Cube"));
 
-        assertThatThrownBy(() -> accept.handle(new AcceptOrder(CustomerId.newId(), id.asSubject(), "Flat tyre")))
+        assertThatThrownBy(() -> accept.handle(
+                        new AcceptOrder(CustomerId.newId(), id.asSubject(), "Flat tyre", TestWorkflow.DUE)))
                 .isInstanceOf(NotFoundException.class)
                 .satisfies(e -> assertThat(((NotFoundException) e).messageKey()).isEqualTo("customer.notFound"));
         assertThat(workflow.events.published()).isEmpty();

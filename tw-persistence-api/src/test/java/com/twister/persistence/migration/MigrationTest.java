@@ -118,6 +118,27 @@ class MigrationTest {
     }
 
     @Test
+    void ordersStoredBeforeDueDatesAreDueOnTheirIntakeDay() throws SQLException {
+        Flyway.configure().dataSource(url, null, null).target("5").load().migrate();
+        try (var connection = DriverManager.getConnection(url);
+                var statement = connection.createStatement()) {
+            statement.executeUpdate(
+                    "INSERT INTO customers (id, surname, name, patronymic, created_at, created_by, version)"
+                            + " VALUES ('c1', 'Petrova', 'Anna', 'Sergeevna', '2026-12-05T10:00:00.000000000Z', 'SYSTEM', 0)");
+            statement.executeUpdate("INSERT INTO user_accounts (id, display_name, pin_hash, active, version)"
+                    + " VALUES ('u1', 'Oleg', 'x', 1, 1)");
+            statement.executeUpdate("INSERT INTO repair_orders (id, number_year, number_sequence, customer_id,"
+                    + " subject_id, complaint, status, version) VALUES ('o1', 2026, 1, 'c1', 's1', '', 'ACCEPTED', 1)");
+            statement.executeUpdate("INSERT INTO order_status_changes (order_id, position, to_status, changed_by,"
+                    + " changed_at) VALUES ('o1', 0, 'ACCEPTED', 'u1', '2026-12-05T23:30:00.000000000Z')");
+        }
+
+        flyway().migrate();
+
+        assertThat(query("SELECT due_date FROM repair_orders")).containsExactly("2026-12-05");
+    }
+
+    @Test
     void keepsTheDataOfAnExistingFile() throws SQLException {
         flyway().migrate();
         try (var connection = DriverManager.getConnection(url);

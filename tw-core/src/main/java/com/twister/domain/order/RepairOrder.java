@@ -7,6 +7,8 @@ import com.twister.domain.shared.DomainException;
 import com.twister.domain.shared.Money;
 import com.twister.domain.shared.StatusChange;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
@@ -24,12 +26,19 @@ import java.util.stream.Stream;
  * rejected action leaves the order untouched. The status is always the last entry of the history. The order follows
  * its work items by itself: it waits for parts while every open item waits, and it is ready once every item that is
  * not cancelled is done.
+ *
+ * <p>The planned due date is a calendar day in the workshop's zone, which the domain does not know: callers pass
+ * {@code today} as the workshop sees it.
  */
 public final class RepairOrder {
 
     private static final Set<OrderStatus> IN_WORK = EnumSet.of(OrderStatus.IN_PROGRESS, OrderStatus.WAITING_FOR_PARTS);
     private static final Set<OrderStatus> ITEMS_CANCELLABLE = EnumSet.of(
             OrderStatus.DIAGNOSIS, OrderStatus.APPROVAL, OrderStatus.IN_PROGRESS, OrderStatus.WAITING_FOR_PARTS);
+    private static final Set<OrderStatus> FINAL = EnumSet.of(OrderStatus.HANDED_OVER, OrderStatus.CANCELLED);
+    /** The work is done in these, so a due date in the past no longer makes the order late. */
+    private static final Set<OrderStatus> NEVER_OVERDUE =
+            EnumSet.of(OrderStatus.READY, OrderStatus.HANDED_OVER, OrderStatus.CANCELLED);
 
     private final OrderId id;
     private final OrderNumber number;
@@ -42,6 +51,7 @@ public final class RepairOrder {
     private final List<DomainEvent> pendingEvents = new ArrayList<>();
     private DiagnosticReport diagnosis;
     private Approval approval;
+    private LocalDate dueDate;
 
     private RepairOrder(
             OrderId id,
@@ -49,6 +59,7 @@ public final class RepairOrder {
             CustomerId customerId,
             SubjectId subjectId,
             String complaint,
+            LocalDate dueDate,
             DiagnosticReport diagnosis,
             Approval approval,
             List<WorkItem> items,
@@ -62,6 +73,7 @@ public final class RepairOrder {
             throw new DomainException("order.complaint.missing");
         }
         this.complaint = complaint;
+        this.dueDate = requireDueDate(dueDate);
         this.diagnosis = diagnosis;
         this.approval = approval;
         this.items = items;
@@ -73,14 +85,34 @@ public final class RepairOrder {
      * A new order at intake.
      *
      * @param complaint what the customer reports, possibly empty
+     * @param dueDate the day the vehicle is promised back, not before {@code today}
+     * @param today the workshop's calendar day at {@code at}
      */
     public static RepairOrder accept(
-            OrderNumber number, CustomerId customerId, SubjectId subjectId, String complaint, UserId by, Instant at) {
+            OrderNumber number,
+            CustomerId customerId,
+            SubjectId subjectId,
+            String complaint,
+            LocalDate dueDate,
+            LocalDate today,
+            UserId by,
+            Instant at) {
+        requireNotPast(dueDate, today);
         List<StatusChange<OrderStatus>> history = new ArrayList<>();
         history.add(StatusChange.initial(OrderStatus.ACCEPTED, by, at));
         var order = new RepairOrder(
-                OrderId.newId(), number, customerId, subjectId, complaint, null, null, new ArrayList<>(), history, 0);
-        order.pendingEvents.add(new OrderAccepted(order.id, number, customerId, subjectId, at));
+                OrderId.newId(),
+                number,
+                customerId,
+                subjectId,
+                complaint,
+                dueDate,
+                null,
+                null,
+                new ArrayList<>(),
+                history,
+                0);
+        order.pendingEvents.add(new OrderAccepted(order.id, number, customerId, subjectId, dueDate, at));
         return order;
     }
 
@@ -97,6 +129,7 @@ public final class RepairOrder {
                 snapshot.customerId(),
                 snapshot.subjectId(),
                 snapshot.complaint(),
+                snapshot.dueDate(),
                 snapshot.diagnosis(),
                 snapshot.approval(),
                 items,
@@ -115,6 +148,7 @@ public final class RepairOrder {
                 customerId,
                 subjectId,
                 complaint,
+                dueDate,
                 diagnosis,
                 approval,
                 items.stream().map(WorkItem::snapshot).toList(),
@@ -203,6 +237,35 @@ public final class RepairOrder {
         transition(OrderAction.HAND_OVER, by, at, null);
     }
 
+    /**
+     * Moves the day the vehicle is promised back while the order is still open. The status history holds only status
+     * changes, so the change is recorded as a {@link DueDateChanged} event; the same date changes nothing.
+     *
+     * @param today the workshop's calendar day at {@code at}
+     */
+    public void changeDueDate(LocalDate newDueDate, LocalDate today, UserId by, Instant at) {
+        if (FINAL.contains(status())) {
+            throw new DomainException("order.dueDate.locked", status());
+        }
+        requireNotPast(newDueDate, today);
+        if (newDueDate.equals(dueDate)) {
+            return;
+        }
+        LocalDate previous = dueDate;
+        dueDate = newDueDate;
+        pendingEvents.add(new DueDateChanged(id, previous, newDueDate, by, at));
+    }
+
+    /**
+     * Whether the vehicle should have been ready before {@code today}: the due date has passed and the work is not
+     * done. A ready, handed over or cancelled order is never overdue.
+     *
+     * @param today the workshop's calendar day
+     */
+    public boolean isOverdue(LocalDate today) {
+        return !NEVER_OVERDUE.contains(status()) && dueDate.isBefore(today);
+    }
+
     public OrderId id() {
         return id;
     }
@@ -221,6 +284,11 @@ public final class RepairOrder {
 
     public String complaint() {
         return complaint;
+    }
+
+    /** The day the vehicle is promised back, in the workshop's calendar. */
+    public LocalDate dueDate() {
+        return dueDate;
     }
 
     /** The optimistic locking version of the stored order; the domain never changes it. */
@@ -330,6 +398,10 @@ public final class RepairOrder {
         if (!itemsMatch(current)) {
             throw inconsistent("item statuses do not match the order status");
         }
+        // The workshop's zone is unknown here, and no zone has a calendar day earlier than the lowest offset has.
+        if (dueDate.isBefore(LocalDate.ofInstant(history.getFirst().at(), ZoneOffset.MIN))) {
+            throw inconsistent("due date before the intake day");
+        }
     }
 
     private boolean itemsMatch(OrderStatus current) {
@@ -344,6 +416,20 @@ public final class RepairOrder {
 
     private boolean reached(OrderStatus status) {
         return history.stream().anyMatch(change -> change.to() == status);
+    }
+
+    private static LocalDate requireDueDate(LocalDate dueDate) {
+        if (dueDate == null) {
+            throw new DomainException("order.dueDate.missing");
+        }
+        return dueDate;
+    }
+
+    private static void requireNotPast(LocalDate dueDate, LocalDate today) {
+        Objects.requireNonNull(today, "today");
+        if (requireDueDate(dueDate).isBefore(today)) {
+            throw new DomainException("order.dueDate.past", dueDate, today);
+        }
     }
 
     private DomainException inconsistent(String detail) {
@@ -406,6 +492,7 @@ public final class RepairOrder {
     /**
      * Plain data for the persistence adapter.
      *
+     * @param dueDate the day the vehicle is promised back, in the workshop's calendar
      * @param diagnosis {@code null} until recorded
      * @param approval {@code null} until approved
      * @param version the optimistic locking version the adapter compares on save
@@ -416,6 +503,7 @@ public final class RepairOrder {
             CustomerId customerId,
             SubjectId subjectId,
             String complaint,
+            LocalDate dueDate,
             DiagnosticReport diagnosis,
             Approval approval,
             List<WorkItem.Snapshot> items,
