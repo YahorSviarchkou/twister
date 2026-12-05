@@ -102,6 +102,22 @@ class MigrationTest {
     }
 
     @Test
+    void orderNumbersCountUpPerYearInOneStatement() throws SQLException {
+        flyway().migrate();
+        try (var connection = DriverManager.getConnection(url);
+                var statement = connection.createStatement()) {
+            for (int year : new int[] {2026, 2026, 2027}) {
+                statement.executeUpdate("INSERT INTO order_number_sequences (order_year, last_sequence)"
+                        + " VALUES (" + year + ", 1)"
+                        + " ON CONFLICT (order_year) DO UPDATE SET last_sequence = last_sequence + 1");
+            }
+        }
+
+        assertThat(query("SELECT order_year || ':' || last_sequence FROM order_number_sequences ORDER BY order_year"))
+                .containsExactly("2026:2", "2027:1");
+    }
+
+    @Test
     void keepsTheDataOfAnExistingFile() throws SQLException {
         flyway().migrate();
         try (var connection = DriverManager.getConnection(url);

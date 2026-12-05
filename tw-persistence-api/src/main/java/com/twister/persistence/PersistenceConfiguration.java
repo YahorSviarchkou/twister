@@ -25,6 +25,7 @@ import com.twister.persistence.mapper.reference.TransportRepositoryMapper;
 import com.twister.persistence.mapper.reference.TransportRepositoryMapperImpl;
 import com.twister.persistence.mapper.reference.TransportTypeRepositoryMapper;
 import com.twister.persistence.mapper.reference.TransportTypeRepositoryMapperImpl;
+import com.twister.persistence.order.JdbcOrderRepository;
 import com.twister.persistence.reference.JpaReferenceDao;
 import com.twister.persistence.reference.JpaSpareDao;
 import com.twister.persistence.repository.CustomerRepository;
@@ -43,8 +44,10 @@ import com.twister.workflow.access.UserAccounts;
 import com.twister.workflow.dao.CustomerDao;
 import com.twister.workflow.dao.reference.ReferenceDao;
 import com.twister.workflow.dao.reference.SpareDao;
+import com.twister.workflow.order.OrderRepository;
 import com.twister.workflow.vehicle.VehicleDao;
 import java.util.Optional;
+import javax.sql.DataSource;
 import org.hibernate.cfg.JdbcSettings;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -80,6 +83,12 @@ public class PersistenceConfiguration {
     @ConditionalOnMissingBean
     public UserAccounts userAccounts(UserAccountJpaRepository repository) {
         return new JpaUserAccounts(repository);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public OrderRepository orderRepository(DataSource dataSource) {
+        return new JdbcOrderRepository(dataSource);
     }
 
     @Bean
