@@ -7,8 +7,9 @@ Repair workshop for personal light vehicles (bikes, kick scooters, e-scooters): 
 - `domain.order`: the `RepairOrder` aggregate (plain Java, no setters) with its `WorkItem`s. The order refers to the customer by `CustomerId` and to the vehicle by `SubjectId` (UUIDs), has an `OrderNumber` (`2026-0142`), a complaint, an optional `DiagnosticReport` (findings + fee) and an optional `Approval`. A work item is a service type, `Money` labour and `PartLine`s (spare id, quantity, unit price fixed when added). Changes raise domain events (`OrderAccepted`, `OrderStatusChanged`, `WorkItemStatusChanged`, `EstimateReady`, `EstimateApproved`), read with `pullEvents()`; `snapshot()`/`restore()` are for persistence.
 - Estimate approval: `ApprovalPolicy` approves automatically strictly below a threshold (`twister.order.approval.no-call-below` in minor units, default 0 = always ask); otherwise staff record the `ApprovalChannel` (in person, phone, messenger) and who approved. Partial approval = cancel items in Approval. The diagnostic fee is not part of the approved total.
 - `domain.shared`: `Money(long minor)`, no currency (question 7a is postponed); `StatusChange` history entries; `DomainException` with i18n message keys. `domain.shared.fsm`: a table-driven `StateMachine` with guards that also lists the available actions.
-- `domain.vehicle`: `Vehicle`, `VehicleType` (bike, kick scooter, e-scooter as reference data), `VehicleBrand`, `VehicleFilter`.
-- Still Lombok-based: `Customer` (name parts, phone, email, `transportList` of vehicles), `User`, references `Country`, `SpareBrand`, `SpareType`, `ServiceType` (price list), `Spare` (warehouse quantity and price; no longer linked to a vehicle type).
+- `domain.customer`: `Customer` record (`CustomerId`, name parts, phone, email); it does not list its vehicles.
+- `domain.vehicle`: `Vehicle` record of one customer (`VehicleId`, `CustomerId` owner, name, model, year, type, brand, country, description, sku, url), `VehicleId` (its value is the order's `SubjectId`), `VehicleType` (bike, kick scooter, e-scooter as reference data), `VehicleBrand`, `VehicleFilter` (also by owner).
+- Still Lombok-based: `User`, references `Country`, `SpareBrand`, `SpareType`, `ServiceType` (price list), `Spare` (warehouse quantity and price; no longer linked to a vehicle type).
 - Status is the last entry of the order's or item's history; there is no separate status field.
 
 ## Current statuses (`tw-core`, see ADR 0005 and `../../tw-docs/diagrams/state-order.mmd`, `state-work-item.mmd`)
@@ -16,11 +17,12 @@ Repair workshop for personal light vehicles (bikes, kick scooters, e-scooters): 
 - Order: ACCEPTED → DIAGNOSIS → APPROVAL → IN_PROGRESS ⇄ WAITING_FOR_PARTS → READY → HANDED_OVER; DIAGNOSIS → READY when no repair is needed; CANCELLED (with a reason) from any state before READY, including a declined estimate. Submitting an estimate below the threshold approves it at once.
 - The order moves IN_PROGRESS ⇄ WAITING_FOR_PARTS → READY by itself: it waits when every open item waits for parts and is READY when every non-cancelled item is DONE.
 - Work item: CREATED → IN_PROGRESS → DONE; WAITING_FOR_PARTS from CREATED or IN_PROGRESS, back to IN_PROGRESS when parts arrive; CANCELLED before DONE. Items are added only in DIAGNOSIS; cancelling the order cancels its open items.
-- Use cases in `tw-workflow` (`com.twister.workflow.order`): one command + handler per step, over the `OrderRepository` port.
+- Use cases in `tw-workflow` (`com.twister.workflow.order`): one command + handler per step, over the `OrderRepository` port. Accepting an order checks that the customer (`CustomerDao`) and the subject (`OrderSubjects` port, implemented by `vehicle.VehicleSubjects`) exist.
+- Vehicles are registered for an existing customer with `RegisterVehicle` (`com.twister.workflow.vehicle`).
 
 ## Known gaps
 
-No payment or invoice (handover does not check payment yet), no approval of extra work found during repair, orders are not persisted (no `OrderRepository` adapter or tables), no users, roles or `CurrentActor` implementation, customers and vehicles still have `Long` ids while the order uses UUIDs, spares are not linked to vehicle types.
+No payment or invoice (handover does not check payment yet), no approval of extra work found during repair, orders are not persisted (no `OrderRepository` adapter or tables), no users, roles or `CurrentActor` implementation, spares are not linked to vehicle types.
 
 ## Vertical boundary
 
