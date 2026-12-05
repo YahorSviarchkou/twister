@@ -60,6 +60,11 @@ public final class StateMachine<S extends Enum<S>, A extends Enum<A>, T> {
         return rule(from, action).map(Rule::to);
     }
 
+    /** Whether some action leads from {@code from} to {@code to}, ignoring guards; checks a stored history. */
+    public boolean leadsTo(S from, S to) {
+        return rules.getOrDefault(from, Map.of()).values().stream().anyMatch(rule -> rule.to() == to);
+    }
+
     private Optional<Rule<S, T>> rule(S from, A action) {
         return Optional.ofNullable(rules.get(from)).map(byAction -> byAction.get(action));
     }

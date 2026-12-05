@@ -1,6 +1,7 @@
 package com.twister.domain.order;
 
 import com.twister.domain.access.UserId;
+import com.twister.domain.shared.DomainException;
 import com.twister.domain.shared.Money;
 import com.twister.domain.shared.StatusChange;
 import java.time.Instant;
@@ -27,9 +28,18 @@ public final class WorkItem {
             Money labour,
             List<PartLine> parts,
             List<StatusChange<WorkItemStatus>> history) {
+        if (serviceTypeId <= 0) {
+            throw new DomainException("workItem.serviceType.invalid", serviceTypeId);
+        }
+        if (labour == null) {
+            throw new DomainException("workItem.labour.missing");
+        }
+        if (parts == null) {
+            throw new DomainException("workItem.parts.missing");
+        }
         this.id = Objects.requireNonNull(id, "id");
         this.serviceTypeId = serviceTypeId;
-        this.labour = Objects.requireNonNull(labour, "labour");
+        this.labour = labour;
         this.parts = List.copyOf(parts);
         this.history = history;
     }
@@ -46,9 +56,11 @@ public final class WorkItem {
                 snapshot.serviceTypeId(),
                 snapshot.labour(),
                 snapshot.parts(),
-                new ArrayList<>(StatusChange.requireChain(snapshot.history())));
+                new ArrayList<>(StatusChange.requireChain(
+                        snapshot.history(), WorkItemStatus.CREATED, WorkItemTransitions.MACHINE::leadsTo)));
     }
 
+    /** Plain data for the persistence adapter. */
     public Snapshot snapshot() {
         return new Snapshot(id, serviceTypeId, labour, parts, history);
     }
@@ -74,6 +86,7 @@ public final class WorkItem {
         return List.copyOf(history);
     }
 
+    /** The {@code to} of the last history entry. */
     public WorkItemStatus status() {
         return history.getLast().to();
     }
@@ -108,7 +121,7 @@ public final class WorkItem {
         return change;
     }
 
-    /** Plain data for the persistence adapter. */
+    /** Plain data for the persistence adapter; {@link RepairOrder#restore} checks it. */
     public record Snapshot(
             WorkItemId id,
             long serviceTypeId,

@@ -58,7 +58,10 @@ public final class RepairOrder {
         this.number = Objects.requireNonNull(number, "number");
         this.customerId = Objects.requireNonNull(customerId, "customerId");
         this.subjectId = Objects.requireNonNull(subjectId, "subjectId");
-        this.complaint = Objects.requireNonNull(complaint, "complaint");
+        if (complaint == null) {
+            throw new DomainException("order.complaint.missing");
+        }
+        this.complaint = complaint;
         this.diagnosis = diagnosis;
         this.approval = approval;
         this.items = items;
@@ -66,7 +69,11 @@ public final class RepairOrder {
         this.version = version;
     }
 
-    /** A new order at intake. */
+    /**
+     * A new order at intake.
+     *
+     * @param complaint what the customer reports, possibly empty
+     */
     public static RepairOrder accept(
             OrderNumber number, CustomerId customerId, SubjectId subjectId, String complaint, UserId by, Instant at) {
         List<StatusChange<OrderStatus>> history = new ArrayList<>();
@@ -77,11 +84,14 @@ public final class RepairOrder {
         return order;
     }
 
-    /** Rebuilds an order from storage; raises no events. */
+    /**
+     * Rebuilds an order from storage; raises no events. Rejects data the order could not have reached through its
+     * transitions, so a damaged row fails on loading instead of leaving an order that no action can move.
+     */
     public static RepairOrder restore(Snapshot snapshot) {
         List<WorkItem> items =
                 snapshot.items().stream().map(WorkItem::restore).collect(Collectors.toCollection(ArrayList::new));
-        return new RepairOrder(
+        var order = new RepairOrder(
                 snapshot.id(),
                 snapshot.number(),
                 snapshot.customerId(),
@@ -90,10 +100,14 @@ public final class RepairOrder {
                 snapshot.diagnosis(),
                 snapshot.approval(),
                 items,
-                new ArrayList<>(StatusChange.requireChain(snapshot.history())),
+                new ArrayList<>(StatusChange.requireChain(
+                        snapshot.history(), OrderStatus.ACCEPTED, OrderTransitions.MACHINE::leadsTo)),
                 snapshot.version());
+        order.requireConsistent();
+        return order;
     }
 
+    /** Plain data for the persistence adapter. */
     public Snapshot snapshot() {
         return new Snapshot(
                 id,
@@ -108,6 +122,7 @@ public final class RepairOrder {
                 version);
     }
 
+    /** The mechanic takes the vehicle for diagnosis. */
     public void startDiagnosis(UserId by, Instant at) {
         transition(OrderAction.START_DIAGNOSIS, by, at, null);
     }
@@ -132,10 +147,13 @@ public final class RepairOrder {
      * shows both steps.
      */
     public void submitEstimate(ApprovalPolicy policy, UserId by, Instant at) {
+        Objects.requireNonNull(policy, "policy");
         transition(OrderAction.SUBMIT_ESTIMATE, by, at, null);
         Money total = estimateTotal();
-        pendingEvents.add(new EstimateReady(id, total, at));
-        policy.autoApprove(total, by, at).ifPresent(automatic -> approve(automatic, by, at));
+        policy.autoApprove(total, by, at)
+                .ifPresentOrElse(
+                        automatic -> approve(automatic, by, at),
+                        () -> pendingEvents.add(new EstimateReady(id, total, at)));
     }
 
     /**
@@ -150,6 +168,7 @@ public final class RepairOrder {
         approve(new Approval(channel, approvedBy, estimateTotal(), by, at), by, at);
     }
 
+    /** Ends the diagnosis without repair: the vehicle is ready to be handed back with only the diagnosis charged. */
     public void closeWithoutRepair(UserId by, Instant at) {
         transition(OrderAction.CLOSE_WITHOUT_REPAIR, by, at, null);
     }
@@ -179,6 +198,7 @@ public final class RepairOrder {
                 .forEach(item -> applyToItem(item, WorkItemAction.CANCEL, by, at, reason));
     }
 
+    /** The vehicle goes back to the customer. Payment is not checked yet. */
     public void handOver(UserId by, Instant at) {
         transition(OrderAction.HAND_OVER, by, at, null);
     }
@@ -208,6 +228,7 @@ public final class RepairOrder {
         return version;
     }
 
+    /** The {@code to} of the last history entry. */
     public OrderStatus status() {
         return history.getLast().to();
     }
@@ -220,6 +241,7 @@ public final class RepairOrder {
         return List.copyOf(items);
     }
 
+    /** The work item with this id; an unknown id is a {@link DomainException}. */
     public WorkItem item(WorkItemId itemId) {
         return items.stream()
                 .filter(item -> item.id().equals(itemId))
@@ -281,6 +303,51 @@ public final class RepairOrder {
     boolean allOpenItemsWaiting() {
         List<WorkItem> open = items.stream().filter(WorkItem::isOpen).toList();
         return !open.isEmpty() && open.stream().allMatch(item -> item.status() == WorkItemStatus.WAITING_FOR_PARTS);
+    }
+
+    /**
+     * The rules {@link #restore} adds to the history check: data that only the transitions may change must match the
+     * history, and the order must already follow its items as {@link #reconcileWithItems} would make it.
+     */
+    private void requireConsistent() {
+        OrderStatus current = status();
+        if (items.stream().map(WorkItem::id).distinct().count() != items.size()) {
+            throw inconsistent("duplicate item ids");
+        }
+        if (!reached(OrderStatus.DIAGNOSIS) && (diagnosis != null || !items.isEmpty())) {
+            throw inconsistent("diagnosis or items before the diagnosis");
+        }
+        boolean diagnosed = history.stream()
+                .anyMatch(change -> change.from() == OrderStatus.DIAGNOSIS && change.to() != OrderStatus.CANCELLED);
+        if (diagnosed && diagnosis == null) {
+            throw inconsistent("no diagnosis after the diagnosis");
+        }
+        boolean approved = history.stream()
+                .anyMatch(change -> change.from() == OrderStatus.APPROVAL && change.to() == OrderStatus.IN_PROGRESS);
+        if (approved != (approval != null)) {
+            throw inconsistent("approval does not match the history");
+        }
+        if (!itemsMatch(current)) {
+            throw inconsistent("item statuses do not match the order status");
+        }
+    }
+
+    private boolean itemsMatch(OrderStatus current) {
+        return switch (current) {
+            case DIAGNOSIS, APPROVAL ->
+                items.stream().allMatch(item -> item.status() == WorkItemStatus.CREATED || !item.isActive());
+            case IN_PROGRESS -> !allActiveItemsDone() && !allOpenItemsWaiting();
+            case WAITING_FOR_PARTS -> allOpenItemsWaiting();
+            case ACCEPTED, READY, HANDED_OVER, CANCELLED -> items.stream().noneMatch(WorkItem::isOpen);
+        };
+    }
+
+    private boolean reached(OrderStatus status) {
+        return history.stream().anyMatch(change -> change.to() == status);
+    }
+
+    private DomainException inconsistent(String detail) {
+        return new DomainException("order.restore.invalid", id, detail);
     }
 
     private Stream<WorkItem> activeItems() {

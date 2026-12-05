@@ -1,7 +1,9 @@
 package com.twister.domain.shared.fsm;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.EnumSet;
 import java.util.Optional;
@@ -75,6 +77,14 @@ class StateMachineTest {
     void exposesTargetsWithoutGuards() {
         assertEquals(Optional.of(Light.GREEN), MACHINE.target(Light.RED, Signal.GO));
         assertEquals(Optional.empty(), MACHINE.target(Light.BROKEN, Signal.GO));
+    }
+
+    @Test
+    void knowsWhichStepsSomeActionMakes() {
+        assertTrue(MACHINE.leadsTo(Light.RED, Light.GREEN));
+        assertTrue(MACHINE.leadsTo(Light.GREEN, Light.BROKEN));
+        assertFalse(MACHINE.leadsTo(Light.RED, Light.RED));
+        assertFalse(MACHINE.leadsTo(Light.BROKEN, Light.RED));
     }
 
     @Test

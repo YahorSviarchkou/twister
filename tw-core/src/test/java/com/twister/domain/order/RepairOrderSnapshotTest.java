@@ -7,9 +7,16 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.twister.domain.shared.DomainException;
+import com.twister.domain.shared.Money;
 import com.twister.domain.shared.StatusChange;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class RepairOrderSnapshotTest {
 
@@ -41,44 +48,46 @@ class RepairOrderSnapshotTest {
         assertEquals(OrderStatus.READY, restored.status());
     }
 
-    @Test
-    void rejectsABrokenHistory() {
-        RepairOrder.Snapshot snapshot = TestOrders.accepted().snapshot();
-        var broken = new RepairOrder.Snapshot(
-                snapshot.id(),
-                snapshot.number(),
-                snapshot.customerId(),
-                snapshot.subjectId(),
-                snapshot.complaint(),
-                null,
-                null,
-                List.of(),
-                List.of(
-                        StatusChange.initial(OrderStatus.ACCEPTED, FRONT_DESK, NOW),
-                        new StatusChange<>(OrderStatus.APPROVAL, OrderStatus.IN_PROGRESS, FRONT_DESK, NOW, null)),
-                3);
-
-        assertThrows(DomainException.class, () -> RepairOrder.restore(broken));
+    static Stream<Supplier<RepairOrder>> reachableOrders() {
+        return Stream.of(
+                TestOrders::accepted,
+                TestOrders::inDiagnosis,
+                TestOrders::diagnosed,
+                TestOrders::awaitingApproval,
+                TestOrders::inProgress,
+                RepairOrderSnapshotTest::waitingForParts,
+                TestOrders::ready,
+                () -> {
+                    RepairOrder order = TestOrders.ready();
+                    order.handOver(FRONT_DESK, NOW);
+                    return order;
+                },
+                () -> {
+                    RepairOrder order = TestOrders.diagnosed();
+                    order.closeWithoutRepair(FRONT_DESK, NOW);
+                    return order;
+                },
+                () -> {
+                    RepairOrder order = TestOrders.inDiagnosis();
+                    order.cancel("Customer took the bike back", FRONT_DESK, NOW);
+                    return order;
+                },
+                () -> {
+                    RepairOrder order = TestOrders.inProgress();
+                    WorkItem brakes = order.items().getFirst();
+                    order.changeWorkItem(brakes.id(), WorkItemAction.START, MECHANIC, NOW);
+                    order.changeWorkItem(brakes.id(), WorkItemAction.FINISH, MECHANIC, NOW);
+                    order.cancel("Customer declined the rest", FRONT_DESK, NOW);
+                    return order;
+                });
     }
 
-    @Test
-    void rejectsAWorkItemWithoutHistory() {
-        RepairOrder order = TestOrders.awaitingApproval();
-        RepairOrder.Snapshot snapshot = order.snapshot();
-        WorkItem.Snapshot item = snapshot.items().getFirst();
-        var broken = new RepairOrder.Snapshot(
-                snapshot.id(),
-                snapshot.number(),
-                snapshot.customerId(),
-                snapshot.subjectId(),
-                snapshot.complaint(),
-                snapshot.diagnosis(),
-                snapshot.approval(),
-                List.of(new WorkItem.Snapshot(item.id(), item.serviceTypeId(), item.labour(), item.parts(), List.of())),
-                snapshot.history(),
-                snapshot.version());
+    @ParameterizedTest
+    @MethodSource("reachableOrders")
+    void restoresEveryOrderTheTransitionsCanReach(Supplier<RepairOrder> stage) {
+        RepairOrder order = stage.get();
 
-        assertThrows(DomainException.class, () -> RepairOrder.restore(broken));
+        assertEquals(order.snapshot(), RepairOrder.restore(order.snapshot()).snapshot());
     }
 
     @Test
@@ -97,5 +106,191 @@ class RepairOrderSnapshotTest {
                 5);
 
         assertEquals(5L, RepairOrder.restore(stored).version());
+    }
+
+    @Nested
+    class BrokenHistory {
+
+        @Test
+        void orderHistoryMustStartAccepted() {
+            RepairOrder.Snapshot base = TestOrders.accepted().snapshot();
+
+            assertBroken(with(base, null, null, List.of(), orderHistory(OrderStatus.READY)));
+        }
+
+        @Test
+        void orderHistoryMustNotSkipStatuses() {
+            RepairOrder.Snapshot base = TestOrders.accepted().snapshot();
+
+            assertBroken(
+                    with(base, null, null, List.of(), orderHistory(OrderStatus.ACCEPTED, OrderStatus.HANDED_OVER)));
+        }
+
+        @Test
+        void orderHistoryMustBeContinuous() {
+            RepairOrder.Snapshot base = TestOrders.accepted().snapshot();
+            var gap = List.of(
+                    StatusChange.initial(OrderStatus.ACCEPTED, FRONT_DESK, NOW),
+                    new StatusChange<>(OrderStatus.APPROVAL, OrderStatus.IN_PROGRESS, FRONT_DESK, NOW, null));
+
+            assertBroken(with(base, null, null, List.of(), gap));
+        }
+
+        @Test
+        void itemHistoryMustStartCreated() {
+            RepairOrder.Snapshot base = TestOrders.awaitingApproval().snapshot();
+
+            assertBroken(withItems(base, List.of(item(WorkItemStatus.DONE))));
+        }
+
+        @Test
+        void itemHistoryMustNotSkipStatuses() {
+            RepairOrder.Snapshot base = TestOrders.awaitingApproval().snapshot();
+
+            assertBroken(withItems(base, List.of(item(WorkItemStatus.CREATED, WorkItemStatus.DONE))));
+        }
+
+        @Test
+        void itemHistoryMustNotBeEmpty() {
+            RepairOrder.Snapshot base = TestOrders.awaitingApproval().snapshot();
+            WorkItem.Snapshot first = base.items().getFirst();
+
+            assertBroken(withItems(
+                    base,
+                    List.of(new WorkItem.Snapshot(
+                            first.id(), first.serviceTypeId(), first.labour(), first.parts(), List.of()))));
+        }
+    }
+
+    @Nested
+    class InconsistentOrder {
+
+        @Test
+        void itemIdsAreUnique() {
+            RepairOrder.Snapshot base = TestOrders.awaitingApproval().snapshot();
+            WorkItem.Snapshot first = base.items().getFirst();
+
+            assertInconsistent(withItems(base, List.of(first, first)));
+        }
+
+        @Test
+        void nothingIsDiagnosedOrPlannedBeforeTheDiagnosis() {
+            RepairOrder.Snapshot base = TestOrders.accepted().snapshot();
+            DiagnosticReport report = TestOrders.diagnosed().diagnosis().orElseThrow();
+
+            assertInconsistent(with(base, report, null, List.of(), base.history()));
+            assertInconsistent(with(base, null, null, List.of(item(WorkItemStatus.CREATED)), base.history()));
+        }
+
+        @Test
+        void anEstimateNeedsTheDiagnosis() {
+            RepairOrder.Snapshot base = TestOrders.awaitingApproval().snapshot();
+
+            assertInconsistent(with(base, null, null, base.items(), base.history()));
+        }
+
+        @Test
+        void approvalMatchesTheHistory() {
+            RepairOrder.Snapshot inProgress = TestOrders.inProgress().snapshot();
+            RepairOrder.Snapshot waiting = TestOrders.awaitingApproval().snapshot();
+
+            assertInconsistent(
+                    with(inProgress, inProgress.diagnosis(), null, inProgress.items(), inProgress.history()));
+            assertInconsistent(
+                    with(waiting, waiting.diagnosis(), inProgress.approval(), waiting.items(), waiting.history()));
+        }
+
+        @Test
+        void itemsAreNotWorkedOnBeforeApproval() {
+            RepairOrder.Snapshot base = TestOrders.awaitingApproval().snapshot();
+
+            assertInconsistent(withItems(base, List.of(item(WorkItemStatus.CREATED, WorkItemStatus.IN_PROGRESS))));
+        }
+
+        @Test
+        void anOrderInWorkWithEveryItemDoneWouldBeStuck() {
+            RepairOrder.Snapshot base = TestOrders.inProgress().snapshot();
+
+            assertInconsistent(withItems(
+                    base, List.of(item(WorkItemStatus.CREATED, WorkItemStatus.IN_PROGRESS, WorkItemStatus.DONE))));
+        }
+
+        @Test
+        void anOrderInProgressDoesNotHaveOnlyWaitingItems() {
+            RepairOrder.Snapshot base = TestOrders.inProgress().snapshot();
+
+            assertInconsistent(
+                    withItems(base, List.of(item(WorkItemStatus.CREATED, WorkItemStatus.WAITING_FOR_PARTS))));
+        }
+
+        @Test
+        void anOrderWaitingForPartsHasOnlyWaitingItems() {
+            RepairOrder.Snapshot base = waitingForParts().snapshot();
+
+            assertInconsistent(withItems(base, List.of(item(WorkItemStatus.CREATED, WorkItemStatus.IN_PROGRESS))));
+        }
+
+        @Test
+        void aReadyOrderHasNoOpenItems() {
+            RepairOrder.Snapshot base = TestOrders.ready().snapshot();
+
+            assertInconsistent(withItems(base, List.of(item(WorkItemStatus.CREATED, WorkItemStatus.IN_PROGRESS))));
+        }
+    }
+
+    private static RepairOrder waitingForParts() {
+        RepairOrder order = TestOrders.inProgress();
+        order.items().forEach(item -> order.changeWorkItem(item.id(), WorkItemAction.WAIT_FOR_PARTS, MECHANIC, NOW));
+        return order;
+    }
+
+    private static void assertBroken(RepairOrder.Snapshot snapshot) {
+        var error = assertThrows(DomainException.class, () -> RepairOrder.restore(snapshot));
+        assertEquals("history.broken", error.messageKey());
+    }
+
+    private static void assertInconsistent(RepairOrder.Snapshot snapshot) {
+        var error = assertThrows(DomainException.class, () -> RepairOrder.restore(snapshot));
+        assertEquals("order.restore.invalid", error.messageKey());
+    }
+
+    private static RepairOrder.Snapshot withItems(RepairOrder.Snapshot base, List<WorkItem.Snapshot> items) {
+        return with(base, base.diagnosis(), base.approval(), items, base.history());
+    }
+
+    private static RepairOrder.Snapshot with(
+            RepairOrder.Snapshot base,
+            DiagnosticReport diagnosis,
+            Approval approval,
+            List<WorkItem.Snapshot> items,
+            List<StatusChange<OrderStatus>> history) {
+        return new RepairOrder.Snapshot(
+                base.id(),
+                base.number(),
+                base.customerId(),
+                base.subjectId(),
+                base.complaint(),
+                diagnosis,
+                approval,
+                items,
+                history,
+                base.version());
+    }
+
+    private static List<StatusChange<OrderStatus>> orderHistory(OrderStatus... statuses) {
+        return history(statuses);
+    }
+
+    private static WorkItem.Snapshot item(WorkItemStatus... statuses) {
+        return new WorkItem.Snapshot(WorkItemId.newId(), 1L, new Money(100), List.of(), history(statuses));
+    }
+
+    private static <S> List<StatusChange<S>> history(S[] statuses) {
+        List<StatusChange<S>> history = new ArrayList<>();
+        history.add(StatusChange.initial(statuses[0], FRONT_DESK, NOW));
+        for (int i = 1; i < statuses.length; i++) {
+            history.add(new StatusChange<>(statuses[i - 1], statuses[i], FRONT_DESK, NOW, null));
+        }
+        return history;
     }
 }

@@ -4,6 +4,7 @@ import com.twister.domain.access.UserId;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.BiPredicate;
 
 /**
  * One entry of a status history. The current status of an aggregate is the {@code to} of its last entry.
@@ -17,6 +18,9 @@ public record StatusChange<S>(S from, S to, UserId by, Instant at, String note) 
         Objects.requireNonNull(to, "to");
         Objects.requireNonNull(by, "by");
         Objects.requireNonNull(at, "at");
+        if (to.equals(from)) {
+            throw new DomainException("history.broken", to);
+        }
     }
 
     public static <S> StatusChange<S> initial(S to, UserId by, Instant at) {
@@ -24,15 +28,22 @@ public record StatusChange<S>(S from, S to, UserId by, Instant at, String note) 
     }
 
     /**
-     * Returns an unmodifiable copy of a restored history after checking that it starts with an initial entry and that
-     * every entry continues from the previous one.
+     * Returns an unmodifiable copy of a restored history after checking that the state machine could have produced
+     * it: it starts with {@code initial}, every entry continues from the previous one, and every step is allowed.
+     *
+     * @param allowedStep whether some transition leads from the first status to the second, ignoring guards
      */
-    public static <S> List<StatusChange<S>> requireChain(List<StatusChange<S>> history) {
-        if (history.isEmpty() || history.getFirst().from() != null) {
-            throw new DomainException("history.broken");
+    public static <S> List<StatusChange<S>> requireChain(
+            List<StatusChange<S>> history, S initial, BiPredicate<? super S, ? super S> allowedStep) {
+        if (history.isEmpty()
+                || history.getFirst().from() != null
+                || !history.getFirst().to().equals(initial)) {
+            throw new DomainException("history.broken", 0);
         }
         for (int i = 1; i < history.size(); i++) {
-            if (!Objects.equals(history.get(i).from(), history.get(i - 1).to())) {
+            StatusChange<S> change = history.get(i);
+            if (!Objects.equals(change.from(), history.get(i - 1).to())
+                    || !allowedStep.test(change.from(), change.to())) {
                 throw new DomainException("history.broken", i);
             }
         }

@@ -8,7 +8,6 @@ import static com.twister.domain.order.TestOrders.addBrakeJob;
 import static com.twister.domain.order.TestOrders.addTuneUp;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -54,6 +53,31 @@ class RepairOrderTest {
         }
 
         @Test
+        void complaintMayBeEmptyButNotMissing() {
+            var error = assertThrows(
+                    DomainException.class,
+                    () -> RepairOrder.accept(
+                            new OrderNumber(2026, 1),
+                            TestOrders.accepted().customerId(),
+                            TestOrders.accepted().subjectId(),
+                            null,
+                            FRONT_DESK,
+                            NOW));
+
+            assertEquals("order.complaint.missing", error.messageKey());
+            assertEquals(
+                    "",
+                    RepairOrder.accept(
+                                    new OrderNumber(2026, 2),
+                                    TestOrders.accepted().customerId(),
+                                    TestOrders.accepted().subjectId(),
+                                    "",
+                                    FRONT_DESK,
+                                    NOW)
+                            .complaint());
+        }
+
+        @Test
         void pullingEventsForgetsThem() {
             RepairOrder order = TestOrders.accepted();
 
@@ -89,6 +113,23 @@ class RepairOrderTest {
 
             assertEquals("order.diagnosis.locked", diagnosis.messageKey());
             assertEquals("order.items.locked", items.messageKey());
+        }
+
+        @Test
+        void workItemNeedsAServiceLabourAndParts() {
+            RepairOrder order = TestOrders.diagnosed();
+
+            var service = assertThrows(
+                    DomainException.class, () -> order.addWorkItem(0L, Money.ZERO, List.of(), MECHANIC, NOW));
+            var labour =
+                    assertThrows(DomainException.class, () -> order.addWorkItem(1L, null, List.of(), MECHANIC, NOW));
+            var parts =
+                    assertThrows(DomainException.class, () -> order.addWorkItem(1L, Money.ZERO, null, MECHANIC, NOW));
+
+            assertEquals("workItem.serviceType.invalid", service.messageKey());
+            assertEquals("workItem.labour.missing", labour.messageKey());
+            assertEquals("workItem.parts.missing", parts.messageKey());
+            assertEquals(List.of(), order.items());
         }
 
         @Test
@@ -181,8 +222,18 @@ class RepairOrderTest {
                     List.of(OrderStatus.ACCEPTED, OrderStatus.DIAGNOSIS, OrderStatus.APPROVAL, OrderStatus.IN_PROGRESS),
                     statuses(order));
             List<DomainEvent> events = order.pullEvents();
-            assertInstanceOf(EstimateReady.class, events.get(1));
+            assertFalse(events.stream().anyMatch(EstimateReady.class::isInstance), "nobody needs to call");
             assertEquals(new EstimateApproved(order.id(), approval, NOW), events.getLast());
+        }
+
+        @Test
+        void submittingNeedsAPolicyBeforeAnythingChanges() {
+            RepairOrder order = TestOrders.diagnosed();
+            addTuneUp(order);
+
+            assertThrows(NullPointerException.class, () -> order.submitEstimate(null, FRONT_DESK, NOW));
+
+            assertEquals(OrderStatus.DIAGNOSIS, order.status());
         }
 
         @Test
