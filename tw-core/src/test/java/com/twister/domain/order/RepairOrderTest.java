@@ -1,9 +1,11 @@
 package com.twister.domain.order;
 
+import static com.twister.domain.order.TestOrders.DUE;
 import static com.twister.domain.order.TestOrders.FRONT_DESK;
 import static com.twister.domain.order.TestOrders.MECHANIC;
 import static com.twister.domain.order.TestOrders.NOW;
 import static com.twister.domain.order.TestOrders.THRESHOLD_1000;
+import static com.twister.domain.order.TestOrders.TODAY;
 import static com.twister.domain.order.TestOrders.addBrakeJob;
 import static com.twister.domain.order.TestOrders.addTuneUp;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -18,6 +20,7 @@ import com.twister.domain.shared.Money;
 import com.twister.domain.shared.StatusChange;
 import com.twister.domain.shared.fsm.GuardViolationException;
 import com.twister.domain.shared.fsm.IllegalTransitionException;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Nested;
@@ -45,9 +48,11 @@ class RepairOrderTest {
             assertEquals(OrderStatus.ACCEPTED, order.status());
             assertEquals(List.of(StatusChange.initial(OrderStatus.ACCEPTED, FRONT_DESK, NOW)), order.history());
             assertEquals(
-                    List.of(new OrderAccepted(order.id(), order.number(), order.customerId(), order.subjectId(), NOW)),
+                    List.of(new OrderAccepted(
+                            order.id(), order.number(), order.customerId(), order.subjectId(), DUE, NOW)),
                     order.pullEvents());
             assertEquals("Rear brake squeaks", order.complaint());
+            assertEquals(DUE, order.dueDate());
             assertEquals(0L, order.version());
             assertEquals(Set.of(OrderAction.START_DIAGNOSIS, OrderAction.CANCEL), order.availableActions());
         }
@@ -61,6 +66,8 @@ class RepairOrderTest {
                             TestOrders.accepted().customerId(),
                             TestOrders.accepted().subjectId(),
                             null,
+                            DUE,
+                            TODAY,
                             FRONT_DESK,
                             NOW));
 
@@ -72,9 +79,38 @@ class RepairOrderTest {
                                     TestOrders.accepted().customerId(),
                                     TestOrders.accepted().subjectId(),
                                     "",
+                                    DUE,
+                                    TODAY,
                                     FRONT_DESK,
                                     NOW)
                             .complaint());
+        }
+
+        @Test
+        void dueDateIsRequiredAndMayBeToday() {
+            var missing = assertThrows(DomainException.class, () -> acceptDueOn(null));
+
+            assertEquals("order.dueDate.missing", missing.messageKey());
+            assertEquals(TODAY, acceptDueOn(TODAY).dueDate());
+        }
+
+        @Test
+        void dueDateIsNotBeforeTheIntakeDay() {
+            var error = assertThrows(DomainException.class, () -> acceptDueOn(TODAY.minusDays(1)));
+
+            assertEquals("order.dueDate.past", error.messageKey());
+        }
+
+        private static RepairOrder acceptDueOn(LocalDate dueDate) {
+            return RepairOrder.accept(
+                    new OrderNumber(2026, 3),
+                    TestOrders.accepted().customerId(),
+                    TestOrders.accepted().subjectId(),
+                    "Flat tyre",
+                    dueDate,
+                    TODAY,
+                    FRONT_DESK,
+                    NOW);
         }
 
         @Test
@@ -489,6 +525,94 @@ class RepairOrderTest {
             var error = assertThrows(DomainException.class, () -> move(order, item, WorkItemAction.CANCEL));
 
             assertEquals("order.items.locked", error.messageKey());
+        }
+    }
+
+    @Nested
+    class DueDate {
+
+        @Test
+        void movingTheDueDateRaisesAnEventAndKeepsTheHistory() {
+            RepairOrder order = TestOrders.inProgress();
+            List<StatusChange<OrderStatus>> history = order.history();
+            order.pullEvents();
+            LocalDate later = DUE.plusDays(3);
+
+            order.changeDueDate(later, TODAY.plusDays(1), FRONT_DESK, NOW);
+
+            assertEquals(later, order.dueDate());
+            assertEquals(history, order.history());
+            assertEquals(List.of(new DueDateChanged(order.id(), DUE, later, FRONT_DESK, NOW)), order.pullEvents());
+        }
+
+        @Test
+        void theSameDateChangesNothing() {
+            RepairOrder order = TestOrders.accepted();
+            order.pullEvents();
+
+            order.changeDueDate(DUE, TODAY, FRONT_DESK, NOW);
+
+            assertEquals(List.of(), order.pullEvents());
+        }
+
+        @Test
+        void aReadyOrderMayStillBeRescheduled() {
+            RepairOrder order = TestOrders.ready();
+
+            order.changeDueDate(TODAY, TODAY, FRONT_DESK, NOW);
+
+            assertEquals(TODAY, order.dueDate());
+        }
+
+        @Test
+        void notIntoThePastAndNotMissing() {
+            RepairOrder order = TestOrders.accepted();
+
+            var past = assertThrows(
+                    DomainException.class, () -> order.changeDueDate(TODAY, TODAY.plusDays(1), FRONT_DESK, NOW));
+            var missing = assertThrows(DomainException.class, () -> order.changeDueDate(null, TODAY, FRONT_DESK, NOW));
+
+            assertEquals("order.dueDate.past", past.messageKey());
+            assertEquals("order.dueDate.missing", missing.messageKey());
+            assertEquals(DUE, order.dueDate());
+        }
+
+        @Test
+        void lockedOnceTheOrderIsClosed() {
+            RepairOrder handedOver = TestOrders.ready();
+            handedOver.handOver(FRONT_DESK, NOW);
+            RepairOrder cancelled = TestOrders.accepted();
+            cancelled.cancel("Customer took the bike back", FRONT_DESK, NOW);
+
+            for (RepairOrder order : List.of(handedOver, cancelled)) {
+                var error = assertThrows(
+                        DomainException.class, () -> order.changeDueDate(DUE.plusDays(1), TODAY, FRONT_DESK, NOW));
+                assertEquals("order.dueDate.locked", error.messageKey());
+                assertEquals(DUE, order.dueDate());
+            }
+        }
+
+        @Test
+        void anOpenOrderIsOverdueFromTheDayAfterItsDueDate() {
+            RepairOrder order = TestOrders.inProgress();
+
+            assertFalse(order.isOverdue(DUE));
+            assertTrue(order.isOverdue(DUE.plusDays(1)));
+            assertTrue(TestOrders.accepted().isOverdue(DUE.plusDays(1)));
+        }
+
+        @Test
+        void finishedWorkIsNeverOverdue() {
+            RepairOrder ready = TestOrders.ready();
+            RepairOrder handedOver = TestOrders.ready();
+            handedOver.handOver(FRONT_DESK, NOW);
+            RepairOrder cancelled = TestOrders.accepted();
+            cancelled.cancel("Customer took the bike back", FRONT_DESK, NOW);
+
+            LocalDate muchLater = DUE.plusDays(30);
+            assertFalse(ready.isOverdue(muchLater));
+            assertFalse(handedOver.isOverdue(muchLater));
+            assertFalse(cancelled.isOverdue(muchLater));
         }
     }
 

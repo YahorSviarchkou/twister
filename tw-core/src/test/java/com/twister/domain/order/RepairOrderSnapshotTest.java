@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import com.twister.domain.shared.DomainException;
 import com.twister.domain.shared.Money;
 import com.twister.domain.shared.StatusChange;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
@@ -99,6 +100,7 @@ class RepairOrderSnapshotTest {
                 snapshot.customerId(),
                 snapshot.subjectId(),
                 snapshot.complaint(),
+                snapshot.dueDate(),
                 snapshot.diagnosis(),
                 snapshot.approval(),
                 snapshot.items(),
@@ -236,6 +238,26 @@ class RepairOrderSnapshotTest {
 
             assertInconsistent(withItems(base, List.of(item(WorkItemStatus.CREATED, WorkItemStatus.IN_PROGRESS))));
         }
+
+        @Test
+        void theDueDateIsRequired() {
+            var error = assertThrows(
+                    DomainException.class,
+                    () -> RepairOrder.restore(withDueDate(TestOrders.accepted().snapshot(), null)));
+
+            assertEquals("order.dueDate.missing", error.messageKey());
+        }
+
+        @Test
+        void theDueDateIsNotBeforeTheIntakeDayInAnyZone() {
+            // Accepted at 10:00 UTC on 5 December: still 4 December at UTC-12, so that day is possible somewhere.
+            RepairOrder.Snapshot base = TestOrders.accepted().snapshot();
+            LocalDate dayBefore = LocalDate.of(2026, 12, 4);
+
+            assertEquals(
+                    dayBefore, RepairOrder.restore(withDueDate(base, dayBefore)).dueDate());
+            assertInconsistent(withDueDate(base, dayBefore.minusDays(1)));
+        }
     }
 
     private static RepairOrder waitingForParts() {
@@ -254,6 +276,21 @@ class RepairOrderSnapshotTest {
         assertEquals("order.restore.invalid", error.messageKey());
     }
 
+    private static RepairOrder.Snapshot withDueDate(RepairOrder.Snapshot base, LocalDate dueDate) {
+        return new RepairOrder.Snapshot(
+                base.id(),
+                base.number(),
+                base.customerId(),
+                base.subjectId(),
+                base.complaint(),
+                dueDate,
+                base.diagnosis(),
+                base.approval(),
+                base.items(),
+                base.history(),
+                base.version());
+    }
+
     private static RepairOrder.Snapshot withItems(RepairOrder.Snapshot base, List<WorkItem.Snapshot> items) {
         return with(base, base.diagnosis(), base.approval(), items, base.history());
     }
@@ -270,6 +307,7 @@ class RepairOrderSnapshotTest {
                 base.customerId(),
                 base.subjectId(),
                 base.complaint(),
+                base.dueDate(),
                 diagnosis,
                 approval,
                 items,

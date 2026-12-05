@@ -4,6 +4,7 @@ import com.twister.domain.access.UserId;
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.shared.Money;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -13,6 +14,10 @@ final class TestOrders {
     static final UserId FRONT_DESK = new UserId(UUID.fromString("00000000-0000-0000-0000-000000000001"));
     static final UserId MECHANIC = new UserId(UUID.fromString("00000000-0000-0000-0000-000000000002"));
     static final Instant NOW = Instant.parse("2026-12-05T10:00:00Z");
+    /** The workshop's calendar day at {@link #NOW}. */
+    static final LocalDate TODAY = LocalDate.of(2026, 12, 5);
+
+    static final LocalDate DUE = TODAY.plusDays(4);
     static final ApprovalPolicy THRESHOLD_1000 = new ApprovalPolicy(new Money(1_000));
 
     private TestOrders() {}
@@ -23,6 +28,8 @@ final class TestOrders {
                 new CustomerId(UUID.randomUUID()),
                 new SubjectId(UUID.randomUUID()),
                 "Rear brake squeaks",
+                DUE,
+                TODAY,
                 FRONT_DESK,
                 NOW);
     }
