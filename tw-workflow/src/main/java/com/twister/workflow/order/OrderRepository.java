@@ -24,9 +24,14 @@ public interface OrderRepository {
     }
 
     /**
-     * Saves the order if nobody saved it since it was loaded.
+     * Saves the order if nobody saved it since it was loaded (optimistic locking).
      *
-     * @throws StaleDataException if the stored version differs from {@link RepairOrder#version()}
+     * <p>{@link RepairOrder#version()} {@code 0} means a new order: no order with its id may be stored yet. Any other
+     * version must equal the stored one. A successful save increases the stored version by one; the saved object
+     * keeps its old version, so a second save of it fails and the next change starts from {@link #find}.
+     *
+     * @throws StaleDataException if a new order's id is already stored, or the stored version differs from
+     *     {@link RepairOrder#version()}
      */
     void save(RepairOrder order);
 
