@@ -1,6 +1,7 @@
 package com.twister.persistence.migration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -49,6 +50,29 @@ class MigrationTest {
 
         // Flyway's own table is the only exception.
         assertThat(notStrict).containsExactly("flyway_schema_history");
+    }
+
+    @Test
+    void userAccountsAcceptOnlyKnownRolesOfStoredAccounts() throws SQLException {
+        flyway().migrate();
+        try (var connection = DriverManager.getConnection(url);
+                var statement = connection.createStatement()) {
+            statement.executeUpdate("INSERT INTO user_accounts (id, display_name, pin_hash, active, version)"
+                    + " VALUES ('a1', 'Anna', '{bcrypt}x', 1, 1)");
+            statement.executeUpdate("INSERT INTO user_account_roles (user_id, role) VALUES ('a1', 'OWNER')");
+
+            assertThatThrownBy(() -> statement.executeUpdate(
+                            "INSERT INTO user_account_roles (user_id, role) VALUES ('a1', 'ADMIN')"))
+                    .isInstanceOf(SQLException.class);
+            assertThatThrownBy(() -> statement.executeUpdate(
+                            "INSERT INTO user_account_roles (user_id, role) VALUES ('nobody', 'MECHANIC')"))
+                    .isInstanceOf(SQLException.class);
+            assertThatThrownBy(() -> statement.executeUpdate("INSERT INTO user_accounts"
+                            + " (id, display_name, pin_hash, active, version) VALUES ('a2', 'Oleg', 'x', 2, 1)"))
+                    .isInstanceOf(SQLException.class);
+        }
+
+        assertThat(query("SELECT role FROM user_account_roles")).containsExactly("OWNER");
     }
 
     @Test
