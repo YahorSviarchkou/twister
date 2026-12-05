@@ -2,7 +2,6 @@ package com.twister.persistence.mapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.twister.domain.AuditableModel;
 import com.twister.persistence.entity.AuditableEntity;
 import com.twister.persistence.entity.reference.SpareEntity;
 import com.twister.persistence.entity.reference.TransportEntity;
@@ -58,12 +57,17 @@ class RepositoryMapperTest {
                         TransportTypeRepositoryMapper.class,
                         EntityFixtures::transportType,
                         DomainFixtures::vehicleType),
-                new MapperCase<>(TransportRepositoryMapper.class, EntityFixtures::transport, DomainFixtures::vehicle));
+                // The vehicle has no audit fields, so its entity gets them from JPA auditing only.
+                new MapperCase<>(
+                        TransportRepositoryMapper.class,
+                        EntityFixtures::transport,
+                        DomainFixtures::vehicle,
+                        EntityFixtures::unauditedTransport));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("mappers")
-    <E extends AuditableEntity, D extends AuditableModel> void mapsEveryValueToDomain(MapperCase<E, D> mapping) {
+    <E extends AuditableEntity, D> void mapsEveryValueToDomain(MapperCase<E, D> mapping) {
         D actual = context.getBean(mapping.type()).toDomain(mapping.entity().get());
 
         assertThat(actual).usingRecursiveComparison().isEqualTo(mapping.domain().get());
@@ -71,20 +75,19 @@ class RepositoryMapperTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("mappers")
-    <E extends AuditableEntity, D extends AuditableModel> void mapsValuesToEntityExceptCreationAudit(
-            MapperCase<E, D> mapping) {
+    <E extends AuditableEntity, D> void mapsValuesToEntityExceptCreationAudit(MapperCase<E, D> mapping) {
         E actual = context.getBean(mapping.type()).toEntity(mapping.domain().get());
 
         assertThat(actual)
                 .usingRecursiveComparison()
                 .ignoringFieldsMatchingRegexes(CREATION_AUDIT)
-                .isEqualTo(mapping.entity().get());
+                .isEqualTo(mapping.entityFromDomain().get());
         assertNoCreationAudit(actual);
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("mappers")
-    <E extends AuditableEntity, D extends AuditableModel> void mapsLists(MapperCase<E, D> mapping) {
+    <E extends AuditableEntity, D> void mapsLists(MapperCase<E, D> mapping) {
         RepositoryMapper<E, D> mapper = context.getBean(mapping.type());
 
         assertThat(mapper.toDomains(List.of(mapping.entity().get())))
@@ -93,12 +96,12 @@ class RepositoryMapperTest {
         assertThat(mapper.toEntities(List.of(mapping.domain().get())))
                 .usingRecursiveComparison()
                 .ignoringFieldsMatchingRegexes(CREATION_AUDIT)
-                .isEqualTo(List.of(mapping.entity().get()));
+                .isEqualTo(List.of(mapping.entityFromDomain().get()));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("mappers")
-    <E extends AuditableEntity, D extends AuditableModel> void mapsNullToNull(MapperCase<E, D> mapping) {
+    <E extends AuditableEntity, D> void mapsNullToNull(MapperCase<E, D> mapping) {
         RepositoryMapper<E, D> mapper = context.getBean(mapping.type());
 
         assertThat(mapper.toDomain(null)).isNull();
@@ -128,8 +131,18 @@ class RepositoryMapperTest {
         assertThat(entity.getCreatedBy()).isNull();
     }
 
-    private record MapperCase<E extends AuditableEntity, D extends AuditableModel>(
-            Class<? extends RepositoryMapper<E, D>> type, Supplier<E> entity, Supplier<D> domain) {
+    /**
+     * @param entityFromDomain what {@code toEntity} gives for the domain value, apart from the creation audit
+     */
+    private record MapperCase<E extends AuditableEntity, D>(
+            Class<? extends RepositoryMapper<E, D>> type,
+            Supplier<E> entity,
+            Supplier<D> domain,
+            Supplier<E> entityFromDomain) {
+
+        MapperCase(Class<? extends RepositoryMapper<E, D>> type, Supplier<E> entity, Supplier<D> domain) {
+            this(type, entity, domain, entity);
+        }
 
         @Override
         public String toString() {

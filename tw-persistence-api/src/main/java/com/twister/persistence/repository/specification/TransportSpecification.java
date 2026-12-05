@@ -44,6 +44,9 @@ public final class TransportSpecification {
             Optional.ofNullable(filter.issueYear())
                     .ifPresent(issueYear -> predicates.add(cb.equal(root.get("issueYear"), issueYear)));
 
+            Optional.ofNullable(filter.owner())
+                    .ifPresent(owner -> predicates.add(cb.equal(root.get("ownerId"), owner.value())));
+
             return cb.and(predicates.toArray(new Predicate[0]));
         });
     }
