@@ -5,8 +5,6 @@ import com.twister.payload.SpareFilter;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 
 public interface SpareDao {
 
@@ -16,9 +14,8 @@ public interface SpareDao {
 
     List<Spare> findByIdIn(Set<Long> ids);
 
-    Page<Spare> findAll(SpareFilter filter, Pageable pageable);
-
-    Page<Spare> findAll(Pageable pageable);
+    /** Spares matching every field of the filter that is set, sorted by name; an empty filter matches all. */
+    List<Spare> find(SpareFilter filter);
 
     Spare save(Spare spare);
 }

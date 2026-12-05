@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -23,9 +22,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.Pageable;
 import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
@@ -105,69 +101,42 @@ public abstract class BaseReferenceServiceTest<T extends Reference, S extends Re
     void testGetAllContainingNameWhenNameExists() {
         // Given
         String searchName = "est";
-        Pageable pageable = Pageable.unpaged();
-        Page<T> domainPage = new PageImpl<>(List.of(createDomain(ID, NAME)));
         // When
-        when(referenceDao.findByNameContainingIgnoreCase(eq(searchName), any(Pageable.class)))
-                .thenReturn(domainPage);
+        when(referenceDao.findByNameContaining(searchName)).thenReturn(List.of(createDomain(ID, NAME)));
         // Then
-        Page<T> resultPage = service.getAllContainingName(searchName, pageable);
+        List<T> result = service.getAllContainingName(searchName);
 
-        assertNotNull(resultPage);
-        Optional<T> result = resultPage.stream().findFirst();
-
-        assertTrue(result.isPresent());
-        assertEquals(ID, result.get().getId());
-        assertEquals(NAME, result.get().getName());
-
-        verify(referenceDao, times(1)).findByNameContainingIgnoreCase(any(), any());
+        assertEquals(1, result.size());
+        assertEquals(ID, result.getFirst().getId());
+        assertEquals(NAME, result.getFirst().getName());
     }
 
     @Test
     void testGetAllContainingNameWhenNameNotExists() {
         // When
-        when(referenceDao.findByNameContainingIgnoreCase(any(), any())).thenReturn(Page.empty());
+        when(referenceDao.findByNameContaining(anyString())).thenReturn(List.of());
         // Then
-        Page<T> resultPage = service.getAllContainingName(any(), any());
-
-        assertNotNull(resultPage);
-        assertTrue(resultPage.isEmpty());
-
-        verify(referenceDao, times(1)).findByNameContainingIgnoreCase(any(), any());
+        assertTrue(service.getAllContainingName("nothing").isEmpty());
     }
 
     @Test
     void testGetAllWhenDomainExists() {
-        // Given
-        Page<T> domainPage = new PageImpl<>(List.of(createDomain(ID, NAME)));
         // When
-        when(referenceDao.findAll(any())).thenReturn(domainPage);
+        when(referenceDao.findAll()).thenReturn(List.of(createDomain(ID, NAME)));
         // Then
-        Page<T> resultPage = service.getAll(any());
+        List<T> result = service.getAll();
 
-        assertNotNull(resultPage);
-        Optional<T> result = resultPage.stream().findFirst();
-
-        assertTrue(result.isPresent());
-        assertEquals(ID, result.get().getId());
-        assertEquals(NAME, result.get().getName());
-
-        verify(referenceDao, times(1)).findAll(any());
+        assertEquals(1, result.size());
+        assertEquals(ID, result.getFirst().getId());
+        assertEquals(NAME, result.getFirst().getName());
     }
 
     @Test
     void testGetAllWhenDomainNotExists() {
-        // Given
-        Pageable pageable = Pageable.unpaged();
         // When
-        when(referenceDao.findAll(any(Pageable.class))).thenReturn(Page.empty());
+        when(referenceDao.findAll()).thenReturn(List.of());
         // Then
-        Page<T> resultPage = service.getAll(pageable);
-
-        assertNotNull(resultPage);
-        assertTrue(resultPage.isEmpty());
-
-        verify(referenceDao, times(1)).findAll(any(Pageable.class));
+        assertTrue(service.getAll().isEmpty());
     }
 
     @Test

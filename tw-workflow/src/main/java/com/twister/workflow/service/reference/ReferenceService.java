@@ -9,8 +9,6 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 
 @Slf4j
 public abstract class ReferenceService<T extends Reference> {
@@ -35,12 +33,12 @@ public abstract class ReferenceService<T extends Reference> {
                         "%s not found by name: %s".formatted(getReferenceClassName(), name)));
     }
 
-    public Page<T> getAllContainingName(String name, Pageable pageable) {
-        return referenceDao.findByNameContainingIgnoreCase(name, pageable);
+    public List<T> getAllContainingName(String name) {
+        return referenceDao.findByNameContaining(name);
     }
 
-    public Page<T> getAll(Pageable pageable) {
-        return referenceDao.findAll(pageable);
+    public List<T> getAll() {
+        return referenceDao.findAll();
     }
 
     public List<T> getAllByIds(Set<Long> ids) {

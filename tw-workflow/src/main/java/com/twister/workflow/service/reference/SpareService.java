@@ -11,8 +11,6 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 @Slf4j
@@ -31,12 +29,8 @@ public class SpareService {
         return spareDao.findById(id).orElseThrow(() -> new NoSuchElementException("Spare not found by id: " + id));
     }
 
-    public Page<Spare> getAllSpares(SpareFilter filter, Pageable pageable) {
-        return spareDao.findAll(filter, pageable);
-    }
-
-    public Page<Spare> getAllSpares(Pageable pageable) {
-        return spareDao.findAll(pageable);
+    public List<Spare> getAllSpares(SpareFilter filter) {
+        return spareDao.find(filter);
     }
 
     public List<Spare> getAllByIds(Set<Long> ids) {
