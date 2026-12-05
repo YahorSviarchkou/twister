@@ -13,6 +13,7 @@ jacoco = "0.8.16"
 spotless = "8.12.0"
 palantir-java-format = "2.103.0"
 atlantafx = "3.0.0"
+ikonli = "12.4.0"
 
 [libraries]
 # SPRING
@@ -25,6 +26,9 @@ spring-security-crypto = { module = "org.springframework.security:spring-securit
 
 # UI
 atlantafx-base = { module = "io.github.mkpaz:atlantafx-base", version.ref = "atlantafx" }
+ikonli-javafx = { module = "org.kordamp.ikonli:ikonli-javafx", version.ref = "ikonli" }
+# Feather: line icons for the menu and the status chips, about 60 KB.
+ikonli-feather = { module = "org.kordamp.ikonli:ikonli-feather-pack", version.ref = "ikonli" }
 
 # UTILS
 caffeine = { module = "com.github.ben-manes.caffeine:caffeine" }
