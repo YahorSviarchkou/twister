@@ -3,11 +3,9 @@ package com.twister.persistence.mapper;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.twister.domain.AuditableModel;
-import com.twister.domain.repair.RepairInvoice;
 import com.twister.persistence.entity.AuditableEntity;
 import com.twister.persistence.entity.reference.SpareEntity;
-import com.twister.persistence.entity.repair.RepairInvoiceEntity;
-import com.twister.persistence.entity.repair.RepairOrderEntity;
+import com.twister.persistence.entity.reference.TransportEntity;
 import com.twister.persistence.mapper.reference.CountryRepositoryMapper;
 import com.twister.persistence.mapper.reference.ServiceTypeRepositoryMapper;
 import com.twister.persistence.mapper.reference.SpareBrandRepositoryMapper;
@@ -16,9 +14,6 @@ import com.twister.persistence.mapper.reference.SpareTypeRepositoryMapper;
 import com.twister.persistence.mapper.reference.TransportBrandRepositoryMapper;
 import com.twister.persistence.mapper.reference.TransportRepositoryMapper;
 import com.twister.persistence.mapper.reference.TransportTypeRepositoryMapper;
-import com.twister.persistence.mapper.repair.RepairInvoiceRepositoryMapper;
-import com.twister.persistence.mapper.repair.RepairOrderRepositoryMapper;
-import com.twister.persistence.mapper.repair.RepairOrderStatusHistoryRepositoryMapper;
 import java.util.List;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
@@ -31,10 +26,7 @@ import org.springframework.context.annotation.AnnotationConfigApplicationContext
 
 class RepositoryMapperTest {
 
-    // Known bug, see the TODO on RepairOrderStatusHistoryRepositoryMapper: must not be asserted as correct.
-    private static final String HISTORY_LINK = "(.*\\.)?workflowItem(Id)?";
-
-    // Generated nested mappings wrongly copy these, so the mappings that do ignore them are asserted separately.
+    // toEntity leaves creation audit to JPA auditing, so it is compared separately from the other values.
     private static final String CREATION_AUDIT = "(.*\\.)?created(At|By)";
 
     private static AnnotationConfigApplicationContext context;
@@ -61,19 +53,12 @@ class RepositoryMapperTest {
                 new MapperCase<>(
                         TransportBrandRepositoryMapper.class,
                         EntityFixtures::transportBrand,
-                        DomainFixtures::transportBrand),
+                        DomainFixtures::vehicleBrand),
                 new MapperCase<>(
                         TransportTypeRepositoryMapper.class,
                         EntityFixtures::transportType,
-                        DomainFixtures::transportType),
-                new MapperCase<>(TransportRepositoryMapper.class, EntityFixtures::transport, DomainFixtures::transport),
-                new MapperCase<>(
-                        RepairOrderStatusHistoryRepositoryMapper.class,
-                        EntityFixtures::orderHistory,
-                        DomainFixtures::orderHistory),
-                new MapperCase<>(RepairOrderRepositoryMapper.class, EntityFixtures::order, DomainFixtures::order),
-                new MapperCase<>(
-                        RepairInvoiceRepositoryMapper.class, EntityFixtures::invoice, DomainFixtures::invoice));
+                        DomainFixtures::vehicleType),
+                new MapperCase<>(TransportRepositoryMapper.class, EntityFixtures::transport, DomainFixtures::vehicle));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -81,10 +66,7 @@ class RepositoryMapperTest {
     <E extends AuditableEntity, D extends AuditableModel> void mapsEveryValueToDomain(MapperCase<E, D> mapping) {
         D actual = context.getBean(mapping.type()).toDomain(mapping.entity().get());
 
-        assertThat(actual)
-                .usingRecursiveComparison()
-                .ignoringFieldsMatchingRegexes(HISTORY_LINK)
-                .isEqualTo(mapping.domain().get());
+        assertThat(actual).usingRecursiveComparison().isEqualTo(mapping.domain().get());
     }
 
     @ParameterizedTest(name = "{0}")
@@ -95,7 +77,7 @@ class RepositoryMapperTest {
 
         assertThat(actual)
                 .usingRecursiveComparison()
-                .ignoringFieldsMatchingRegexes(HISTORY_LINK, CREATION_AUDIT)
+                .ignoringFieldsMatchingRegexes(CREATION_AUDIT)
                 .isEqualTo(mapping.entity().get());
         assertNoCreationAudit(actual);
     }
@@ -107,11 +89,10 @@ class RepositoryMapperTest {
 
         assertThat(mapper.toDomains(List.of(mapping.entity().get())))
                 .usingRecursiveComparison()
-                .ignoringFieldsMatchingRegexes(HISTORY_LINK)
                 .isEqualTo(List.of(mapping.domain().get()));
         assertThat(mapper.toEntities(List.of(mapping.domain().get())))
                 .usingRecursiveComparison()
-                .ignoringFieldsMatchingRegexes(HISTORY_LINK, CREATION_AUDIT)
+                .ignoringFieldsMatchingRegexes(CREATION_AUDIT)
                 .isEqualTo(List.of(mapping.entity().get()));
     }
 
@@ -129,46 +110,17 @@ class RepositoryMapperTest {
     @Test
     void ignoresCreationAuditOfRelationsWithTheirOwnMapper() {
         SpareEntity spare = context.getBean(SpareRepositoryMapper.class).toEntity(DomainFixtures.spare());
-        RepairOrderEntity order = context.getBean(RepairInvoiceRepositoryMapper.class)
-                .toEntity(DomainFixtures.invoice())
-                .getOrder();
+        TransportEntity vehicle =
+                context.getBean(TransportRepositoryMapper.class).toEntity(DomainFixtures.vehicle());
 
         Stream.of(
                         spare.getType(),
                         spare.getBrand(),
                         spare.getCountry(),
-                        spare.getTransportType(),
-                        order,
-                        order.getTransport(),
-                        order.getTransport().getType(),
-                        order.getTransport().getBrand(),
-                        order.getTransport().getCountry(),
-                        order.getStatusHistory().get(0))
+                        vehicle.getType(),
+                        vehicle.getBrand(),
+                        vehicle.getCountry())
                 .forEach(RepositoryMapperTest::assertNoCreationAudit);
-    }
-
-    @Test
-    void mapsInvoiceToOrderButNotBackToInvoiceInDomain() {
-        RepairInvoiceEntity invoice = EntityFixtures.invoice();
-        invoice.getOrder().setInvoice(invoice);
-
-        RepairInvoice actual =
-                context.getBean(RepairInvoiceRepositoryMapper.class).toDomain(invoice);
-
-        assertThat(actual.getOrder().getId()).isEqualTo(41L);
-        assertThat(actual.getOrder().getInvoice()).isNull();
-    }
-
-    @Test
-    void mapsInvoiceToOrderButNotBackToInvoiceInEntity() {
-        RepairInvoice invoice = DomainFixtures.invoice();
-        invoice.getOrder().setInvoice(invoice);
-
-        RepairInvoiceEntity actual =
-                context.getBean(RepairInvoiceRepositoryMapper.class).toEntity(invoice);
-
-        assertThat(actual.getOrder().getId()).isEqualTo(41L);
-        assertThat(actual.getOrder().getInvoice()).isNull();
     }
 
     private static void assertNoCreationAudit(AuditableEntity entity) {

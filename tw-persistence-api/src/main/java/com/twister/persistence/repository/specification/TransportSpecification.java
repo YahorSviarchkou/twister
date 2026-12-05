@@ -1,6 +1,6 @@
 package com.twister.persistence.repository.specification;
 
-import com.twister.payload.TransportFilter;
+import com.twister.domain.vehicle.VehicleFilter;
 import com.twister.persistence.entity.reference.CountryEntity;
 import com.twister.persistence.entity.reference.TransportBrandEntity;
 import com.twister.persistence.entity.reference.TransportEntity;
@@ -14,7 +14,7 @@ import org.springframework.data.jpa.domain.Specification;
 
 public final class TransportSpecification {
 
-    public static Specification<TransportEntity> search(TransportFilter filter) {
+    public static Specification<TransportEntity> search(VehicleFilter filter) {
         return ((root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
 
@@ -36,9 +36,9 @@ public final class TransportSpecification {
                 predicates.add(cb.equal(countryJoin.get("id"), countryId));
             });
 
-            Optional.ofNullable(filter.transportTypeId()).ifPresent(transportTypeId -> {
+            Optional.ofNullable(filter.vehicleTypeId()).ifPresent(vehicleTypeId -> {
                 Join<TransportEntity, TransportTypeEntity> typeJoin = root.join("type");
-                predicates.add(cb.equal(typeJoin.get("id"), transportTypeId));
+                predicates.add(cb.equal(typeJoin.get("id"), vehicleTypeId));
             });
 
             Optional.ofNullable(filter.issueYear())
