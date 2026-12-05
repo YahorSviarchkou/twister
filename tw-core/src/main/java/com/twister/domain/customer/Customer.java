@@ -1,32 +1,14 @@
-package com.twister.domain;
+package com.twister.domain.customer;
 
-import com.twister.domain.vehicle.Vehicle;
-import java.util.List;
-import lombok.EqualsAndHashCode;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
-import lombok.ToString;
-import lombok.experimental.SuperBuilder;
+import java.util.Objects;
 
-@Getter
-@Setter
-@SuperBuilder(toBuilder = true)
-@NoArgsConstructor
-@ToString(callSuper = true)
-@EqualsAndHashCode(callSuper = true)
-public class Customer extends AuditableModel {
+/**
+ * A person who brings vehicles to the workshop. The customer does not list their vehicles: a vehicle refers to its
+ * owner by {@link CustomerId}, so vehicle concepts stay in the vehicle package (see tw-docs/adr/0005).
+ */
+public record Customer(CustomerId id, String surname, String name, String patronymic, String phone, String email) {
 
-    Long id;
-    String surname;
-    String name;
-    String patronymic;
-    String phone;
-    String email;
-
-    // TODO(discuss): rename to vehicles and move to the vehicle package when Customer drops Lombok; renaming a Lombok
-    // member now would be a new violation of the frozen ArchUnit rule.
-    @ToString.Exclude
-    @EqualsAndHashCode.Exclude
-    List<Vehicle> transportList;
+    public Customer {
+        Objects.requireNonNull(id, "id");
+    }
 }
