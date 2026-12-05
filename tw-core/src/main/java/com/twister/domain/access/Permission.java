@@ -2,6 +2,8 @@ package com.twister.domain.access;
 
 /** An action that only some roles may take; which ones is decided by the access policy (tw-docs/adr/0010). */
 public enum Permission {
+    /** See the order board and open an order card. Every role has it today; a role added later might not. */
+    ORDER_VIEW,
     ORDER_ACCEPT,
     ORDER_DIAGNOSE,
     ORDER_APPROVE_ESTIMATE,

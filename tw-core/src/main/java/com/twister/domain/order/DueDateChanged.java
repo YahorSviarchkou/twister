@@ -1,7 +1,6 @@
 package com.twister.domain.order;
 
 import com.twister.domain.access.UserId;
-import com.twister.domain.shared.DomainEvent;
 import java.time.Instant;
 import java.time.LocalDate;
 
@@ -16,4 +15,4 @@ import java.time.LocalDate;
 // TODO(tw-58): nothing stores this event yet, so who moved a due date and when is lost once it is published;
 // persist an order activity log if the workshop needs to look it up later.
 public record DueDateChanged(OrderId orderId, LocalDate from, LocalDate to, UserId by, Instant occurredAt)
-        implements DomainEvent {}
+        implements OrderEvent {}
