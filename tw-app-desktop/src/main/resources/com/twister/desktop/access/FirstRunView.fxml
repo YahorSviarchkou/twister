@@ -9,18 +9,18 @@
 
 <VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
       fx:controller="com.twister.desktop.access.FirstRunView"
-      alignment="CENTER" spacing="8" styleClass="bg-default">
+      alignment="CENTER" spacing="8" styleClass="tw-access">
     <padding>
         <Insets topRightBottomLeft="32"/>
     </padding>
-    <Label text="%firstRun.title" styleClass="title-2"/>
+    <Label text="%firstRun.title" styleClass="tw-display"/>
     <Label text="%firstRun.intro" wrapText="true"/>
-    <Label text="%firstRun.name"/>
+    <Label text="%firstRun.name" styleClass="tw-field-label"/>
     <TextField fx:id="name" maxWidth="-Infinity" prefColumnCount="20"/>
-    <Label text="%firstRun.pin"/>
+    <Label text="%firstRun.pin" styleClass="tw-field-label"/>
     <PasswordField fx:id="pin" maxWidth="-Infinity" prefColumnCount="8"/>
-    <Label text="%firstRun.pinRepeat"/>
+    <Label text="%firstRun.pinRepeat" styleClass="tw-field-label"/>
     <PasswordField fx:id="pinRepeat" onAction="#submit" maxWidth="-Infinity" prefColumnCount="8"/>
     <Button fx:id="submit" text="%firstRun.submit" onAction="#submit" defaultButton="true" styleClass="accent"/>
-    <Label fx:id="error" styleClass="danger" wrapText="true"/>
+    <Label fx:id="error" styleClass="tw-error" wrapText="true"/>
 </VBox>

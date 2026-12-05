@@ -2,6 +2,7 @@ package com.twister.desktop.access;
 
 import com.twister.desktop.shell.NavigationItem;
 import com.twister.domain.access.Permission;
+import org.kordamp.ikonli.feather.Feather;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -14,6 +15,6 @@ class AccessNavigationConfiguration {
     @Bean
     @Order(90)
     NavigationItem usersNavigationItem() {
-        return new NavigationItem("navigation.users", UsersView.class, Permission.USERS_MANAGE);
+        return new NavigationItem("navigation.users", UsersView.class, Permission.USERS_MANAGE, Feather.USERS);
     }
 }

@@ -9,7 +9,14 @@ import com.twister.desktop.access.FirstRunView;
 import com.twister.desktop.access.SignInView;
 import com.twister.desktop.access.UserDialog;
 import com.twister.desktop.access.UsersView;
+import com.twister.desktop.shared.ui.MoneyLabel;
+import com.twister.desktop.shared.ui.SectionHeader;
+import com.twister.desktop.shared.ui.StatusChip;
 import com.twister.desktop.shell.ShellView;
+import com.twister.domain.order.OrderStatus;
+import com.twister.domain.shared.Money;
+import com.twister.fx.javafx.i18n.FxMessages;
+import com.twister.fx.javafx.theme.ThemeManager;
 import com.twister.fx.javafx.view.ViewLoader;
 import com.twister.workflow.access.SetUpFirstOwnerHandler;
 import com.twister.workflow.access.SignInChoices;
@@ -23,14 +30,24 @@ import com.twister.workflow.shared.CurrentActor;
 import com.twister.workflow.vehicle.RegisterVehicleHandler;
 import com.twister.workflow.vehicle.VehicleTypeService;
 import java.io.IOException;
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import javafx.application.Platform;
+import javafx.css.CssParser;
+import javafx.scene.Node;
+import javafx.scene.Scene;
+import javafx.scene.control.Label;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableView;
+import javafx.scene.layout.VBox;
+import javafx.scene.text.Font;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -110,4 +127,59 @@ class DesktopContextTest {
                     .isNotNull();
         }
     }
+
+    // CSS mistakes do not fail anything: JavaFX logs them and draws defaults. Its error list catches them here.
+    @Test
+    void theDesignStylesheetResolvesOverTheThemeWithItsFonts() throws Exception {
+        FxPlatform.start();
+        var themes = context.getBean(ThemeManager.class);
+        var views = context.getBean(ViewLoader.class);
+        var messages = context.getBean(FxMessages.class);
+
+        var task = new FutureTask<>(() -> {
+            themes.apply();
+            CssParser.errorsProperty().clear();
+            for (String stylesheet : themes.stylesheets()) {
+                new CssParser().parse(URI.create(stylesheet).toURL());
+            }
+
+            List<Node> samples = new ArrayList<>();
+            samples.add(views.load(ShellView.class).root());
+            samples.add(views.load(UsersView.class).root());
+            for (OrderStatus status : OrderStatus.values()) {
+                var chip = new StatusChip(messages);
+                chip.show(status);
+                samples.add(chip);
+            }
+            var money = new MoneyLabel(messages.locale());
+            money.setMoney(new Money(1_245_000));
+            samples.add(money);
+            var header = new SectionHeader();
+            header.setText("header");
+            samples.add(header);
+            var table = new TableView<String>();
+            table.getColumns().add(new TableColumn<>("column"));
+            samples.add(table);
+
+            var scene = new Scene(new VBox(samples.toArray(Node[]::new)), 1100, 720);
+            themes.style(scene);
+            scene.getRoot().applyCss();
+            scene.getRoot().layout();
+            return new StyledSample(
+                    List.copyOf(CssParser.errorsProperty()),
+                    money.getFont(),
+                    ((Label) header.getChildren().getFirst()).getFont(),
+                    ((Label) table.lookup(".column-header .label")).getFont());
+        });
+        Platform.runLater(task);
+        var sample = task.get(30, TimeUnit.SECONDS);
+
+        assertThat(sample.errors()).as("CSS errors").isEmpty();
+        // A family name the stylesheet misspells falls back to the system font without a word.
+        assertThat(sample.money().getFamily()).isEqualTo("IBM Plex Mono Medm");
+        assertThat(sample.title().getFamily()).isEqualTo("IBM Plex Sans SmBld");
+        assertThat(sample.columnHeader().getFamily()).isEqualTo("IBM Plex Sans Cond SmBld");
+    }
+
+    private record StyledSample(List<CssParser.ParseError> errors, Font money, Font title, Font columnHeader) {}
 }

@@ -9,9 +9,13 @@ import com.twister.fx.javafx.dialog.Dialogs;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.navigation.Navigator;
 import com.twister.fx.javafx.view.FxView;
+import com.twister.fx.javafx.view.View;
 import com.twister.fx.javafx.view.ViewLoader;
 import com.twister.workflow.access.UserTile;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import javafx.css.PseudoClass;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
@@ -20,6 +24,7 @@ import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import lombok.RequiredArgsConstructor;
+import org.kordamp.ikonli.javafx.FontIcon;
 
 /**
  * The main window: a menu of the {@link NavigationItem} beans the signed-in person may open and the area of the
@@ -28,6 +33,8 @@ import lombok.RequiredArgsConstructor;
 @FxView
 @RequiredArgsConstructor
 public class ShellView {
+
+    private static final PseudoClass CURRENT = PseudoClass.getPseudoClass("current");
 
     private final ShellViewModel model;
     private final DesktopSession session;
@@ -48,9 +55,12 @@ public class ShellView {
     @FXML
     private StackPane overlay;
 
+    private final Map<NavigationItem, Button> menuButtons = new LinkedHashMap<>();
+
     @FXML
     void initialize() {
         navigator.attach(shell::setCenter);
+        navigator.currentProperty().addListener((observable, before, view) -> markCurrent(view));
         session.actorProperty().addListener((observable, before, actor) -> show(actor));
         show(session.actorProperty().get());
     }
@@ -75,7 +85,10 @@ public class ShellView {
         shell.setVisible(true);
         userName.setText(actor.displayName());
         List<NavigationItem> allowed = model.menuFor(actor);
-        menu.getChildren().setAll(allowed.stream().map(this::menuButton).toList());
+        menuButtons.clear();
+        allowed.forEach(item -> menuButtons.put(item, menuButton(item)));
+        menu.getChildren().setAll(menuButtons.values());
+        markCurrent(navigator.currentProperty().get());
         if (model.switchesTo(actor)) {
             navigator.switchTo(allowed.getFirst().screen());
         }
@@ -103,10 +116,20 @@ public class ShellView {
 
     private Button menuButton(NavigationItem item) {
         var button = new Button(messages.get(item.titleKey()));
-        button.getStyleClass().add("flat");
+        // Only the menu's own look: the theme's button frame does not belong on the dark side menu.
+        button.getStyleClass().setAll("tw-nav-item");
+        if (item.icon() != null) {
+            button.setGraphic(new FontIcon(item.icon()));
+        }
         button.setAlignment(Pos.CENTER_LEFT);
-        button.setMaxWidth(Double.MAX_VALUE); // all as wide as the longest text
+        button.setMaxWidth(Double.MAX_VALUE);
         button.setOnAction(event -> navigator.switchTo(item.screen()));
         return button;
+    }
+
+    private void markCurrent(View<?> view) {
+        Object controller = view == null ? null : view.controller();
+        menuButtons.forEach((item, button) ->
+                button.pseudoClassStateChanged(CURRENT, item.screen().isInstance(controller)));
     }
 }
