@@ -1,0 +1,99 @@
+package com.twister.desktop.access;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.twister.desktop.shared.DirectBackground;
+import com.twister.domain.access.Pin;
+import com.twister.domain.access.Role;
+import com.twister.domain.access.UserAccount;
+import com.twister.workflow.access.AccessTestWorkflow;
+import com.twister.workflow.access.UserSummary;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+class UserDialogViewModelTest {
+
+    private final DesktopSession session = new DesktopSession(Runnable::run);
+    private final AccessTestWorkflow workflow = new AccessTestWorkflow(session);
+    private final UserDialogViewModel model =
+            new UserDialogViewModel(workflow.createUser, workflow.updateUser, new DirectBackground());
+
+    @BeforeEach
+    void ownerIsSignedIn() {
+        session.signIn(workflow.person("Ivan", "1357", Role.OWNER).toActor());
+    }
+
+    @Test
+    void addsAPersonWithRolesAndAFirstPin() {
+        assertThat(model.isNew()).isTrue();
+        model.nameProperty().set("Anna");
+        model.roleProperty(Role.FRONT_DESK).set(true);
+        model.roleProperty(Role.MECHANIC).set(true);
+        model.pinProperty().set("2468");
+        model.pinRepeatProperty().set("2468");
+
+        model.save();
+
+        assertThat(model.savedProperty().get()).isTrue();
+        assertThat(workflow.users.all())
+                .filteredOn(account -> account.displayName().equals("Anna"))
+                .singleElement()
+                .satisfies(anna -> {
+                    assertThat(anna.roles()).containsExactlyInAnyOrder(Role.FRONT_DESK, Role.MECHANIC);
+                    assertThat(anna.pinHash()).isEqualTo(workflow.hasher.hash(new Pin("2468")));
+                });
+    }
+
+    @Test
+    void newPersonNeedsMatchingPins() {
+        model.nameProperty().set("Anna");
+        model.roleProperty(Role.FRONT_DESK).set(true);
+        model.pinProperty().set("2468");
+        model.pinRepeatProperty().set("2469");
+
+        model.save();
+
+        assertThat(model.errorKeyProperty().get()).isEqualTo("pin.mismatch");
+        assertThat(model.savedProperty().get()).isFalse();
+    }
+
+    @Test
+    void newPersonNeedsAValidPin() {
+        model.nameProperty().set("Anna");
+        model.roleProperty(Role.FRONT_DESK).set(true);
+
+        model.save();
+
+        assertThat(model.errorKeyProperty().get()).isEqualTo("access.pin.format");
+    }
+
+    @Test
+    void newPersonNeedsARole() {
+        model.nameProperty().set("Anna");
+        model.pinProperty().set("2468");
+        model.pinRepeatProperty().set("2468");
+
+        model.save();
+
+        assertThat(model.errorKeyProperty().get()).isEqualTo("access.user.roles.empty");
+        assertThat(model.savedProperty().get()).isFalse();
+    }
+
+    @Test
+    void editsNameAndRolesWithoutAPin() {
+        UserAccount anna = workflow.person("Anna", "2468", Role.FRONT_DESK);
+        model.edit(new UserSummary(anna.id(), "Anna", anna.roles(), true));
+        assertThat(model.isNew()).isFalse();
+        assertThat(model.roleProperty(Role.FRONT_DESK).get()).isTrue();
+
+        model.nameProperty().set("Anna K.");
+        model.roleProperty(Role.FRONT_DESK).set(false);
+        model.roleProperty(Role.MECHANIC).set(true);
+        model.save();
+
+        assertThat(model.savedProperty().get()).isTrue();
+        UserAccount stored = workflow.users.get(anna.id());
+        assertThat(stored.displayName()).isEqualTo("Anna K.");
+        assertThat(stored.roles()).containsExactly(Role.MECHANIC);
+    }
+}

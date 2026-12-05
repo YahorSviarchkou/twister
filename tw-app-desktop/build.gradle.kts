@@ -6,6 +6,7 @@ plugins {
 
 dependencies {
     implementation(project(":tw-fx-javafx-starter"))
+    implementation(project(":tw-core"))
     implementation(project(":tw-workflow"))
     runtimeOnly(project(":tw-persistence-api")) // screens cannot import JPA classes, ADR 0004
 
@@ -16,6 +17,7 @@ dependencies {
     testAnnotationProcessor(libs.lombok)
     testImplementation(libs.bundles.testing)
     testImplementation(libs.archunit)
+    testImplementation(testFixtures(project(":tw-workflow")))
 }
 
 // Required by the starter: the plugin selects the JavaFX jars of the platform.
@@ -42,4 +44,12 @@ tasks.bootRun {
 // The store is read at test time; without this a deleted or edited store can leave `test` UP-TO-DATE.
 tasks.test {
     inputs.files(fileTree("archunit_store")).withPropertyName("archunitStore").withPathSensitivity(PathSensitivity.RELATIVE)
+
+    // No windows on the screen and no writes to the profile of whoever runs the tests.
+    val home = layout.buildDirectory.dir("test-home").get().asFile.absolutePath
+    systemProperty("user.home", home)
+    environment("LOCALAPPDATA", home)
+    systemProperty("glass.platform", "Headless")
+    systemProperty("prism.order", "sw")
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
 }

@@ -1,0 +1,124 @@
+package com.twister.desktop.access;
+
+import com.twister.desktop.shared.Background;
+import com.twister.workflow.access.DeactivateUser;
+import com.twister.workflow.access.DeactivateUserHandler;
+import com.twister.workflow.access.ListUsers;
+import com.twister.workflow.access.ListUsersHandler;
+import com.twister.workflow.access.ReactivateUser;
+import com.twister.workflow.access.ReactivateUserHandler;
+import com.twister.workflow.access.UserSummary;
+import java.util.List;
+import javafx.beans.binding.Bindings;
+import javafx.beans.binding.BooleanBinding;
+import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.SimpleObjectProperty;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.beans.property.StringProperty;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import org.springframework.beans.factory.config.ConfigurableBeanFactory;
+import org.springframework.context.annotation.Scope;
+import org.springframework.stereotype.Component;
+
+/** The staff list of the owner: who works here, with which roles, and who has left. */
+@Component
+@Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
+public class UsersViewModel {
+
+    private final ListUsersHandler list;
+    private final DeactivateUserHandler deactivate;
+    private final ReactivateUserHandler reactivate;
+    private final Background background;
+
+    private final ObservableList<UserSummary> users = FXCollections.observableArrayList();
+    private final ObjectProperty<UserSummary> selected = new SimpleObjectProperty<>();
+    private final StringProperty errorKey = new SimpleStringProperty();
+    private final StringProperty doneKey = new SimpleStringProperty();
+
+    public UsersViewModel(
+            ListUsersHandler list,
+            DeactivateUserHandler deactivate,
+            ReactivateUserHandler reactivate,
+            Background background) {
+        this.list = list;
+        this.deactivate = deactivate;
+        this.reactivate = reactivate;
+        this.background = background;
+    }
+
+    public void load() {
+        background.run(() -> list.handle(new ListUsers()), this::show, refused -> errorKey.set(refused.messageKey()));
+    }
+
+    public void deactivateSelected() {
+        UserSummary user = selected.get();
+        if (user != null && user.active()) {
+            change(() -> deactivate.handle(new DeactivateUser(user.userId())));
+        }
+    }
+
+    public void reactivateSelected() {
+        UserSummary user = selected.get();
+        if (user != null && !user.active()) {
+            change(() -> reactivate.handle(new ReactivateUser(user.userId())));
+        }
+    }
+
+    /** After a dialog saved a person: tells so and shows the list as stored. */
+    public void saved() {
+        doneKey.set(null);
+        doneKey.set("users.saved");
+        load();
+    }
+
+    private void change(Runnable action) {
+        errorKey.set(null);
+        background.run(
+                () -> {
+                    action.run();
+                    return null;
+                },
+                done -> saved(),
+                refused -> errorKey.set(refused.messageKey()));
+    }
+
+    private void show(List<UserSummary> loaded) {
+        UserSummary before = selected.get();
+        users.setAll(loaded);
+        selected.set(
+                before == null
+                        ? null
+                        : loaded.stream()
+                                .filter(user -> user.userId().equals(before.userId()))
+                                .findFirst()
+                                .orElse(null));
+    }
+
+    public ObservableList<UserSummary> users() {
+        return users;
+    }
+
+    public ObjectProperty<UserSummary> selectedProperty() {
+        return selected;
+    }
+
+    public BooleanBinding nothingSelected() {
+        return selected.isNull();
+    }
+
+    public BooleanBinding selectedIsActive() {
+        return Bindings.createBooleanBinding(
+                () -> selected.get() != null && selected.get().active(), selected);
+    }
+
+    /** The message key of the last problem, {@code null} if there is none. */
+    public StringProperty errorKeyProperty() {
+        return errorKey;
+    }
+
+    /** The message key of the last success, set again for each one. */
+    public StringProperty doneKeyProperty() {
+        return doneKey;
+    }
+}

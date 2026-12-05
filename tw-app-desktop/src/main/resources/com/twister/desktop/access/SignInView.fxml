@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.PasswordField?>
+<?import javafx.scene.layout.FlowPane?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.VBox?>
+
+<!-- The digits of the keypad are not translated: a PIN is ASCII digits everywhere (tw-docs/adr/0010). -->
+<VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
+      fx:controller="com.twister.desktop.access.SignInView"
+      alignment="CENTER" spacing="16" styleClass="bg-default">
+    <padding>
+        <Insets topRightBottomLeft="32"/>
+    </padding>
+    <Label text="%signIn.title" styleClass="title-2"/>
+    <FlowPane fx:id="tiles" alignment="CENTER" hgap="8" vgap="8"/>
+    <Label text="%signIn.pin.prompt"/>
+    <PasswordField fx:id="pin" onAction="#submit" maxWidth="-Infinity" prefColumnCount="8"/>
+    <GridPane fx:id="keypad" alignment="CENTER" hgap="8" vgap="8">
+        <Button text="1" onAction="#digit" GridPane.columnIndex="0" GridPane.rowIndex="0" maxWidth="Infinity"/>
+        <Button text="2" onAction="#digit" GridPane.columnIndex="1" GridPane.rowIndex="0" maxWidth="Infinity"/>
+        <Button text="3" onAction="#digit" GridPane.columnIndex="2" GridPane.rowIndex="0" maxWidth="Infinity"/>
+        <Button text="4" onAction="#digit" GridPane.columnIndex="0" GridPane.rowIndex="1" maxWidth="Infinity"/>
+        <Button text="5" onAction="#digit" GridPane.columnIndex="1" GridPane.rowIndex="1" maxWidth="Infinity"/>
+        <Button text="6" onAction="#digit" GridPane.columnIndex="2" GridPane.rowIndex="1" maxWidth="Infinity"/>
+        <Button text="7" onAction="#digit" GridPane.columnIndex="0" GridPane.rowIndex="2" maxWidth="Infinity"/>
+        <Button text="8" onAction="#digit" GridPane.columnIndex="1" GridPane.rowIndex="2" maxWidth="Infinity"/>
+        <Button text="9" onAction="#digit" GridPane.columnIndex="2" GridPane.rowIndex="2" maxWidth="Infinity"/>
+        <Button text="%signIn.pad.backspace" onAction="#backspace" GridPane.columnIndex="0" GridPane.rowIndex="3"
+                maxWidth="Infinity"/>
+        <Button text="0" onAction="#digit" GridPane.columnIndex="1" GridPane.rowIndex="3" maxWidth="Infinity"/>
+    </GridPane>
+    <Button fx:id="submit" text="%signIn.submit" onAction="#submit" defaultButton="true" styleClass="accent"/>
+    <Label fx:id="error" styleClass="danger" wrapText="true"/>
+</VBox>
