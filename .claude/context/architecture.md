@@ -2,7 +2,7 @@
 
 ## Now
 
-Layered Gradle modules: `tw-core` (domain, including the order aggregate and its state machines) ← `tw-workflow` (use cases, services, ports) and `tw-persistence-api` (JPA). Every port has a persistence adapter on SQLite. Applications are wired with Spring Boot auto-configuration (`META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`).
+Layered Gradle modules: `tw-core` (domain, including the order aggregate and its state machines) ← `tw-workflow` (use cases, services, ports) and `tw-persistence-api` (JPA). Every port has a persistence adapter on SQLite. Orders are written through the aggregate (`OrderRepository`) and read for the board and the card through flat views (`OrderQueries`, CQRS-lite); `OrdersChanged` after the commit tells screens to read again. Applications are wired with Spring Boot auto-configuration (`META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`).
 
 ## Direction (see ADR statuses)
 
