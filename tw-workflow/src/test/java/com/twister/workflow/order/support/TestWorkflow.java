@@ -6,6 +6,8 @@ import com.twister.domain.order.RepairOrder;
 import com.twister.domain.order.WorkItemAction;
 import com.twister.domain.order.WorkItemId;
 import com.twister.domain.shared.Money;
+import com.twister.workflow.access.AccessPolicy;
+import com.twister.workflow.access.RolePermissions;
 import com.twister.workflow.order.AcceptOrder;
 import com.twister.workflow.order.AcceptOrderHandler;
 import com.twister.workflow.order.AddWorkItem;
@@ -39,6 +41,7 @@ public class TestWorkflow {
     public final RecordingEventPublisher events = new RecordingEventPublisher();
     public final SwitchableActor session = new SwitchableActor();
     public final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
+    public final AccessPolicy access = new RolePermissions();
 
     private ApprovalPolicy approvalPolicy = ApprovalPolicy.ALWAYS_ASK;
 
@@ -60,8 +63,8 @@ public class TestWorkflow {
     /** With another repository, for example one that fails on save. */
     public TestWorkflow(OrderRepository repository) {
         OrderRepository store = repository == null ? orders : repository;
-        var changes = new OrderChanges(store, events, session, clock);
-        accept = new AcceptOrderHandler(store, customers, subjects, events, session, clock);
+        var changes = new OrderChanges(store, events, session, clock, access);
+        accept = new AcceptOrderHandler(store, customers, subjects, events, session, clock, access);
         startDiagnosis = new StartDiagnosisHandler(changes);
         recordDiagnosis = new RecordDiagnosisHandler(changes);
         addWorkItem = new AddWorkItemHandler(changes);

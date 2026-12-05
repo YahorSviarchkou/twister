@@ -1,5 +1,6 @@
 package com.twister.workflow.order;
 
+import com.twister.domain.access.Permission;
 import com.twister.workflow.shared.UseCase;
 
 @UseCase
@@ -13,6 +14,8 @@ public class RecordDiagnosisHandler {
 
     public void handle(RecordDiagnosis command) {
         changes.apply(
-                command.orderId(), (order, by, at) -> order.recordDiagnosis(command.findings(), command.fee(), by, at));
+                Permission.ORDER_DIAGNOSE,
+                command.orderId(),
+                (order, by, at) -> order.recordDiagnosis(command.findings(), command.fee(), by, at));
     }
 }

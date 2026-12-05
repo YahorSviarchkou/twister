@@ -1,5 +1,6 @@
 package com.twister.workflow.order;
 
+import com.twister.domain.access.Permission;
 import com.twister.domain.order.WorkItemId;
 import com.twister.workflow.shared.UseCase;
 
@@ -14,6 +15,7 @@ public class AddWorkItemHandler {
 
     public WorkItemId handle(AddWorkItem command) {
         return changes.applyAndGet(
+                Permission.ORDER_DIAGNOSE,
                 command.orderId(),
                 (order, by, at) -> order.addWorkItem(command.serviceTypeId(), command.labour(), command.parts(), by, at)
                         .id());

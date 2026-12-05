@@ -39,6 +39,7 @@ class IntakeToHandOverScenarioTest {
         workflow.approveWithoutCallBelow(10_000);
 
         // The front desk takes the bike in.
+        workflow.session.switchTo(FRONT_DESK);
         AcceptedOrder accepted = workflow.accept.handle(workflow.intake("Brakes squeal"));
         OrderId id = accepted.id();
         assertThat(accepted.number()).isEqualTo(new OrderNumber(2026, 1));
