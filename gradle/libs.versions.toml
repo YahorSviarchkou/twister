@@ -20,6 +20,8 @@ spring-boot-starter = { module = "org.springframework.boot:spring-boot-starter" 
 spring-boot-data-jpa = { module = "org.springframework.boot:spring-boot-starter-data-jpa" }
 spring-boot-flyway = { module = "org.springframework.boot:spring-boot-starter-flyway" }
 spring-boot-cache = { module = "org.springframework.boot:spring-boot-starter-cache" }
+# Only the hashing of PINs, see tw-docs/adr/0010. The version comes from the Boot BOM.
+spring-security-crypto = { module = "org.springframework.security:spring-security-crypto" }
 
 # UI
 atlantafx-base = { module = "io.github.mkpaz:atlantafx-base", version.ref = "atlantafx" }
