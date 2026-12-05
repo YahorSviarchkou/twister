@@ -9,12 +9,10 @@ import com.twister.persistence.entity.reference.CountryEntity;
 import com.twister.persistence.entity.reference.SpareBrandEntity;
 import com.twister.persistence.entity.reference.SpareEntity;
 import com.twister.persistence.entity.reference.SpareTypeEntity;
-import com.twister.persistence.entity.reference.TransportTypeEntity;
 import com.twister.persistence.repository.reference.CountryRepository;
 import com.twister.persistence.repository.reference.SpareBrandRepository;
 import com.twister.persistence.repository.reference.SpareRepository;
 import com.twister.persistence.repository.reference.SpareTypeRepository;
-import com.twister.persistence.repository.reference.TransportTypeRepository;
 import com.twister.persistence.repository.specification.SpareSpecification;
 import java.util.ArrayList;
 import java.util.List;
@@ -33,7 +31,6 @@ public class SpareSpecificationTest extends BaseIntegrationTest {
     private final SpareRepository spareRepository;
     private final SpareBrandRepository brandRepository;
     private final SpareTypeRepository typeRepository;
-    private final TransportTypeRepository transportTypeRepository;
     private final CountryRepository countryRepository;
 
     private Relations matching;
@@ -96,7 +93,6 @@ public class SpareSpecificationTest extends BaseIntegrationTest {
                 .issueYear(2023)
                 .brand(matching.brand())
                 .type(matching.type())
-                .transportType(matching.transportType())
                 .country(matching.country())
                 .build();
     }
@@ -111,13 +107,10 @@ public class SpareSpecificationTest extends BaseIntegrationTest {
         return new Relations(
                 brandRepository.save(SpareBrandEntity.builder().name(name).build()),
                 typeRepository.save(SpareTypeEntity.builder().name(name).build()),
-                transportTypeRepository.save(
-                        TransportTypeEntity.builder().name(name).build()),
                 countryRepository.save(CountryEntity.builder().name(name).build()));
     }
 
-    private record Relations(
-            SpareBrandEntity brand, SpareTypeEntity type, TransportTypeEntity transportType, CountryEntity country) {}
+    private record Relations(SpareBrandEntity brand, SpareTypeEntity type, CountryEntity country) {}
 
     @RequiredArgsConstructor
     private enum FilterField {
@@ -132,10 +125,6 @@ public class SpareSpecificationTest extends BaseIntegrationTest {
         SPARE_TYPE(
                 (decoy, other) -> decoy.setType(other.type()),
                 (filter, target) -> filter.spareTypeId(target.getType().getId())),
-        TRANSPORT_TYPE(
-                (decoy, other) -> decoy.setTransportType(other.transportType()),
-                (filter, target) ->
-                        filter.transportTypeId(target.getTransportType().getId())),
         COUNTRY(
                 (decoy, other) -> decoy.setCountry(other.country()),
                 (filter, target) -> filter.countryId(target.getCountry().getId()));

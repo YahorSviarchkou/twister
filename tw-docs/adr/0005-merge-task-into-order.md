@@ -3,6 +3,16 @@
 - **Status:** Accepted
 - **Date:** 2026-11-21
 - **Deciders:** project owner (accepted 2026-11-22)
+- **Amended:** 2026-12-05 by the owner, while implementing #10:
+  - an order can no longer be cancelled once Ready (the state diagram never allowed it);
+  - a work item may go back from In progress to Waiting for parts;
+  - a declined estimate cancels the order, with the reason recorded;
+  - the order's Waiting for parts, In progress and Ready transitions are derived from its work items inside the aggregate, not fired by users;
+  - an order whose items are all cancelled during repair becomes Ready;
+  - work items are added only during Diagnosis; approving extra work found later is a separate issue;
+  - an estimate strictly below the configured threshold is approved automatically;
+  - handover does not check payment yet; that comes with a later payment issue;
+  - money is stored as integer minor units without a currency for now (open question 7a is postponed).
 
 ## Context
 
@@ -12,8 +22,8 @@ The domain has three state machines: `RepairOrder`, `RepairTask` and `RepairTask
 
 We will remove `RepairTask` as a separate stateful entity and keep two state machines:
 
-- **Order:** Accepted → Diagnosis → Approval → In progress ⇄ Waiting for parts → Ready → Handed over; Cancelled from any state before Handed over; Diagnosis → Ready for "no repair needed" with a diagnosis-only invoice.
-- **Work item:** Created → (Waiting for parts) → In progress → Done; Cancelled.
+- **Order:** Accepted → Diagnosis → Approval → In progress ⇄ Waiting for parts → Ready → Handed over; Cancelled from any state before Ready; Diagnosis → Ready for "no repair needed" with a diagnosis-only invoice.
+- **Work item:** Created → (Waiting for parts) → In progress → Done; In progress → Waiting for parts when a part turns out to be missing during the work; Cancelled.
 
 The order becomes Ready when all non-cancelled work items are Done. See the [order state diagram](../diagrams/state-order.mmd) and [work item state diagram](../diagrams/state-work-item.mmd).
 
@@ -28,6 +38,6 @@ The current vertical is personal light vehicles: workshops repair bikes, kick sc
 
 ## Consequences
 
-- Cascades 1–4 disappear; only "all items done → order ready" stays, computed from the latest status of each item.
+- Cascades 1–4 disappear. The order derives Waiting for parts, In progress and Ready from the latest status of each of its items, inside the aggregate.
 - New concepts: estimate approval (who, how, threshold), spare quantity per work item, diagnostic report.
 - Persistence: drop `repair_tasks` and its status history; move items to `order_id`.

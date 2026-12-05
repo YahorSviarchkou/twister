@@ -5,7 +5,6 @@ import com.twister.persistence.entity.reference.CountryEntity;
 import com.twister.persistence.entity.reference.SpareBrandEntity;
 import com.twister.persistence.entity.reference.SpareEntity;
 import com.twister.persistence.entity.reference.SpareTypeEntity;
-import com.twister.persistence.entity.reference.TransportTypeEntity;
 import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.Predicate;
 import java.util.ArrayList;
@@ -44,11 +43,6 @@ public final class SpareSpecification {
             Optional.ofNullable(filter.spareTypeId()).ifPresent(spareTypeId -> {
                 Join<SpareEntity, SpareTypeEntity> spareTypeJoin = root.join("type");
                 predicates.add(cb.equal(spareTypeJoin.get("id"), spareTypeId));
-            });
-
-            Optional.ofNullable(filter.transportTypeId()).ifPresent(transportTypeId -> {
-                Join<SpareEntity, TransportTypeEntity> transportTypeJoin = root.join("transportType");
-                predicates.add(cb.equal(transportTypeJoin.get("id"), transportTypeId));
             });
 
             Optional.ofNullable(filter.issueYear())

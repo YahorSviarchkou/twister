@@ -1,0 +1,517 @@
+package com.twister.domain.order;
+
+import static com.twister.domain.order.TestOrders.FRONT_DESK;
+import static com.twister.domain.order.TestOrders.MECHANIC;
+import static com.twister.domain.order.TestOrders.NOW;
+import static com.twister.domain.order.TestOrders.THRESHOLD_1000;
+import static com.twister.domain.order.TestOrders.addBrakeJob;
+import static com.twister.domain.order.TestOrders.addTuneUp;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.twister.domain.shared.DomainEvent;
+import com.twister.domain.shared.DomainException;
+import com.twister.domain.shared.Money;
+import com.twister.domain.shared.StatusChange;
+import com.twister.domain.shared.fsm.GuardViolationException;
+import com.twister.domain.shared.fsm.IllegalTransitionException;
+import java.util.List;
+import java.util.Set;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+
+class RepairOrderTest {
+
+    private static List<OrderStatus> statuses(RepairOrder order) {
+        return order.history().stream().map(StatusChange::to).toList();
+    }
+
+    private static void move(RepairOrder order, WorkItem item, WorkItemAction... actions) {
+        for (WorkItemAction action : actions) {
+            order.changeWorkItem(item.id(), action, MECHANIC, NOW);
+        }
+    }
+
+    @Nested
+    class Intake {
+
+        @Test
+        void startsAcceptedWithOneHistoryEntryAndAnEvent() {
+            RepairOrder order = TestOrders.accepted();
+
+            assertEquals(OrderStatus.ACCEPTED, order.status());
+            assertEquals(List.of(StatusChange.initial(OrderStatus.ACCEPTED, FRONT_DESK, NOW)), order.history());
+            assertEquals(
+                    List.of(new OrderAccepted(order.id(), order.number(), order.customerId(), order.subjectId(), NOW)),
+                    order.pullEvents());
+            assertEquals("Rear brake squeaks", order.complaint());
+            assertEquals(0L, order.version());
+            assertEquals(Set.of(OrderAction.START_DIAGNOSIS, OrderAction.CANCEL), order.availableActions());
+        }
+
+        @Test
+        void complaintMayBeEmptyButNotMissing() {
+            var error = assertThrows(
+                    DomainException.class,
+                    () -> RepairOrder.accept(
+                            new OrderNumber(2026, 1),
+                            TestOrders.accepted().customerId(),
+                            TestOrders.accepted().subjectId(),
+                            null,
+                            FRONT_DESK,
+                            NOW));
+
+            assertEquals("order.complaint.missing", error.messageKey());
+            assertEquals(
+                    "",
+                    RepairOrder.accept(
+                                    new OrderNumber(2026, 2),
+                                    TestOrders.accepted().customerId(),
+                                    TestOrders.accepted().subjectId(),
+                                    "",
+                                    FRONT_DESK,
+                                    NOW)
+                            .complaint());
+        }
+
+        @Test
+        void pullingEventsForgetsThem() {
+            RepairOrder order = TestOrders.accepted();
+
+            order.pullEvents();
+
+            assertEquals(List.of(), order.pullEvents());
+        }
+    }
+
+    @Nested
+    class Diagnosis {
+
+        @Test
+        void diagnosisCanBeReplacedWhileDiagnosing() {
+            RepairOrder order = TestOrders.diagnosed();
+
+            order.recordDiagnosis("Worn pads and a bent rotor", new Money(700), MECHANIC, NOW);
+
+            DiagnosticReport report = order.diagnosis().orElseThrow();
+            assertEquals("Worn pads and a bent rotor", report.findings());
+            assertEquals(new Money(700), report.fee());
+            assertEquals(MECHANIC, report.diagnosedBy());
+        }
+
+        @Test
+        void diagnosisAndItemsAreLockedOutsideDiagnosis() {
+            RepairOrder accepted = TestOrders.accepted();
+            RepairOrder inProgress = TestOrders.inProgress();
+
+            var diagnosis =
+                    assertThrows(DomainException.class, () -> accepted.recordDiagnosis("x", Money.ZERO, MECHANIC, NOW));
+            var items = assertThrows(DomainException.class, () -> addTuneUp(inProgress));
+
+            assertEquals("order.diagnosis.locked", diagnosis.messageKey());
+            assertEquals("order.items.locked", items.messageKey());
+        }
+
+        @Test
+        void workItemNeedsAServiceLabourAndParts() {
+            RepairOrder order = TestOrders.diagnosed();
+
+            var service = assertThrows(
+                    DomainException.class, () -> order.addWorkItem(0L, Money.ZERO, List.of(), MECHANIC, NOW));
+            var labour =
+                    assertThrows(DomainException.class, () -> order.addWorkItem(1L, null, List.of(), MECHANIC, NOW));
+            var parts =
+                    assertThrows(DomainException.class, () -> order.addWorkItem(1L, Money.ZERO, null, MECHANIC, NOW));
+
+            assertEquals("workItem.serviceType.invalid", service.messageKey());
+            assertEquals("workItem.labour.missing", labour.messageKey());
+            assertEquals("workItem.parts.missing", parts.messageKey());
+            assertEquals(List.of(), order.items());
+        }
+
+        @Test
+        void estimateNeedsADiagnosisAndItems() {
+            RepairOrder undiagnosed = TestOrders.inDiagnosis();
+            addTuneUp(undiagnosed);
+            RepairOrder empty = TestOrders.diagnosed();
+
+            var noDiagnosis = assertThrows(
+                    GuardViolationException.class,
+                    () -> undiagnosed.submitEstimate(ApprovalPolicy.ALWAYS_ASK, FRONT_DESK, NOW));
+            var noItems = assertThrows(
+                    GuardViolationException.class,
+                    () -> empty.submitEstimate(ApprovalPolicy.ALWAYS_ASK, FRONT_DESK, NOW));
+
+            assertEquals("order.diagnosis.missing", noDiagnosis.reason());
+            assertEquals("order.estimate.empty", noItems.reason());
+            assertEquals(OrderStatus.DIAGNOSIS, empty.status());
+        }
+
+        @Test
+        void closesWithoutRepairWhenNothingIsToBeDone() {
+            RepairOrder order = TestOrders.diagnosed();
+            assertEquals(Set.of(OrderAction.CLOSE_WITHOUT_REPAIR, OrderAction.CANCEL), order.availableActions());
+
+            order.closeWithoutRepair(FRONT_DESK, NOW);
+            order.handOver(FRONT_DESK, NOW);
+
+            assertEquals(
+                    List.of(OrderStatus.ACCEPTED, OrderStatus.DIAGNOSIS, OrderStatus.READY, OrderStatus.HANDED_OVER),
+                    statuses(order));
+        }
+
+        @Test
+        void cannotCloseWithoutRepairWhenWorkIsPlanned() {
+            RepairOrder order = TestOrders.diagnosed();
+            addTuneUp(order);
+
+            var error = assertThrows(GuardViolationException.class, () -> order.closeWithoutRepair(FRONT_DESK, NOW));
+
+            assertEquals("order.items.notEmpty", error.reason());
+        }
+    }
+
+    @Nested
+    class Estimate {
+
+        @Test
+        void estimateTotalCoversActiveItemsOnly() {
+            RepairOrder order = TestOrders.diagnosed();
+            addBrakeJob(order);
+            WorkItem tuneUp = addTuneUp(order);
+            assertEquals(new Money(2_900), order.estimateTotal());
+
+            move(order, tuneUp, WorkItemAction.CANCEL);
+
+            assertEquals(new Money(2_300), order.estimateTotal());
+        }
+
+        @Test
+        void submittingAboveTheThresholdWaitsForTheCustomer() {
+            RepairOrder order = TestOrders.diagnosed();
+            addBrakeJob(order);
+            order.pullEvents();
+
+            order.submitEstimate(THRESHOLD_1000, FRONT_DESK, NOW);
+
+            assertEquals(OrderStatus.APPROVAL, order.status());
+            assertTrue(order.approval().isEmpty());
+            assertEquals(
+                    List.of(
+                            new OrderStatusChanged(
+                                    order.id(), OrderStatus.DIAGNOSIS, OrderStatus.APPROVAL, FRONT_DESK, NOW),
+                            new EstimateReady(order.id(), new Money(2_300), NOW)),
+                    order.pullEvents());
+        }
+
+        @Test
+        void submittingBelowTheThresholdApprovesAtOnce() {
+            RepairOrder order = TestOrders.diagnosed();
+            addTuneUp(order);
+            order.pullEvents();
+
+            order.submitEstimate(THRESHOLD_1000, FRONT_DESK, NOW);
+
+            Approval approval = order.approval().orElseThrow();
+            assertEquals(ApprovalChannel.AUTOMATIC, approval.channel());
+            assertEquals(new Money(600), approval.total());
+            assertEquals(
+                    List.of(OrderStatus.ACCEPTED, OrderStatus.DIAGNOSIS, OrderStatus.APPROVAL, OrderStatus.IN_PROGRESS),
+                    statuses(order));
+            List<DomainEvent> events = order.pullEvents();
+            assertFalse(events.stream().anyMatch(EstimateReady.class::isInstance), "nobody needs to call");
+            assertEquals(new EstimateApproved(order.id(), approval, NOW), events.getLast());
+        }
+
+        @Test
+        void submittingNeedsAPolicyBeforeAnythingChanges() {
+            RepairOrder order = TestOrders.diagnosed();
+            addTuneUp(order);
+
+            assertThrows(NullPointerException.class, () -> order.submitEstimate(null, FRONT_DESK, NOW));
+
+            assertEquals(OrderStatus.DIAGNOSIS, order.status());
+        }
+
+        @Test
+        void customerApprovesByPhone() {
+            RepairOrder order = TestOrders.awaitingApproval();
+
+            order.approveEstimate(ApprovalChannel.PHONE, "Ivan Petrov", FRONT_DESK, NOW);
+
+            Approval approval = order.approval().orElseThrow();
+            assertEquals(OrderStatus.IN_PROGRESS, order.status());
+            assertEquals("Ivan Petrov", approval.approvedBy());
+            assertEquals(new Money(2_900), approval.total());
+            assertEquals(FRONT_DESK, approval.recordedBy());
+        }
+
+        @Test
+        void staffCannotRecordAnAutomaticApproval() {
+            RepairOrder order = TestOrders.awaitingApproval();
+
+            var error = assertThrows(
+                    DomainException.class,
+                    () -> order.approveEstimate(ApprovalChannel.AUTOMATIC, null, FRONT_DESK, NOW));
+
+            assertEquals("order.approval.channel", error.messageKey());
+        }
+
+        @Test
+        void rejectedApprovalLeavesTheOrderUntouched() {
+            RepairOrder order = TestOrders.diagnosed();
+            addTuneUp(order);
+            order.pullEvents();
+
+            assertThrows(
+                    IllegalTransitionException.class,
+                    () -> order.approveEstimate(ApprovalChannel.PHONE, "Ivan Petrov", FRONT_DESK, NOW));
+
+            assertTrue(order.approval().isEmpty());
+            assertEquals(OrderStatus.DIAGNOSIS, order.status());
+            assertEquals(List.of(), order.pullEvents());
+        }
+
+        @Test
+        void customerApprovesPartOfTheEstimate() {
+            RepairOrder order = TestOrders.awaitingApproval();
+            WorkItem tuneUp = order.items().getLast();
+
+            move(order, tuneUp, WorkItemAction.CANCEL);
+            order.approveEstimate(ApprovalChannel.IN_PERSON, "Ivan Petrov", FRONT_DESK, NOW);
+
+            assertEquals(new Money(2_300), order.approval().orElseThrow().total());
+            assertEquals(OrderStatus.IN_PROGRESS, order.status());
+        }
+
+        @Test
+        void approvalNeedsSomethingToApprove() {
+            RepairOrder order = TestOrders.awaitingApproval();
+            order.items().forEach(item -> move(order, item, WorkItemAction.CANCEL));
+
+            var error = assertThrows(
+                    GuardViolationException.class,
+                    () -> order.approveEstimate(ApprovalChannel.PHONE, "Ivan Petrov", FRONT_DESK, NOW));
+
+            assertEquals("order.estimate.empty", error.reason());
+            assertEquals(Set.of(OrderAction.CANCEL), order.availableActions());
+        }
+
+        @Test
+        void customerDeclinesTheEstimate() {
+            RepairOrder order = TestOrders.awaitingApproval();
+
+            order.cancel("Customer declined the estimate", FRONT_DESK, NOW);
+
+            assertEquals(OrderStatus.CANCELLED, order.status());
+            assertEquals(
+                    "Customer declined the estimate", order.history().getLast().note());
+            assertTrue(order.items().stream().noneMatch(WorkItem::isActive));
+        }
+    }
+
+    @Nested
+    class Repair {
+
+        @Test
+        void workActionsNeedAnOrderInWork() {
+            RepairOrder order = TestOrders.awaitingApproval();
+            WorkItem item = order.items().getFirst();
+
+            var error = assertThrows(DomainException.class, () -> move(order, item, WorkItemAction.START));
+
+            assertEquals("order.items.notInWork", error.messageKey());
+            assertEquals(Set.of(WorkItemAction.CANCEL), order.availableActions(item.id()));
+        }
+
+        @Test
+        void orderIsReadyWhenEveryActiveItemIsDone() {
+            RepairOrder order = TestOrders.inProgress();
+            WorkItem brakes = order.items().getFirst();
+            WorkItem tuneUp = order.items().getLast();
+
+            move(order, brakes, WorkItemAction.START, WorkItemAction.FINISH);
+            assertEquals(OrderStatus.IN_PROGRESS, order.status());
+            move(order, tuneUp, WorkItemAction.CANCEL);
+
+            assertEquals(OrderStatus.READY, order.status());
+            assertEquals(Set.of(OrderAction.HAND_OVER), order.availableActions());
+            assertEquals(Set.of(), order.availableActions(brakes.id()));
+        }
+
+        @Test
+        void orderWaitsWhileEveryOpenItemWaitsForParts() {
+            RepairOrder order = TestOrders.inProgress();
+            WorkItem brakes = order.items().getFirst();
+            WorkItem tuneUp = order.items().getLast();
+
+            move(order, tuneUp, WorkItemAction.START, WorkItemAction.FINISH);
+            move(order, brakes, WorkItemAction.WAIT_FOR_PARTS);
+            assertEquals(OrderStatus.WAITING_FOR_PARTS, order.status());
+            assertEquals(Set.of(OrderAction.CANCEL), order.availableActions());
+
+            move(order, brakes, WorkItemAction.PARTS_ARRIVED);
+            assertEquals(OrderStatus.IN_PROGRESS, order.status());
+
+            move(order, brakes, WorkItemAction.FINISH);
+            assertEquals(OrderStatus.READY, order.status());
+        }
+
+        @Test
+        void orderKeepsWorkingWhileSomeItemCanProceed() {
+            RepairOrder order = TestOrders.inProgress();
+            WorkItem brakes = order.items().getFirst();
+
+            move(order, brakes, WorkItemAction.WAIT_FOR_PARTS);
+
+            assertEquals(OrderStatus.IN_PROGRESS, order.status());
+        }
+
+        @Test
+        void itemCanWaitForPartsAfterTheWorkStarted() {
+            RepairOrder order = TestOrders.inProgress();
+            WorkItem brakes = order.items().getFirst();
+            WorkItem tuneUp = order.items().getLast();
+            move(order, tuneUp, WorkItemAction.START, WorkItemAction.FINISH);
+
+            move(order, brakes, WorkItemAction.START, WorkItemAction.WAIT_FOR_PARTS);
+
+            assertEquals(OrderStatus.WAITING_FOR_PARTS, order.status());
+            assertEquals(
+                    WorkItemStatus.WAITING_FOR_PARTS, order.item(brakes.id()).status());
+        }
+
+        @Test
+        void cancellingTheLastWaitingItemMakesTheOrderReady() {
+            RepairOrder order = TestOrders.inProgress();
+            WorkItem brakes = order.items().getFirst();
+            WorkItem tuneUp = order.items().getLast();
+            move(order, tuneUp, WorkItemAction.START, WorkItemAction.FINISH);
+            move(order, brakes, WorkItemAction.WAIT_FOR_PARTS);
+
+            move(order, brakes, WorkItemAction.CANCEL);
+
+            assertEquals(
+                    List.of(OrderStatus.WAITING_FOR_PARTS, OrderStatus.IN_PROGRESS, OrderStatus.READY),
+                    statuses(order)
+                            .subList(statuses(order).size() - 3, statuses(order).size()));
+        }
+
+        @Test
+        void cancellingEveryItemDuringRepairMakesTheOrderReady() {
+            RepairOrder order = TestOrders.inProgress();
+
+            order.items().forEach(item -> move(order, item, WorkItemAction.CANCEL));
+
+            assertEquals(OrderStatus.READY, order.status());
+        }
+
+        @Test
+        void itemEventsNameTheOrderAndTheItem() {
+            RepairOrder order = TestOrders.inProgress();
+            WorkItem brakes = order.items().getFirst();
+            order.pullEvents();
+
+            move(order, brakes, WorkItemAction.START);
+
+            assertEquals(
+                    List.of(new WorkItemStatusChanged(
+                            order.id(),
+                            brakes.id(),
+                            WorkItemStatus.CREATED,
+                            WorkItemStatus.IN_PROGRESS,
+                            MECHANIC,
+                            NOW)),
+                    order.pullEvents());
+        }
+
+        @Test
+        void unknownItemIsRejected() {
+            RepairOrder order = TestOrders.inProgress();
+            WorkItemId unknown = WorkItemId.newId();
+
+            var error = assertThrows(
+                    DomainException.class, () -> order.changeWorkItem(unknown, WorkItemAction.START, MECHANIC, NOW));
+
+            assertEquals("order.item.notFound", error.messageKey());
+        }
+    }
+
+    @Nested
+    class Cancellation {
+
+        @Test
+        void cancelsOpenItemsAndKeepsDoneOnes() {
+            RepairOrder order = TestOrders.inProgress();
+            WorkItem brakes = order.items().getFirst();
+            WorkItem tuneUp = order.items().getLast();
+            move(order, tuneUp, WorkItemAction.START, WorkItemAction.FINISH);
+            move(order, brakes, WorkItemAction.START);
+
+            order.cancel("Customer took the bike back", FRONT_DESK, NOW);
+
+            assertEquals(OrderStatus.CANCELLED, order.status());
+            assertEquals(WorkItemStatus.CANCELLED, order.item(brakes.id()).status());
+            assertEquals(WorkItemStatus.DONE, order.item(tuneUp.id()).status());
+            assertEquals(
+                    "Customer took the bike back",
+                    order.item(brakes.id()).history().getLast().note());
+            assertEquals(Set.of(), order.availableActions());
+        }
+
+        @Test
+        void needsAReason() {
+            RepairOrder order = TestOrders.accepted();
+
+            var missing = assertThrows(DomainException.class, () -> order.cancel(null, FRONT_DESK, NOW));
+            var blank = assertThrows(DomainException.class, () -> order.cancel(" ", FRONT_DESK, NOW));
+
+            assertEquals("order.cancel.reason", missing.messageKey());
+            assertEquals("order.cancel.reason", blank.messageKey());
+        }
+
+        @Test
+        void readyOrderCannotBeCancelled() {
+            RepairOrder order = TestOrders.ready();
+
+            assertThrows(IllegalTransitionException.class, () -> order.cancel("Changed mind", FRONT_DESK, NOW));
+            assertEquals(OrderStatus.READY, order.status());
+        }
+
+        @Test
+        void itemsOfAReadyOrderAreLocked() {
+            RepairOrder order = TestOrders.ready();
+            WorkItem item = order.items().getFirst();
+
+            var error = assertThrows(DomainException.class, () -> move(order, item, WorkItemAction.CANCEL));
+
+            assertEquals("order.items.locked", error.messageKey());
+        }
+    }
+
+    @Nested
+    class HandOver {
+
+        @Test
+        void readyOrderIsHandedOver() {
+            RepairOrder order = TestOrders.ready();
+
+            order.handOver(FRONT_DESK, NOW);
+
+            assertEquals(OrderStatus.HANDED_OVER, order.status());
+            assertEquals(Set.of(), order.availableActions());
+            assertNull(order.history().getFirst().from());
+        }
+
+        @Test
+        void orderInWorkCannotBeHandedOver() {
+            RepairOrder order = TestOrders.inProgress();
+
+            assertThrows(IllegalTransitionException.class, () -> order.handOver(FRONT_DESK, NOW));
+            assertFalse(order.availableActions().contains(OrderAction.HAND_OVER));
+        }
+    }
+}

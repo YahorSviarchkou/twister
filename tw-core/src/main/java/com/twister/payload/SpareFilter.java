@@ -9,6 +9,5 @@ public record SpareFilter(
         String material,
         Long brandId,
         Long spareTypeId,
-        Long transportTypeId,
         Integer issueYear,
         Long countryId) {}

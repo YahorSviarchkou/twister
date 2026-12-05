@@ -2,8 +2,7 @@ package com.twister.persistence.gen.specification;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.twister.payload.TransportFilter;
-import com.twister.payload.TransportFilter.TransportFilterBuilder;
+import com.twister.domain.vehicle.VehicleFilter;
 import com.twister.persistence.BaseIntegrationTest;
 import com.twister.persistence.entity.reference.CountryEntity;
 import com.twister.persistence.entity.reference.TransportBrandEntity;
@@ -48,7 +47,7 @@ public class TransportSpecificationTest extends BaseIntegrationTest {
     @EnumSource
     void shouldFindOnlyTarget_WhenFilteringBySingleField(FilterField field) {
         saveDecoy(field);
-        TransportFilterBuilder filter = TransportFilter.builder();
+        FilterBuilder filter = new FilterBuilder();
         field.select.accept(filter, target);
 
         assertThat(search(filter.build())).containsExactly(target.getId());
@@ -56,7 +55,7 @@ public class TransportSpecificationTest extends BaseIntegrationTest {
 
     @Test
     void shouldFindOnlyTarget_WhenFilteringByAllFields() {
-        TransportFilterBuilder filter = TransportFilter.builder();
+        FilterBuilder filter = new FilterBuilder();
         for (FilterField field : FilterField.values()) {
             saveDecoy(field);
             field.select.accept(filter, target);
@@ -76,10 +75,10 @@ public class TransportSpecificationTest extends BaseIntegrationTest {
                 transportRepository.save(TransportEntity.builder().name("Bare").build());
         expected.add(withoutRelations.getId());
 
-        assertThat(search(TransportFilter.builder().build())).containsExactlyInAnyOrderElementsOf(expected);
+        assertThat(search(new FilterBuilder().build())).containsExactlyInAnyOrderElementsOf(expected);
     }
 
-    private List<Long> search(TransportFilter filter) {
+    private List<Long> search(VehicleFilter filter) {
         return transportRepository.findAll(TransportSpecification.search(filter)).stream()
                 .map(TransportEntity::getId)
                 .toList();
@@ -120,14 +119,53 @@ public class TransportSpecificationTest extends BaseIntegrationTest {
         BRAND(
                 (decoy, other) -> decoy.setBrand(other.brand()),
                 (filter, target) -> filter.brandId(target.getBrand().getId())),
-        TRANSPORT_TYPE(
+        VEHICLE_TYPE(
                 (decoy, other) -> decoy.setType(other.type()),
-                (filter, target) -> filter.transportTypeId(target.getType().getId())),
+                (filter, target) -> filter.vehicleTypeId(target.getType().getId())),
         COUNTRY(
                 (decoy, other) -> decoy.setCountry(other.country()),
                 (filter, target) -> filter.countryId(target.getCountry().getId()));
 
         private final BiConsumer<TransportEntity, Relations> differ;
-        private final BiConsumer<TransportFilterBuilder, TransportEntity> select;
+        private final BiConsumer<FilterBuilder, TransportEntity> select;
+    }
+
+    /** {@link VehicleFilter} has no builder; this one lets each filter field set only its own value. */
+    private static final class FilterBuilder {
+
+        private String name;
+        private String model;
+        private Long brandId;
+        private Long vehicleTypeId;
+        private Integer issueYear;
+        private Long countryId;
+
+        void name(String value) {
+            name = value;
+        }
+
+        void model(String value) {
+            model = value;
+        }
+
+        void brandId(Long value) {
+            brandId = value;
+        }
+
+        void vehicleTypeId(Long value) {
+            vehicleTypeId = value;
+        }
+
+        void issueYear(Integer value) {
+            issueYear = value;
+        }
+
+        void countryId(Long value) {
+            countryId = value;
+        }
+
+        VehicleFilter build() {
+            return new VehicleFilter(name, model, brandId, vehicleTypeId, issueYear, countryId);
+        }
     }
 }

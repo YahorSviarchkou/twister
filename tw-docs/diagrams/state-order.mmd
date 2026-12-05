@@ -1,14 +1,15 @@
-%% Proposed order state machine (ADR 0005). Replaces RepairOrder + RepairTask.
+%% Order state machine (ADR 0005, accepted). Implemented in tw-core OrderTransitions.
+%% Transitions marked (auto) follow from the work items: RepairOrder fires them, no user does.
 stateDiagram-v2
   [*] --> Accepted: intake
   Accepted --> Diagnosis: start diagnosis
-  Diagnosis --> Approval: estimate ready
-  Diagnosis --> Ready: no repair needed (diagnosis-only invoice)
+  Diagnosis --> Approval: estimate ready (diagnosis and at least one item)
+  Diagnosis --> Ready: no repair needed (diagnosis, no items)
   Approval --> InProgress: customer approved / below threshold
-  InProgress --> WaitingForParts: part missing
-  WaitingForParts --> InProgress: parts arrived
-  InProgress --> Ready: all work items done
-  Ready --> HandedOver: paid and handed over
+  InProgress --> WaitingForParts: all open items wait for parts (auto)
+  WaitingForParts --> InProgress: an open item no longer waits (auto)
+  InProgress --> Ready: all active items done (auto)
+  Ready --> HandedOver: handed over (payment not checked yet)
   Accepted --> Cancelled
   Diagnosis --> Cancelled
   Approval --> Cancelled: customer declined

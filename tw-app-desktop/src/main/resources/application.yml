@@ -19,7 +19,7 @@ spring:
   jpa:
     open-in-view: false
     hibernate:
-      # TODO(tw-10): change to validate (ADR 0009) once migrations create the tables of the entities.
+      # TODO(discuss): change to validate (ADR 0009) once migrations create the tables of the entities (M2 persistence).
       ddl-auto: none
 
 logging:

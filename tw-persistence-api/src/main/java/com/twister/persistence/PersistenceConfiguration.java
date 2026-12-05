@@ -9,9 +9,6 @@ import com.twister.persistence.mapper.reference.SpareTypeRepositoryMapperImpl;
 import com.twister.persistence.mapper.reference.TransportBrandRepositoryMapperImpl;
 import com.twister.persistence.mapper.reference.TransportRepositoryMapperImpl;
 import com.twister.persistence.mapper.reference.TransportTypeRepositoryMapperImpl;
-import com.twister.persistence.mapper.repair.RepairInvoiceRepositoryMapperImpl;
-import com.twister.persistence.mapper.repair.RepairOrderRepositoryMapperImpl;
-import com.twister.persistence.mapper.repair.RepairOrderStatusHistoryRepositoryMapperImpl;
 import com.twister.persistence.repository.CustomerRepository;
 import java.util.Optional;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -38,10 +35,7 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
     SpareTypeRepositoryMapperImpl.class,
     TransportBrandRepositoryMapperImpl.class,
     TransportRepositoryMapperImpl.class,
-    TransportTypeRepositoryMapperImpl.class,
-    RepairInvoiceRepositoryMapperImpl.class,
-    RepairOrderRepositoryMapperImpl.class,
-    RepairOrderStatusHistoryRepositoryMapperImpl.class
+    TransportTypeRepositoryMapperImpl.class
 })
 public class PersistenceConfiguration {
 

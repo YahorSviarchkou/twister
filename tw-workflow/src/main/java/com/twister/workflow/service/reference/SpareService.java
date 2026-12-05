@@ -26,7 +26,6 @@ public class SpareService {
     private final SpareBrandService spareBrandService;
     private final SpareTypeService spareTypeService;
     private final CountryService countryService;
-    private final TransportTypeService transportTypeService;
 
     public Spare getSpareById(Long id) {
         return spareDao.findById(id).orElseThrow(() -> new NoSuchElementException("Spare not found by id: " + id));
@@ -139,9 +138,6 @@ public class SpareService {
         Optional.ofNullable(source.getBrand())
                 .map(spareBrand -> spareBrandService.getById(spareBrand.getId()))
                 .ifPresent(target::setBrand);
-        Optional.ofNullable(source.getTransportType())
-                .map(transportType -> transportTypeService.getById(transportType.getId()))
-                .ifPresent(target::setTransportType);
         Optional.ofNullable(source.getCountry())
                 .map(country -> countryService.getById(country.getId()))
                 .ifPresent(target::setCountry);

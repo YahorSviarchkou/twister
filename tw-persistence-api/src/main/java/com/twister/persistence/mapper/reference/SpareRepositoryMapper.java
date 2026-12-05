@@ -7,10 +7,5 @@ import org.mapstruct.Mapper;
 
 @Mapper(
         componentModel = "spring",
-        uses = {
-            CountryRepositoryMapper.class,
-            SpareTypeRepositoryMapper.class,
-            SpareBrandRepositoryMapper.class,
-            TransportTypeRepositoryMapper.class
-        })
+        uses = {CountryRepositoryMapper.class, SpareTypeRepositoryMapper.class, SpareBrandRepositoryMapper.class})
 public interface SpareRepositoryMapper extends AuditableRepositoryMapper<SpareEntity, Spare> {}

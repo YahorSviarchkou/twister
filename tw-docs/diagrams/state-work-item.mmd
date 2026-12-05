@@ -1,8 +1,9 @@
-%% Proposed work item state machine (ADR 0005).
+%% Work item state machine (ADR 0005, accepted). Implemented in tw-core WorkItemTransitions.
 stateDiagram-v2
   [*] --> Created
   Created --> InProgress: start work
   Created --> WaitingForParts: part not in stock
+  InProgress --> WaitingForParts: part missing during work
   WaitingForParts --> InProgress: parts arrived
   InProgress --> Done: finish work
   Created --> Cancelled

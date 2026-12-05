@@ -1,8 +1,6 @@
 package com.twister.persistence.entity.reference;
 
 import jakarta.persistence.Entity;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import lombok.EqualsAndHashCode;
@@ -21,10 +19,6 @@ import lombok.experimental.SuperBuilder;
 @ToString(callSuper = true)
 @EqualsAndHashCode(callSuper = true)
 public class SpareEntity extends CompositeReferenceEntity<SpareTypeEntity, SpareBrandEntity> {
-
-    @ManyToOne
-    @JoinColumn(name = "transport_type_id")
-    private TransportTypeEntity transportType;
 
     private String material;
 

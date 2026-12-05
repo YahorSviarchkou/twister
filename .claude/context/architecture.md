@@ -2,7 +2,7 @@
 
 ## Now
 
-Layered Gradle modules: `tw-core` (domain) ← `tw-workflow` (services, state machines, DAO ports) and `tw-persistence-api` (JPA). The bridge between DAO ports and repositories does not exist yet. Applications are wired with Spring Boot auto-configuration (`META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`).
+Layered Gradle modules: `tw-core` (domain, including the order aggregate and its state machines) ← `tw-workflow` (use cases, services, ports) and `tw-persistence-api` (JPA). No port has a persistence adapter yet. Applications are wired with Spring Boot auto-configuration (`META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`).
 
 ## Direction (see ADR statuses)
 
