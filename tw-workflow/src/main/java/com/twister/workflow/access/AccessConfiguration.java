@@ -11,7 +11,19 @@ import org.springframework.context.annotation.Import;
  * people in before the order ports have adapters. The app provides {@code CurrentActor} and {@link UserAccounts}.
  */
 @AutoConfiguration
-@Import({SetUpFirstOwnerHandler.class, SignInHandler.class, SignInChoicesHandler.class, ChangeOwnPinHandler.class})
+@Import({
+    SetUpFirstOwnerHandler.class,
+    SignInHandler.class,
+    SignInChoicesHandler.class,
+    ChangeOwnPinHandler.class,
+    UserChanges.class,
+    ListUsersHandler.class,
+    CreateUserHandler.class,
+    UpdateUserHandler.class,
+    ResetPinHandler.class,
+    DeactivateUserHandler.class,
+    ReactivateUserHandler.class
+})
 public class AccessConfiguration {
 
     @Bean

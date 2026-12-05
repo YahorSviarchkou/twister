@@ -29,6 +29,14 @@ class AccessTestWorkflow {
     final SignInChoicesHandler choices = new SignInChoicesHandler(users);
     final ChangeOwnPinHandler changeOwnPin = new ChangeOwnPinHandler(users, hasher, session);
 
+    final UserChanges userChanges = new UserChanges(users, session, new RolePermissions());
+    final ListUsersHandler listUsers = new ListUsersHandler(users, userChanges);
+    final CreateUserHandler createUser = new CreateUserHandler(userChanges, hasher);
+    final UpdateUserHandler updateUser = new UpdateUserHandler(userChanges);
+    final ResetPinHandler resetPin = new ResetPinHandler(userChanges, hasher);
+    final DeactivateUserHandler deactivate = new DeactivateUserHandler(userChanges);
+    final ReactivateUserHandler reactivate = new ReactivateUserHandler(userChanges);
+
     /** Stores a new active account and returns it as saved. */
     UserAccount person(String name, String pin, Role... roles) {
         var account = UserAccount.create(UserId.newId(), name, Set.of(roles), hasher.hash(new Pin(pin)));
