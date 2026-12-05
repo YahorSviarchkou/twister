@@ -1,0 +1,363 @@
+package com.twister.domain.order;
+
+import com.twister.domain.access.UserId;
+import com.twister.domain.customer.CustomerId;
+import com.twister.domain.shared.DomainEvent;
+import com.twister.domain.shared.DomainException;
+import com.twister.domain.shared.Money;
+import com.twister.domain.shared.StatusChange;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+/**
+ * Repair order aggregate (tw-docs/adr/0005): diagnosis, work items, estimate approval and the status history.
+ *
+ * <p>Every status change goes through {@link OrderTransitions}, and the machine is fired before any data changes, so a
+ * rejected action leaves the order untouched. The status is always the last entry of the history. The order follows
+ * its work items by itself: it waits for parts while every open item waits, and it is ready once every item that is
+ * not cancelled is done.
+ */
+public final class RepairOrder {
+
+    private static final Set<OrderStatus> IN_WORK = EnumSet.of(OrderStatus.IN_PROGRESS, OrderStatus.WAITING_FOR_PARTS);
+    private static final Set<OrderStatus> ITEMS_CANCELLABLE = EnumSet.of(
+            OrderStatus.DIAGNOSIS, OrderStatus.APPROVAL, OrderStatus.IN_PROGRESS, OrderStatus.WAITING_FOR_PARTS);
+
+    private final OrderId id;
+    private final OrderNumber number;
+    private final CustomerId customerId;
+    private final SubjectId subjectId;
+    private final String complaint;
+    private final List<WorkItem> items;
+    private final List<StatusChange<OrderStatus>> history;
+    private final long version;
+    private final List<DomainEvent> pendingEvents = new ArrayList<>();
+    private DiagnosticReport diagnosis;
+    private Approval approval;
+
+    private RepairOrder(
+            OrderId id,
+            OrderNumber number,
+            CustomerId customerId,
+            SubjectId subjectId,
+            String complaint,
+            DiagnosticReport diagnosis,
+            Approval approval,
+            List<WorkItem> items,
+            List<StatusChange<OrderStatus>> history,
+            long version) {
+        this.id = Objects.requireNonNull(id, "id");
+        this.number = Objects.requireNonNull(number, "number");
+        this.customerId = Objects.requireNonNull(customerId, "customerId");
+        this.subjectId = Objects.requireNonNull(subjectId, "subjectId");
+        this.complaint = Objects.requireNonNull(complaint, "complaint");
+        this.diagnosis = diagnosis;
+        this.approval = approval;
+        this.items = items;
+        this.history = history;
+        this.version = version;
+    }
+
+    /** A new order at intake. */
+    public static RepairOrder accept(
+            OrderNumber number, CustomerId customerId, SubjectId subjectId, String complaint, UserId by, Instant at) {
+        List<StatusChange<OrderStatus>> history = new ArrayList<>();
+        history.add(StatusChange.initial(OrderStatus.ACCEPTED, by, at));
+        var order = new RepairOrder(
+                OrderId.newId(), number, customerId, subjectId, complaint, null, null, new ArrayList<>(), history, 0);
+        order.pendingEvents.add(new OrderAccepted(order.id, number, customerId, subjectId, at));
+        return order;
+    }
+
+    /** Rebuilds an order from storage; raises no events. */
+    public static RepairOrder restore(Snapshot snapshot) {
+        List<WorkItem> items =
+                snapshot.items().stream().map(WorkItem::restore).collect(Collectors.toCollection(ArrayList::new));
+        return new RepairOrder(
+                snapshot.id(),
+                snapshot.number(),
+                snapshot.customerId(),
+                snapshot.subjectId(),
+                snapshot.complaint(),
+                snapshot.diagnosis(),
+                snapshot.approval(),
+                items,
+                new ArrayList<>(StatusChange.requireChain(snapshot.history())),
+                snapshot.version());
+    }
+
+    public Snapshot snapshot() {
+        return new Snapshot(
+                id,
+                number,
+                customerId,
+                subjectId,
+                complaint,
+                diagnosis,
+                approval,
+                items.stream().map(WorkItem::snapshot).toList(),
+                history,
+                version);
+    }
+
+    public void startDiagnosis(UserId by, Instant at) {
+        transition(OrderAction.START_DIAGNOSIS, by, at, null);
+    }
+
+    /** Records or replaces the diagnosis; possible only during diagnosis. */
+    public void recordDiagnosis(String findings, Money fee, UserId by, Instant at) {
+        requireStatus(OrderStatus.DIAGNOSIS, "order.diagnosis.locked");
+        diagnosis = new DiagnosticReport(findings, fee, by, at);
+    }
+
+    /** Adds a job to the estimate; possible only during diagnosis. Prices are fixed on the item when it is added. */
+    public WorkItem addWorkItem(long serviceTypeId, Money labour, List<PartLine> parts, UserId by, Instant at) {
+        // TODO(discuss): extra work found during repair cannot be added yet; it needs its own approval step.
+        requireStatus(OrderStatus.DIAGNOSIS, "order.items.locked");
+        var item = WorkItem.create(serviceTypeId, labour, parts, by, at);
+        items.add(item);
+        return item;
+    }
+
+    /**
+     * Sends the estimate to the customer. Below the {@code policy} threshold it is approved at once, and the history
+     * shows both steps.
+     */
+    public void submitEstimate(ApprovalPolicy policy, UserId by, Instant at) {
+        transition(OrderAction.SUBMIT_ESTIMATE, by, at, null);
+        Money total = estimateTotal();
+        pendingEvents.add(new EstimateReady(id, total, at));
+        policy.autoApprove(total, by, at).ifPresent(automatic -> approve(automatic, by, at));
+    }
+
+    /**
+     * Records the customer's approval of the current estimate.
+     *
+     * @param approvedBy who approved for the customer
+     */
+    public void approveEstimate(ApprovalChannel channel, String approvedBy, UserId by, Instant at) {
+        if (channel == ApprovalChannel.AUTOMATIC) {
+            throw new DomainException("order.approval.channel", channel);
+        }
+        approve(new Approval(channel, approvedBy, estimateTotal(), by, at), by, at);
+    }
+
+    public void closeWithoutRepair(UserId by, Instant at) {
+        transition(OrderAction.CLOSE_WITHOUT_REPAIR, by, at, null);
+    }
+
+    /**
+     * Moves one work item and lets the order follow. Work actions need an order in work; cancelling an item is also
+     * possible during diagnosis and approval, which is how the customer approves only part of the estimate.
+     */
+    public void changeWorkItem(WorkItemId itemId, WorkItemAction action, UserId by, Instant at) {
+        WorkItem item = item(itemId);
+        if (!orderAllows(action)) {
+            throw new DomainException(
+                    action == WorkItemAction.CANCEL ? "order.items.locked" : "order.items.notInWork", status());
+        }
+        applyToItem(item, action, by, at, null);
+        reconcileWithItems(by, at);
+    }
+
+    /** Cancels the order and every item that is not done yet. */
+    public void cancel(String reason, UserId by, Instant at) {
+        if (reason == null || reason.isBlank()) {
+            throw new DomainException("order.cancel.reason");
+        }
+        transition(OrderAction.CANCEL, by, at, reason);
+        items.stream()
+                .filter(WorkItem::isOpen)
+                .forEach(item -> applyToItem(item, WorkItemAction.CANCEL, by, at, reason));
+    }
+
+    public void handOver(UserId by, Instant at) {
+        transition(OrderAction.HAND_OVER, by, at, null);
+    }
+
+    public OrderId id() {
+        return id;
+    }
+
+    public OrderNumber number() {
+        return number;
+    }
+
+    public CustomerId customerId() {
+        return customerId;
+    }
+
+    public SubjectId subjectId() {
+        return subjectId;
+    }
+
+    public String complaint() {
+        return complaint;
+    }
+
+    /** The optimistic locking version of the stored order; the domain never changes it. */
+    public long version() {
+        return version;
+    }
+
+    public OrderStatus status() {
+        return history.getLast().to();
+    }
+
+    public List<StatusChange<OrderStatus>> history() {
+        return List.copyOf(history);
+    }
+
+    public List<WorkItem> items() {
+        return List.copyOf(items);
+    }
+
+    public WorkItem item(WorkItemId itemId) {
+        return items.stream()
+                .filter(item -> item.id().equals(itemId))
+                .findFirst()
+                .orElseThrow(() -> new DomainException("order.item.notFound", itemId));
+    }
+
+    public Optional<DiagnosticReport> diagnosis() {
+        return Optional.ofNullable(diagnosis);
+    }
+
+    public Optional<Approval> approval() {
+        return Optional.ofNullable(approval);
+    }
+
+    /** The sum of all items that are not cancelled; the diagnosis fee is not included. */
+    public Money estimateTotal() {
+        return activeItems().map(WorkItem::total).reduce(Money.ZERO, Money::plus);
+    }
+
+    /** The actions a user may take now; drives the enabled buttons. */
+    public Set<OrderAction> availableActions() {
+        return OrderTransitions.MACHINE.available(this, status()).stream()
+                .filter(OrderAction::isManual)
+                .collect(Collectors.collectingAndThen(
+                        Collectors.toCollection(() -> EnumSet.noneOf(OrderAction.class)),
+                        Collections::unmodifiableSet));
+    }
+
+    /** The actions a user may take on one work item now. */
+    public Set<WorkItemAction> availableActions(WorkItemId itemId) {
+        return item(itemId).availableActions().stream()
+                .filter(this::orderAllows)
+                .collect(Collectors.collectingAndThen(
+                        Collectors.toCollection(() -> EnumSet.noneOf(WorkItemAction.class)),
+                        Collections::unmodifiableSet));
+    }
+
+    /** Returns the events raised since the last call and forgets them; the use case publishes them after saving. */
+    public List<DomainEvent> pullEvents() {
+        List<DomainEvent> events = List.copyOf(pendingEvents);
+        pendingEvents.clear();
+        return events;
+    }
+
+    boolean hasDiagnosis() {
+        return diagnosis != null;
+    }
+
+    boolean hasActiveItems() {
+        return activeItems().findAny().isPresent();
+    }
+
+    boolean allActiveItemsDone() {
+        return activeItems().allMatch(WorkItem::isDone);
+    }
+
+    /** True when there is at least one open item and every open item waits for parts. */
+    boolean allOpenItemsWaiting() {
+        List<WorkItem> open = items.stream().filter(WorkItem::isOpen).toList();
+        return !open.isEmpty() && open.stream().allMatch(item -> item.status() == WorkItemStatus.WAITING_FOR_PARTS);
+    }
+
+    private Stream<WorkItem> activeItems() {
+        return items.stream().filter(WorkItem::isActive);
+    }
+
+    private boolean orderAllows(WorkItemAction action) {
+        return action == WorkItemAction.CANCEL ? ITEMS_CANCELLABLE.contains(status()) : IN_WORK.contains(status());
+    }
+
+    private void requireStatus(OrderStatus required, String messageKey) {
+        if (status() != required) {
+            throw new DomainException(messageKey, status());
+        }
+    }
+
+    private void approve(Approval granted, UserId by, Instant at) {
+        transition(OrderAction.APPROVE_ESTIMATE, by, at, null);
+        approval = granted;
+        pendingEvents.add(new EstimateApproved(id, granted, at));
+    }
+
+    /**
+     * Replaces the task cascades of the old workflow: the order status follows the latest status of its items. With
+     * every item cancelled during the work, nothing is left to do and the order is ready.
+     */
+    private void reconcileWithItems(UserId by, Instant at) {
+        OrderStatus current = status();
+        if (!IN_WORK.contains(current)) {
+            return;
+        }
+        if (allActiveItemsDone()) {
+            if (current == OrderStatus.WAITING_FOR_PARTS) {
+                transition(OrderAction.PARTS_ARRIVED, by, at, null);
+            }
+            transition(OrderAction.FINISH, by, at, null);
+        } else if (current == OrderStatus.IN_PROGRESS && allOpenItemsWaiting()) {
+            transition(OrderAction.WAIT_FOR_PARTS, by, at, null);
+        } else if (current == OrderStatus.WAITING_FOR_PARTS && !allOpenItemsWaiting()) {
+            transition(OrderAction.PARTS_ARRIVED, by, at, null);
+        }
+    }
+
+    private void applyToItem(WorkItem item, WorkItemAction action, UserId by, Instant at, String note) {
+        StatusChange<WorkItemStatus> change = item.apply(action, by, at, note);
+        pendingEvents.add(new WorkItemStatusChanged(id, item.id(), change.from(), change.to(), by, at));
+    }
+
+    private void transition(OrderAction action, UserId by, Instant at, String note) {
+        OrderStatus from = status();
+        OrderStatus to = OrderTransitions.MACHINE.fire(this, from, action);
+        history.add(new StatusChange<>(from, to, by, at, note));
+        pendingEvents.add(new OrderStatusChanged(id, from, to, by, at));
+    }
+
+    /**
+     * Plain data for the persistence adapter.
+     *
+     * @param diagnosis {@code null} until recorded
+     * @param approval {@code null} until approved
+     * @param version the optimistic locking version the adapter compares on save
+     */
+    public record Snapshot(
+            OrderId id,
+            OrderNumber number,
+            CustomerId customerId,
+            SubjectId subjectId,
+            String complaint,
+            DiagnosticReport diagnosis,
+            Approval approval,
+            List<WorkItem.Snapshot> items,
+            List<StatusChange<OrderStatus>> history,
+            long version) {
+
+        public Snapshot {
+            items = List.copyOf(items);
+            history = List.copyOf(history);
+        }
+    }
+}
