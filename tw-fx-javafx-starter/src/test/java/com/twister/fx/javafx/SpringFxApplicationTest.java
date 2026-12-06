@@ -39,6 +39,7 @@ class SpringFxApplicationTest {
                         "SCREEN Workbench/Details",
                         "NEW CONTROLLER true",
                         "LANGUAGES [en, fil, ka, ru]",
+                        "DEFAULT LOCALE en_US en_US",
                         "THEME LIGHT /atlantafx/base/theme/primer-light.css",
                         "TASK work on fx=false callback on fx=true",
                         "WINDOWS 2",
@@ -60,6 +61,14 @@ class SpringFxApplicationTest {
         assertThat(run.exitCode()).as(run.output()).isZero();
         assertThat(run.output()).contains("SPLASH false", CLOSED_BY_STOP).doesNotContain(" ERROR ", " WARN ");
         assertThat(profile.resolve("javafx-application/startup.properties")).doesNotExist();
+    }
+
+    @Test
+    void onAComputerInAnotherLanguageTheSelectedOneBecomesTheDefault() throws Exception {
+        Run run = launch(List.of("-Duser.language=ru", "-Duser.country=RU"));
+
+        assertThat(run.exitCode()).as(run.output()).isZero();
+        assertThat(run.output()).contains("DEFAULT LOCALE en_US en_US", "SPLASH true");
     }
 
     @Test
@@ -122,6 +131,10 @@ class SpringFxApplicationTest {
     }
 
     private Run launch(String... args) throws IOException, InterruptedException {
+        return launch(List.of(), args);
+    }
+
+    private Run launch(List<String> jvmOptions, String... args) throws IOException, InterruptedException {
         var command = new ArrayList<>(List.of(
                 Path.of(System.getProperty("java.home"), "bin", "java").toString(),
                 "-Dglass.platform=Headless",
@@ -131,8 +144,9 @@ class SpringFxApplicationTest {
                 "-Dfile.encoding=UTF-8",
                 "-Dstdout.encoding=UTF-8",
                 "-Dstderr.encoding=UTF-8",
-                "--enable-native-access=ALL-UNNAMED",
-                "com.acme.consumer.Launcher"));
+                "--enable-native-access=ALL-UNNAMED"));
+        command.addAll(jvmOptions);
+        command.add("com.acme.consumer.Launcher");
         command.addAll(List.of(args));
 
         File output = Files.createTempFile(profile, "run", ".log").toFile();

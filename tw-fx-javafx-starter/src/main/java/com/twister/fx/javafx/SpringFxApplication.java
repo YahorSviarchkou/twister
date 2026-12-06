@@ -16,13 +16,13 @@ import org.springframework.context.ConfigurableApplicationContext;
 /**
  * Runs Spring inside the JavaFX lifecycle: the context starts in {@link #init()}, {@link StageReadyEvent} is
  * published in {@link #start(Stage)} and the context is closed in {@link #stop()}. A {@link StartupSplash} shows the
- * progress from the prepared environment until the listeners of {@link StageReadyEvent} have returned.
+ * progress from the prepared environment until the listeners of {@link StageReadyEvent} have returned. Before it,
+ * {@link DefaultLocale} makes {@code twister.javafx.locale} the JVM default, which the built-in texts of the controls
+ * follow.
  *
  * <p>The class with {@code main} must not extend {@link Application}, otherwise the JVM refuses to start it from
  * the classpath. It calls {@code Application.launch(subclass, args)}. Exit with {@code Platform.exit()}.
  */
-// TODO(discuss): built-in texts of JavaFX controls (context menus, choosers, date picker) follow Locale.getDefault(),
-// not twister.javafx.locale. Should init() set the JVM default locale to the selected one?
 @Slf4j
 public abstract class SpringFxApplication extends Application {
 
@@ -42,7 +42,7 @@ public abstract class SpringFxApplication extends Application {
                     .headless(false)
                     .web(WebApplicationType.NONE)
                     .applicationStartup(splash.startup())
-                    .listeners(splash)
+                    .listeners(new DefaultLocale(), splash)
                     .run(getParameters().getRaw().toArray(String[]::new));
         } catch (RuntimeException e) {
             splash.close();
