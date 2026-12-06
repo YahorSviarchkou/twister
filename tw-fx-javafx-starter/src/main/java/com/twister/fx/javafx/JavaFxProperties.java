@@ -12,7 +12,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 /**
  * Settings of the starter. All of them have defaults.
  *
- * @param locale language of the texts and format of numbers and dates
+ * @param locale language of the texts and format of numbers and dates; {@link SpringFxApplication} makes it the JVM
+ *     default too, for the built-in texts of the controls
  */
 // @DefaultValue on the nested records too: without it they are null when no property is set.
 @ConfigurationProperties("twister.javafx")
