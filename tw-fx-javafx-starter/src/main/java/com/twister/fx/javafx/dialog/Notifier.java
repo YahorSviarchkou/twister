@@ -1,18 +1,21 @@
 package com.twister.fx.javafx.dialog;
 
-import atlantafx.base.controls.Notification;
 import atlantafx.base.theme.Styles;
 import com.twister.fx.javafx.concurrent.FxThread;
 import com.twister.fx.javafx.i18n.FxMessages;
 import java.time.Duration;
-import javafx.animation.PauseTransition;
+import java.util.ArrayList;
+import java.util.List;
 import javafx.scene.layout.VBox;
 import javafx.stage.Popup;
 import javafx.stage.PopupWindow.AnchorLocation;
 import javafx.stage.Window;
 import lombok.extern.slf4j.Slf4j;
 
-/** Short messages in a corner of the active window that leave by themselves. Works from any thread. */
+/**
+ * Short messages in a corner of the active window that leave by themselves, each with a bar showing the time left
+ * ({@link CountdownNotification}). Works from any thread.
+ */
 @Slf4j
 public class Notifier {
 
@@ -23,6 +26,7 @@ public class Notifier {
 
     private final FxMessages messages;
     private final Duration visibleFor;
+    private final List<CountdownNotification> shown = new ArrayList<>();
     // Created on first use: the bean appears before the FX thread may be used.
     private Popup popup;
     private VBox stack;
@@ -48,6 +52,11 @@ public class Notifier {
         post(Styles.DANGER, messages.get(key, args));
     }
 
+    /** The notifications on screen, the oldest first. Read on the FX thread. */
+    List<CountdownNotification> shown() {
+        return List.copyOf(shown);
+    }
+
     private void post(String style, String text) {
         FxThread.run(() -> ActiveWindow.find()
                 .ifPresentOrElse(
@@ -64,23 +73,12 @@ public class Notifier {
             popup.getContent().add(stack);
         }
 
-        var notification = new Notification(text);
-        notification.getStyleClass().addAll(style, Styles.ELEVATED_1);
-        notification.setMaxWidth(MAX_WIDTH);
-        var timer = new PauseTransition(javafx.util.Duration.millis(visibleFor.toMillis()));
-        Runnable remove = () -> {
-            timer.stop();
-            stack.getChildren().remove(notification);
-            if (stack.getChildren().isEmpty()) {
-                popup.hide();
-            }
-        };
-        timer.setOnFinished(event -> remove.run());
-        notification.setOnClose(event -> remove.run());
-        if (stack.getChildren().size() >= MAX_VISIBLE) {
-            stack.getChildren().removeFirst();
+        if (shown.size() >= MAX_VISIBLE) {
+            dismiss(shown.getFirst());
         }
-        stack.getChildren().add(notification);
+        var notification = new CountdownNotification(style, text, visibleFor, MAX_WIDTH, this::dismiss);
+        shown.add(notification);
+        stack.getChildren().add(notification.node());
 
         double right = owner.getX() + owner.getWidth() - MARGIN;
         double bottom = owner.getY() + owner.getHeight() - MARGIN;
@@ -91,6 +89,17 @@ public class Notifier {
             popup.hide();
             popup.show(owner, right, bottom);
         }
-        timer.play();
+        notification.start();
+    }
+
+    /** The one way out, so that the clock of a notification never outlives it. */
+    private void dismiss(CountdownNotification notification) {
+        notification.stop();
+        if (shown.remove(notification)) {
+            stack.getChildren().remove(notification.node());
+        }
+        if (shown.isEmpty()) {
+            popup.hide();
+        }
     }
 }
