@@ -1,0 +1,186 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.DatePicker?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ListView?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.TextArea?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.Tooltip?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.FlowPane?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Pane?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+<?import com.twister.desktop.shared.ui.SectionHeader?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<!-- Three numbered steps as in the design (Intake.dc.html): customer, vehicle, complaint and due date. -->
+<VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml" fx:id="root"
+      fx:controller="com.twister.desktop.intake.IntakeView" spacing="12" styleClass="tw-page"
+      stylesheets="@IntakeView.css">
+    <padding>
+        <Insets topRightBottomLeft="24"/>
+    </padding>
+    <SectionHeader text="%intake.title"/>
+    <StackPane VBox.vgrow="ALWAYS">
+        <VBox fx:id="form" styleClass="tw-intake-panel">
+            <ScrollPane fitToWidth="true" VBox.vgrow="ALWAYS" styleClass="tw-intake-scroll">
+                <VBox>
+                    <HBox styleClass="tw-intake-step">
+                        <Label text="1" styleClass="tw-intake-step-number"/>
+                        <VBox styleClass="tw-intake-step-body" HBox.hgrow="ALWAYS">
+                            <Label text="%intake.customer.title" styleClass="tw-intake-step-title"/>
+                            <VBox fx:id="customerSearch" spacing="8">
+                                <HBox spacing="8">
+                                    <TextField fx:id="query" promptText="%intake.search.prompt"
+                                               HBox.hgrow="ALWAYS"/>
+                                    <Button text="%intake.customer.new" onAction="#openNewCustomer">
+                                        <graphic>
+                                            <FontIcon iconLiteral="fth-user-plus"/>
+                                        </graphic>
+                                    </Button>
+                                </HBox>
+                                <Label fx:id="nobodyFound" text="%intake.search.nobody" styleClass="tw-intake-hint"
+                                       wrapText="true"/>
+                                <ListView fx:id="matches" styleClass="tw-intake-matches"/>
+                            </VBox>
+                            <VBox fx:id="newCustomer" spacing="8">
+                                <GridPane hgap="12" vgap="4">
+                                    <columnConstraints>
+                                        <ColumnConstraints percentWidth="20"/>
+                                        <ColumnConstraints percentWidth="20"/>
+                                        <ColumnConstraints percentWidth="20"/>
+                                        <ColumnConstraints percentWidth="20"/>
+                                        <ColumnConstraints percentWidth="20"/>
+                                    </columnConstraints>
+                                    <Label text="%intake.customer.surname" styleClass="tw-field-label"
+                                           GridPane.columnIndex="0" GridPane.rowIndex="0"/>
+                                    <TextField fx:id="surname" GridPane.columnIndex="0" GridPane.rowIndex="1"/>
+                                    <Label text="%intake.customer.name" styleClass="tw-field-label"
+                                           GridPane.columnIndex="1" GridPane.rowIndex="0"/>
+                                    <TextField fx:id="name" GridPane.columnIndex="1" GridPane.rowIndex="1"/>
+                                    <Label text="%intake.customer.patronymic" styleClass="tw-field-label"
+                                           GridPane.columnIndex="2" GridPane.rowIndex="0"/>
+                                    <TextField fx:id="patronymic" GridPane.columnIndex="2" GridPane.rowIndex="1"/>
+                                    <Label text="%intake.customer.phone" styleClass="tw-field-label"
+                                           GridPane.columnIndex="3" GridPane.rowIndex="0"/>
+                                    <TextField fx:id="phone" styleClass="tw-num"
+                                               GridPane.columnIndex="3" GridPane.rowIndex="1"/>
+                                    <Label text="%intake.customer.email" styleClass="tw-field-label"
+                                           GridPane.columnIndex="4" GridPane.rowIndex="0"/>
+                                    <TextField fx:id="email" GridPane.columnIndex="4" GridPane.rowIndex="1"/>
+                                </GridPane>
+                                <Label fx:id="customerError" styleClass="tw-error" wrapText="true"/>
+                                <HBox spacing="8">
+                                    <Button text="%intake.customer.save" onAction="#saveNewCustomer"
+                                            styleClass="accent"/>
+                                    <Button text="%javafx.dialog.cancel" onAction="#cancelNewCustomer"/>
+                                </HBox>
+                            </VBox>
+                            <HBox fx:id="customerCard" styleClass="tw-intake-card">
+                                <FontIcon iconLiteral="fth-user" styleClass="tw-intake-card-icon"/>
+                                <VBox spacing="2" HBox.hgrow="ALWAYS">
+                                    <Label fx:id="customerName" styleClass="tw-intake-strong"/>
+                                    <Label fx:id="customerContacts" styleClass="tw-intake-hint"/>
+                                    <Label fx:id="customerVisits" styleClass="tw-intake-hint"/>
+                                </VBox>
+                                <Button text="%intake.customer.change" onAction="#changeCustomer" styleClass="flat"/>
+                            </HBox>
+                        </VBox>
+                    </HBox>
+                    <HBox fx:id="vehicleStep" styleClass="tw-intake-step">
+                        <Label text="2" styleClass="tw-intake-step-number"/>
+                        <VBox styleClass="tw-intake-step-body" HBox.hgrow="ALWAYS">
+                            <Label text="%intake.vehicle.title" styleClass="tw-intake-step-title"/>
+                            <Label fx:id="vehicleWaits" text="%intake.vehicle.customerFirst"
+                                   styleClass="tw-intake-hint" wrapText="true"/>
+                            <FlowPane fx:id="vehicles" hgap="8" vgap="8"/>
+                            <VBox fx:id="newVehicle" spacing="8">
+                                <GridPane hgap="12" vgap="4">
+                                    <columnConstraints>
+                                        <ColumnConstraints percentWidth="25"/>
+                                        <ColumnConstraints percentWidth="20"/>
+                                        <ColumnConstraints percentWidth="20"/>
+                                        <ColumnConstraints percentWidth="23"/>
+                                        <ColumnConstraints percentWidth="12"/>
+                                    </columnConstraints>
+                                    <Label text="%intake.vehicle.name" styleClass="tw-field-label"
+                                           GridPane.columnIndex="0" GridPane.rowIndex="0"/>
+                                    <TextField fx:id="vehicleName" GridPane.columnIndex="0" GridPane.rowIndex="1"/>
+                                    <Label text="%intake.vehicle.type" styleClass="tw-field-label"
+                                           GridPane.columnIndex="1" GridPane.rowIndex="0"/>
+                                    <ComboBox fx:id="vehicleType" maxWidth="Infinity"
+                                              GridPane.columnIndex="1" GridPane.rowIndex="1"/>
+                                    <Label text="%intake.vehicle.brand" styleClass="tw-field-label"
+                                           GridPane.columnIndex="2" GridPane.rowIndex="0"/>
+                                    <ComboBox fx:id="vehicleBrand" maxWidth="Infinity"
+                                              GridPane.columnIndex="2" GridPane.rowIndex="1"/>
+                                    <Label text="%intake.vehicle.model" styleClass="tw-field-label"
+                                           GridPane.columnIndex="3" GridPane.rowIndex="0"/>
+                                    <TextField fx:id="vehicleModel" GridPane.columnIndex="3" GridPane.rowIndex="1"/>
+                                    <Label text="%intake.vehicle.year" styleClass="tw-field-label"
+                                           GridPane.columnIndex="4" GridPane.rowIndex="0"/>
+                                    <TextField fx:id="vehicleYear" styleClass="tw-num"
+                                               GridPane.columnIndex="4" GridPane.rowIndex="1"/>
+                                </GridPane>
+                                <Label fx:id="vehicleError" styleClass="tw-error" wrapText="true"/>
+                                <HBox spacing="8">
+                                    <Button text="%intake.vehicle.save" onAction="#saveNewVehicle"
+                                            styleClass="accent"/>
+                                    <Button text="%javafx.dialog.cancel" onAction="#cancelNewVehicle"/>
+                                </HBox>
+                            </VBox>
+                        </VBox>
+                    </HBox>
+                    <HBox styleClass="tw-intake-step">
+                        <Label text="3" styleClass="tw-intake-step-number"/>
+                        <VBox styleClass="tw-intake-step-body" HBox.hgrow="ALWAYS">
+                            <Label text="%intake.complaint.title" styleClass="tw-intake-step-title"/>
+                            <Label text="%intake.complaint" styleClass="tw-field-label"/>
+                            <TextArea fx:id="complaint" prefRowCount="3" wrapText="true"/>
+                            <Label text="%intake.due" styleClass="tw-field-label"/>
+                            <HBox spacing="8" alignment="CENTER_LEFT">
+                                <DatePicker fx:id="dueDate" styleClass="tw-num"/>
+                                <Button text="%intake.due.in2" onAction="#dueIn2" styleClass="small"/>
+                                <Button text="%intake.due.in4" onAction="#dueIn4" styleClass="small"/>
+                                <Button text="%intake.due.in7" onAction="#dueIn7" styleClass="small"/>
+                                <Label fx:id="dueWeekday" styleClass="tw-intake-hint"/>
+                            </HBox>
+                        </VBox>
+                    </HBox>
+                </VBox>
+            </ScrollPane>
+            <HBox styleClass="tw-intake-footer">
+                <Label fx:id="error" styleClass="tw-error" wrapText="true"/>
+                <Pane HBox.hgrow="ALWAYS"/>
+                <Button fx:id="accept" text="%intake.accept" onAction="#accept" styleClass="accent">
+                    <graphic>
+                        <FontIcon iconLiteral="fth-check"/>
+                    </graphic>
+                    <tooltip>
+                        <Tooltip text="%intake.accept.shortcut"/>
+                    </tooltip>
+                </Button>
+            </HBox>
+        </VBox>
+        <VBox fx:id="result" styleClass="tw-intake-panel, tw-intake-result">
+            <FontIcon iconLiteral="fth-check-circle" styleClass="tw-intake-result-icon"/>
+            <Label text="%intake.accepted" styleClass="tw-title"/>
+            <Label fx:id="orderNumber" styleClass="tw-num, tw-intake-number"/>
+            <HBox spacing="8" alignment="CENTER">
+                <Button fx:id="openOrder" text="%intake.openOrder" onAction="#openOrder"/>
+                <Button text="%intake.newIntake" onAction="#newIntake" styleClass="accent">
+                    <tooltip>
+                        <Tooltip text="%intake.newIntake.shortcut"/>
+                    </tooltip>
+                </Button>
+            </HBox>
+        </VBox>
+    </StackPane>
+</VBox>

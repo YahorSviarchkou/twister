@@ -1,6 +1,7 @@
 package com.twister.desktop.shell;
 
 import com.twister.domain.access.Permission;
+import javafx.scene.input.KeyCombination;
 import org.kordamp.ikonli.Ikon;
 
 /**
@@ -11,16 +12,24 @@ import org.kordamp.ikonli.Ikon;
  * @param screen the {@code @FxView} controller of the screen it opens
  * @param requires the permission the entry needs, {@code null} for everyone
  * @param icon shown before the text, {@code null} for none
+ * @param shortcut opens a new copy of the screen from anywhere in the shell, only for those who see the entry;
+ *     {@code null} for none
  */
-public record NavigationItem(String titleKey, Class<?> screen, Permission requires, Ikon icon) {
+public record NavigationItem(
+        String titleKey, Class<?> screen, Permission requires, Ikon icon, KeyCombination shortcut) {
 
     /** An entry for everyone, without an icon. */
     public NavigationItem(String titleKey, Class<?> screen) {
-        this(titleKey, screen, null, null);
+        this(titleKey, screen, null, null, null);
     }
 
     /** An entry without an icon. */
     public NavigationItem(String titleKey, Class<?> screen, Permission requires) {
-        this(titleKey, screen, requires, null);
+        this(titleKey, screen, requires, null, null);
+    }
+
+    /** An entry without a shortcut. */
+    public NavigationItem(String titleKey, Class<?> screen, Permission requires, Ikon icon) {
+        this(titleKey, screen, requires, icon, null);
     }
 }

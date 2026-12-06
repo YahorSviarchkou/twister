@@ -1,0 +1,326 @@
+package com.twister.desktop.intake;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.twister.desktop.shared.DirectBackground;
+import com.twister.domain.customer.CustomerId;
+import com.twister.domain.order.OrderNumber;
+import com.twister.domain.order.RepairOrder;
+import com.twister.domain.reference.Reference;
+import com.twister.domain.vehicle.VehicleBrand;
+import com.twister.domain.vehicle.VehicleId;
+import com.twister.domain.vehicle.VehicleType;
+import com.twister.workflow.customer.CustomerCardTestWorkflow;
+import com.twister.workflow.customer.CustomerMatch;
+import com.twister.workflow.order.support.SwitchableActor;
+import com.twister.workflow.order.support.TestWorkflow;
+import com.twister.workflow.vehicle.RegisterVehicle;
+import com.twister.workflow.vehicle.VehicleBrandService;
+import com.twister.workflow.vehicle.VehicleTypeService;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+/** The intake screen over the real customer, vehicle and order use cases on in-memory ports. */
+class IntakeViewModelTest {
+
+    private final CustomerCardTestWorkflow people = new CustomerCardTestWorkflow();
+    private final TestWorkflow orders = people.orders;
+    private final VehicleType bike = reference(new VehicleType(), "Bike");
+    private final VehicleBrand merida = reference(new VehicleBrand(), "Merida");
+    private final IntakeViewModel model = new IntakeViewModel(
+            people.find,
+            people.show,
+            people.register,
+            people.registerVehicle,
+            orders.accept,
+            new VehicleTypeService() {
+                @Override
+                public List<VehicleType> getAll() {
+                    return List.of(bike);
+                }
+            },
+            new VehicleBrandService() {
+                @Override
+                public List<VehicleBrand> getAll() {
+                    return List.of(merida);
+                }
+            },
+            orders.clock,
+            new DirectBackground());
+
+    private CustomerId ivanova;
+    private VehicleId blueCube;
+
+    @BeforeEach
+    void frontDeskWithARegularCustomer() {
+        orders.session.switchTo(SwitchableActor.FRONT_DESK);
+        ivanova = people.customer("Ivanova", "Anna", "+375291234567");
+        blueCube = people.registerVehicle.handle(
+                new RegisterVehicle(ivanova, "Blue Cube", null, "Aim", 2022, bike, merida, null, null, null));
+        model.load();
+    }
+
+    @Test
+    void findsTheCustomerByPhoneDigitsWithVehiclesAndVisits() {
+        people.order(ivanova, blueCube, "Puncture");
+
+        search("29 123");
+
+        assertThat(model.matches()).singleElement().satisfies(match -> {
+            assertThat(match.fullName()).isEqualTo("Ivanova Anna");
+            assertThat(match.vehicles())
+                    .extracting(CustomerMatch.OwnedVehicle::name)
+                    .containsExactly("Blue Cube");
+            assertThat(match.orderCount()).isEqualTo(1);
+            assertThat(model.lastVisitDay(match)).isEqualTo(TestWorkflow.TODAY);
+        });
+        assertThat(model.nobodyFoundProperty().get()).isFalse();
+    }
+
+    @Test
+    void findsNobodyAndClearsTheListForABlankQuery() {
+        search("Sidorov");
+
+        assertThat(model.matches()).isEmpty();
+        assertThat(model.nobodyFoundProperty().get()).isTrue();
+
+        search("anna");
+        search(" ");
+
+        assertThat(model.matches()).isEmpty();
+        assertThat(model.nobodyFoundProperty().get()).isFalse();
+    }
+
+    @Test
+    void startsForACustomerAndVehiclePickedElsewhere() {
+        VehicleId redMerida = people.vehicle(ivanova, "Red Merida");
+
+        model.startFor(ivanova, redMerida);
+
+        assertThat(model.customerProperty().get().id()).isEqualTo(ivanova);
+        assertThat(model.vehicles()).hasSize(2);
+        assertThat(model.vehicleProperty().get().id()).isEqualTo(redMerida);
+
+        model.startFor(ivanova, null);
+
+        assertThat(model.vehicleProperty().get()).isNull();
+    }
+
+    @Test
+    void choosingACustomerPicksTheirOnlyVehicle() {
+        search("Ivanova");
+
+        model.choose(model.matches().getFirst());
+
+        assertThat(model.customerProperty().get().id()).isEqualTo(ivanova);
+        assertThat(model.vehicleProperty().get().id()).isEqualTo(blueCube);
+
+        model.changeCustomer();
+
+        assertThat(model.customerProperty().get()).isNull();
+        assertThat(model.vehicles()).isEmpty();
+        assertThat(model.vehicleProperty().get()).isNull();
+    }
+
+    @Test
+    void registersANewCustomerFromTheTypedPhone() {
+        search("+375 33 765-43-21");
+        model.openNewCustomer();
+        var form = model.newCustomer();
+        assertThat(form.phoneProperty().get()).isEqualTo("+375 33 765-43-21");
+        form.surnameProperty().set("Kravtsov");
+        form.nameProperty().set("Denis");
+
+        model.saveNewCustomer();
+
+        CustomerMatch chosen = model.customerProperty().get();
+        assertThat(chosen.fullName()).isEqualTo("Kravtsov Denis");
+        assertThat(chosen.phone()).isEqualTo("+375337654321");
+        assertThat(chosen.vehicles()).isEmpty();
+        assertThat(orders.customers.findById(chosen.id())).isPresent();
+        assertThat(form.openProperty().get()).isFalse();
+        assertThat(model.vehicleProperty().get()).isNull();
+    }
+
+    @Test
+    void newCustomerProblemsPointAtTheirField() {
+        model.openNewCustomer();
+        var form = model.newCustomer();
+        form.surnameProperty().set("Kravtsov");
+
+        model.saveNewCustomer();
+
+        assertThat(form.errorKeyProperty().get()).isEqualTo("intake.customer.phone.missing");
+        assertThat(form.errorField().get()).isEqualTo("phone");
+
+        form.phoneProperty().set("+375 29 123-45-67");
+        model.saveNewCustomer();
+
+        assertThat(form.errorKeyProperty().get()).isEqualTo("customer.name.missing");
+        assertThat(form.errorField().get()).isEqualTo("name");
+
+        form.nameProperty().set("Denis");
+        model.saveNewCustomer();
+
+        assertThat(form.errorKeyProperty().get()).isEqualTo("customer.phone.taken");
+        assertThat(model.customerProperty().get()).isNull();
+        assertThat(orders.customers.count()).isEqualTo(1);
+    }
+
+    @Test
+    void addsAVehicleToTheChosenCustomerAndPicksIt() {
+        chooseIvanova();
+        model.openNewVehicle();
+        var form = model.newVehicle();
+        assertThat(form.types()).containsExactly(bike);
+        assertThat(form.brands()).containsExactly(merida);
+        form.nameProperty().set("Red Merida");
+        form.typeProperty().set(bike);
+        form.brandProperty().set(merida);
+        form.modelProperty().set("Big.Nine 300");
+        form.yearProperty().set("2021");
+
+        model.saveNewVehicle();
+
+        var added = model.vehicleProperty().get();
+        assertThat(added.name()).isEqualTo("Red Merida");
+        assertThat(added.brand()).isEqualTo("Merida");
+        assertThat(model.vehicles()).hasSize(2).contains(added);
+        var stored = people.vehicles.findById(added.id()).orElseThrow();
+        assertThat(stored.owner()).isEqualTo(ivanova);
+        assertThat(stored.issueYear()).isEqualTo(2021);
+        assertThat(form.openProperty().get()).isFalse();
+    }
+
+    @Test
+    void refusesAVehicleWithoutNameOrWithAnImpossibleYear() {
+        chooseIvanova();
+        model.openNewVehicle();
+        var form = model.newVehicle();
+        form.yearProperty().set("21");
+
+        model.saveNewVehicle();
+
+        assertThat(form.errorKeyProperty().get()).isEqualTo("intake.vehicle.year.invalid");
+
+        form.yearProperty().set("");
+        model.saveNewVehicle();
+
+        assertThat(form.errorKeyProperty().get()).isEqualTo("vehicle.name.missing");
+
+        form.nameProperty().set("Blue Cube");
+        model.saveNewVehicle();
+
+        assertThat(form.errorKeyProperty().get()).isEqualTo("vehicle.name.taken");
+        assertThat(people.vehicles.count()).isEqualTo(1);
+        assertThat(model.vehicleProperty().get().id()).isEqualTo(blueCube);
+    }
+
+    @Test
+    void shortcutsPromiseDaysFromTheWorkshopsToday() {
+        assertThat(model.today()).isEqualTo(TestWorkflow.TODAY);
+
+        model.dueInDays(2);
+        assertThat(model.dueDateProperty().get()).isEqualTo(TestWorkflow.TODAY.plusDays(2));
+
+        model.dueInDays(7);
+        assertThat(model.dueDateProperty().get()).isEqualTo(TestWorkflow.TODAY.plusDays(7));
+    }
+
+    @Test
+    void acceptsTheOrderOnceEverythingIsGiven() {
+        chooseIvanova();
+        assertThat(model.canAccept().get()).isFalse();
+        model.complaintProperty().set("  Brakes squeal  ");
+        assertThat(model.canAccept().get()).isFalse();
+        model.dueInDays(4);
+        assertThat(model.canAccept().get()).isTrue();
+
+        model.accept();
+
+        var accepted = model.acceptedProperty().get();
+        assertThat(accepted.number()).isEqualTo(new OrderNumber(2026, 1));
+        RepairOrder stored = orders.stored(accepted.id());
+        assertThat(stored.customerId()).isEqualTo(ivanova);
+        assertThat(stored.subjectId()).isEqualTo(blueCube.asSubject());
+        assertThat(stored.complaint()).isEqualTo("Brakes squeal");
+        assertThat(stored.dueDate()).isEqualTo(TestWorkflow.TODAY.plusDays(4));
+        assertThat(model.canAccept().get()).isFalse();
+        assertThat(model.errorKeyProperty().get()).isNull();
+    }
+
+    @Test
+    void nextIntakeStartsEmpty() {
+        chooseIvanova();
+        model.complaintProperty().set("Brakes squeal");
+        model.dueInDays(4);
+        model.accept();
+
+        model.newIntake();
+
+        assertThat(model.acceptedProperty().get()).isNull();
+        assertThat(model.queryProperty().get()).isEmpty();
+        assertThat(model.matches()).isEmpty();
+        assertThat(model.customerProperty().get()).isNull();
+        assertThat(model.vehicleProperty().get()).isNull();
+        assertThat(model.complaintProperty().get()).isEmpty();
+        assertThat(model.dueDateProperty().get()).isNull();
+    }
+
+    @Test
+    void aBlankComplaintKeepsAcceptOff() {
+        chooseIvanova();
+        model.complaintProperty().set("   ");
+        model.dueInDays(2);
+
+        model.accept();
+
+        assertThat(model.canAccept().get()).isFalse();
+        assertThat(model.acceptedProperty().get()).isNull();
+        assertThat(orders.orders.all()).isEmpty();
+    }
+
+    @Test
+    void refusesADueDateInThePast() {
+        chooseIvanova();
+        model.complaintProperty().set("Brakes squeal");
+        model.dueDateProperty().set(TestWorkflow.TODAY.minusDays(1));
+
+        model.accept();
+
+        assertThat(model.errorKeyProperty().get()).isEqualTo("order.dueDate.past");
+        assertThat(model.acceptedProperty().get()).isNull();
+        assertThat(model.canAccept().get()).isTrue();
+    }
+
+    @Test
+    void mechanicMayNotAcceptOrders() {
+        chooseIvanova();
+        model.complaintProperty().set("Brakes squeal");
+        model.dueInDays(2);
+        orders.session.switchTo(SwitchableActor.MECHANIC);
+
+        model.accept();
+
+        assertThat(model.errorKeyProperty().get()).isEqualTo("access.denied");
+        assertThat(model.acceptedProperty().get()).isNull();
+        assertThat(orders.orders.all()).isEmpty();
+    }
+
+    private void chooseIvanova() {
+        search("Ivanova");
+        model.choose(model.matches().getFirst());
+    }
+
+    private void search(String text) {
+        model.queryProperty().set(text);
+        model.search();
+    }
+
+    private static <T extends Reference> T reference(T reference, String name) {
+        reference.setId((long) name.hashCode());
+        reference.setName(name);
+        return reference;
+    }
+}
