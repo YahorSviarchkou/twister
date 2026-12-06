@@ -1,6 +1,7 @@
 package com.twister.fx.javafx;
 
 import com.twister.fx.javafx.error.FxErrorHandler;
+import com.twister.fx.javafx.splash.StartupSplash;
 import com.twister.fx.javafx.theme.ThemeManager;
 import com.twister.fx.javafx.window.WindowState;
 import java.util.List;
@@ -14,7 +15,8 @@ import org.springframework.context.ConfigurableApplicationContext;
 
 /**
  * Runs Spring inside the JavaFX lifecycle: the context starts in {@link #init()}, {@link StageReadyEvent} is
- * published in {@link #start(Stage)} and the context is closed in {@link #stop()}.
+ * published in {@link #start(Stage)} and the context is closed in {@link #stop()}. A {@link StartupSplash} shows the
+ * progress from the prepared environment until the listeners of {@link StageReadyEvent} have returned.
  *
  * <p>The class with {@code main} must not extend {@link Application}, otherwise the JVM refuses to start it from
  * the classpath. It calls {@code Application.launch(subclass, args)}. Exit with {@code Platform.exit()}.
@@ -25,17 +27,27 @@ import org.springframework.context.ConfigurableApplicationContext;
 public abstract class SpringFxApplication extends Application {
 
     private ConfigurableApplicationContext context;
+    private StartupSplash splash;
     private Thread.UncaughtExceptionHandler previousHandler;
 
     /** The {@code @SpringBootApplication} class of the assembly. */
     protected abstract Class<?> springApplication();
 
+    /** Off the FX thread, which stays free to draw the splash window meanwhile. */
     @Override
     public final void init() {
-        context = new SpringApplicationBuilder(springApplication())
-                .headless(false)
-                .web(WebApplicationType.NONE)
-                .run(getParameters().getRaw().toArray(String[]::new));
+        splash = new StartupSplash(springApplication());
+        try {
+            context = new SpringApplicationBuilder(springApplication())
+                    .headless(false)
+                    .web(WebApplicationType.NONE)
+                    .applicationStartup(splash.startup())
+                    .listeners(splash)
+                    .run(getParameters().getRaw().toArray(String[]::new));
+        } catch (RuntimeException e) {
+            splash.close();
+            throw e;
+        }
     }
 
     @Override
@@ -50,6 +62,8 @@ public abstract class SpringFxApplication extends Application {
             // The launcher only prints it to the console, which an installed application does not have.
             log.error("The application failed to start", e);
             throw e;
+        } finally {
+            splash.close();
         }
     }
 

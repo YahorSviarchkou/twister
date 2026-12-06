@@ -13,9 +13,12 @@ import java.util.Locale;
 import java.util.MissingResourceException;
 import java.util.ResourceBundle;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 
 class I18nTest {
 
@@ -57,6 +60,20 @@ class I18nTest {
             assertThat(context.getMessage("testapp.title", null, Locale.of("qq", "ZZ")))
                     .isEqualTo("Orders");
         }
+    }
+
+    // The splash window lists the keys and reads the texts before the context exists, with one class loader.
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void listingTheKeysDoesNotHideAPackWithoutABaseFileFromTheMessageSource(CapturedOutput output) {
+        var bundles = MessageBundles.find(getClass().getClassLoader());
+        bundles.keys(Locale.US, bundles.basenames());
+
+        var messages = bundles.messageSource(bundles.basenames());
+
+        assertThat(messages.getMessage("javafx.dialog.close", null, Locale.US)).isEqualTo("Close");
+        assertThat(messages.getMessage("javafx.dialog.close", null, FILIPINO)).isEqualTo("Isara");
+        assertThat(output).doesNotContain("not found for MessageSource");
     }
 
     @Test

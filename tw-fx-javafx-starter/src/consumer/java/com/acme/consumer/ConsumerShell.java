@@ -70,6 +70,8 @@ public class ConsumerShell {
         }
 
         Stage stage = event.stage();
+        // The splash window stays until the listeners of this event have returned.
+        report("SPLASH " + Window.getWindows().stream().anyMatch(window -> window != stage && window.isShowing()));
         var root = new BorderPane();
         navigator.attach(root::setCenter);
         HomeView home = navigator.switchTo(HomeView.class);

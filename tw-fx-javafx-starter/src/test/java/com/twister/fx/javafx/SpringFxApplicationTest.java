@@ -35,6 +35,7 @@ class SpringFxApplicationTest {
         assertThat(run.exitCode()).as(run.output()).isZero();
         assertThat(run.output())
                 .contains(
+                        "SPLASH true",
                         "SCREEN Workbench/Details",
                         "NEW CONTROLLER true",
                         "LANGUAGES [en, fil, ka, ru]",
@@ -46,6 +47,19 @@ class SpringFxApplicationTest {
                 .doesNotContain(" ERROR ", " WARN ", "Exception");
         assertThat(profile.resolve("javafx-application/window-state.properties"))
                 .exists();
+        // The next start measures its progress against this one.
+        assertThat(profile.resolve("javafx-application/startup.properties"))
+                .content()
+                .containsPattern("steps=\\d+");
+    }
+
+    @Test
+    void withoutTheSplashTheMainWindowIsTheFirst() throws Exception {
+        Run run = launch("--twister.javafx.splash.enabled=false");
+
+        assertThat(run.exitCode()).as(run.output()).isZero();
+        assertThat(run.output()).contains("SPLASH false", CLOSED_BY_STOP).doesNotContain(" ERROR ", " WARN ");
+        assertThat(profile.resolve("javafx-application/startup.properties")).doesNotExist();
     }
 
     @Test
