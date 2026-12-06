@@ -4,6 +4,7 @@
 - **Date:** 2026-11-21
 - **Deciders:** project owner (accepted 2026-11-22)
 - **Amended:** 2026-12-06 by the owner, while implementing #91: navigation items belong to navigation sections, which are open beans too (see [Navigation sections](#navigation-sections)).
+- **Amended:** 2026-12-06 by the owner, while implementing #90: a section has a placement, top or pinned to the bottom of the side panel; Administration is pinned to the bottom.
 
 ## Context
 
@@ -40,12 +41,11 @@ Condition of acceptance: adding a feature later must not require rewriting exist
 
 Added 2026-12-06 (#91). The side menu is grouped into captioned sections; sections are part of the future `nav.item` contribution:
 
-- A section is a bean with an id and a caption key (`NavigationSection` in the desktop shell); its `@Order` gives its position among the sections. The set is open: a plugin may declare a section of its own.
+- A section is a bean with an id, a caption key and a placement (`NavigationSection` in the desktop shell): `TOP` (the default) below the brand, or `BOTTOM`, pinned to the bottom of the side panel above the signed-in person, with the free space between. Its `@Order` gives its position among the sections of its placement. The set is open: a plugin may declare a section of its own.
 - Every navigation item names the id of its section; its `@Order` gives its position among the items of that section. A plugin may put items into an existing section by naming its id.
 - The app does not start when an item names a section nobody declared, or when two sections share an id, so a typo never hides a screen silently.
-- The menu of a signed-in person shows the sections in order, each with the items their permissions allow; a section with none of them is left out. After sign-in the shell opens the first item shown.
-- The shell declares the app-wide sections, gaps left between their positions for plugins: Work (`work`, 0: orders, customers), Catalogues (`catalogues`, 50: price list, spares), Administration (`administration`, 100: staff, workshop). Administration comes last so that the first item after sign-in is never an owner's setting.
-
+- The menu of a signed-in person shows the top sections in order, then the bottom ones, each with the items their permissions allow; a section with none of them is left out. When the window is too low, the top sections scroll and the bottom ones stay in sight. After sign-in the shell opens the first item shown.
+- The shell declares the app-wide sections, gaps left between their positions for plugins: Work (`work`, 0: orders, customers) and Catalogues (`catalogues`, 50: price list, spares) at the top, Administration (`administration`, 100: staff, workshop) at the bottom. Administration comes last so that the first item after sign-in is never an owner's setting.
 ## Options considered
 
 - **Runtime plugins now (PF4J)** — flexible, but class-loader isolation and version compatibility cost a lot before the core works.
