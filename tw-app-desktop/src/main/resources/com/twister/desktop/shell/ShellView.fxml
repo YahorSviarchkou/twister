@@ -8,15 +8,14 @@
 <?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
-<?import javafx.scene.layout.Pane?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <!--
   The side panel takes the whole height on the left: brand, the menu (its top sections scroll on a low window), and
-  pinned at the bottom the bottom sections, the collapse control and the person. The top bar and the current screen
-  share the rest.
+  pinned at the bottom the bottom sections and the person. The top bar and the current screen share the rest; the top
+  bar starts with the control that collapses and expands the side panel, in the same place in both states.
 -->
 <StackPane xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
            fx:controller="com.twister.desktop.shell.ShellView">
@@ -38,17 +37,6 @@
                 </ScrollPane>
                 <VBox fx:id="sideBottom" styleClass="tw-side-bottom">
                     <VBox fx:id="bottomMenu" styleClass="tw-nav"/>
-                    <Button fx:id="collapse" onAction="#toggleMenu" contentDisplay="GRAPHIC_ONLY"
-                            maxWidth="Infinity">
-                        <graphic>
-                            <HBox styleClass="tw-nav-item-content">
-                                <FontIcon fx:id="collapseIcon" iconLiteral="fth-chevrons-left"/>
-                                <Label fx:id="collapseText"/>
-                                <Pane fx:id="collapseGap" HBox.hgrow="ALWAYS"/>
-                                <Label fx:id="collapseHint" text="%shell.menu.shortcut" styleClass="tw-kbd"/>
-                            </HBox>
-                        </graphic>
-                    </Button>
                     <HBox fx:id="userBlock" styleClass="tw-user">
                         <Button fx:id="userButton" onAction="#showUserMenu" contentDisplay="GRAPHIC_ONLY"
                                 maxWidth="Infinity" HBox.hgrow="ALWAYS">
@@ -97,6 +85,11 @@
             <BorderPane fx:id="content">
                 <top>
                     <HBox styleClass="tw-topbar">
+                        <Button fx:id="menuToggle" onAction="#toggleMenu" styleClass="flat">
+                            <graphic>
+                                <FontIcon fx:id="menuToggleIcon" iconLiteral="fth-chevrons-left"/>
+                            </graphic>
+                        </Button>
                         <!-- The search goes here, on the left; global actions stay at the right end. -->
                         <HBox fx:id="topbarStart" styleClass="tw-topbar-start" HBox.hgrow="ALWAYS"/>
                         <HBox styleClass="tw-topbar-actions">
