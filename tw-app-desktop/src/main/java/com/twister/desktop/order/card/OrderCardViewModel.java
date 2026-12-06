@@ -1,0 +1,366 @@
+package com.twister.desktop.order.card;
+
+import com.twister.desktop.shared.Background;
+import com.twister.desktop.shared.ui.MoneyFormat;
+import com.twister.domain.access.Actor;
+import com.twister.domain.access.Permission;
+import com.twister.domain.order.ApprovalChannel;
+import com.twister.domain.order.OrderAction;
+import com.twister.domain.order.OrderId;
+import com.twister.domain.order.OrderStatus;
+import com.twister.domain.order.WorkItemAction;
+import com.twister.domain.order.WorkItemId;
+import com.twister.domain.shared.Money;
+import com.twister.fx.javafx.i18n.FxMessages;
+import com.twister.workflow.access.AccessPolicy;
+import com.twister.workflow.order.BoardRow;
+import com.twister.workflow.order.CancelOrder;
+import com.twister.workflow.order.CancelOrderHandler;
+import com.twister.workflow.order.ChangeWorkItemStatus;
+import com.twister.workflow.order.ChangeWorkItemStatusHandler;
+import com.twister.workflow.order.CloseWithoutRepair;
+import com.twister.workflow.order.CloseWithoutRepairHandler;
+import com.twister.workflow.order.HandOverOrder;
+import com.twister.workflow.order.HandOverOrderHandler;
+import com.twister.workflow.order.OpenOrder;
+import com.twister.workflow.order.OpenOrderHandler;
+import com.twister.workflow.order.OrderCard;
+import com.twister.workflow.order.RecordDiagnosis;
+import com.twister.workflow.order.RecordDiagnosisHandler;
+import com.twister.workflow.order.StartDiagnosis;
+import com.twister.workflow.order.StartDiagnosisHandler;
+import com.twister.workflow.order.SubmitEstimate;
+import com.twister.workflow.order.SubmitEstimateHandler;
+import com.twister.workflow.shared.CurrentActor;
+import java.util.EnumMap;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.Consumer;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import javafx.beans.property.ReadOnlyBooleanProperty;
+import javafx.beans.property.ReadOnlyBooleanWrapper;
+import javafx.beans.property.ReadOnlyObjectProperty;
+import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.beans.property.StringProperty;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import org.springframework.beans.factory.config.ConfigurableBeanFactory;
+import org.springframework.context.annotation.Scope;
+import org.springframework.stereotype.Component;
+
+/**
+ * One order on its card: the header with the actions the signed-in person may take now, the diagnosis with the
+ * estimate, the work items and the history. An action is offered only when the order allows it now and the person's
+ * roles allow it (tw-docs/adr/0010); the use case checks both again. After every action the card is read again.
+ */
+@Component
+@Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
+public class OrderCardViewModel {
+
+    /** What each action of the header needs; the actions the order takes by itself are never offered. */
+    private static final Map<OrderAction, Permission> NEEDS = new EnumMap<>(Map.of(
+            OrderAction.START_DIAGNOSIS, Permission.ORDER_DIAGNOSE,
+            OrderAction.SUBMIT_ESTIMATE, Permission.ORDER_DIAGNOSE,
+            OrderAction.CLOSE_WITHOUT_REPAIR, Permission.ORDER_DIAGNOSE,
+            OrderAction.APPROVE_ESTIMATE, Permission.ORDER_APPROVE_ESTIMATE,
+            OrderAction.CANCEL, Permission.ORDER_CANCEL,
+            OrderAction.HAND_OVER, Permission.ORDER_HAND_OVER));
+
+    private static final Set<Permission> ASKED = Stream.concat(
+                    NEEDS.values().stream(), Stream.of(Permission.ORDER_ACCEPT, Permission.WORK_ITEM_CHANGE))
+            .collect(Collectors.toCollection(() -> EnumSet.noneOf(Permission.class)));
+
+    private final OpenOrderHandler openOrder;
+    private final StartDiagnosisHandler startDiagnosis;
+    private final RecordDiagnosisHandler recordDiagnosis;
+    private final SubmitEstimateHandler submitEstimate;
+    private final CloseWithoutRepairHandler closeWithoutRepair;
+    private final CancelOrderHandler cancel;
+    private final HandOverOrderHandler handOver;
+    private final ChangeWorkItemStatusHandler changeWorkItem;
+    private final CurrentActor actor;
+    private final AccessPolicy access;
+    private final Background background;
+    private final Locale locale;
+
+    private final ReadOnlyObjectWrapper<OrderCard> card = new ReadOnlyObjectWrapper<>();
+    private final ObservableList<OrderAction> actions = FXCollections.observableArrayList();
+    private final ObservableList<HistoryLine> history = FXCollections.observableArrayList();
+    private final ReadOnlyBooleanWrapper mayDiagnose = new ReadOnlyBooleanWrapper();
+    private final ReadOnlyBooleanWrapper mayChangeDueDate = new ReadOnlyBooleanWrapper();
+    private final ReadOnlyBooleanWrapper mayChangeItems = new ReadOnlyBooleanWrapper();
+    private final StringProperty findings = new SimpleStringProperty("");
+    private final StringProperty fee = new SimpleStringProperty("");
+    private final StringProperty errorKey = new SimpleStringProperty();
+    private final StringProperty doneKey = new SimpleStringProperty();
+    private OrderId orderId;
+    private OrderCard.Diagnosis shownDiagnosis;
+    // Reads overlap when an action and a change announced by another screen arrive together; the latest one wins.
+    private int latestLoad;
+
+    public OrderCardViewModel(
+            OpenOrderHandler openOrder,
+            StartDiagnosisHandler startDiagnosis,
+            RecordDiagnosisHandler recordDiagnosis,
+            SubmitEstimateHandler submitEstimate,
+            CloseWithoutRepairHandler closeWithoutRepair,
+            CancelOrderHandler cancel,
+            HandOverOrderHandler handOver,
+            ChangeWorkItemStatusHandler changeWorkItem,
+            CurrentActor actor,
+            AccessPolicy access,
+            Background background,
+            FxMessages messages) {
+        this.openOrder = openOrder;
+        this.startDiagnosis = startDiagnosis;
+        this.recordDiagnosis = recordDiagnosis;
+        this.submitEstimate = submitEstimate;
+        this.closeWithoutRepair = closeWithoutRepair;
+        this.cancel = cancel;
+        this.handOver = handOver;
+        this.changeWorkItem = changeWorkItem;
+        this.actor = actor;
+        this.access = access;
+        this.background = background;
+        this.locale = messages.locale();
+    }
+
+    /** Shows this order. */
+    public void open(OrderId id) {
+        orderId = Objects.requireNonNull(id, "id");
+        shownDiagnosis = null;
+        load();
+    }
+
+    /** Reads the order again, for example when the card comes back on screen. */
+    public void reload() {
+        if (orderId != null) {
+            load();
+        }
+    }
+
+    /** Reads the order again if it is one of the orders another screen or person changed. */
+    public void ordersChanged(Set<OrderId> changed) {
+        if (orderId != null && changed.contains(orderId)) {
+            load();
+        }
+    }
+
+    public void startDiagnosis() {
+        act(id -> startDiagnosis.handle(new StartDiagnosis(id)), loaded -> {});
+    }
+
+    /** Stores the findings and the fee as typed; a blank fee is no fee. */
+    public void recordDiagnosis() {
+        Money amount = Money.ZERO;
+        if (!fee.get().isBlank()) {
+            Optional<Money> parsed = MoneyFormat.parse(fee.get(), locale);
+            if (parsed.isEmpty()) {
+                errorKey.set(null);
+                errorKey.set("money.invalid");
+                return;
+            }
+            amount = parsed.get();
+        }
+        Money charged = amount;
+        String text = findings.get();
+        act(
+                id -> recordDiagnosis.handle(new RecordDiagnosis(id, text, charged)),
+                loaded -> doneKey.set("orderCard.diagnosis.saved"));
+    }
+
+    /** Sends the estimate to the customer; below the workshop's threshold it is approved at once. */
+    public void submitEstimate() {
+        act(id -> submitEstimate.handle(new SubmitEstimate(id)), loaded -> {
+            if (approvedAutomatically(loaded.card())) {
+                doneKey.set("orderCard.estimate.approvedAutomatically");
+            } else {
+                doneKey.set("orderCard.estimate.submitted");
+            }
+        });
+    }
+
+    public void closeWithoutRepair() {
+        act(id -> closeWithoutRepair.handle(new CloseWithoutRepair(id)), loaded -> doneKey.set("orderCard.closed"));
+    }
+
+    /** Cancels the order and its open work items; the reason goes into the history. */
+    public void cancel(String reason) {
+        act(id -> cancel.handle(new CancelOrder(id, reason)), loaded -> doneKey.set("orderCard.cancelled"));
+    }
+
+    public void handOver() {
+        act(id -> handOver.handle(new HandOverOrder(id)), loaded -> doneKey.set("orderCard.handedOver"));
+    }
+
+    public void changeItem(WorkItemId itemId, WorkItemAction action) {
+        act(id -> changeWorkItem.handle(new ChangeWorkItemStatus(id, itemId, action)), loaded -> {});
+    }
+
+    /** After the approval dialog recorded the customer's consent. */
+    public void approved() {
+        announce("orderCard.estimate.approved");
+    }
+
+    /** After the due date dialog moved the date. */
+    public void dueDateChanged() {
+        announce("orderCard.dueDate.changed");
+    }
+
+    /** After the work item dialog added a job to the estimate. */
+    public void itemAdded() {
+        announce("orderCard.item.added");
+    }
+
+    /** What the signed-in person may do with the item now, in the order of the work. */
+    public List<WorkItemAction> itemActions(OrderCard.Item item) {
+        return mayChangeItems.get() ? item.actions().stream().sorted().toList() : List.of();
+    }
+
+    /** The customer's names as stored, surname first, without the ones they did not give. */
+    public static String customerName(BoardRow order) {
+        return Stream.of(order.customerSurname(), order.customerName(), order.customerPatronymic())
+                .filter(part -> part != null && !part.isBlank())
+                .collect(Collectors.joining(" "));
+    }
+
+    /** Whether the estimate was approved without asking the customer, as it was below the threshold. */
+    public static boolean approvedAutomatically(OrderCard card) {
+        return card.approval() != null && card.approval().channel() == ApprovalChannel.AUTOMATIC;
+    }
+
+    public OrderId orderId() {
+        return orderId;
+    }
+
+    /** The order as last read, {@code null} before the first read. */
+    public ReadOnlyObjectProperty<OrderCard> cardProperty() {
+        return card.getReadOnlyProperty();
+    }
+
+    /** The actions of the header the signed-in person may take now. */
+    public ObservableList<OrderAction> actions() {
+        return actions;
+    }
+
+    /** The status changes of the order and its items, newest first. */
+    public ObservableList<HistoryLine> history() {
+        return history;
+    }
+
+    /** Whether the person may record the diagnosis and add work items now. */
+    public ReadOnlyBooleanProperty mayDiagnoseProperty() {
+        return mayDiagnose.getReadOnlyProperty();
+    }
+
+    public ReadOnlyBooleanProperty mayChangeDueDateProperty() {
+        return mayChangeDueDate.getReadOnlyProperty();
+    }
+
+    /** The findings as typed, filled from the stored diagnosis whenever that changes. */
+    public StringProperty findingsProperty() {
+        return findings;
+    }
+
+    /** The diagnosis fee as typed. */
+    public StringProperty feeProperty() {
+        return fee;
+    }
+
+    /** The message key of the last problem, set again for each one. */
+    public StringProperty errorKeyProperty() {
+        return errorKey;
+    }
+
+    /** The message key of the last success, set again for each one. */
+    public StringProperty doneKeyProperty() {
+        return doneKey;
+    }
+
+    private void announce(String key) {
+        doneKey.set(null);
+        doneKey.set(key);
+        load();
+    }
+
+    private void load() {
+        int load = ++latestLoad;
+        OrderId id = orderId;
+        background.run(
+                () -> read(id),
+                loaded -> {
+                    if (load == latestLoad) {
+                        show(loaded);
+                    }
+                },
+                refused -> fail(refused.messageKey()));
+    }
+
+    // The card comes back with the action, so its status is known when the success is announced.
+    private void act(Consumer<OrderId> work, Consumer<Loaded> onDone) {
+        int load = ++latestLoad;
+        OrderId id = orderId;
+        doneKey.set(null);
+        background.run(
+                () -> {
+                    work.accept(id);
+                    return read(id);
+                },
+                loaded -> {
+                    if (load == latestLoad) {
+                        show(loaded);
+                    }
+                    onDone.accept(loaded);
+                },
+                refused -> {
+                    fail(refused.messageKey());
+                    // Someone else may have moved the order; show it as it is now.
+                    load();
+                });
+    }
+
+    private Loaded read(OrderId id) {
+        Actor by = actor.current();
+        OrderCard read = openOrder.handle(new OpenOrder(id));
+        Set<Permission> granted = EnumSet.noneOf(Permission.class);
+        ASKED.stream().filter(permission -> access.allows(by, permission)).forEach(granted::add);
+        return new Loaded(read, granted);
+    }
+
+    private void show(Loaded loaded) {
+        OrderCard read = loaded.card();
+        Set<Permission> granted = loaded.granted();
+        OrderStatus status = read.order().status();
+        mayDiagnose.set(status == OrderStatus.DIAGNOSIS && granted.contains(Permission.ORDER_DIAGNOSE));
+        mayChangeDueDate.set(granted.contains(Permission.ORDER_ACCEPT)
+                && status != OrderStatus.HANDED_OVER
+                && status != OrderStatus.CANCELLED);
+        mayChangeItems.set(granted.contains(Permission.WORK_ITEM_CHANGE));
+        actions.setAll(read.actions().stream()
+                .filter(action -> NEEDS.containsKey(action) && granted.contains(NEEDS.get(action)))
+                .sorted()
+                .toList());
+        history.setAll(HistoryLine.of(read));
+        // Typing is kept while the stored report stays the same, so a refresh does not wipe it.
+        if (!Objects.equals(read.diagnosis(), shownDiagnosis)) {
+            shownDiagnosis = read.diagnosis();
+            findings.set(shownDiagnosis == null ? "" : shownDiagnosis.findings());
+            fee.set(shownDiagnosis == null ? "" : MoneyFormat.format(shownDiagnosis.fee(), locale));
+        }
+        card.set(read);
+    }
+
+    private void fail(String key) {
+        errorKey.set(null);
+        errorKey.set(key);
+    }
+
+    private record Loaded(OrderCard card, Set<Permission> granted) {}
+}

@@ -11,6 +11,10 @@ import com.twister.desktop.access.UserDialog;
 import com.twister.desktop.access.UsersView;
 import com.twister.desktop.order.CancelOrderDialog;
 import com.twister.desktop.order.OrdersView;
+import com.twister.desktop.order.card.ApproveEstimateDialog;
+import com.twister.desktop.order.card.DueDateDialog;
+import com.twister.desktop.order.card.OrderCardView;
+import com.twister.desktop.order.card.WorkItemDialog;
 import com.twister.desktop.reference.PriceListView;
 import com.twister.desktop.reference.ServiceTypeDialog;
 import com.twister.desktop.shared.ui.MoneyLabel;
@@ -20,6 +24,7 @@ import com.twister.desktop.shell.ShellView;
 import com.twister.desktop.stock.SpareDialog;
 import com.twister.desktop.stock.SparesView;
 import com.twister.domain.order.OrderStatus;
+import com.twister.domain.order.WorkItemStatus;
 import com.twister.domain.shared.Money;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.theme.ThemeManager;
@@ -129,7 +134,11 @@ class DesktopContextTest {
                 PriceListView.class,
                 ServiceTypeDialog.class,
                 SparesView.class,
-                SpareDialog.class);
+                SpareDialog.class,
+                OrderCardView.class,
+                WorkItemDialog.class,
+                ApproveEstimateDialog.class,
+                DueDateDialog.class);
 
         for (Class<?> screen : screens) {
             var task = new FutureTask<>(() -> views.load(screen).root());
@@ -162,7 +171,14 @@ class DesktopContextTest {
             samples.add(views.load(PriceListView.class).root());
             samples.add(views.load(SparesView.class).root());
             samples.add(views.load(SpareDialog.class).root());
+            samples.add(views.load(OrderCardView.class).root());
+            samples.add(views.load(WorkItemDialog.class).root());
             for (OrderStatus status : OrderStatus.values()) {
+                var chip = new StatusChip(messages);
+                chip.show(status);
+                samples.add(chip);
+            }
+            for (WorkItemStatus status : WorkItemStatus.values()) {
                 var chip = new StatusChip(messages);
                 chip.show(status);
                 samples.add(chip);

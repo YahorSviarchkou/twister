@@ -1,0 +1,92 @@
+package com.twister.desktop.order.card;
+
+import com.twister.desktop.shared.MessageLabels;
+import com.twister.desktop.shared.ui.MoneyFormat;
+import com.twister.domain.order.ApprovalChannel;
+import com.twister.fx.javafx.i18n.FxMessages;
+import com.twister.fx.javafx.view.FxView;
+import com.twister.workflow.order.OrderCard;
+import javafx.beans.binding.Bindings;
+import javafx.fxml.FXML;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
+import javafx.scene.control.TextField;
+import javafx.scene.layout.VBox;
+import javafx.util.StringConverter;
+
+/** The window to record the customer's approval; see {@link ApproveEstimateDialogViewModel}. */
+@FxView
+public class ApproveEstimateDialog {
+
+    private final ApproveEstimateDialogViewModel model;
+    private final FxMessages messages;
+
+    @FXML
+    private VBox root;
+
+    @FXML
+    private Label total;
+
+    @FXML
+    private ComboBox<ApprovalChannel> channel;
+
+    @FXML
+    private TextField approvedBy;
+
+    @FXML
+    private Label error;
+
+    public ApproveEstimateDialog(ApproveEstimateDialogViewModel model, FxMessages messages) {
+        this.model = model;
+        this.messages = messages;
+    }
+
+    @FXML
+    void initialize() {
+        total.textProperty()
+                .bind(Bindings.createStringBinding(
+                        () -> model.totalProperty().get() == null
+                                ? ""
+                                : MoneyFormat.format(model.totalProperty().get(), messages.locale()),
+                        model.totalProperty()));
+        channel.setItems(model.channels());
+        channel.setConverter(new StringConverter<>() {
+            @Override
+            public String toString(ApprovalChannel value) {
+                return value == null ? "" : messages.get("order.approvalChannel." + value.name());
+            }
+
+            @Override
+            public ApprovalChannel fromString(String text) {
+                throw new UnsupportedOperationException("the channel is picked, not typed");
+            }
+        });
+        channel.valueProperty().bindBidirectional(model.channelProperty());
+        approvedBy.textProperty().bindBidirectional(model.approvedByProperty());
+        MessageLabels.bind(error, model.errorKeyProperty(), messages);
+        model.savedProperty().addListener((observable, before, saved) -> {
+            if (saved) {
+                close();
+            }
+        });
+    }
+
+    public void prepare(OrderCard card) {
+        model.prepare(card);
+    }
+
+    /** Whether the approval was stored before the window closed. */
+    public boolean saved() {
+        return model.savedProperty().get();
+    }
+
+    @FXML
+    void save() {
+        model.save();
+    }
+
+    @FXML
+    void close() {
+        root.getScene().getWindow().hide();
+    }
+}

@@ -429,3 +429,27 @@
 .tw-status-red .ikonli-font-icon {
     -fx-icon-color: -tw-status-red-fg;
 }
+
+/* Order card: the header is a card on the page, facts are label over value. */
+.tw-card-header {
+    -fx-padding: 16px;
+    -fx-background-color: -tw-border, -tw-surface;
+    -fx-background-insets: 0, 1px;
+    -fx-background-radius: 4px;
+}
+
+.tw-strong {
+    -fx-font-family: "IBM Plex Sans Medm";
+}
+
+.tw-num.tw-strong {
+    -fx-font-family: "IBM Plex Mono Medm";
+}
+
+.tw-muted {
+    -fx-text-fill: -tw-text-3;
+}
+
+.tw-overdue {
+    -fx-text-fill: -tw-danger;
+}
