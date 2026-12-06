@@ -443,6 +443,18 @@
     -fx-background-radius: 4px;
 }
 
+.tw-card-scroll,
+.tw-card-scroll > .viewport {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+
+/* The estimate table gives its height to the fields above it, down to a header and a few rows. */
+.tw-estimate-table {
+    -fx-min-height: 12em;
+}
+
 .tw-strong {
     -fx-font-family: "IBM Plex Sans Medm";
 }
