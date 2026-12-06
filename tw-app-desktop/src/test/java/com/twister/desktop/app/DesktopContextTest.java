@@ -9,6 +9,9 @@ import com.twister.desktop.access.FirstRunView;
 import com.twister.desktop.access.SignInView;
 import com.twister.desktop.access.UserDialog;
 import com.twister.desktop.access.UsersView;
+import com.twister.desktop.customer.CustomerDialog;
+import com.twister.desktop.customer.CustomersView;
+import com.twister.desktop.customer.VehicleDialog;
 import com.twister.desktop.order.CancelOrderDialog;
 import com.twister.desktop.order.OrdersView;
 import com.twister.desktop.order.card.ApproveEstimateDialog;
@@ -138,7 +141,10 @@ class DesktopContextTest {
                 OrderCardView.class,
                 WorkItemDialog.class,
                 ApproveEstimateDialog.class,
-                DueDateDialog.class);
+                DueDateDialog.class,
+                CustomersView.class,
+                CustomerDialog.class,
+                VehicleDialog.class);
 
         for (Class<?> screen : screens) {
             var task = new FutureTask<>(() -> views.load(screen).root());
@@ -173,6 +179,7 @@ class DesktopContextTest {
             samples.add(views.load(SpareDialog.class).root());
             samples.add(views.load(OrderCardView.class).root());
             samples.add(views.load(WorkItemDialog.class).root());
+            samples.add(views.load(CustomersView.class).root());
             for (OrderStatus status : OrderStatus.values()) {
                 var chip = new StatusChip(messages);
                 chip.show(status);

@@ -1,0 +1,110 @@
+package com.twister.desktop.customer;
+
+import com.twister.desktop.shared.Background;
+import com.twister.domain.customer.CustomerId;
+import com.twister.workflow.customer.CustomerMatch;
+import com.twister.workflow.customer.RegisterCustomer;
+import com.twister.workflow.customer.RegisterCustomerHandler;
+import com.twister.workflow.customer.UpdateCustomer;
+import com.twister.workflow.customer.UpdateCustomerHandler;
+import javafx.beans.property.ReadOnlyObjectProperty;
+import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.beans.property.StringProperty;
+import org.springframework.beans.factory.config.ConfigurableBeanFactory;
+import org.springframework.context.annotation.Scope;
+import org.springframework.stereotype.Component;
+
+/** Registers a customer or corrects one's contacts; the use cases clean and check the details. */
+@Component
+@Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
+public class CustomerDialogViewModel {
+
+    private final RegisterCustomerHandler register;
+    private final UpdateCustomerHandler update;
+    private final Background background;
+
+    private final StringProperty surname = new SimpleStringProperty("");
+    private final StringProperty name = new SimpleStringProperty("");
+    private final StringProperty patronymic = new SimpleStringProperty("");
+    private final StringProperty phone = new SimpleStringProperty("");
+    private final StringProperty email = new SimpleStringProperty("");
+    private final StringProperty errorKey = new SimpleStringProperty();
+    private final ReadOnlyObjectWrapper<CustomerId> saved = new ReadOnlyObjectWrapper<>();
+    private CustomerId editing;
+
+    public CustomerDialogViewModel(
+            RegisterCustomerHandler register, UpdateCustomerHandler update, Background background) {
+        this.register = register;
+        this.update = update;
+        this.background = background;
+    }
+
+    /** Changes this customer instead of registering a new one. */
+    public void edit(CustomerMatch customer) {
+        editing = customer.id();
+        surname.set(customer.surname());
+        name.set(customer.name());
+        patronymic.set(orEmpty(customer.patronymic()));
+        phone.set(orEmpty(customer.phone()));
+        email.set(orEmpty(customer.email()));
+    }
+
+    public void save() {
+        var form = new Form(editing, surname.get(), name.get(), patronymic.get(), phone.get(), email.get());
+        background.run(
+                () -> store(form),
+                stored -> {
+                    errorKey.set(null);
+                    saved.set(stored);
+                },
+                refused -> errorKey.set(refused.messageKey()));
+    }
+
+    private CustomerId store(Form form) {
+        if (form.id() == null) {
+            return register.handle(
+                    new RegisterCustomer(form.surname(), form.name(), form.patronymic(), form.phone(), form.email()));
+        }
+        update.handle(new UpdateCustomer(
+                form.id(), form.surname(), form.name(), form.patronymic(), form.phone(), form.email()));
+        return form.id();
+    }
+
+    private static String orEmpty(String text) {
+        return text == null ? "" : text;
+    }
+
+    /** The form as it was when saved, so the background work does not read properties of the FX thread. */
+    private record Form(CustomerId id, String surname, String name, String patronymic, String phone, String email) {}
+
+    public StringProperty surnameProperty() {
+        return surname;
+    }
+
+    public StringProperty nameProperty() {
+        return name;
+    }
+
+    public StringProperty patronymicProperty() {
+        return patronymic;
+    }
+
+    public StringProperty phoneProperty() {
+        return phone;
+    }
+
+    public StringProperty emailProperty() {
+        return email;
+    }
+
+    /** The message key of the last problem, {@code null} if there is none. */
+    public StringProperty errorKeyProperty() {
+        return errorKey;
+    }
+
+    /** The customer once stored, {@code null} before; the dialog closes then. */
+    public ReadOnlyObjectProperty<CustomerId> savedProperty() {
+        return saved.getReadOnlyProperty();
+    }
+}

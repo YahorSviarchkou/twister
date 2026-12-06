@@ -1,0 +1,81 @@
+package com.twister.desktop.customer;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.twister.desktop.shared.DirectBackground;
+import com.twister.domain.customer.Customer;
+import com.twister.domain.customer.CustomerId;
+import com.twister.workflow.customer.CustomerCardTestWorkflow;
+import com.twister.workflow.customer.ShowCustomer;
+import com.twister.workflow.order.support.SwitchableActor;
+import org.junit.jupiter.api.Test;
+
+class CustomerDialogViewModelTest {
+
+    private final CustomerCardTestWorkflow workflow = new CustomerCardTestWorkflow();
+    private final CustomerDialogViewModel model =
+            new CustomerDialogViewModel(workflow.register, workflow.update, new DirectBackground());
+
+    @Test
+    void registersANewCustomer() {
+        model.surnameProperty().set("Petrova");
+        model.nameProperty().set(" Anna ");
+        model.phoneProperty().set("+375 (29) 123-45-67");
+
+        model.save();
+
+        CustomerId saved = model.savedProperty().get();
+        assertThat(saved).isNotNull();
+        assertThat(model.errorKeyProperty().get()).isNull();
+        assertThat(workflow.customers.findById(saved))
+                .contains(new Customer(saved, "Petrova", "Anna", null, "+375291234567", null));
+    }
+
+    @Test
+    void changesTheContactsOfTheCustomerPicked() {
+        CustomerId anna = workflow.customer("Petrova", "Anna", "+375291234567");
+        model.edit(workflow.show.handle(new ShowCustomer(anna)));
+
+        assertThat(model.phoneProperty().get()).isEqualTo("+375291234567");
+        assertThat(model.emailProperty().get()).isEmpty();
+
+        model.patronymicProperty().set("Sergeevna");
+        model.emailProperty().set("anna@example.by");
+        model.save();
+
+        assertThat(model.savedProperty().get()).isEqualTo(anna);
+        assertThat(workflow.customers.findById(anna).orElseThrow().email()).isEqualTo("anna@example.by");
+        assertThat(workflow.customers.findById(anna).orElseThrow().patronymic()).isEqualTo("Sergeevna");
+    }
+
+    @Test
+    void refusedDetailsStayOpenWithTheReason() {
+        workflow.customer("Orlova", "Maria", "+375291234567");
+        model.surnameProperty().set("Petrova");
+        model.nameProperty().set("Anna");
+        model.phoneProperty().set("375291234567");
+
+        model.save();
+
+        assertThat(model.errorKeyProperty().get()).isEqualTo("customer.phone.taken");
+        assertThat(model.savedProperty().get()).isNull();
+
+        model.phoneProperty().set("");
+        model.emailProperty().set("anna@");
+        model.save();
+
+        assertThat(model.errorKeyProperty().get()).isEqualTo("customer.email.invalid");
+    }
+
+    @Test
+    void mechanicMayNotRegisterCustomers() {
+        workflow.orders.session.switchTo(SwitchableActor.MECHANIC);
+        model.surnameProperty().set("Petrova");
+        model.nameProperty().set("Anna");
+
+        model.save();
+
+        assertThat(model.errorKeyProperty().get()).isEqualTo("access.denied");
+        assertThat(workflow.customers.count()).isZero();
+    }
+}

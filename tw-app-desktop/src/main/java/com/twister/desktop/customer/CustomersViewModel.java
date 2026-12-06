@@ -1,0 +1,367 @@
+package com.twister.desktop.customer;
+
+import com.twister.desktop.shared.Background;
+import com.twister.domain.access.Permission;
+import com.twister.domain.customer.CustomerId;
+import com.twister.domain.order.OrderId;
+import com.twister.domain.order.OrderStatus;
+import com.twister.domain.shared.Money;
+import com.twister.domain.vehicle.VehicleId;
+import com.twister.workflow.access.AccessPolicy;
+import com.twister.workflow.customer.CustomerMatch;
+import com.twister.workflow.customer.CustomerMatch.OwnedVehicle;
+import com.twister.workflow.customer.FindCustomers;
+import com.twister.workflow.customer.FindCustomersHandler;
+import com.twister.workflow.customer.ShowCustomer;
+import com.twister.workflow.customer.ShowCustomerHandler;
+import com.twister.workflow.order.BoardRow;
+import com.twister.workflow.order.ShowCustomerOrders;
+import com.twister.workflow.order.ShowCustomerOrdersHandler;
+import com.twister.workflow.shared.CurrentActor;
+import com.twister.workflow.vehicle.ServiceRecord;
+import com.twister.workflow.vehicle.ShowServiceBook;
+import com.twister.workflow.vehicle.ShowServiceBookHandler;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Consumer;
+import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.ReadOnlyBooleanProperty;
+import javafx.beans.property.ReadOnlyBooleanWrapper;
+import javafx.beans.property.ReadOnlyObjectProperty;
+import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.beans.property.SimpleObjectProperty;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.beans.property.StringProperty;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import org.springframework.beans.factory.config.ConfigurableBeanFactory;
+import org.springframework.context.annotation.Scope;
+import org.springframework.stereotype.Component;
+
+/**
+ * The customers screen: a search, and the card of the customer picked with their contacts, vehicles and orders, and
+ * the service book of the vehicle picked. Everybody reads it; who may change customers or start an order is decided
+ * by the person's roles.
+ */
+@Component
+@Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
+public class CustomersViewModel {
+
+    /** Customers listed for one search; a narrower search finds the others. */
+    static final int LIMIT = 50;
+
+    private final FindCustomersHandler find;
+    private final ShowCustomerHandler show;
+    private final ShowCustomerOrdersHandler customerOrders;
+    private final ShowServiceBookHandler serviceBook;
+    private final AccessPolicy access;
+    private final CurrentActor actor;
+    private final Background background;
+
+    private final ObservableList<CustomerMatch> customers = FXCollections.observableArrayList();
+    private final ObjectProperty<CustomerMatch> selected = new SimpleObjectProperty<>();
+    private final ObservableList<OwnedVehicle> vehicles = FXCollections.observableArrayList();
+    private final ObjectProperty<OwnedVehicle> selectedVehicle = new SimpleObjectProperty<>();
+    private final ObservableList<BoardRow> orders = FXCollections.observableArrayList();
+    private final ReadOnlyObjectWrapper<Money> ordersTotal = new ReadOnlyObjectWrapper<>();
+    private final ObservableList<ServiceRecord> book = FXCollections.observableArrayList();
+    private final ReadOnlyBooleanWrapper mayManage = new ReadOnlyBooleanWrapper();
+    private final ReadOnlyBooleanWrapper mayStartOrder = new ReadOnlyBooleanWrapper();
+    private final StringProperty errorKey = new SimpleStringProperty();
+    private final StringProperty doneKey = new SimpleStringProperty();
+
+    private String query = "";
+    private Consumer<OrderId> opener = id -> {};
+    private IntakeStarter intake;
+    private boolean shownBefore;
+    // Each read takes the next number; an answer to an older one is stale and dropped.
+    private long searches;
+    private long orderReads;
+    private long bookReads;
+
+    public CustomersViewModel(
+            FindCustomersHandler find,
+            ShowCustomerHandler show,
+            ShowCustomerOrdersHandler customerOrders,
+            ShowServiceBookHandler serviceBook,
+            AccessPolicy access,
+            CurrentActor actor,
+            Background background) {
+        this.find = find;
+        this.show = show;
+        this.customerOrders = customerOrders;
+        this.serviceBook = serviceBook;
+        this.access = access;
+        this.actor = actor;
+        this.background = background;
+        selected.addListener((observable, before, now) -> customerPicked(before, now));
+        selectedVehicle.addListener((observable, before, now) -> readBook());
+    }
+
+    /** The screen is on show: works out what the person may do, and reads the card again when coming back to it. */
+    public void shown() {
+        background.run(
+                () -> new Allowed(
+                        access.allows(actor.current(), Permission.CUSTOMER_MANAGE),
+                        access.allows(actor.current(), Permission.ORDER_ACCEPT)),
+                allowed -> {
+                    mayManage.set(allowed.manage());
+                    mayStartOrder.set(intake != null && allowed.accept());
+                },
+                refused -> errorKey.set(refused.messageKey()));
+        if (shownBefore) {
+            refreshCard();
+        }
+        shownBefore = true;
+    }
+
+    /**
+     * Lists the customers matching the text: a phone fragment if it has a digit, otherwise name words. The customer
+     * picked stays picked if the new list has them.
+     *
+     * @param text blank lists nobody
+     */
+    // TODO(tw-69): FindCustomers finds nobody for a blank query, so the screen starts empty. Should a blank search
+    //  list the customers who came last, or all of them a page at a time, as the design shows?
+    public void search(String text) {
+        String next = text == null ? "" : text.strip();
+        if (next.equals(query)) {
+            return;
+        }
+        query = next;
+        long search = ++searches;
+        background.run(
+                () -> find.handle(new FindCustomers(next, LIMIT)),
+                found -> {
+                    if (search == searches) {
+                        showList(found);
+                    }
+                },
+                refused -> errorKey.set(refused.messageKey()));
+    }
+
+    /**
+     * After the customer dialog stored a customer: shows them as stored, at the top of the list if the search did not
+     * find them, and picks them.
+     */
+    public void customerSaved(CustomerId id) {
+        doneKey.set(null);
+        doneKey.set("customers.saved");
+        readCustomer(id, null);
+    }
+
+    /** After the vehicle dialog registered a vehicle of the customer picked: shows it and picks it. */
+    public void vehicleAdded(VehicleId id) {
+        CustomerMatch customer = selected.get();
+        if (customer == null) {
+            return;
+        }
+        doneKey.set(null);
+        doneKey.set("customers.vehicle.added");
+        readCustomer(customer.id(), id);
+    }
+
+    /**
+     * Orders changed somewhere: the card reads its orders and the service book again, as a changed order may also be a
+     * new one of this customer.
+     */
+    public void ordersChanged(Set<OrderId> changed) {
+        if (selected.get() != null) {
+            refreshCard();
+        }
+    }
+
+    /** Opens the order card through what {@link #setOpener} gave. */
+    public void openOrder(OrderId id) {
+        if (id != null) {
+            opener.accept(id);
+        }
+    }
+
+    /** What opening an order does: the screen decides where its card appears. */
+    public void setOpener(Consumer<OrderId> opener) {
+        this.opener = Objects.requireNonNull(opener);
+    }
+
+    /**
+     * Where a new order for the customer starts; {@code null} while the app has no intake, which hides the button.
+     * Set it before {@link #shown()}.
+     */
+    public void setIntakeStarter(IntakeStarter intake) {
+        this.intake = intake;
+    }
+
+    /** Starts a new order for the customer picked, with the vehicle picked if there is one. */
+    public void startOrder() {
+        CustomerMatch customer = selected.get();
+        if (customer == null || !mayStartOrder.get()) {
+            return;
+        }
+        OwnedVehicle vehicle = selectedVehicle.get();
+        intake.startFor(customer.id(), vehicle == null ? null : vehicle.id());
+    }
+
+    private void showList(List<CustomerMatch> found) {
+        CustomerMatch before = selected.get();
+        customers.setAll(found);
+        selected.set(before == null ? null : byId(found, before.id()));
+    }
+
+    private void readCustomer(CustomerId id, VehicleId pickVehicle) {
+        background.run(
+                () -> show.handle(new ShowCustomer(id)),
+                customer -> {
+                    int index = indexOf(customer.id());
+                    if (index < 0) {
+                        customers.addFirst(customer);
+                    } else {
+                        customers.set(index, customer);
+                    }
+                    selected.set(customer);
+                    if (pickVehicle != null) {
+                        selectedVehicle.set(vehicleById(pickVehicle));
+                    }
+                },
+                refused -> errorKey.set(refused.messageKey()));
+    }
+
+    // The same customer read again keeps the vehicle picked; another one starts with their first vehicle.
+    private void customerPicked(CustomerMatch before, CustomerMatch now) {
+        OwnedVehicle vehicleBefore = selectedVehicle.get();
+        vehicles.setAll(now == null ? List.of() : now.vehicles());
+        boolean same = before != null && now != null && before.id().equals(now.id());
+        OwnedVehicle keep = same && vehicleBefore != null ? vehicleById(vehicleBefore.id()) : null;
+        selectedVehicle.set(keep != null ? keep : vehicles.isEmpty() ? null : vehicles.getFirst());
+        readOrders();
+    }
+
+    private void refreshCard() {
+        readOrders();
+        readBook();
+    }
+
+    private void readOrders() {
+        long read = ++orderReads;
+        CustomerMatch customer = selected.get();
+        if (customer == null) {
+            orders.clear();
+            ordersTotal.set(null);
+            return;
+        }
+        background.run(
+                () -> customerOrders.handle(new ShowCustomerOrders(customer.id())),
+                rows -> {
+                    if (read == orderReads) {
+                        orders.setAll(rows);
+                        ordersTotal.set(total(rows));
+                    }
+                },
+                refused -> errorKey.set(refused.messageKey()));
+    }
+
+    private void readBook() {
+        long read = ++bookReads;
+        OwnedVehicle vehicle = selectedVehicle.get();
+        if (vehicle == null) {
+            book.clear();
+            return;
+        }
+        background.run(
+                () -> serviceBook.handle(new ShowServiceBook(vehicle.id())),
+                records -> {
+                    if (read == bookReads) {
+                        book.setAll(records);
+                    }
+                },
+                refused -> errorKey.set(refused.messageKey()));
+    }
+
+    // Cancelled orders are not charged.
+    private static Money total(List<BoardRow> rows) {
+        return rows.stream()
+                .filter(row -> row.status() != OrderStatus.CANCELLED)
+                .map(BoardRow::estimateTotal)
+                .reduce(Money.ZERO, Money::plus);
+    }
+
+    private int indexOf(CustomerId id) {
+        for (int i = 0; i < customers.size(); i++) {
+            if (customers.get(i).id().equals(id)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static CustomerMatch byId(List<CustomerMatch> list, CustomerId id) {
+        return list.stream()
+                .filter(customer -> customer.id().equals(id))
+                .findFirst()
+                .orElse(null);
+    }
+
+    private OwnedVehicle vehicleById(VehicleId id) {
+        return vehicles.stream()
+                .filter(vehicle -> vehicle.id().equals(id))
+                .findFirst()
+                .orElse(null);
+    }
+
+    /** The customers the last search found, and any customer stored since. */
+    public ObservableList<CustomerMatch> customers() {
+        return customers;
+    }
+
+    /** The customer whose card is shown, {@code null} for none. */
+    public ObjectProperty<CustomerMatch> selectedProperty() {
+        return selected;
+    }
+
+    /** The vehicles of the customer picked. */
+    public ObservableList<OwnedVehicle> vehicles() {
+        return vehicles;
+    }
+
+    /** The vehicle whose service book is shown, {@code null} for none. */
+    public ObjectProperty<OwnedVehicle> selectedVehicleProperty() {
+        return selectedVehicle;
+    }
+
+    /** Every order of the customer picked, newest first. */
+    public ObservableList<BoardRow> orders() {
+        return orders;
+    }
+
+    /** What the customer's orders that are not cancelled come to, {@code null} while no customer is picked. */
+    public ReadOnlyObjectProperty<Money> ordersTotalProperty() {
+        return ordersTotal.getReadOnlyProperty();
+    }
+
+    /** The service book of the vehicle picked, newest first. */
+    public ObservableList<ServiceRecord> serviceBook() {
+        return book;
+    }
+
+    /** Whether the person may register customers, change them and add vehicles; known once shown. */
+    public ReadOnlyBooleanProperty mayManageProperty() {
+        return mayManage.getReadOnlyProperty();
+    }
+
+    /** Whether the app has an intake and the person may accept orders; known once shown. */
+    public ReadOnlyBooleanProperty mayStartOrderProperty() {
+        return mayStartOrder.getReadOnlyProperty();
+    }
+
+    /** The message key of the last problem, {@code null} if there is none. */
+    public StringProperty errorKeyProperty() {
+        return errorKey;
+    }
+
+    /** The message key of the last success, set again for each one. */
+    public StringProperty doneKeyProperty() {
+        return doneKey;
+    }
+
+    private record Allowed(boolean manage, boolean accept) {}
+}
