@@ -1,6 +1,7 @@
 package com.twister.desktop.shell;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -8,8 +9,8 @@ import java.util.function.Predicate;
 import org.springframework.stereotype.Component;
 
 /**
- * The whole side menu: the {@link NavigationSection} beans in their order, each with the {@link NavigationItem} beans
- * that name it, in theirs. Built once when the app starts, so an item naming a section nobody declared, or two
+ * The whole side menu: the {@link NavigationSection} beans in their order, those at the top before those pinned to the
+ * bottom, each with the {@link NavigationItem} beans that name it, in theirs. Built once when the app starts, so an item naming a section nobody declared, or two
  * sections with one id, stop the start instead of an entry silently missing from the menu.
  */
 @Component
@@ -37,7 +38,9 @@ public class NavigationMenu {
             }
             sectionItems.add(item);
         }
+        // Sorted by placement only, which is stable: within a placement the sections keep their @Order.
         this.sections = sections.stream()
+                .sorted(Comparator.comparing(NavigationSection::placement))
                 .map(section -> new MenuSection(section, bySection.get(section.id())))
                 .toList();
     }

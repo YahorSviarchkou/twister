@@ -20,6 +20,23 @@ class NavigationMenuTest {
         assertThat(menu.filter(item -> true)).containsExactly(new MenuSection(WORK, List.of(ORDERS)));
     }
 
+    // A plugin section placed after administration by its @Order still belongs above the pinned bottom block.
+    @Test
+    void sectionsAtTheTopComeBeforeThosePinnedToTheBottom() {
+        var administration = new NavigationSection(
+                "administration", "navigation.section.administration", NavigationSection.Placement.BOTTOM);
+        var reports = new NavigationSection("reports", "navigation.section.reports");
+        var users = new NavigationItem("administration", "navigation.users", Integer.class);
+        var sales = new NavigationItem("reports", "navigation.sales", Long.class);
+        var menu = new NavigationMenu(List.of(WORK, administration, reports), List.of(ORDERS, users, sales));
+
+        assertThat(menu.filter(item -> true))
+                .containsExactly(
+                        new MenuSection(WORK, List.of(ORDERS)),
+                        new MenuSection(reports, List.of(sales)),
+                        new MenuSection(administration, List.of(users)));
+    }
+
     // Fails the start rather than dropping the entry: a typo in a section id would otherwise hide a screen.
     @Test
     void anItemOfAnUnknownSectionStopsTheStart() {

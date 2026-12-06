@@ -1,11 +1,13 @@
 package com.twister.desktop.shell;
 
+import com.twister.desktop.shell.NavigationSection.Placement;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 
 /**
- * The sections of the side menu every assembly has. Gaps between the positions leave room for sections of features.
+ * The sections of the side menu every assembly has: work and catalogues at the top, administration pinned to the
+ * bottom. Gaps between the positions leave room for sections of features.
  */
 @Configuration(proxyBeanMethods = false)
 class ShellNavigationConfiguration {
@@ -23,10 +25,11 @@ class ShellNavigationConfiguration {
         return new NavigationSection(NavigationSection.CATALOGUES, "navigation.section.catalogues");
     }
 
-    // Last: only the owner sees it, and it must never be the screen someone lands on.
+    // Pinned to the bottom, so last: only the owner sees it, and it must never be the screen someone lands on.
     @Bean
     @Order(100)
     NavigationSection administrationNavigationSection() {
-        return new NavigationSection(NavigationSection.ADMINISTRATION, "navigation.section.administration");
+        return new NavigationSection(
+                NavigationSection.ADMINISTRATION, "navigation.section.administration", Placement.BOTTOM);
     }
 }

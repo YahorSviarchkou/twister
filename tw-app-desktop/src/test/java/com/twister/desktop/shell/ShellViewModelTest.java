@@ -23,8 +23,8 @@ class ShellViewModelTest {
     private static final NavigationSection WORK = new NavigationSection("work", "navigation.section.work");
     private static final NavigationSection CATALOGUES =
             new NavigationSection("catalogues", "navigation.section.catalogues");
-    private static final NavigationSection ADMINISTRATION =
-            new NavigationSection("administration", "navigation.section.administration");
+    private static final NavigationSection ADMINISTRATION = new NavigationSection(
+            "administration", "navigation.section.administration", NavigationSection.Placement.BOTTOM);
     private static final NavigationItem ORDERS =
             new NavigationItem("work", "navigation.orders", String.class, Permission.ORDER_VIEW);
     private static final NavigationItem CUSTOMERS =
@@ -73,6 +73,19 @@ class ShellViewModelTest {
                     .containsExactly(
                             new MenuSection(WORK, List.of(ORDERS, CUSTOMERS)),
                             new MenuSection(CATALOGUES, List.of(PRICE_LIST, HELP)));
+        }
+    }
+
+    @Test
+    void onlyTheOwnerHasSectionsPinnedToTheBottom() {
+        for (Role role : Role.values()) {
+            var actor = new Actor(UserId.newId(), role.name(), Set.of(role));
+
+            assertThat(model.menuFor(actor))
+                    .filteredOn(section -> section.section().placement() == NavigationSection.Placement.BOTTOM)
+                    .as(role.name())
+                    .extracting(MenuSection::section)
+                    .isEqualTo(role == Role.OWNER ? List.of(ADMINISTRATION) : List.of());
         }
     }
 
