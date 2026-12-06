@@ -47,12 +47,14 @@ public class TestWorkflow {
     /** The due date {@link #intake} promises: four days after the intake. */
     public static final LocalDate DUE = TODAY.plusDays(4);
 
+    public final MovingClock clock = new MovingClock();
     public final InMemoryOrderRepository orders = new InMemoryOrderRepository();
-    public final InMemoryCustomerDao customers = new InMemoryCustomerDao();
+    /** Registers customers at the clock's instant. */
+    public final InMemoryCustomerDao customers = new InMemoryCustomerDao(clock);
+
     public final KnownSubjects subjects = new KnownSubjects();
     public final RecordingEventPublisher events = new RecordingEventPublisher();
     public final SwitchableActor session = new SwitchableActor();
-    public final MovingClock clock = new MovingClock();
     public final AccessPolicy access = new RolePermissions();
     /** Knows the staff of {@link SwitchableActor} by name; services and spares are named by the test. */
     public final InMemoryOrderQueries queries = new InMemoryOrderQueries(orders, customers);

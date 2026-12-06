@@ -4,6 +4,8 @@ import com.twister.domain.customer.Customer;
 import com.twister.domain.customer.CustomerFilter;
 import com.twister.domain.customer.CustomerId;
 import com.twister.workflow.dao.CustomerDao;
+import java.time.Clock;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -14,10 +16,30 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Stream;
 
-/** Customers by id, searched like the SQLite adapter does. */
+/**
+ * Customers by id, searched like the SQLite adapter does. A customer is registered at the clock's instant when first
+ * saved; the last visits for {@link #findRecentFirst} come from {@link #visitsFrom}, none until it is called.
+ */
 public class InMemoryCustomerDao implements CustomerDao {
 
     private final Map<CustomerId, Customer> stored = new HashMap<>();
+    private final Map<CustomerId, Registration> registrations = new HashMap<>();
+    private final Clock clock;
+    private CustomerVisits visits = customers -> Map.of();
+    private int registered;
+
+    public InMemoryCustomerDao() {
+        this(Clock.systemUTC());
+    }
+
+    public InMemoryCustomerDao(Clock clock) {
+        this.clock = clock;
+    }
+
+    /** Where the last visits come from, as the SQLite adapter reads them from the orders. */
+    public void visitsFrom(CustomerVisits visits) {
+        this.visits = Objects.requireNonNull(visits);
+    }
 
     /** Stores a new customer and returns its id. */
     public CustomerId register(String surname) {
@@ -41,19 +63,43 @@ public class InMemoryCustomerDao implements CustomerDao {
                 .toList();
     }
 
+    // A test clock often stands still, so equal instants go to the later registration; the SQLite adapter's clock
+    // moves, and it breaks the rare tie by id.
+    @Override
+    public List<Customer> findRecentFirst(int offset, int limit) {
+        Map<CustomerId, Visits> visited = visits.forCustomers(stored.keySet());
+        Comparator<Customer> recency = Comparator.comparing((Customer customer) -> lastSeen(customer, visited))
+                .thenComparing(customer -> registrations.get(customer.id()).sequence());
+        return stored.values().stream()
+                .sorted(recency.reversed())
+                .skip(offset)
+                .limit(limit)
+                .toList();
+    }
+
+    @Override
+    public int count() {
+        return stored.size();
+    }
+
     @Override
     public Customer save(Customer customer) {
         stored.put(customer.id(), customer);
+        registrations.computeIfAbsent(customer.id(), id -> new Registration(clock.instant(), registered++));
         return customer;
     }
 
     @Override
     public void deleteById(CustomerId customerId) {
         stored.remove(customerId);
+        registrations.remove(customerId);
     }
 
-    public int count() {
-        return stored.size();
+    private Instant lastSeen(Customer customer, Map<CustomerId, Visits> visited) {
+        Visits visits = visited.get(customer.id());
+        return visits != null && visits.last() != null
+                ? visits.last()
+                : registrations.get(customer.id()).at();
     }
 
     private static boolean matchesName(Customer customer, String words) {
@@ -75,4 +121,6 @@ public class InMemoryCustomerDao implements CustomerDao {
     private static String lower(String text) {
         return text.toLowerCase(Locale.ROOT);
     }
+
+    private record Registration(Instant at, int sequence) {}
 }
