@@ -3,6 +3,7 @@
 - **Status:** Accepted (target architecture; MVP scope below)
 - **Date:** 2026-11-21
 - **Deciders:** project owner (accepted 2026-11-22)
+- **Amended:** 2026-12-06 by the owner, while implementing #91: navigation items belong to navigation sections, which are open beans too (see [Navigation sections](#navigation-sections)).
 
 ## Context
 
@@ -34,6 +35,16 @@ Condition of acceptance: adding a feature later must not require rewriting exist
 - Behaviour that varies (documents, notifications, fiscal registers, approval policy) sits behind a port with implementations chosen by configuration; the core never checks which implementation it has.
 - Each module registers its beans through its own Spring Boot auto-configuration; the assembly chooses features by its dependencies.
 - Navigation items and screens are beans collected by the shell, not a hard-coded menu, so they become the `nav.item` contribution later.
+
+## Navigation sections
+
+Added 2026-12-06 (#91). The side menu is grouped into captioned sections; sections are part of the future `nav.item` contribution:
+
+- A section is a bean with an id and a caption key (`NavigationSection` in the desktop shell); its `@Order` gives its position among the sections. The set is open: a plugin may declare a section of its own.
+- Every navigation item names the id of its section; its `@Order` gives its position among the items of that section. A plugin may put items into an existing section by naming its id.
+- The app does not start when an item names a section nobody declared, or when two sections share an id, so a typo never hides a screen silently.
+- The menu of a signed-in person shows the sections in order, each with the items their permissions allow; a section with none of them is left out. After sign-in the shell opens the first item shown.
+- The shell declares the app-wide sections, gaps left between their positions for plugins: Work (`work`, 0: orders, customers), Catalogues (`catalogues`, 50: price list, spares), Administration (`administration`, 100: staff, workshop). Administration comes last so that the first item after sign-in is never an owner's setting.
 
 ## Options considered
 
