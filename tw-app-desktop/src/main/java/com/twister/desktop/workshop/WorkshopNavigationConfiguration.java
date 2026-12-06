@@ -1,6 +1,7 @@
 package com.twister.desktop.workshop;
 
 import com.twister.desktop.shell.NavigationItem;
+import com.twister.desktop.shell.NavigationSection;
 import com.twister.domain.access.Permission;
 import org.kordamp.ikonli.feather.Feather;
 import org.springframework.context.annotation.Bean;
@@ -14,6 +15,11 @@ class WorkshopNavigationConfiguration {
     @Bean
     @Order(95)
     NavigationItem workshopNavigationItem() {
-        return new NavigationItem("navigation.workshop", WorkshopView.class, Permission.WORKSHOP_MANAGE, Feather.HOME);
+        return new NavigationItem(
+                NavigationSection.ADMINISTRATION,
+                "navigation.workshop",
+                WorkshopView.class,
+                Permission.WORKSHOP_MANAGE,
+                Feather.HOME);
     }
 }

@@ -1,6 +1,7 @@
 package com.twister.desktop.reference;
 
 import com.twister.desktop.shell.NavigationItem;
+import com.twister.desktop.shell.NavigationSection;
 import com.twister.domain.access.Permission;
 import org.kordamp.ikonli.feather.Feather;
 import org.springframework.context.annotation.Bean;
@@ -13,6 +14,11 @@ class PriceListNavigationConfiguration {
     @Bean
     @Order(40)
     NavigationItem priceListNavigationItem() {
-        return new NavigationItem("navigation.priceList", PriceListView.class, Permission.REFERENCES_VIEW, Feather.TAG);
+        return new NavigationItem(
+                NavigationSection.CATALOGUES,
+                "navigation.priceList",
+                PriceListView.class,
+                Permission.REFERENCES_VIEW,
+                Feather.TAG);
     }
 }

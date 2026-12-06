@@ -21,7 +21,7 @@ import org.springframework.stereotype.Component;
 @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
 public class ShellViewModel {
 
-    private final List<NavigationItem> items;
+    private final NavigationMenu menu;
     private final List<ShellAction> actions;
     private final AccessPolicy access;
     private final SignInChoicesHandler choices;
@@ -29,23 +29,24 @@ public class ShellViewModel {
     private UserId lastSignedIn;
 
     public ShellViewModel(
-            List<NavigationItem> items,
+            NavigationMenu menu,
             List<ShellAction> actions,
             AccessPolicy access,
             SignInChoicesHandler choices,
             Background background) {
-        this.items = items;
+        this.menu = menu;
         this.actions = actions;
         this.access = access;
         this.choices = choices;
         this.background = background;
     }
 
-    /** The entries this person may open, in menu order. */
-    public List<NavigationItem> menuFor(Actor actor) {
-        return items.stream()
-                .filter(item -> item.requires() == null || access.allows(actor, item.requires()))
-                .toList();
+    /**
+     * The sections of the menu with the entries this person may open, in menu order; sections with none are left out.
+     * The first entry of the first section is the screen a person starts on.
+     */
+    public List<MenuSection> menuFor(Actor actor) {
+        return menu.filter(item -> item.requires() == null || access.allows(actor, item.requires()));
     }
 
     /** The keys this person may use from any screen. */

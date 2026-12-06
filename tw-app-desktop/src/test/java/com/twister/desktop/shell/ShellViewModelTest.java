@@ -20,28 +20,71 @@ import org.junit.jupiter.api.Test;
 
 class ShellViewModelTest {
 
-    private static final NavigationItem HOME = new NavigationItem("navigation.home", String.class);
+    private static final NavigationSection WORK = new NavigationSection("work", "navigation.section.work");
+    private static final NavigationSection CATALOGUES =
+            new NavigationSection("catalogues", "navigation.section.catalogues");
+    private static final NavigationSection ADMINISTRATION =
+            new NavigationSection("administration", "navigation.section.administration");
+    private static final NavigationItem ORDERS =
+            new NavigationItem("work", "navigation.orders", String.class, Permission.ORDER_VIEW);
+    private static final NavigationItem CUSTOMERS =
+            new NavigationItem("work", "navigation.customers", Long.class, Permission.CUSTOMER_VIEW);
+    private static final NavigationItem PRICE_LIST =
+            new NavigationItem("catalogues", "navigation.priceList", Short.class, Permission.REFERENCES_VIEW);
+    private static final NavigationItem HELP = new NavigationItem("catalogues", "navigation.help", Byte.class);
     private static final NavigationItem USERS =
-            new NavigationItem("navigation.users", Integer.class, Permission.USERS_MANAGE);
+            new NavigationItem("administration", "navigation.users", Integer.class, Permission.USERS_MANAGE);
+    private static final NavigationItem WORKSHOP =
+            new NavigationItem("administration", "navigation.workshop", Double.class, Permission.WORKSHOP_MANAGE);
     private static final ShellAction NEW_ORDER = new ShellAction(
             new KeyCodeCombination(KeyCode.N, KeyCombination.SHORTCUT_DOWN), Permission.ORDER_ACCEPT, () -> {});
-    private static final ShellAction HELP = new ShellAction(new KeyCodeCombination(KeyCode.F1), null, () -> {});
+    private static final ShellAction HELP_KEY = new ShellAction(new KeyCodeCombination(KeyCode.F1), null, () -> {});
 
     private final AccessTestWorkflow workflow = new AccessTestWorkflow();
     private final ShellViewModel model = new ShellViewModel(
-            List.of(HOME, USERS),
-            List.of(NEW_ORDER, HELP),
+            // Beans come in their @Order, which mixes the sections; each item keeps its place within its own.
+            new NavigationMenu(
+                    List.of(WORK, CATALOGUES, ADMINISTRATION),
+                    List.of(ORDERS, USERS, CUSTOMERS, PRICE_LIST, WORKSHOP, HELP)),
+            List.of(NEW_ORDER, HELP_KEY),
             new RolePermissions(),
             workflow.choices,
             new DirectBackground());
 
     @Test
-    void menuShowsOnlyWhatThePersonMayOpen() {
+    void theOwnerSeesEverySectionWithItsItemsInOrder() {
         var owner = new Actor(UserId.newId(), "Ivan", Set.of(Role.OWNER));
-        var mechanic = new Actor(UserId.newId(), "Oleg", Set.of(Role.MECHANIC));
 
-        assertThat(model.menuFor(owner)).containsExactly(HOME, USERS);
-        assertThat(model.menuFor(mechanic)).containsExactly(HOME);
+        assertThat(model.menuFor(owner))
+                .containsExactly(
+                        new MenuSection(WORK, List.of(ORDERS, CUSTOMERS)),
+                        new MenuSection(CATALOGUES, List.of(PRICE_LIST, HELP)),
+                        new MenuSection(ADMINISTRATION, List.of(USERS, WORKSHOP)));
+    }
+
+    @Test
+    void aSectionWithNothingThePersonMayOpenIsLeftOut() {
+        var anna = new Actor(UserId.newId(), "Anna", Set.of(Role.FRONT_DESK));
+        var oleg = new Actor(UserId.newId(), "Oleg", Set.of(Role.MECHANIC));
+
+        for (Actor actor : List.of(anna, oleg)) {
+            assertThat(model.menuFor(actor))
+                    .as(actor.displayName())
+                    .containsExactly(
+                            new MenuSection(WORK, List.of(ORDERS, CUSTOMERS)),
+                            new MenuSection(CATALOGUES, List.of(PRICE_LIST, HELP)));
+        }
+    }
+
+    @Test
+    void everyoneStartsOnTheOrders() {
+        for (Role role : Role.values()) {
+            var actor = new Actor(UserId.newId(), role.name(), Set.of(role));
+
+            assertThat(model.menuFor(actor).getFirst().items().getFirst())
+                    .as(role.name())
+                    .isEqualTo(ORDERS);
+        }
     }
 
     @Test
@@ -50,12 +93,12 @@ class ShellViewModelTest {
         var anna = new Actor(UserId.newId(), "Anna", Set.of(Role.FRONT_DESK));
         var oleg = new Actor(UserId.newId(), "Oleg", Set.of(Role.MECHANIC));
 
-        assertThat(model.actionsFor(owner)).containsExactly(NEW_ORDER, HELP);
-        assertThat(model.actionsFor(anna)).containsExactly(NEW_ORDER, HELP);
+        assertThat(model.actionsFor(owner)).containsExactly(NEW_ORDER, HELP_KEY);
+        assertThat(model.actionsFor(anna)).containsExactly(NEW_ORDER, HELP_KEY);
         // Oleg takes the PC over from Anna: her new order key goes with her.
         assertThat(model.switchesTo(anna)).isTrue();
         assertThat(model.switchesTo(oleg)).isTrue();
-        assertThat(model.actionsFor(oleg)).containsExactly(HELP);
+        assertThat(model.actionsFor(oleg)).containsExactly(HELP_KEY);
     }
 
     @Test

@@ -27,8 +27,9 @@ class MessageBundlesTest {
     private static final List<String> MODULES = List.of("desktop", "javafx", "workflow", "core");
     private static final String KEY = "([a-z]\\w*(?:\\.\\w+)+)";
     private static final Pattern FXML_KEY = Pattern.compile("\"%" + KEY + "\"");
-    private static final Pattern CODE_KEY = Pattern.compile("(?:get|set|success|error|confirm|NavigationItem)\\(\\s*\""
-            + KEY + "\"|showModal\\([^,]+,\\s*\"" + KEY + "\"");
+    // Menu items and sections take their section or id first, then the key.
+    private static final Pattern CODE_KEY = Pattern.compile("(?:get|set|success|error|confirm)\\(\\s*\"" + KEY
+            + "\"|showModal\\([^,]+,\\s*\"" + KEY + "\"|Navigation(?:Item|Section)\\([^,]+,\\s*\"" + KEY + "\"");
 
     @Test
     void russianBundleTranslatesExactlyTheEnglishKeys() {
@@ -43,7 +44,13 @@ class MessageBundlesTest {
     @Test
     void everyKeyTheDesktopUsesExists() {
         Set<String> used = usedKeys();
-        assertThat(used).contains("signIn.title", "signIn.pin.wrong", "users.resetPin", "navigation.users");
+        assertThat(used)
+                .contains(
+                        "signIn.title",
+                        "signIn.pin.wrong",
+                        "users.resetPin",
+                        "navigation.users",
+                        "navigation.section.administration");
 
         for (String language : List.of("", "_ru")) {
             Set<String> known = new TreeSet<>();

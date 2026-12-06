@@ -1,6 +1,7 @@
 package com.twister.desktop.order;
 
 import com.twister.desktop.shell.NavigationItem;
+import com.twister.desktop.shell.NavigationSection;
 import com.twister.domain.access.Permission;
 import org.kordamp.ikonli.feather.Feather;
 import org.springframework.context.annotation.Bean;
@@ -14,6 +15,11 @@ class OrderNavigationConfiguration {
     @Bean
     @Order(0)
     NavigationItem ordersNavigationItem() {
-        return new NavigationItem("navigation.orders", OrdersView.class, Permission.ORDER_VIEW, Feather.CLIPBOARD);
+        return new NavigationItem(
+                NavigationSection.WORK,
+                "navigation.orders",
+                OrdersView.class,
+                Permission.ORDER_VIEW,
+                Feather.CLIPBOARD);
     }
 }
