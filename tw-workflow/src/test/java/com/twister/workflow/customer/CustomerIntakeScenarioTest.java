@@ -5,14 +5,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.twister.domain.customer.Customer;
 import com.twister.domain.customer.CustomerId;
-import com.twister.domain.reference.Reference;
 import com.twister.domain.shared.DomainException;
-import com.twister.domain.vehicle.VehicleBrand;
 import com.twister.domain.vehicle.VehicleId;
-import com.twister.domain.vehicle.VehicleType;
 import com.twister.workflow.customer.CustomerMatch.OwnedVehicle;
 import com.twister.workflow.shared.NotFoundException;
+import com.twister.workflow.vehicle.AddVehicleBrand;
+import com.twister.workflow.vehicle.InMemoryVehicleTypes;
 import com.twister.workflow.vehicle.RegisterVehicle;
+import com.twister.workflow.vehicle.VehicleBrandChoice;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -26,10 +26,9 @@ class CustomerIntakeScenarioTest {
     void registeredCustomerIsFoundByAPhoneFragmentTypedWithSpaces() {
         CustomerId anna = workflow.register.handle(
                 new RegisterCustomer(" Petrova ", "Anna", "", "+375 (29) 123-45-67", " anna@example.com "));
-        VehicleType bike = reference(new VehicleType(), "Bike");
-        VehicleBrand cube = reference(new VehicleBrand(), "Cube");
-        VehicleId blue = workflow.registerVehicle.handle(
-                new RegisterVehicle(anna, "Blue Cube", null, "Aim", 2022, bike, cube, null, null, null));
+        VehicleBrandChoice cube = workflow.addVehicleBrand.handle(new AddVehicleBrand("Cube"));
+        VehicleId blue = workflow.registerVehicle.handle(new RegisterVehicle(
+                anna, "Blue Cube", null, "Aim", 2022, InMemoryVehicleTypes.BIKE, cube.id(), null, null, null));
         Instant lastVisit = Instant.parse("2026-11-30T09:00:00Z");
         workflow.visits.record(anna, new Visits(3, lastVisit));
 
@@ -43,7 +42,7 @@ class CustomerIntakeScenarioTest {
                         null,
                         "+375291234567",
                         "anna@example.com",
-                        List.of(new OwnedVehicle(blue, "Blue Cube", "Bike", "Cube", "Aim")),
+                        List.of(new OwnedVehicle(blue, "Blue Cube", "BIKE", "Cube", "Aim")),
                         3,
                         lastVisit));
         assertThat(found.getFirst().fullName()).isEqualTo("Petrova Anna");
@@ -157,10 +156,5 @@ class CustomerIntakeScenarioTest {
         assertThatThrownBy(() -> workflow.register.handle(command))
                 .isInstanceOf(DomainException.class)
                 .satisfies(e -> assertThat(((DomainException) e).messageKey()).isEqualTo(key));
-    }
-
-    private static <T extends Reference> T reference(T reference, String name) {
-        reference.setName(name);
-        return reference;
     }
 }

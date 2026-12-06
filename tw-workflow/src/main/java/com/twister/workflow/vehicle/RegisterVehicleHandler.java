@@ -3,9 +3,12 @@ package com.twister.workflow.vehicle;
 import com.twister.domain.access.Permission;
 import com.twister.domain.shared.DomainException;
 import com.twister.domain.vehicle.Vehicle;
+import com.twister.domain.vehicle.VehicleBrand;
 import com.twister.domain.vehicle.VehicleId;
+import com.twister.domain.vehicle.VehicleType;
 import com.twister.workflow.access.AccessPolicy;
 import com.twister.workflow.dao.CustomerDao;
+import com.twister.workflow.dao.reference.ReferenceDao;
 import com.twister.workflow.shared.CurrentActor;
 import com.twister.workflow.shared.NotFoundException;
 import com.twister.workflow.shared.UseCase;
@@ -15,19 +18,29 @@ public class RegisterVehicleHandler {
 
     private final VehicleDao vehicles;
     private final CustomerDao customers;
+    private final ReferenceDao<VehicleType> types;
+    private final ReferenceDao<VehicleBrand> brands;
     private final CurrentActor actor;
     private final AccessPolicy access;
 
-    public RegisterVehicleHandler(VehicleDao vehicles, CustomerDao customers, CurrentActor actor, AccessPolicy access) {
+    public RegisterVehicleHandler(
+            VehicleDao vehicles,
+            CustomerDao customers,
+            ReferenceDao<VehicleType> types,
+            ReferenceDao<VehicleBrand> brands,
+            CurrentActor actor,
+            AccessPolicy access) {
         this.vehicles = vehicles;
         this.customers = customers;
+        this.types = types;
+        this.brands = brands;
         this.actor = actor;
         this.access = access;
     }
 
     /**
      * @throws com.twister.workflow.access.AccessDeniedException if the current user may not manage customers
-     * @throws NotFoundException if the owner is not registered
+     * @throws NotFoundException if the owner, the type or the brand is not stored
      * @throws DomainException if the name is missing or taken
      */
     public VehicleId handle(RegisterVehicle command) {
@@ -48,12 +61,20 @@ public class RegisterVehicleHandler {
                 command.description(),
                 command.model(),
                 command.issueYear(),
-                command.type(),
-                command.brand(),
+                type(command.typeId()),
+                brand(command.brandId()),
                 command.country(),
                 command.sku(),
                 command.url());
         vehicles.save(vehicle);
         return vehicle.id();
+    }
+
+    private VehicleType type(Long id) {
+        return id == null ? null : types.findById(id).orElseThrow(() -> new NotFoundException("vehicleType", id));
+    }
+
+    private VehicleBrand brand(Long id) {
+        return id == null ? null : brands.findById(id).orElseThrow(() -> new NotFoundException("vehicleBrand", id));
     }
 }

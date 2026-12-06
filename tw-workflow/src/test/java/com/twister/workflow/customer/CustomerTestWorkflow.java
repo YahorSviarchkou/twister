@@ -3,10 +3,15 @@ package com.twister.workflow.customer;
 import com.twister.domain.access.Actor;
 import com.twister.domain.access.Role;
 import com.twister.domain.access.UserId;
+import com.twister.domain.vehicle.VehicleBrand;
 import com.twister.workflow.access.AccessPolicy;
 import com.twister.workflow.access.RolePermissions;
+import com.twister.workflow.dao.reference.InMemoryReferenceDao;
 import com.twister.workflow.shared.CurrentActor;
+import com.twister.workflow.vehicle.AddVehicleBrandHandler;
 import com.twister.workflow.vehicle.InMemoryVehicleDao;
+import com.twister.workflow.vehicle.InMemoryVehicleTypes;
+import com.twister.workflow.vehicle.ListVehicleChoicesHandler;
 import com.twister.workflow.vehicle.RegisterVehicleHandler;
 import java.util.EnumSet;
 import java.util.Set;
@@ -21,6 +26,8 @@ class CustomerTestWorkflow {
     final InMemoryCustomerDao customers = new InMemoryCustomerDao();
     final InMemoryVehicleDao vehicles = new InMemoryVehicleDao();
     final InMemoryCustomerVisits visits = new InMemoryCustomerVisits();
+    final InMemoryVehicleTypes vehicleTypes = new InMemoryVehicleTypes();
+    final InMemoryReferenceDao<VehicleBrand> vehicleBrands = new InMemoryReferenceDao<>();
     final AccessPolicy access = new RolePermissions();
 
     /** Starts as the front desk, who takes customers in. */
@@ -31,12 +38,16 @@ class CustomerTestWorkflow {
     final RegisterCustomerHandler register;
     final UpdateCustomerHandler update;
     final RegisterVehicleHandler registerVehicle;
+    final ListVehicleChoicesHandler vehicleChoices;
+    final AddVehicleBrandHandler addVehicleBrand;
 
     CustomerTestWorkflow() {
         var changes = new CustomerChanges(customers, session, access);
         find = new FindCustomersHandler(customers, vehicles, visits, session, access);
         register = new RegisterCustomerHandler(customers, changes);
         update = new UpdateCustomerHandler(customers, changes);
-        registerVehicle = new RegisterVehicleHandler(vehicles, customers, session, access);
+        registerVehicle = new RegisterVehicleHandler(vehicles, customers, vehicleTypes, vehicleBrands, session, access);
+        vehicleChoices = new ListVehicleChoicesHandler(vehicleTypes, vehicleBrands, session, access);
+        addVehicleBrand = new AddVehicleBrandHandler(vehicleBrands, session, access);
     }
 }

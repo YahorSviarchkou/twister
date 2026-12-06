@@ -11,6 +11,8 @@ import com.twister.domain.access.Actor;
 import com.twister.domain.customer.Customer;
 import com.twister.domain.customer.CustomerId;
 import com.twister.workflow.access.AccessDeniedException;
+import com.twister.workflow.vehicle.AddVehicleBrand;
+import com.twister.workflow.vehicle.ListVehicleChoices;
 import com.twister.workflow.vehicle.RegisterVehicle;
 import java.util.ArrayList;
 import java.util.List;
@@ -22,7 +24,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 /**
  * The customer use cases and vehicle registration against every role (tw-docs/adr/0010): everybody may look customers
- * up, only the owner and the front desk may change them. A denied change stores nothing. The order use cases have
+ * up and see the vehicle types and brands, only the owner and the front desk may change them or add a brand. A denied
+ * change stores nothing. The order use cases have
  * their own matrix in {@code PermissionMatrixTest}.
  */
 class CustomerPermissionMatrixTest {
@@ -35,7 +38,9 @@ class CustomerPermissionMatrixTest {
         UPDATE((workflow, anna) ->
                 workflow.update.handle(new UpdateCustomer(anna, "Ivanova", "Anna", null, null, null))),
         REGISTER_VEHICLE((workflow, anna) -> workflow.registerVehicle.handle(
-                new RegisterVehicle(anna, "Blue Cube", null, null, null, null, null, null, null, null)));
+                new RegisterVehicle(anna, "Blue Cube", null, null, null, null, null, null, null, null))),
+        LIST_VEHICLE_CHOICES((workflow, anna) -> workflow.vehicleChoices.handle(new ListVehicleChoices())),
+        ADD_VEHICLE_BRAND((workflow, anna) -> workflow.addVehicleBrand.handle(new AddVehicleBrand("Cube")));
 
         private final BiConsumer<CustomerTestWorkflow, CustomerId> action;
 
@@ -49,7 +54,8 @@ class CustomerPermissionMatrixTest {
         for (UseCase useCase : UseCase.values()) {
             rows.add(Arguments.of(useCase, "owner", OWNER, true));
             rows.add(Arguments.of(useCase, "front desk", FRONT_DESK, true));
-            rows.add(Arguments.of(useCase, "mechanic", MECHANIC, useCase == UseCase.FIND));
+            rows.add(Arguments.of(
+                    useCase, "mechanic", MECHANIC, useCase == UseCase.FIND || useCase == UseCase.LIST_VEHICLE_CHOICES));
         }
         return rows.stream();
     }
@@ -71,6 +77,7 @@ class CustomerPermissionMatrixTest {
             assertThat(workflow.customers.count()).isOne();
             assertThat(workflow.customers.findById(anna)).contains(before);
             assertThat(workflow.vehicles.count()).isZero();
+            assertThat(workflow.vehicleBrands.count()).isZero();
         }
     }
 }

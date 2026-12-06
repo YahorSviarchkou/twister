@@ -9,9 +9,10 @@ import com.twister.domain.order.RepairOrder;
 import com.twister.domain.order.SubjectId;
 import com.twister.domain.shared.DomainException;
 import com.twister.domain.vehicle.Vehicle;
+import com.twister.domain.vehicle.VehicleBrand;
 import com.twister.domain.vehicle.VehicleFilter;
 import com.twister.domain.vehicle.VehicleId;
-import com.twister.domain.vehicle.VehicleType;
+import com.twister.workflow.dao.reference.InMemoryReferenceDao;
 import com.twister.workflow.order.AcceptOrder;
 import com.twister.workflow.order.AcceptOrderHandler;
 import com.twister.workflow.order.support.TestWorkflow;
@@ -25,8 +26,10 @@ class VehicleIntakeScenarioTest {
 
     private final TestWorkflow workflow = new TestWorkflow();
     private final InMemoryVehicleDao vehicles = new InMemoryVehicleDao();
+    private final InMemoryVehicleTypes types = new InMemoryVehicleTypes();
+    private final InMemoryReferenceDao<VehicleBrand> brands = new InMemoryReferenceDao<>();
     private final RegisterVehicleHandler register =
-            new RegisterVehicleHandler(vehicles, workflow.customers, workflow.session, workflow.access);
+            new RegisterVehicleHandler(vehicles, workflow.customers, types, brands, workflow.session, workflow.access);
     private final AcceptOrderHandler accept = new AcceptOrderHandler(
             workflow.orders,
             workflow.customers,
@@ -39,17 +42,15 @@ class VehicleIntakeScenarioTest {
     @Test
     void registeredVehicleIsTakenInForRepair() {
         CustomerId owner = workflow.customers.register("Ivanova");
-        VehicleType bike = new VehicleType();
-        bike.setName("Bike");
-
-        VehicleId id = register.handle(
-                new RegisterVehicle(owner, "Blue Cube", "Scratched frame", "Aim", 2022, bike, null, null, null, null));
+        VehicleId id = register.handle(new RegisterVehicle(
+                owner, "Blue Cube", "Scratched frame", "Aim", 2022, InMemoryVehicleTypes.BIKE, null, null, null, null));
         OrderId order = accept.handle(new AcceptOrder(owner, id.asSubject(), "Brakes squeal", TestWorkflow.DUE))
                 .id();
 
         Vehicle vehicle = vehicles.findById(id).orElseThrow();
         assertThat(vehicle.owner()).isEqualTo(owner);
-        assertThat(vehicle.type()).isEqualTo(bike);
+        assertThat(vehicle.type().getName()).isEqualTo("BIKE");
+        assertThat(vehicle.brand()).isNull();
         assertThat(vehicles.find(new VehicleFilter(null, null, null, null, null, null, owner)))
                 .containsExactly(vehicle);
         RepairOrder stored = workflow.stored(order);
@@ -89,6 +90,21 @@ class VehicleIntakeScenarioTest {
                 .isInstanceOf(DomainException.class)
                 .satisfies(e -> assertThat(((DomainException) e).messageKey()).isEqualTo("vehicle.name.taken"));
         assertThat(vehicles.count()).isOne();
+    }
+
+    @Test
+    void typeAndBrandMustBeStored() {
+        CustomerId owner = workflow.customers.register("Ivanova");
+
+        assertThatThrownBy(() -> register.handle(
+                        new RegisterVehicle(owner, "Blue Cube", null, null, null, 99L, null, null, null, null)))
+                .isInstanceOf(NotFoundException.class)
+                .satisfies(e -> assertThat(((NotFoundException) e).messageKey()).isEqualTo("vehicleType.notFound"));
+        assertThatThrownBy(() -> register.handle(new RegisterVehicle(
+                        owner, "Blue Cube", null, null, null, InMemoryVehicleTypes.BIKE, 99L, null, null, null)))
+                .isInstanceOf(NotFoundException.class)
+                .satisfies(e -> assertThat(((NotFoundException) e).messageKey()).isEqualTo("vehicleBrand.notFound"));
+        assertThat(vehicles.count()).isZero();
     }
 
     @Test
