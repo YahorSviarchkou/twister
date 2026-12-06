@@ -15,14 +15,8 @@ import com.twister.fx.javafx.theme.ThemeManager;
 import com.twister.fx.javafx.view.ViewCache;
 import com.twister.fx.javafx.view.ViewLoader;
 import com.twister.fx.javafx.window.WindowState;
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.net.URL;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
-import java.util.List;
 import java.util.ResourceBundle;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -34,7 +28,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.support.AbstractApplicationContext;
 import org.springframework.context.support.AbstractResourceBasedMessageSource;
 import org.springframework.core.env.Environment;
-import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.ResourcePatternResolver;
 
 /** Declares the beans of the starter. The application replaces any of them by declaring its own. */
@@ -130,7 +123,9 @@ public class JavaFxAutoConfiguration {
     ThemeManager themeManager(JavaFxProperties properties, ResourcePatternResolver resources) {
         var styles = properties.styles();
         return new ThemeManager(
-                properties.theme(), urls(resources, styles.stylesheets()), urls(resources, styles.fonts()));
+                properties.theme(),
+                ThemeManager.locate(resources, styles.stylesheets()),
+                ThemeManager.locate(resources, styles.fonts()));
     }
 
     @Bean(destroyMethod = "close")
@@ -144,26 +139,5 @@ public class JavaFxAutoConfiguration {
                         System.getenv("LOCALAPPDATA"),
                         System.getProperty("user.home"));
         return new WindowState(file);
-    }
-
-    // A location that finds nothing is a typo: failing the start shows it before anyone wonders about the look.
-    private static List<URL> urls(ResourcePatternResolver resolver, List<String> locations) {
-        List<URL> urls = new ArrayList<>();
-        try {
-            for (String location : locations) {
-                List<Resource> existing = Arrays.stream(resolver.getResources(location))
-                        .filter(Resource::exists)
-                        .toList();
-                if (existing.isEmpty()) {
-                    throw new IllegalStateException("No resource found at " + location);
-                }
-                for (Resource resource : existing) {
-                    urls.add(resource.getURL());
-                }
-            }
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
-        return urls;
     }
 }

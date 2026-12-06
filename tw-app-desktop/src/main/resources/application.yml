@@ -8,6 +8,14 @@ twister:
     styles:
       stylesheets: classpath:/styles/twister.css
       fonts: classpath*:fonts/ibm-plex/*.ttf
+    # Shown while the context starts; progress is measured against the steps of the last start kept in the file.
+    splash:
+      view: classpath:/com/twister/desktop/shell/Splash.fxml
+      record-file: ${twister.data-dir}/startup.properties
+      phases:
+        # Flyway runs the backup and the migrations, Hibernate then checks the entities against the tables.
+        "[flywayInitializer]": splash.database
+        "[entityManagerFactory]": splash.database
   access:
     # Locks the app after this long without input; 0 turns it off (tw-docs/adr/0010).
     idle-lock: 10m

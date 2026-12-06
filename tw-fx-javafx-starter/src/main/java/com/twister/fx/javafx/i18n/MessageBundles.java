@@ -16,6 +16,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.MessageSource;
+import org.springframework.context.support.ResourceBundleMessageSource;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 
@@ -117,11 +119,26 @@ public final class MessageBundles {
                 log.debug("No bundle {} for {}", basename, locale, e);
             }
         }
+        // The JDK caches bundles by name and class loader, not by control: left there, these lookups without
+        // fallback make the message source over the same class loader miss the packs that have no base file.
+        ResourceBundle.clearCache(classLoader);
         return keys;
     }
 
     ClassLoader classLoader() {
         return classLoader;
+    }
+
+    /**
+     * A message source over {@code basenames} that reads like Boot's, for texts shown before the context exists.
+     */
+    public MessageSource messageSource(Collection<String> basenames) {
+        var source = new ResourceBundleMessageSource();
+        source.setBasenames(basenames.toArray(String[]::new));
+        source.setBundleClassLoader(classLoader);
+        source.setDefaultEncoding("UTF-8");
+        source.setFallbackToSystemLocale(false);
+        return source;
     }
 
     private static Resource[] resources(ClassLoader classLoader) {

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ProgressBar?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<!-- Shown by the starter before the context exists: no controller, see twister.javafx.splash in application.yml. -->
+<VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
+      styleClass="tw-splash" stylesheets="@Splash.css">
+    <HBox styleClass="tw-splash-brand">
+        <StackPane styleClass="tw-splash-mark">
+            <FontIcon iconLiteral="fth-tool"/>
+        </StackPane>
+        <VBox styleClass="tw-splash-heading">
+            <Label text="%shell.title" styleClass="tw-splash-name"/>
+            <Label text="$applicationVersion" styleClass="tw-splash-version"/>
+        </VBox>
+    </HBox>
+    <Region VBox.vgrow="ALWAYS"/>
+    <Label fx:id="status" styleClass="tw-splash-status"/>
+    <ProgressBar fx:id="progress" styleClass="small" maxWidth="Infinity"/>
+</VBox>
