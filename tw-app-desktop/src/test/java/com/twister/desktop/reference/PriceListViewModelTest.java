@@ -1,0 +1,129 @@
+package com.twister.desktop.reference;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.twister.desktop.shared.Background;
+import com.twister.desktop.shared.DirectBackground;
+import com.twister.domain.access.Actor;
+import com.twister.domain.access.Role;
+import com.twister.domain.access.UserId;
+import com.twister.domain.shared.DomainException;
+import com.twister.domain.shared.Money;
+import com.twister.workflow.access.AccessTestWorkflow;
+import com.twister.workflow.access.RolePermissions;
+import com.twister.workflow.reference.AddServiceType;
+import com.twister.workflow.reference.PriceListTestWorkflow;
+import com.twister.workflow.reference.ServiceTypeRow;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+class PriceListViewModelTest {
+
+    private static final Actor OWNER = new Actor(UserId.newId(), "Oleg", Set.of(Role.OWNER));
+    private static final Actor MECHANIC = new Actor(UserId.newId(), "Pavel", Set.of(Role.MECHANIC));
+
+    private final AccessTestWorkflow.Session session = new AccessTestWorkflow.Session();
+    private final PriceListTestWorkflow workflow = new PriceListTestWorkflow(session);
+    private final PriceListViewModel model =
+            new PriceListViewModel(workflow.list, session, new RolePermissions(), new DirectBackground());
+
+    @BeforeEach
+    void priceListHasServices() {
+        session.actor = OWNER;
+        workflow.add.handle(new AddServiceType("Замена цепи", null, new Money(45_000)));
+        workflow.add.handle(new AddServiceType("Настройка тормозов", null, new Money(35_000)));
+    }
+
+    @Test
+    void ownerSeesThePriceListAndMayChangeIt() {
+        model.load();
+
+        assertThat(model.services())
+                .extracting(ServiceTypeRow::name)
+                .containsExactly("Замена цепи", "Настройка тормозов");
+        assertThat(model.mayManageProperty().get()).isTrue();
+        assertThat(model.nothingSelected().get()).isTrue();
+    }
+
+    @Test
+    void mechanicOnlyLooksPricesUp() {
+        session.actor = MECHANIC;
+
+        model.load();
+
+        assertThat(model.services()).hasSize(2);
+        assertThat(model.mayManageProperty().get()).isFalse();
+    }
+
+    @Test
+    void typingSearchesAndKeepsTheSelectedService() {
+        model.load();
+        model.selectedProperty().set(model.services().getLast());
+
+        model.queryProperty().set("тормоз");
+
+        assertThat(model.services()).extracting(ServiceTypeRow::name).containsExactly("Настройка тормозов");
+        assertThat(model.selectedProperty().get().name()).isEqualTo("Настройка тормозов");
+
+        model.queryProperty().set("цеп");
+
+        assertThat(model.nothingSelected().get()).isTrue();
+    }
+
+    @Test
+    void savedServiceIsAnnouncedAndShown() {
+        model.load();
+        workflow.add.handle(new AddServiceType("Диагностика", null, Money.ZERO));
+
+        model.saved();
+
+        assertThat(model.doneKeyProperty().get()).isEqualTo("priceList.saved");
+        assertThat(model.services()).hasSize(3);
+    }
+
+    @Test
+    void nobodySignedInSeesNothing() {
+        session.actor = null;
+
+        model.load();
+
+        assertThat(model.errorKeyProperty().get()).isEqualTo("access.notSignedIn");
+        assertThat(model.services()).isEmpty();
+    }
+
+    // Searches finish in any order; an older answer must not replace a newer one.
+    @Test
+    void onlyTheLatestSearchIsShown() {
+        var later = new HeldBackground();
+        var held = new PriceListViewModel(workflow.list, session, new RolePermissions(), later);
+
+        held.queryProperty().set("цеп");
+        held.queryProperty().set("тормоз");
+        later.finish(1);
+        later.finish(0);
+
+        assertThat(held.services()).extracting(ServiceTypeRow::name).containsExactly("Настройка тормозов");
+    }
+
+    /** Runs the work at once but holds the callbacks until the test lets them through. */
+    static final class HeldBackground implements Background {
+
+        private final List<Runnable> callbacks = new ArrayList<>();
+
+        @Override
+        public <T> void run(
+                Supplier<? extends T> work, Consumer<? super T> onDone, Consumer<? super DomainException> onRefused) {
+            T result = work.get();
+            callbacks.add(() -> onDone.accept(result));
+        }
+
+        void finish(int index) {
+            callbacks.get(index).run();
+        }
+    }
+}

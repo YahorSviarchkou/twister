@@ -1,0 +1,119 @@
+package com.twister.desktop.stock;
+
+import com.twister.desktop.shared.Background;
+import com.twister.domain.access.Permission;
+import com.twister.workflow.access.AccessPolicy;
+import com.twister.workflow.shared.CurrentActor;
+import com.twister.workflow.stock.ListSpares;
+import com.twister.workflow.stock.ListSparesHandler;
+import com.twister.workflow.stock.SpareRow;
+import java.util.List;
+import javafx.beans.binding.BooleanBinding;
+import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.ReadOnlyBooleanProperty;
+import javafx.beans.property.ReadOnlyBooleanWrapper;
+import javafx.beans.property.SimpleObjectProperty;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.beans.property.StringProperty;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import org.springframework.beans.factory.config.ConfigurableBeanFactory;
+import org.springframework.context.annotation.Scope;
+import org.springframework.stereotype.Component;
+
+/** The spares with their prices and stock: everybody searches them, the owner adds and changes them. */
+@Component
+@Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
+public class SparesViewModel {
+
+    private final ListSparesHandler list;
+    private final CurrentActor actor;
+    private final AccessPolicy access;
+    private final Background background;
+
+    private final ObservableList<SpareRow> spares = FXCollections.observableArrayList();
+    private final ObjectProperty<SpareRow> selected = new SimpleObjectProperty<>();
+    private final StringProperty query = new SimpleStringProperty("");
+    private final ReadOnlyBooleanWrapper mayManage = new ReadOnlyBooleanWrapper();
+    private final StringProperty errorKey = new SimpleStringProperty();
+    private final StringProperty doneKey = new SimpleStringProperty();
+    // Searches run in parallel as the user types; only the answer to the latest one is shown.
+    private int latestLoad;
+
+    public SparesViewModel(ListSparesHandler list, CurrentActor actor, AccessPolicy access, Background background) {
+        this.list = list;
+        this.actor = actor;
+        this.access = access;
+        this.background = background;
+        query.addListener((observable, before, now) -> load());
+    }
+
+    public void load() {
+        int load = ++latestLoad;
+        String text = query.get();
+        background.run(
+                () -> new Loaded(
+                        list.handle(new ListSpares(text)),
+                        access.allows(actor.current(), Permission.REFERENCES_MANAGE)),
+                loaded -> {
+                    if (load == latestLoad) {
+                        show(loaded);
+                    }
+                },
+                refused -> errorKey.set(refused.messageKey()));
+    }
+
+    /** After the dialog saved a spare: tells so and shows the list as stored. */
+    public void saved() {
+        doneKey.set(null);
+        doneKey.set("spares.saved");
+        load();
+    }
+
+    private void show(Loaded loaded) {
+        mayManage.set(loaded.mayManage());
+        SpareRow before = selected.get();
+        spares.setAll(loaded.spares());
+        selected.set(
+                before == null
+                        ? null
+                        : loaded.spares().stream()
+                                .filter(spare -> spare.id() == before.id())
+                                .findFirst()
+                                .orElse(null));
+    }
+
+    public ObservableList<SpareRow> spares() {
+        return spares;
+    }
+
+    public ObjectProperty<SpareRow> selectedProperty() {
+        return selected;
+    }
+
+    public BooleanBinding nothingSelected() {
+        return selected.isNull();
+    }
+
+    /** Words to look for in the name, type, brand, model or SKU; the list follows each change. */
+    public StringProperty queryProperty() {
+        return query;
+    }
+
+    /** Whether the signed-in person may add and change spares, known after the first load. */
+    public ReadOnlyBooleanProperty mayManageProperty() {
+        return mayManage.getReadOnlyProperty();
+    }
+
+    /** The message key of the last problem, {@code null} if there is none. */
+    public StringProperty errorKeyProperty() {
+        return errorKey;
+    }
+
+    /** The message key of the last success, set again for each one. */
+    public StringProperty doneKeyProperty() {
+        return doneKey;
+    }
+
+    private record Loaded(List<SpareRow> spares, boolean mayManage) {}
+}

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml" fx:id="root"
+      fx:controller="com.twister.desktop.stock.SpareDialog" spacing="8" styleClass="tw-dialog">
+    <padding>
+        <Insets topRightBottomLeft="20"/>
+    </padding>
+    <Label text="%spareDialog.name" styleClass="tw-field-label"/>
+    <TextField fx:id="name" prefColumnCount="28"/>
+    <Label text="%spareDialog.type" styleClass="tw-field-label"/>
+    <ComboBox fx:id="type" editable="true" maxWidth="Infinity" promptText="%spareDialog.pickOrType"/>
+    <Label text="%spareDialog.brand" styleClass="tw-field-label"/>
+    <ComboBox fx:id="brand" editable="true" maxWidth="Infinity" promptText="%spareDialog.pickOrType"/>
+    <Label text="%spareDialog.description" styleClass="tw-field-label"/>
+    <TextField fx:id="description" prefColumnCount="28"/>
+    <HBox spacing="12">
+        <VBox spacing="8">
+            <Label text="%spareDialog.price" styleClass="tw-field-label"/>
+            <TextField fx:id="price" prefColumnCount="10" styleClass="tw-num"/>
+        </VBox>
+        <VBox spacing="8">
+            <Label text="%spareDialog.quantity" styleClass="tw-field-label"/>
+            <TextField fx:id="quantity" prefColumnCount="6" styleClass="tw-num"/>
+        </VBox>
+    </HBox>
+    <Label fx:id="error" styleClass="tw-error" wrapText="true"/>
+    <HBox spacing="8" alignment="CENTER_RIGHT">
+        <Button text="%javafx.dialog.ok" onAction="#save" defaultButton="true" styleClass="accent"/>
+        <Button text="%javafx.dialog.cancel" onAction="#close" cancelButton="true"/>
+    </HBox>
+</VBox>
