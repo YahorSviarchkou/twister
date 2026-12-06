@@ -220,6 +220,29 @@ class MigrationTest {
     }
 
     @Test
+    void workshopSettingsAreOneRowWithANameAndAKnownPaperFormat() throws SQLException {
+        flyway().migrate();
+        try (var connection = DriverManager.getConnection(url);
+                var statement = connection.createStatement()) {
+            statement.executeUpdate(workshop(1, "'Spica'", "'ROLL_80'"));
+
+            assertThatThrownBy(() -> statement.executeUpdate(workshop(2, "'Second'", "'A4'")))
+                    .isInstanceOf(SQLException.class);
+            statement.executeUpdate("DELETE FROM workshop_settings");
+            assertThatThrownBy(() -> statement.executeUpdate(workshop(1, "'Spica'", "'A5'")))
+                    .isInstanceOf(SQLException.class);
+            assertThatThrownBy(() -> statement.executeUpdate(workshop(1, "'  '", "'A4'")))
+                    .isInstanceOf(SQLException.class);
+            assertThatThrownBy(() -> statement.executeUpdate(workshop(1, "NULL", "'A4'")))
+                    .isInstanceOf(SQLException.class);
+            statement.executeUpdate(workshop(1, "'Spica'", "'A4'"));
+        }
+
+        assertThat(query("SELECT id || ' ' || name || ' ' || paper_format FROM workshop_settings"))
+                .containsExactly("1 Spica A4");
+    }
+
+    @Test
     void keepsTheDataOfAnExistingFile() throws SQLException {
         flyway().migrate();
         try (var connection = DriverManager.getConnection(url);
@@ -248,6 +271,11 @@ class MigrationTest {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    private static String workshop(int id, String name, String paperFormat) {
+        return "INSERT INTO workshop_settings (id, name, paper_format, version) VALUES (%d, %s, %s, 1)"
+                .formatted(id, name, paperFormat);
     }
 
     private Flyway flyway() {
