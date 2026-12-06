@@ -20,6 +20,7 @@ import javafx.fxml.FXML;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
@@ -56,10 +57,12 @@ public class ShellView {
     private StackPane overlay;
 
     private final Map<NavigationItem, Button> menuButtons = new LinkedHashMap<>();
+    private List<NavigationItem> allowed = List.of();
 
     @FXML
     void initialize() {
         navigator.attach(shell::setCenter);
+        shell.addEventFilter(KeyEvent.KEY_PRESSED, this::shortcut);
         navigator.currentProperty().addListener((observable, before, view) -> markCurrent(view));
         session.actorProperty().addListener((observable, before, actor) -> show(actor));
         show(session.actorProperty().get());
@@ -84,7 +87,7 @@ public class ShellView {
         overlay.setVisible(false);
         shell.setVisible(true);
         userName.setText(actor.displayName());
-        List<NavigationItem> allowed = model.menuFor(actor);
+        allowed = model.menuFor(actor);
         menuButtons.clear();
         allowed.forEach(item -> menuButtons.put(item, menuButton(item)));
         menu.getChildren().setAll(menuButtons.values());
@@ -95,6 +98,7 @@ public class ShellView {
     }
 
     private void lock() {
+        allowed = List.of();
         // Hidden, not only covered: keys must not reach the screen of the last person.
         shell.setVisible(false);
         overlay.setVisible(true);
@@ -112,6 +116,17 @@ public class ShellView {
             view.controller().show(people);
             overlay.getChildren().setAll(view.root());
         }
+    }
+
+    // Only the entries of the signed-in person, so a shortcut opens nothing their menu does not offer.
+    private void shortcut(KeyEvent event) {
+        allowed.stream()
+                .filter(item -> item.shortcut() != null && item.shortcut().match(event))
+                .findFirst()
+                .ifPresent(item -> {
+                    event.consume();
+                    navigator.switchTo(item.screen());
+                });
     }
 
     private Button menuButton(NavigationItem item) {
