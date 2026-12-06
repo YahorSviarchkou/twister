@@ -7,6 +7,7 @@
 - **Amended:** 2026-12-06 while implementing #48: the order board and the order card join the matrix with `ORDER_VIEW` (every role), and ChangeDueDate (from #51) is listed under `ORDER_ACCEPT`, which it has always checked.
 - **Amended:** 2026-12-06 while implementing #52: the service price list and the spares join the matrix with `REFERENCES_VIEW` (every role) and `REFERENCES_MANAGE` (owner only).
 - **Amended:** 2026-12-06 while implementing #70: the vehicle types and brands of the vehicle forms (ListVehicleChoices) join `CUSTOMER_VIEW`, and adding a vehicle brand (AddVehicleBrand) joins `CUSTOMER_MANAGE`, so the front desk can add the brand it needs while registering a vehicle.
+- **Amended:** 2026-12-06 while implementing #73: ChangeWorkshop joins the matrix with `WORKSHOP_MANAGE` (owner only); ShowWorkshop needs no permission, only a signed-in person, as documents of every role print the workshop's details.
 
 ## Context
 
@@ -33,8 +34,9 @@ We will have staff accounts with fixed roles, sign-in by PIN and a role-based pe
   | ListServiceTypes, ListSpares, ListSpareChoices | `REFERENCES_VIEW` | yes | yes | yes |
   | AddServiceType, ChangeServiceType, AddSpare, ChangeSpare, AddSpareType, AddSpareBrand | `REFERENCES_MANAGE` | yes | no | no |
   | Users: list, create, update, reset PIN, deactivate, reactivate | `USERS_MANAGE` | yes | no | no |
+  | ChangeWorkshop | `WORKSHOP_MANAGE` | yes | no | no |
 
-  Signing in, the list of people to sign in as and changing one's own PIN need no permission.
+  Signing in, the list of people to sign in as and changing one's own PIN need no permission. ShowWorkshop needs a signed-in person of any role.
 - **Sign-in** is by PIN only: 4 to 6 ASCII digits for everyone, no passwords. PINs are stored as BCrypt hashes (`{bcrypt}` prefix, so the algorithm can change later). Five wrong PINs in a row lock that person for one minute; the counter is kept in memory and is lost on restart.
 - **Idle lock:** after 10 minutes without input the app locks and shows the sign-in screen (`twister.access.idle-lock`, `0` turns it off).
 - **First run:** with no accounts, the app asks for the owner's name and PIN. Setting up a first owner is refused once any account exists.
