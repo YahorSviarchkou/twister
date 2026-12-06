@@ -104,6 +104,21 @@ public class CustomersView {
     private TableColumn<CustomerMatch, String> lastVisitColumn;
 
     @FXML
+    private Label customersEmpty;
+
+    @FXML
+    private HBox pager;
+
+    @FXML
+    private Label pageRange;
+
+    @FXML
+    private Button previousPage;
+
+    @FXML
+    private Button nextPage;
+
+    @FXML
     private Label noCustomer;
 
     @FXML
@@ -208,6 +223,10 @@ public class CustomersView {
         vehicleColumns();
         orderColumns();
         customersTable.setItems(model.customers());
+        model.emptyKeyProperty()
+                .addListener((observable, before, key) -> customersEmpty.setText(key == null ? "" : messages.get(key)));
+        model.pagerProperty().addListener((observable, before, now) -> showPager(now));
+        showPager(null);
         vehiclesTable.setItems(model.vehicles());
         ordersTable.setItems(model.orders());
         bookList.setItems(model.serviceBook());
@@ -280,6 +299,27 @@ public class CustomersView {
     @FXML
     void newOrder() {
         model.startOrder();
+    }
+
+    @FXML
+    void previousPage() {
+        model.previousPage();
+    }
+
+    @FXML
+    void nextPage() {
+        model.nextPage();
+    }
+
+    private void showPager(CustomersViewModel.Pager page) {
+        pager.setVisible(page != null);
+        pager.setManaged(page != null);
+        if (page == null) {
+            return;
+        }
+        pageRange.setText(messages.get("customers.page", page.from(), page.to(), page.total()));
+        previousPage.setDisable(!page.hasPrevious());
+        nextPage.setDisable(!page.hasNext());
     }
 
     // Watches orders only while on screen: the navigator keeps the screens behind the order card.

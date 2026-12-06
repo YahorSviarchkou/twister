@@ -288,6 +288,11 @@
     -fx-text-fill: -tw-text-3;
 }
 
+/* AtlantaFX enlarges the text of an empty table; a muted one reads like the other empty states of the page. */
+.table-view .placeholder > .label.tw-muted {
+    -fx-font-size: 1em;
+}
+
 .tw-toolbar {
     -fx-alignment: CENTER_LEFT;
     -fx-spacing: 12px;
