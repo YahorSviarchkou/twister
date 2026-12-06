@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.DatePicker?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml" fx:id="root"
+      fx:controller="com.twister.desktop.order.card.DueDateDialog" spacing="8" styleClass="tw-dialog">
+    <padding>
+        <Insets topRightBottomLeft="20"/>
+    </padding>
+    <Label text="%dueDateDialog.date" styleClass="tw-field-label"/>
+    <DatePicker fx:id="dueDate" editable="true" styleClass="tw-num"/>
+    <Label fx:id="error" styleClass="tw-error" wrapText="true"/>
+    <HBox spacing="8" alignment="CENTER_RIGHT">
+        <Button text="%javafx.dialog.ok" onAction="#save" defaultButton="true" styleClass="accent"/>
+        <Button text="%javafx.dialog.cancel" onAction="#close" cancelButton="true"/>
+    </HBox>
+</VBox>

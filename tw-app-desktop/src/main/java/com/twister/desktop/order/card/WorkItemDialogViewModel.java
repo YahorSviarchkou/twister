@@ -1,0 +1,193 @@
+package com.twister.desktop.order.card;
+
+import com.twister.desktop.shared.Background;
+import com.twister.desktop.shared.ui.MoneyFormat;
+import com.twister.domain.order.OrderId;
+import com.twister.domain.order.PartLine;
+import com.twister.domain.shared.Money;
+import com.twister.fx.javafx.i18n.FxMessages;
+import com.twister.workflow.order.AddWorkItem;
+import com.twister.workflow.order.AddWorkItemHandler;
+import com.twister.workflow.reference.ListServiceTypes;
+import com.twister.workflow.reference.ListServiceTypesHandler;
+import com.twister.workflow.reference.ServiceTypeRow;
+import com.twister.workflow.stock.ListSpares;
+import com.twister.workflow.stock.ListSparesHandler;
+import com.twister.workflow.stock.SpareRow;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.ReadOnlyBooleanProperty;
+import javafx.beans.property.ReadOnlyBooleanWrapper;
+import javafx.beans.property.ReadOnlyObjectProperty;
+import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.beans.property.SimpleObjectProperty;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.beans.property.StringProperty;
+import javafx.collections.FXCollections;
+import javafx.collections.ListChangeListener;
+import javafx.collections.ObservableList;
+import org.springframework.beans.factory.config.ConfigurableBeanFactory;
+import org.springframework.context.annotation.Scope;
+import org.springframework.stereotype.Component;
+
+/**
+ * Adds a job to the estimate during the diagnosis. Picking a service fills the labour from the price list and adding
+ * a spare fills its unit price; staff may change both, and the item keeps them from then on.
+ */
+@Component
+@Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
+public class WorkItemDialogViewModel {
+
+    private final ListServiceTypesHandler services;
+    private final ListSparesHandler spares;
+    private final AddWorkItemHandler add;
+    private final Background background;
+    private final Locale locale;
+
+    private final ObservableList<ServiceTypeRow> serviceChoices = FXCollections.observableArrayList();
+    private final ObservableList<SpareRow> spareChoices = FXCollections.observableArrayList();
+    private final ObjectProperty<ServiceTypeRow> service = new SimpleObjectProperty<>();
+    private final StringProperty labour = new SimpleStringProperty("");
+    private final ObservableList<PartDraft> parts = FXCollections.observableArrayList();
+    private final ReadOnlyObjectWrapper<Money> total = new ReadOnlyObjectWrapper<>();
+    private final StringProperty errorKey = new SimpleStringProperty();
+    private final ReadOnlyBooleanWrapper saved = new ReadOnlyBooleanWrapper();
+    private OrderId orderId;
+
+    public WorkItemDialogViewModel(
+            ListServiceTypesHandler services,
+            ListSparesHandler spares,
+            AddWorkItemHandler add,
+            Background background,
+            FxMessages messages) {
+        this.services = services;
+        this.spares = spares;
+        this.add = add;
+        this.background = background;
+        this.locale = messages.locale();
+        service.addListener((observable, before, picked) -> {
+            if (picked != null && picked.price() != null) {
+                labour.set(MoneyFormat.format(picked.price(), locale));
+            }
+        });
+        labour.addListener((observable, before, now) -> recount());
+        parts.addListener((ListChangeListener<PartDraft>) change -> {
+            while (change.next()) {
+                change.getAddedSubList()
+                        .forEach(part -> part.totalProperty().addListener((observable, before, now) -> recount()));
+            }
+            recount();
+        });
+        recount();
+    }
+
+    /** The order the item is added to. */
+    public void prepare(OrderId id) {
+        orderId = id;
+    }
+
+    /** Loads the price list and the spares to pick from. */
+    public void load() {
+        background.run(
+                () -> new Choices(services.handle(new ListServiceTypes("")), spares.handle(new ListSpares(""))),
+                loaded -> {
+                    serviceChoices.setAll(loaded.services());
+                    spareChoices.setAll(loaded.spares());
+                },
+                refused -> errorKey.set(refused.messageKey()));
+    }
+
+    /** Adds the spare as a new part line, or one more of it if it is on the item already. */
+    public void addPart(SpareRow spare) {
+        if (spare == null) {
+            return;
+        }
+        parts.stream()
+                .filter(part -> part.spare().id() == spare.id())
+                .findFirst()
+                .ifPresentOrElse(PartDraft::addOne, () -> parts.add(new PartDraft(spare, locale)));
+    }
+
+    public void removePart(PartDraft part) {
+        parts.remove(part);
+    }
+
+    public void save() {
+        if (service.get() == null) {
+            errorKey.set("workItemDialog.service.missing");
+            return;
+        }
+        Optional<Money> labourPrice = MoneyFormat.parse(labour.get(), locale);
+        if (labourPrice.isEmpty()) {
+            errorKey.set("money.invalid");
+            return;
+        }
+        if (parts.stream().anyMatch(part -> part.count().isEmpty())) {
+            errorKey.set("workItemDialog.quantity.invalid");
+            return;
+        }
+        if (parts.stream().anyMatch(part -> part.price().isEmpty())) {
+            errorKey.set("money.invalid");
+            return;
+        }
+        List<PartLine> lines = parts.stream().map(PartDraft::line).toList();
+        var command = new AddWorkItem(orderId, service.get().id(), labourPrice.get(), lines);
+        background.run(
+                () -> add.handle(command),
+                added -> {
+                    errorKey.set(null);
+                    saved.set(true);
+                },
+                refused -> errorKey.set(refused.messageKey()));
+    }
+
+    public ObservableList<ServiceTypeRow> serviceChoices() {
+        return serviceChoices;
+    }
+
+    public ObservableList<SpareRow> spareChoices() {
+        return spareChoices;
+    }
+
+    /** The service picked from the price list. */
+    public ObjectProperty<ServiceTypeRow> serviceProperty() {
+        return service;
+    }
+
+    /** The labour price as typed. */
+    public StringProperty labourProperty() {
+        return labour;
+    }
+
+    public ObservableList<PartDraft> parts() {
+        return parts;
+    }
+
+    /** Labour and all parts, {@code null} while any amount is not a valid number. */
+    public ReadOnlyObjectProperty<Money> totalProperty() {
+        return total.getReadOnlyProperty();
+    }
+
+    /** The message key of the last problem, {@code null} if there is none. */
+    public StringProperty errorKeyProperty() {
+        return errorKey;
+    }
+
+    /** Becomes true once the item is added; the dialog closes then. */
+    public ReadOnlyBooleanProperty savedProperty() {
+        return saved.getReadOnlyProperty();
+    }
+
+    private void recount() {
+        Optional<Money> sum = MoneyFormat.parse(labour.get(), locale);
+        for (PartDraft part : parts) {
+            Money line = part.totalProperty().get();
+            sum = line == null ? Optional.empty() : sum.map(amount -> amount.plus(line));
+        }
+        total.set(sum.orElse(null));
+    }
+
+    private record Choices(List<ServiceTypeRow> services, List<SpareRow> spares) {}
+}

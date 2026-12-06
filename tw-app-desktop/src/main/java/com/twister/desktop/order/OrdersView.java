@@ -1,10 +1,12 @@
 package com.twister.desktop.order;
 
+import com.twister.desktop.order.card.OrderCardView;
 import com.twister.desktop.shared.ui.MoneyFormat;
 import com.twister.desktop.shared.ui.StatusChip;
 import com.twister.fx.javafx.dialog.Dialogs;
 import com.twister.fx.javafx.dialog.Notifier;
 import com.twister.fx.javafx.i18n.FxMessages;
+import com.twister.fx.javafx.navigation.Navigator;
 import com.twister.fx.javafx.view.FxView;
 import com.twister.workflow.order.BoardRow;
 import java.time.Clock;
@@ -43,6 +45,7 @@ public class OrdersView {
     private static final PseudoClass OVERDUE = PseudoClass.getPseudoClass("overdue");
 
     private final OrdersViewModel model;
+    private final Navigator navigator;
     private final Dialogs dialogs;
     private final Notifier notifier;
     private final FxMessages messages;
@@ -102,8 +105,15 @@ public class OrdersView {
     @FXML
     private Button more;
 
-    public OrdersView(OrdersViewModel model, Dialogs dialogs, Notifier notifier, FxMessages messages, Clock clock) {
+    public OrdersView(
+            OrdersViewModel model,
+            Navigator navigator,
+            Dialogs dialogs,
+            Notifier notifier,
+            FxMessages messages,
+            Clock clock) {
         this.model = model;
+        this.navigator = navigator;
         this.dialogs = dialogs;
         this.notifier = notifier;
         this.messages = messages;
@@ -136,10 +146,8 @@ public class OrdersView {
         showCount();
         more.visibleProperty().bind(model.moreAvailable());
         more.managedProperty().bind(more.visibleProperty());
-        model.setOpener(id -> {
-            // TODO(tw-55): open the order card with navigator.open(OrderCardView.class, card -> card.show(id)).
-            notifier.info("orders.card.later");
-        });
+        // Back from the card, the table shows again and reads its rows anew.
+        model.setOpener(id -> navigator.open(OrderCardView.class, card -> card.show(id)));
         model.errorKeyProperty().addListener((observable, before, key) -> {
             if (key != null) {
                 notifier.error(key);

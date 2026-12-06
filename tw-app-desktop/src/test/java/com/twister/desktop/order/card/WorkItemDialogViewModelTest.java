@@ -1,0 +1,136 @@
+package com.twister.desktop.order.card;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.twister.desktop.shared.DirectBackground;
+import com.twister.domain.order.OrderId;
+import com.twister.domain.order.PartLine;
+import com.twister.domain.order.WorkItem;
+import com.twister.domain.shared.Money;
+import com.twister.fx.javafx.i18n.FxMessages;
+import com.twister.workflow.order.support.SwitchableActor;
+import com.twister.workflow.order.support.TestWorkflow;
+import com.twister.workflow.reference.AddServiceType;
+import com.twister.workflow.reference.PriceListTestWorkflow;
+import com.twister.workflow.reference.ServiceTypeRow;
+import com.twister.workflow.stock.AddSpare;
+import com.twister.workflow.stock.SpareRow;
+import com.twister.workflow.stock.StockTestWorkflow;
+import java.util.List;
+import java.util.Locale;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.context.support.StaticMessageSource;
+
+class WorkItemDialogViewModelTest {
+
+    private final TestWorkflow workflow = new TestWorkflow();
+    private final PriceListTestWorkflow priceList = new PriceListTestWorkflow(workflow.session);
+    private final StockTestWorkflow stock = new StockTestWorkflow(workflow.session);
+    private final WorkItemDialogViewModel model = new WorkItemDialogViewModel(
+            priceList.list,
+            stock.list,
+            workflow.addWorkItem,
+            new DirectBackground(),
+            new FxMessages(new StaticMessageSource(), Locale.US));
+    private OrderId order;
+    private long chainReplacement;
+    private long chain;
+
+    @BeforeEach
+    void ownerFilledThePriceListAndTheStock() {
+        chainReplacement = priceList.add.handle(new AddServiceType("Chain replacement", null, new Money(15_00)));
+        priceList.add.handle(new AddServiceType("Hub service", null, new Money(30_00)));
+        chain = stock.add.handle(new AddSpare("Chain X9", null, null, null, new Money(17_50), 3));
+        order = workflow.diagnosedOrder();
+        workflow.session.switchTo(SwitchableActor.MECHANIC);
+        model.prepare(order);
+        model.load();
+    }
+
+    @Test
+    void picksAServiceAndPartsAtTheirPricesAndAddsTheItem() {
+        model.serviceProperty().set(service(chainReplacement));
+        assertThat(model.labourProperty().get()).isEqualTo("15.00");
+
+        model.addPart(spare(chain));
+        model.addPart(spare(chain));
+
+        assertThat(model.parts()).singleElement().satisfies(part -> {
+            assertThat(part.quantityProperty().get()).isEqualTo("2");
+            assertThat(part.unitPriceProperty().get()).isEqualTo("17.50");
+            assertThat(part.totalProperty().get()).isEqualTo(new Money(35_00));
+        });
+        assertThat(model.totalProperty().get()).isEqualTo(new Money(50_00));
+
+        // A regular customer gets the chain cheaper and the labour is less.
+        model.parts().getFirst().unitPriceProperty().set("16");
+        model.labourProperty().set("12.5");
+        assertThat(model.totalProperty().get()).isEqualTo(new Money(44_50));
+
+        model.save();
+
+        assertThat(model.savedProperty().get()).isTrue();
+        WorkItem item = workflow.stored(order).items().getFirst();
+        assertThat(item.serviceTypeId()).isEqualTo(chainReplacement);
+        assertThat(item.labour()).isEqualTo(new Money(12_50));
+        assertThat(item.parts()).containsExactly(new PartLine(chain, 2, new Money(16_00)));
+    }
+
+    @Test
+    void aQuantityBelowOneIsNoQuantity() {
+        model.serviceProperty().set(service(chainReplacement));
+        model.addPart(spare(chain));
+
+        model.parts().getFirst().quantityProperty().set("0");
+        model.save();
+
+        assertThat(model.totalProperty().get()).isNull();
+        assertThat(model.errorKeyProperty().get()).isEqualTo("workItemDialog.quantity.invalid");
+        assertThat(workflow.stored(order).items()).isEmpty();
+    }
+
+    @Test
+    void aRemovedPartIsNotAdded() {
+        model.serviceProperty().set(service(chainReplacement));
+        model.addPart(spare(chain));
+
+        model.removePart(model.parts().getFirst());
+        model.save();
+
+        assertThat(model.totalProperty().get()).isEqualTo(new Money(15_00));
+        assertThat(workflow.stored(order).items().getFirst().parts()).isEmpty();
+    }
+
+    @Test
+    void theServiceComesFromThePriceList() {
+        model.labourProperty().set("10");
+
+        model.save();
+
+        assertThat(model.errorKeyProperty().get()).isEqualTo("workItemDialog.service.missing");
+    }
+
+    @Test
+    void theFrontDeskMayNotAddWork() {
+        workflow.session.switchTo(SwitchableActor.FRONT_DESK);
+        model.serviceProperty().set(service(chainReplacement));
+
+        model.save();
+
+        assertThat(model.savedProperty().get()).isFalse();
+        assertThat(model.errorKeyProperty().get()).isEqualTo("access.denied");
+    }
+
+    private ServiceTypeRow service(long id) {
+        return model.serviceChoices().stream()
+                .filter(row -> row.id() == id)
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private SpareRow spare(long id) {
+        List<SpareRow> choices = model.spareChoices();
+        return choices.stream().filter(row -> row.id() == id).findFirst().orElseThrow();
+    }
+}
