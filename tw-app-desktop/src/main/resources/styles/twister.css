@@ -284,6 +284,67 @@
     -fx-background-color: -tw-surface;
 }
 
+.tw-muted {
+    -fx-text-fill: -tw-text-3;
+}
+
+.tw-toolbar {
+    -fx-alignment: CENTER_LEFT;
+    -fx-spacing: 12px;
+}
+
+/* Filter chips: toggles that read as chips, on or off with an accent fill. */
+.tw-filter-chips {
+    -fx-alignment: CENTER_LEFT;
+    -fx-spacing: 4px;
+}
+
+.toggle-button.tw-filter-chip {
+    -fx-padding: 4px 12px 4px 12px;
+    -fx-min-height: 28px;
+    -fx-background-radius: 14px;
+    -fx-border-radius: 14px;
+    -fx-border-color: -tw-border;
+    -fx-background-color: -tw-surface;
+    -fx-text-fill: -tw-text-2;
+}
+
+.toggle-button.tw-filter-chip:selected {
+    -fx-border-color: -tw-accent;
+    -fx-background-color: -tw-accent-soft;
+    -fx-text-fill: -tw-accent-text;
+}
+
+/* Orders table: overdue rows are tinted and their due date carries a warning icon, so they read without colour. */
+.tw-orders-table .table-cell.tw-money {
+    -fx-alignment: CENTER_RIGHT;
+}
+
+.tw-orders-table .table-row-cell:overdue {
+    -fx-background-color: -tw-status-red-bg;
+}
+
+.tw-orders-table .table-row-cell:overdue:selected {
+    -fx-background-color: -tw-sel;
+}
+
+.tw-orders-table .table-row-cell:overdue .tw-due-cell {
+    -fx-text-fill: -tw-danger;
+}
+
+.tw-due-cell .ikonli-font-icon {
+    -fx-icon-color: -tw-danger;
+    -fx-icon-size: 14px;
+}
+
+.menu-item.tw-danger-item .label {
+    -fx-text-fill: -tw-danger;
+}
+
+.menu-item.tw-danger-item .ikonli-font-icon {
+    -fx-icon-color: -tw-danger;
+}
+
 /* Status chips: always colour, icon and text. */
 .tw-status-chip {
     -fx-padding: 2px 8px 2px 6px;

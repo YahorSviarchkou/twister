@@ -9,6 +9,8 @@ import com.twister.desktop.access.FirstRunView;
 import com.twister.desktop.access.SignInView;
 import com.twister.desktop.access.UserDialog;
 import com.twister.desktop.access.UsersView;
+import com.twister.desktop.order.CancelOrderDialog;
+import com.twister.desktop.order.OrdersView;
 import com.twister.desktop.reference.PriceListView;
 import com.twister.desktop.reference.ServiceTypeDialog;
 import com.twister.desktop.shared.ui.MoneyLabel;
@@ -122,6 +124,8 @@ class DesktopContextTest {
                 UsersView.class,
                 UserDialog.class,
                 ChangePinDialog.class,
+                OrdersView.class,
+                CancelOrderDialog.class,
                 PriceListView.class,
                 ServiceTypeDialog.class,
                 SparesView.class,
@@ -154,6 +158,7 @@ class DesktopContextTest {
             List<Node> samples = new ArrayList<>();
             samples.add(views.load(ShellView.class).root());
             samples.add(views.load(UsersView.class).root());
+            samples.add(views.load(OrdersView.class).root());
             samples.add(views.load(PriceListView.class).root());
             samples.add(views.load(SparesView.class).root());
             samples.add(views.load(SpareDialog.class).root());

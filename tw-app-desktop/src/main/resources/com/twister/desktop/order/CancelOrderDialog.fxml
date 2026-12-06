@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TextArea?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml" fx:id="root"
+      fx:controller="com.twister.desktop.order.CancelOrderDialog" spacing="8" styleClass="tw-dialog">
+    <padding>
+        <Insets topRightBottomLeft="20"/>
+    </padding>
+    <Label fx:id="prompt" wrapText="true"/>
+    <Label text="%cancelDialog.reason" styleClass="tw-field-label"/>
+    <TextArea fx:id="reason" prefColumnCount="32" prefRowCount="3" wrapText="true"/>
+    <HBox spacing="8" alignment="CENTER_RIGHT">
+        <Button fx:id="ok" text="%cancelDialog.confirm" onAction="#confirm" styleClass="danger"/>
+        <Button text="%cancelDialog.back" onAction="#close" cancelButton="true"/>
+    </HBox>
+</VBox>
