@@ -71,10 +71,13 @@ import java.util.stream.Stream;
 import javafx.application.Platform;
 import javafx.css.CssParser;
 import javafx.scene.Node;
+import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
+import javafx.scene.control.TextArea;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Font;
@@ -256,6 +259,45 @@ class DesktopContextTest {
         assertThat(sample.printedNumber().getFamily()).isEqualTo("IBM Plex Mono Medm");
         assertThat(sample.printedNumber().getSize()).isEqualTo(22);
         assertThat(sample.printedText().getFamily()).isEqualTo("IBM Plex Sans");
+    }
+
+    // Issue 82: the estimate table below took the height and squeezed the findings down to half a line.
+    @Test
+    void theOrderCardShowsTheWholeFindingsOnALowWindow() throws Exception {
+        FxPlatform.start();
+        var themes = context.getBean(ThemeManager.class);
+        var views = context.getBean(ViewLoader.class);
+
+        record Diagnosis(double hiddenFindings, double table, double tableMinimum) {}
+        var task = new FutureTask<>(() -> {
+            themes.apply();
+            var scene = new Scene(views.load(OrderCardView.class).root(), 1100, 600);
+            themes.style(scene);
+            Parent root = scene.getRoot();
+            root.applyCss();
+            root.layout();
+            var findings = (TextArea) root.lookup("#findings");
+            findings.setText("Brake fluid empty\nPads worn\nChain stretched\nRear tyre cut\nCable frayed");
+            // The rows follow the width the first pass gives the text, which the second pass applies.
+            root.layout();
+            root.layout();
+            // From the text node: the skin settles the size of its content region only on the next pulse.
+            var pane = (ScrollPane) findings.lookup(".scroll-pane");
+            var content = (Region) pane.getContent();
+            var table = (Region) root.lookup("#estimateTable");
+            return new Diagnosis(
+                    content.lookup(".text").getLayoutBounds().getHeight()
+                            + content.snappedTopInset()
+                            + content.snappedBottomInset()
+                            - pane.getViewportBounds().getHeight(),
+                    table.getHeight(),
+                    table.minHeight(-1));
+        });
+        Platform.runLater(task);
+        var diagnosis = task.get(30, TimeUnit.SECONDS);
+
+        assertThat(diagnosis.hiddenFindings()).isLessThanOrEqualTo(0.5);
+        assertThat(diagnosis.table()).isGreaterThanOrEqualTo(diagnosis.tableMinimum());
     }
 
     // The starter loads it before the context exists, from the properties: a wrong key, id or style shows up here.
