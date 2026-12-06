@@ -3,7 +3,10 @@ package com.twister.desktop.customer;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
+import com.twister.desktop.customer.CustomersViewModel.Pager;
+import com.twister.desktop.shared.Background;
 import com.twister.desktop.shared.DirectBackground;
+import com.twister.desktop.shared.HeldBackground;
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.shared.Money;
@@ -28,17 +31,11 @@ import org.junit.jupiter.api.Test;
 class CustomersViewModelTest {
 
     private final CustomerCardTestWorkflow workflow = new CustomerCardTestWorkflow();
-    private final CustomersViewModel model = new CustomersViewModel(
-            workflow.find,
-            workflow.show,
-            workflow.customerOrders,
-            workflow.serviceBook,
-            workflow.orders.access,
-            workflow.orders.session,
-            new DirectBackground());
+    private final CustomersViewModel model = model(workflow, new DirectBackground());
     private final List<String> intakes = new ArrayList<>();
 
     private CustomerId anna;
+    private CustomerId maria;
     private VehicleId bike;
     private VehicleId scooter;
 
@@ -48,7 +45,130 @@ class CustomersViewModelTest {
         anna = workflow.customer("Petrova", "Anna", "+375291234567");
         bike = workflow.vehicle(anna, "Merida Big.Nine");
         scooter = workflow.vehicle(anna, "Xiaomi 4 Pro");
-        workflow.customer("Orlova", "Maria", "+375447778899");
+        workflow.orders.clock.advance(Duration.ofMinutes(1));
+        maria = workflow.customer("Orlova", "Maria", "+375447778899");
+        workflow.orders.clock.advance(Duration.ofMinutes(1));
+    }
+
+    @Test
+    void screenOpensWithEveryCustomerTheMostRecentFirst() {
+        model.shown();
+
+        assertThat(model.customers()).extracting(CustomerMatch::id).containsExactly(maria, anna);
+        assertThat(model.pagerProperty().get()).isEqualTo(new Pager(1, 2, 2));
+        assertThat(model.pagerProperty().get().hasPrevious()).isFalse();
+        assertThat(model.pagerProperty().get().hasNext()).isFalse();
+        assertThat(model.emptyKeyProperty().get()).isEqualTo("customers.empty.none");
+
+        workflow.order(anna, bike, "Brakes squeal");
+        model.shown();
+
+        assertThat(model.customers()).extracting(CustomerMatch::id).containsExactly(anna, maria);
+    }
+
+    @Test
+    void pagerMovesThroughEveryCustomerAndStopsAtTheEnds() {
+        List<CustomerId> newestFirst = new ArrayList<>(List.of(maria, anna));
+        for (int i = 0; i < 2 * CustomersViewModel.LIMIT - 1; i++) {
+            newestFirst.addFirst(workflow.customer("Customer " + i, "Anna", null));
+            workflow.orders.clock.advance(Duration.ofMinutes(1));
+        }
+        model.shown();
+
+        model.previousPage();
+
+        assertThat(model.pagerProperty().get()).isEqualTo(new Pager(1, 50, 101));
+        assertThat(ids()).isEqualTo(newestFirst.subList(0, 50));
+
+        model.nextPage();
+
+        assertThat(model.pagerProperty().get()).isEqualTo(new Pager(51, 100, 101));
+        assertThat(model.pagerProperty().get().hasPrevious()).isTrue();
+        assertThat(model.pagerProperty().get().hasNext()).isTrue();
+        assertThat(ids()).isEqualTo(newestFirst.subList(50, 100));
+
+        model.nextPage();
+        model.nextPage();
+
+        assertThat(model.pagerProperty().get()).isEqualTo(new Pager(101, 101, 101));
+        assertThat(model.pagerProperty().get().hasNext()).isFalse();
+        assertThat(ids()).containsExactly(anna);
+
+        model.previousPage();
+
+        assertThat(model.pagerProperty().get()).isEqualTo(new Pager(51, 100, 101));
+    }
+
+    @Test
+    void searchHidesThePagerAndClearingItStartsAgainAtTheFirstPage() {
+        for (int i = 0; i < CustomersViewModel.LIMIT; i++) {
+            workflow.customer("Customer " + i, "Anna", null);
+        }
+        model.shown();
+        model.nextPage();
+        assertThat(model.pagerProperty().get()).isEqualTo(new Pager(51, 52, 52));
+
+        model.search("petrova");
+
+        assertThat(ids()).containsExactly(anna);
+        assertThat(model.pagerProperty().get()).isNull();
+
+        model.nextPage();
+
+        assertThat(ids()).containsExactly(anna);
+
+        model.search(" ");
+
+        assertThat(model.pagerProperty().get()).isEqualTo(new Pager(1, 50, 52));
+        assertThat(model.customers()).hasSize(CustomersViewModel.LIMIT);
+    }
+
+    @Test
+    void emptyListSaysWhetherNobodyIsRegisteredOrNobodyIsFound() {
+        var empty = new CustomerCardTestWorkflow();
+        var nobody = model(empty, new DirectBackground());
+
+        assertThat(nobody.emptyKeyProperty().get()).isNull();
+
+        nobody.shown();
+
+        assertThat(nobody.customers()).isEmpty();
+        assertThat(nobody.pagerProperty().get()).isNull();
+        assertThat(nobody.emptyKeyProperty().get()).isEqualTo("customers.empty.none");
+
+        model.shown();
+        model.search("Sidorov");
+
+        assertThat(model.customers()).isEmpty();
+        assertThat(model.emptyKeyProperty().get()).isEqualTo("customers.empty.notFound");
+    }
+
+    @Test
+    void anAnswerToAnOlderListIsDropped() {
+        var background = new HeldBackground();
+        var held = model(workflow, background);
+        held.shown();
+        held.search("Petrova");
+
+        background.finishLast();
+        background.finishAll();
+
+        assertThat(held.customers()).extracting(CustomerMatch::id).containsExactly(anna);
+        assertThat(held.pagerProperty().get()).isNull();
+        assertThat(held.emptyKeyProperty().get()).isEqualTo("customers.empty.notFound");
+    }
+
+    @Test
+    void pageKeepsTheCustomerPickedWhileItHasThem() {
+        model.shown();
+        model.selectedProperty().set(model.customers().getLast());
+        CustomerId ivan = workflow.customer("Ivanov", "Ivan", null);
+
+        model.shown();
+
+        assertThat(ids()).containsExactly(ivan, maria, anna);
+        assertThat(model.selectedProperty().get().id()).isEqualTo(anna);
+        assertThat(model.pagerProperty().get()).isEqualTo(new Pager(1, 3, 3));
     }
 
     @Test
@@ -120,7 +240,8 @@ class CustomersViewModelTest {
 
         model.search("  ");
 
-        assertThat(model.customers()).isEmpty();
+        assertThat(model.customers()).extracting(CustomerMatch::id).containsExactly(maria, anna);
+        assertThat(model.selectedProperty().get()).isNull();
     }
 
     @Test
@@ -239,6 +360,22 @@ class CustomersViewModelTest {
         model.customerSaved(CustomerId.newId());
 
         assertThat(model.errorKeyProperty().get()).isEqualTo("customer.notFound");
+    }
+
+    private static CustomersViewModel model(CustomerCardTestWorkflow workflow, Background background) {
+        return new CustomersViewModel(
+                workflow.find,
+                workflow.list,
+                workflow.show,
+                workflow.customerOrders,
+                workflow.serviceBook,
+                workflow.orders.access,
+                workflow.orders.session,
+                background);
+    }
+
+    private List<CustomerId> ids() {
+        return model.customers().stream().map(CustomerMatch::id).toList();
     }
 
     private void pickAnna() {

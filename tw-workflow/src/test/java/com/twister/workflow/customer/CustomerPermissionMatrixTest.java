@@ -33,6 +33,7 @@ class CustomerPermissionMatrixTest {
     /** Tries the use case on a customer the owner registered. */
     enum UseCase {
         FIND((workflow, anna) -> workflow.find.handle(new FindCustomers("Petrova", 10))),
+        LIST((workflow, anna) -> workflow.list.handle(new ListCustomers(0, 10))),
         REGISTER((workflow, anna) ->
                 workflow.register.handle(new RegisterCustomer("Orlova", "Maria", null, null, null))),
         UPDATE((workflow, anna) ->
@@ -55,7 +56,10 @@ class CustomerPermissionMatrixTest {
             rows.add(Arguments.of(useCase, "owner", OWNER, true));
             rows.add(Arguments.of(useCase, "front desk", FRONT_DESK, true));
             rows.add(Arguments.of(
-                    useCase, "mechanic", MECHANIC, useCase == UseCase.FIND || useCase == UseCase.LIST_VEHICLE_CHOICES));
+                    useCase,
+                    "mechanic",
+                    MECHANIC,
+                    useCase == UseCase.FIND || useCase == UseCase.LIST || useCase == UseCase.LIST_VEHICLE_CHOICES));
         }
         return rows.stream();
     }

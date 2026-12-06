@@ -52,6 +52,7 @@ public class CustomerCardTestWorkflow {
     public final InMemoryReferenceDao<VehicleBrand> vehicleBrands = new InMemoryReferenceDao<>();
     public final CustomerVisits visits = this::visitsOf;
     public final FindCustomersHandler find;
+    public final ListCustomersHandler list;
     public final ShowCustomerHandler show;
     public final RegisterCustomerHandler register;
     public final UpdateCustomerHandler update;
@@ -63,7 +64,9 @@ public class CustomerCardTestWorkflow {
 
     public CustomerCardTestWorkflow() {
         var changes = new CustomerChanges(customers, orders.session, orders.access);
+        customers.visitsFrom(visits);
         find = new FindCustomersHandler(customers, vehicles, visits, orders.session, orders.access);
+        list = new ListCustomersHandler(customers, vehicles, visits, orders.session, orders.access);
         show = new ShowCustomerHandler(customers, vehicles, visits, orders.session, orders.access);
         register = new RegisterCustomerHandler(customers, changes);
         update = new UpdateCustomerHandler(customers, changes);
@@ -74,7 +77,7 @@ public class CustomerCardTestWorkflow {
         serviceBook = new ShowServiceBookHandler(vehicles, orders.queries, orders.session, orders.access, orders.clock);
     }
 
-    /** Registers a customer as the person signed in. */
+    /** Registers a customer as the person signed in, at the clock's instant. */
     public CustomerId customer(String surname, String name, String phone) {
         return register.handle(new RegisterCustomer(surname, name, null, phone, null));
     }

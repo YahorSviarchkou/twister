@@ -10,8 +10,11 @@ import com.twister.domain.vehicle.VehicleId;
 import com.twister.workflow.access.AccessPolicy;
 import com.twister.workflow.customer.CustomerMatch;
 import com.twister.workflow.customer.CustomerMatch.OwnedVehicle;
+import com.twister.workflow.customer.CustomerPage;
 import com.twister.workflow.customer.FindCustomers;
 import com.twister.workflow.customer.FindCustomersHandler;
+import com.twister.workflow.customer.ListCustomers;
+import com.twister.workflow.customer.ListCustomersHandler;
 import com.twister.workflow.customer.ShowCustomer;
 import com.twister.workflow.customer.ShowCustomerHandler;
 import com.twister.workflow.order.BoardRow;
@@ -30,6 +33,8 @@ import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.beans.property.ReadOnlyStringProperty;
+import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
@@ -40,18 +45,19 @@ import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
 
 /**
- * The customers screen: a search, and the card of the customer picked with their contacts, vehicles and orders, and
- * the service book of the vehicle picked. Everybody reads it; who may change customers or start an order is decided
- * by the person's roles.
+ * The customers screen: every customer a page at a time, the most recent first, or those a search finds; the card of
+ * the customer picked with their contacts, vehicles and orders, and the service book of the vehicle picked. Everybody
+ * reads it; who may change customers or start an order is decided by the person's roles.
  */
 @Component
 @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
 public class CustomersViewModel {
 
-    /** Customers listed for one search; a narrower search finds the others. */
+    /** Customers on one page of the list, and listed for one search; a narrower search finds the others. */
     static final int LIMIT = 50;
 
     private final FindCustomersHandler find;
+    private final ListCustomersHandler list;
     private final ShowCustomerHandler show;
     private final ShowCustomerOrdersHandler customerOrders;
     private final ShowServiceBookHandler serviceBook;
@@ -60,6 +66,8 @@ public class CustomersViewModel {
     private final Background background;
 
     private final ObservableList<CustomerMatch> customers = FXCollections.observableArrayList();
+    private final ReadOnlyObjectWrapper<Pager> pager = new ReadOnlyObjectWrapper<>();
+    private final ReadOnlyStringWrapper emptyKey = new ReadOnlyStringWrapper();
     private final ObjectProperty<CustomerMatch> selected = new SimpleObjectProperty<>();
     private final ObservableList<OwnedVehicle> vehicles = FXCollections.observableArrayList();
     private final ObjectProperty<OwnedVehicle> selectedVehicle = new SimpleObjectProperty<>();
@@ -72,6 +80,7 @@ public class CustomersViewModel {
     private final StringProperty doneKey = new SimpleStringProperty();
 
     private String query = "";
+    private int offset;
     private Consumer<OrderId> opener = id -> {};
     private IntakeStarter intake;
     private boolean shownBefore;
@@ -82,6 +91,7 @@ public class CustomersViewModel {
 
     public CustomersViewModel(
             FindCustomersHandler find,
+            ListCustomersHandler list,
             ShowCustomerHandler show,
             ShowCustomerOrdersHandler customerOrders,
             ShowServiceBookHandler serviceBook,
@@ -89,6 +99,7 @@ public class CustomersViewModel {
             CurrentActor actor,
             Background background) {
         this.find = find;
+        this.list = list;
         this.show = show;
         this.customerOrders = customerOrders;
         this.serviceBook = serviceBook;
@@ -99,7 +110,10 @@ public class CustomersViewModel {
         selectedVehicle.addListener((observable, before, now) -> readBook());
     }
 
-    /** The screen is on show: works out what the person may do, and reads the card again when coming back to it. */
+    /**
+     * The screen is on show: works out what the person may do and reads the list, the first page of every customer at
+     * first; coming back, reads the list and the card again, as others may have changed them meanwhile.
+     */
     public void shown() {
         background.run(
                 () -> new Allowed(
@@ -110,6 +124,7 @@ public class CustomersViewModel {
                     mayStartOrder.set(intake != null && allowed.accept());
                 },
                 refused -> errorKey.set(refused.messageKey()));
+        readList();
         if (shownBefore) {
             refreshCard();
         }
@@ -120,25 +135,34 @@ public class CustomersViewModel {
      * Lists the customers matching the text: a phone fragment if it has a digit, otherwise name words. The customer
      * picked stays picked if the new list has them.
      *
-     * @param text blank lists nobody
+     * @param text blank lists every customer from the first page on
      */
-    // TODO(tw-69): FindCustomers finds nobody for a blank query, so the screen starts empty. Should a blank search
-    //  list the customers who came last, or all of them a page at a time, as the design shows?
     public void search(String text) {
         String next = text == null ? "" : text.strip();
         if (next.equals(query)) {
             return;
         }
         query = next;
-        long search = ++searches;
-        background.run(
-                () -> find.handle(new FindCustomers(next, LIMIT)),
-                found -> {
-                    if (search == searches) {
-                        showList(found);
-                    }
-                },
-                refused -> errorKey.set(refused.messageKey()));
+        offset = 0;
+        readList();
+    }
+
+    /** Shows the next page of every customer, if there is one. */
+    public void nextPage() {
+        Pager now = pager.get();
+        if (now != null && now.hasNext()) {
+            offset = now.from() - 1 + LIMIT;
+            readList();
+        }
+    }
+
+    /** Shows the previous page of every customer, if there is one. */
+    public void previousPage() {
+        Pager now = pager.get();
+        if (now != null && now.hasPrevious()) {
+            offset = Math.max(0, now.from() - 1 - LIMIT);
+            readList();
+        }
     }
 
     /**
@@ -200,6 +224,42 @@ public class CustomersViewModel {
         }
         OwnedVehicle vehicle = selectedVehicle.get();
         intake.startFor(customer.id(), vehicle == null ? null : vehicle.id());
+    }
+
+    private void readList() {
+        long search = ++searches;
+        String text = query;
+        if (text.isEmpty()) {
+            int from = offset;
+            background.run(
+                    () -> list.handle(new ListCustomers(from, LIMIT)),
+                    page -> {
+                        if (search == searches) {
+                            showPage(page);
+                        }
+                    },
+                    refused -> errorKey.set(refused.messageKey()));
+        } else {
+            background.run(
+                    () -> find.handle(new FindCustomers(text, LIMIT)),
+                    found -> {
+                        if (search == searches) {
+                            pager.set(null);
+                            emptyKey.set("customers.empty.notFound");
+                            showList(found);
+                        }
+                    },
+                    refused -> errorKey.set(refused.messageKey()));
+        }
+    }
+
+    // The list may have shrunk meanwhile, so the page that came back says where it is.
+    private void showPage(CustomerPage page) {
+        offset = page.offset();
+        int size = page.customers().size();
+        pager.set(page.total() == 0 ? null : new Pager(offset + 1, offset + size, page.total()));
+        emptyKey.set("customers.empty.none");
+        showList(page.customers());
     }
 
     private void showList(List<CustomerMatch> found) {
@@ -308,9 +368,22 @@ public class CustomersViewModel {
                 .orElse(null);
     }
 
-    /** The customers the last search found, and any customer stored since. */
+    /** The page of every customer or the customers the last search found, and any customer stored since. */
     public ObservableList<CustomerMatch> customers() {
         return customers;
+    }
+
+    /** Where the page shown is among every customer; {@code null} for a search and while there are no customers. */
+    public ReadOnlyObjectProperty<Pager> pagerProperty() {
+        return pager.getReadOnlyProperty();
+    }
+
+    /**
+     * The message key that explains an empty list: no customers at all, or nobody found; {@code null} until the first
+     * list is read.
+     */
+    public ReadOnlyStringProperty emptyKeyProperty() {
+        return emptyKey.getReadOnlyProperty();
     }
 
     /** The customer whose card is shown, {@code null} for none. */
@@ -361,6 +434,24 @@ public class CustomersViewModel {
     /** The message key of the last success, set again for each one. */
     public StringProperty doneKeyProperty() {
         return doneKey;
+    }
+
+    /**
+     * The customers on the page shown, counted from 1 among every customer.
+     *
+     * @param from the position of the first customer on the page
+     * @param to the position of the last one
+     * @param total how many customers there are
+     */
+    public record Pager(int from, int to, int total) {
+
+        public boolean hasPrevious() {
+            return from > 1;
+        }
+
+        public boolean hasNext() {
+            return to < total;
+        }
     }
 
     private record Allowed(boolean manage, boolean accept) {}

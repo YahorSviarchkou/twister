@@ -5,11 +5,11 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import com.twister.desktop.shared.Background;
 import com.twister.desktop.shared.DirectBackground;
+import com.twister.desktop.shared.HeldBackground;
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderNumber;
 import com.twister.domain.order.OrderStatus;
-import com.twister.domain.shared.DomainException;
 import com.twister.domain.shared.Money;
 import com.twister.workflow.order.AcceptOrder;
 import com.twister.workflow.order.AcceptedOrder;
@@ -22,13 +22,9 @@ import com.twister.workflow.order.OrdersChanged;
 import com.twister.workflow.order.support.SwitchableActor;
 import com.twister.workflow.order.support.TestWorkflow;
 import java.time.Duration;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Deque;
 import java.util.List;
 import java.util.Set;
-import java.util.function.Consumer;
-import java.util.function.Supplier;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 
@@ -310,29 +306,5 @@ class OrdersViewModelTest {
         OrderId order = workflow.diagnosedOrder();
         workflow.closeWithoutRepair.handle(new CloseWithoutRepair(order));
         return order;
-    }
-
-    /** Keeps the work until the test finishes it, as a slow database would. */
-    private static final class HeldBackground implements Background {
-
-        private final Deque<Runnable> held = new ArrayDeque<>();
-
-        @Override
-        public <T> void run(
-                Supplier<? extends T> work, Consumer<? super T> onDone, Consumer<? super DomainException> onRefused) {
-            held.add(() -> new DirectBackground().run(work, onDone, onRefused));
-        }
-
-        int waiting() {
-            return held.size();
-        }
-
-        void finishNext() {
-            held.removeFirst().run();
-        }
-
-        void finishLast() {
-            held.removeLast().run();
-        }
     }
 }

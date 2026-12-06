@@ -107,8 +107,8 @@ public class PersistenceConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public CustomerDao customerDao(CustomerRepository repository) {
-        return new JpaCustomerDao(repository);
+    public CustomerDao customerDao(CustomerRepository repository, DataSource dataSource) {
+        return new JpaCustomerDao(repository, dataSource);
     }
 
     @Bean

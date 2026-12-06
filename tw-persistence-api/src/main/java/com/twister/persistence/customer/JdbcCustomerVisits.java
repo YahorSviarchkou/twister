@@ -19,6 +19,13 @@ import org.springframework.transaction.annotation.Transactional;
  */
 public class JdbcCustomerVisits implements CustomerVisits {
 
+    /**
+     * The status changes that are visits, {@code h}, with their orders, {@code o}. {@link JpaCustomerDao} sorts
+     * customers by the same visits.
+     */
+    static final String VISITS = " FROM repair_orders o JOIN order_status_changes h ON h.order_id = o.id"
+            + " AND h.to_status IN ('ACCEPTED', 'HANDED_OVER')";
+
     private final JdbcClient jdbc;
 
     public JdbcCustomerVisits(DataSource dataSource) {
@@ -33,9 +40,7 @@ public class JdbcCustomerVisits implements CustomerVisits {
             return visits;
         }
         // Every order starts with its acceptance, so the join keeps every order for the count.
-        jdbc.sql("SELECT o.customer_id, count(DISTINCT o.id) AS orders, max(c.changed_at) AS last_visit"
-                        + " FROM repair_orders o JOIN order_status_changes c ON c.order_id = o.id"
-                        + " AND c.to_status IN ('ACCEPTED', 'HANDED_OVER')"
+        jdbc.sql("SELECT o.customer_id, count(DISTINCT o.id) AS orders, max(h.changed_at) AS last_visit" + VISITS
                         + " WHERE o.customer_id IN (:customers) GROUP BY o.customer_id")
                 .param(
                         "customers",
