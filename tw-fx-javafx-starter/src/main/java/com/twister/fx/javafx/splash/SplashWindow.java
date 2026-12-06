@@ -14,9 +14,13 @@ import javafx.scene.paint.Color;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
 import javafx.util.Duration;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /** An undecorated window in the middle of the screen that polls the progress, so updates cost the start nothing. */
 final class SplashWindow {
+
+    private static final Logger log = LoggerFactory.getLogger(SplashWindow.class);
 
     private static final Duration REFRESH = Duration.millis(50);
 
@@ -61,6 +65,7 @@ final class SplashWindow {
         refresh.setCycleCount(Animation.INDEFINITE);
         refresh.play();
         stage.show();
+        log.debug("Splash window of style {}", stage.getStyle());
         return new SplashWindow(stage, refresh);
     }
 

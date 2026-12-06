@@ -143,6 +143,10 @@ public final class StartupSplash implements ApplicationListener<SpringApplicatio
         }
         try {
             window = SplashWindow.show(content.get(), title, themes, progress::fraction, status);
+            log.debug(
+                    "Splash window shown after {} startup steps, {}",
+                    progress.steps(),
+                    progress.fraction() == StartupProgress.INDETERMINATE ? "the first start" : "measured");
         } catch (RuntimeException e) {
             log.warn("Starting without the splash window", e);
         }
@@ -153,6 +157,7 @@ public final class StartupSplash implements ApplicationListener<SpringApplicatio
         phase = OPENING;
         if (record != null) {
             record.write(progress.steps());
+            log.debug("The context is ready after {} startup steps", progress.steps());
         }
     }
 
