@@ -8,6 +8,7 @@ import com.twister.fx.javafx.i18n.AvailableLanguages;
 import com.twister.fx.javafx.navigation.Navigator;
 import com.twister.fx.javafx.theme.ThemeManager;
 import com.twister.fx.javafx.view.ViewLoader;
+import java.util.Locale;
 import java.util.concurrent.CountDownLatch;
 import javafx.application.Application;
 import javafx.application.Platform;
@@ -81,6 +82,8 @@ public class ConsumerShell {
         report("SCREEN " + home.text());
         report("NEW CONTROLLER " + (views.load(HomeView.class).controller() != home));
         report("LANGUAGES " + languages.locales());
+        report("DEFAULT LOCALE " + Locale.getDefault(Locale.Category.DISPLAY) + " "
+                + Locale.getDefault(Locale.Category.FORMAT));
         report("THEME " + themes.getMode() + " " + Application.getUserAgentStylesheet());
         report("BOUNDS " + (int) stage.getX() + "," + (int) stage.getY() + "," + (int) stage.getWidth() + ","
                 + (int) stage.getHeight());
