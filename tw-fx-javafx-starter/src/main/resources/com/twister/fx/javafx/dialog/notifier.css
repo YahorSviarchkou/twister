@@ -1,0 +1,21 @@
+/*
+ * The countdown bar of a notification, in the colour of its kind. Looked-up colours of the AtlantaFX theme, so the
+ * dark theme and an application that redefines them are followed.
+ */
+
+.notification-countdown,
+.notification-countdown.accent {
+    -fx-background-color: -color-accent-emphasis;
+}
+
+.notification-countdown.success {
+    -fx-background-color: -color-success-emphasis;
+}
+
+.notification-countdown.warning {
+    -fx-background-color: -color-warning-emphasis;
+}
+
+.notification-countdown.danger {
+    -fx-background-color: -color-danger-emphasis;
+}
