@@ -10,6 +10,7 @@
 <?import javafx.scene.control.TableView?>
 <?import javafx.scene.control.TextField?>
 <?import javafx.scene.control.ToggleButton?>
+<?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Pane?>
 <?import javafx.scene.layout.VBox?>
@@ -21,7 +22,13 @@
     <padding>
         <Insets topRightBottomLeft="24"/>
     </padding>
-    <SectionHeader text="%orders.title"/>
+    <SectionHeader text="%orders.title">
+        <Button fx:id="newOrder" text="%orders.new" onAction="#newOrder" styleClass="accent">
+            <tooltip>
+                <Tooltip text="%orders.new.shortcut"/>
+            </tooltip>
+        </Button>
+    </SectionHeader>
     <HBox styleClass="tw-toolbar">
         <TextField fx:id="search" promptText="%orders.search.prompt" prefColumnCount="24"/>
         <HBox styleClass="tw-filter-chips">

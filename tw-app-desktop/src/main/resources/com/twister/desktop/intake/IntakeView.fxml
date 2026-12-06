@@ -27,6 +27,9 @@
     <padding>
         <Insets topRightBottomLeft="24"/>
     </padding>
+    <HBox alignment="CENTER_LEFT">
+        <Button text="%intake.back" onAction="#back" styleClass="flat"/>
+    </HBox>
     <SectionHeader text="%intake.title"/>
     <StackPane VBox.vgrow="ALWAYS">
         <VBox fx:id="form" styleClass="tw-intake-panel">

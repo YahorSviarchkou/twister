@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.tuple;
 import com.twister.desktop.shared.Background;
 import com.twister.desktop.shared.DirectBackground;
 import com.twister.desktop.shared.HeldBackground;
+import com.twister.desktop.shared.RecordingIntakeStarter;
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderNumber;
@@ -202,6 +203,47 @@ class OrdersViewModelTest {
         assertThat(model.doneKeyProperty().get()).isEqualTo("orders.cancelled");
         assertThat(workflow.stored(order).status()).isEqualTo(OrderStatus.CANCELLED);
         assertThat(model.rows()).isEmpty();
+    }
+
+    @Test
+    void ownerAndFrontDeskStartANewOrder() {
+        var intake = new RecordingIntakeStarter();
+
+        for (var actor : List.of(SwitchableActor.OWNER, SwitchableActor.FRONT_DESK)) {
+            workflow.session.switchTo(actor);
+            var table = model(new DirectBackground());
+            table.setIntakeStarter(intake);
+            table.shown();
+
+            assertThat(table.mayStartOrderProperty().get())
+                    .as(actor.displayName())
+                    .isTrue();
+            table.startOrder();
+        }
+
+        assertThat(intake.started).containsExactly("new", "new");
+    }
+
+    @Test
+    void mechanicStartsNoOrder() {
+        var intake = new RecordingIntakeStarter();
+        workflow.session.switchTo(SwitchableActor.MECHANIC);
+        model.setIntakeStarter(intake);
+        model.shown();
+
+        model.startOrder();
+
+        assertThat(model.mayStartOrderProperty().get()).isFalse();
+        assertThat(intake.started).isEmpty();
+    }
+
+    @Test
+    void noNewOrderWithoutAnIntake() {
+        model.shown();
+
+        model.startOrder();
+
+        assertThat(model.mayStartOrderProperty().get()).isFalse();
     }
 
     @Test
