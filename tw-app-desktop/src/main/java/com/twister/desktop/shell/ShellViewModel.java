@@ -14,22 +14,28 @@ import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
 
 /**
- * What the main window shows for the person at the PC: the menu entries they may open, and while the app is locked,
- * the people to sign in as.
+ * What the main window shows for the person at the PC: the menu entries they may open, the keys that work for them on
+ * every screen, and while the app is locked, the people to sign in as.
  */
 @Component
 @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
 public class ShellViewModel {
 
     private final List<NavigationItem> items;
+    private final List<ShellAction> actions;
     private final AccessPolicy access;
     private final SignInChoicesHandler choices;
     private final Background background;
     private UserId lastSignedIn;
 
     public ShellViewModel(
-            List<NavigationItem> items, AccessPolicy access, SignInChoicesHandler choices, Background background) {
+            List<NavigationItem> items,
+            List<ShellAction> actions,
+            AccessPolicy access,
+            SignInChoicesHandler choices,
+            Background background) {
         this.items = items;
+        this.actions = actions;
         this.access = access;
         this.choices = choices;
         this.background = background;
@@ -39,6 +45,13 @@ public class ShellViewModel {
     public List<NavigationItem> menuFor(Actor actor) {
         return items.stream()
                 .filter(item -> item.requires() == null || access.allows(actor, item.requires()))
+                .toList();
+    }
+
+    /** The keys this person may use from any screen. */
+    public List<ShellAction> actionsFor(Actor actor) {
+        return actions.stream()
+                .filter(action -> action.requires() == null || access.allows(actor, action.requires()))
                 .toList();
     }
 

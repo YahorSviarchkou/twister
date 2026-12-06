@@ -216,6 +216,19 @@ public class IntakeView {
         model.startFor(customer, vehicle);
     }
 
+    /** Ctrl+N while this screen is shown; see {@link IntakeViewModel#startAnother()}. */
+    public void startAnother() {
+        if (model.startAnother()) {
+            query.requestFocus();
+        }
+    }
+
+    // Nothing to go back to cannot happen today: the intake is only opened over another screen.
+    @FXML
+    void back() {
+        navigator.back();
+    }
+
     private void bindCustomer() {
         query.textProperty().bindBidirectional(model.queryProperty());
         var pause = new PauseTransition(SEARCH_PAUSE);

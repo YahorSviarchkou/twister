@@ -26,10 +26,16 @@ import com.twister.desktop.reference.ServiceTypeDialog;
 import com.twister.desktop.shared.ui.MoneyLabel;
 import com.twister.desktop.shared.ui.SectionHeader;
 import com.twister.desktop.shared.ui.StatusChip;
+import com.twister.desktop.shell.NavigationItem;
+import com.twister.desktop.shell.ShellAction;
 import com.twister.desktop.shell.ShellView;
+import com.twister.desktop.shell.ShellViewModel;
 import com.twister.desktop.stock.SpareDialog;
 import com.twister.desktop.stock.SparesView;
 import com.twister.desktop.workshop.WorkshopView;
+import com.twister.domain.access.Actor;
+import com.twister.domain.access.Role;
+import com.twister.domain.access.UserId;
 import com.twister.domain.order.OrderNumber;
 import com.twister.domain.order.OrderStatus;
 import com.twister.domain.order.WorkItemStatus;
@@ -65,6 +71,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
+import java.util.Set;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
@@ -78,6 +85,9 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCodeCombination;
+import javafx.scene.input.KeyCombination;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Font;
@@ -143,6 +153,22 @@ class DesktopContextTest {
     void aNewInstallationHasNobodyToSignInAs() {
         assertThat(context.getBean(SignInChoicesHandler.class).handle(new SignInChoices()))
                 .isEmpty();
+    }
+
+    // The intake has no menu entry: the orders table opens it, and Ctrl+N from anywhere for those who accept orders.
+    @Test
+    void aNewOrderStartsByKeysForThoseWhoAcceptOrders() {
+        var shell = context.getBean(ShellViewModel.class);
+        var newOrder = new KeyCodeCombination(KeyCode.N, KeyCombination.SHORTCUT_DOWN);
+
+        for (Role role : Role.values()) {
+            var actor = new Actor(UserId.newId(), role.name(), Set.of(role));
+            assertThat(shell.menuFor(actor)).extracting(NavigationItem::screen).doesNotContain(IntakeView.class);
+            assertThat(shell.actionsFor(actor))
+                    .extracting(ShellAction::shortcut)
+                    .as(role.name())
+                    .isEqualTo(role == Role.MECHANIC ? List.of() : List.of(newOrder));
+        }
     }
 
     // The FXML is only read at runtime: a wrong fx:id, handler or key shows up here instead of at the desk.

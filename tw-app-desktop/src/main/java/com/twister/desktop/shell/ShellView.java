@@ -28,8 +28,9 @@ import lombok.RequiredArgsConstructor;
 import org.kordamp.ikonli.javafx.FontIcon;
 
 /**
- * The main window: a menu of the {@link NavigationItem} beans the signed-in person may open and the area of the
- * current screen. While nobody is signed in, the sign-in screen covers everything (tw-docs/adr/0010).
+ * The main window: a menu of the {@link NavigationItem} beans the signed-in person may open, the keys of the
+ * {@link ShellAction} beans they may use, and the area of the current screen. While nobody is signed in, the sign-in
+ * screen covers everything (tw-docs/adr/0010).
  */
 @FxView
 @RequiredArgsConstructor
@@ -58,6 +59,7 @@ public class ShellView {
 
     private final Map<NavigationItem, Button> menuButtons = new LinkedHashMap<>();
     private List<NavigationItem> allowed = List.of();
+    private List<ShellAction> actions = List.of();
 
     @FXML
     void initialize() {
@@ -88,6 +90,7 @@ public class ShellView {
         shell.setVisible(true);
         userName.setText(actor.displayName());
         allowed = model.menuFor(actor);
+        actions = model.actionsFor(actor);
         menuButtons.clear();
         allowed.forEach(item -> menuButtons.put(item, menuButton(item)));
         menu.getChildren().setAll(menuButtons.values());
@@ -99,6 +102,7 @@ public class ShellView {
 
     private void lock() {
         allowed = List.of();
+        actions = List.of();
         // Hidden, not only covered: keys must not reach the screen of the last person.
         shell.setVisible(false);
         overlay.setVisible(true);
@@ -118,14 +122,14 @@ public class ShellView {
         }
     }
 
-    // Only the entries of the signed-in person, so a shortcut opens nothing their menu does not offer.
+    // Only the actions of the signed-in person, so the keys do nothing their roles do not allow.
     private void shortcut(KeyEvent event) {
-        allowed.stream()
-                .filter(item -> item.shortcut() != null && item.shortcut().match(event))
+        actions.stream()
+                .filter(action -> action.shortcut().match(event))
                 .findFirst()
-                .ifPresent(item -> {
+                .ifPresent(action -> {
                     event.consume();
-                    navigator.switchTo(item.screen());
+                    action.action().run();
                 });
     }
 

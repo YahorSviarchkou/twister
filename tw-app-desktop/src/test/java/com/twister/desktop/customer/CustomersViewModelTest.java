@@ -7,6 +7,7 @@ import com.twister.desktop.customer.CustomersViewModel.Pager;
 import com.twister.desktop.shared.Background;
 import com.twister.desktop.shared.DirectBackground;
 import com.twister.desktop.shared.HeldBackground;
+import com.twister.desktop.shared.RecordingIntakeStarter;
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.shared.Money;
@@ -33,7 +34,7 @@ class CustomersViewModelTest {
 
     private final CustomerCardTestWorkflow workflow = new CustomerCardTestWorkflow();
     private final CustomersViewModel model = model(workflow, new DirectBackground());
-    private final List<String> intakes = new ArrayList<>();
+    private final RecordingIntakeStarter intakes = new RecordingIntakeStarter();
 
     private CustomerId anna;
     private CustomerId maria;
@@ -386,13 +387,13 @@ class CustomersViewModelTest {
 
     @Test
     void frontDeskStartsAnOrderForTheCustomerAndVehiclePicked() {
-        model.setIntakeStarter((customer, vehicle) -> intakes.add(customer + " " + vehicle));
+        model.setIntakeStarter(intakes);
         model.shown();
         model.search("Petrova");
 
         model.startOrder();
 
-        assertThat(intakes).isEmpty();
+        assertThat(intakes.started).isEmpty();
 
         model.selectedProperty().set(model.customers().getFirst());
         model.selectedVehicleProperty().set(vehicle(scooter));
@@ -402,12 +403,12 @@ class CustomersViewModelTest {
 
         assertThat(model.mayManageProperty().get()).isTrue();
         assertThat(model.mayStartOrderProperty().get()).isTrue();
-        assertThat(intakes).containsExactly(anna + " " + scooter, anna + " null");
+        assertThat(intakes.started).containsExactly(anna + " " + scooter, anna + " null");
     }
 
     @Test
     void mechanicOnlyLooks() {
-        model.setIntakeStarter((customer, vehicle) -> intakes.add(customer.toString()));
+        model.setIntakeStarter(intakes);
         workflow.orders.session.switchTo(SwitchableActor.MECHANIC);
         model.shown();
         pickAnna();
@@ -416,7 +417,7 @@ class CustomersViewModelTest {
 
         assertThat(model.mayManageProperty().get()).isFalse();
         assertThat(model.mayStartOrderProperty().get()).isFalse();
-        assertThat(intakes).isEmpty();
+        assertThat(intakes.started).isEmpty();
         assertThat(model.vehicles()).hasSize(2);
     }
 
