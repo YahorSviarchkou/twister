@@ -2,16 +2,21 @@ package com.twister.desktop.shell;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.twister.desktop.access.DesktopSession;
 import com.twister.desktop.shared.DirectBackground;
 import com.twister.domain.access.Actor;
 import com.twister.domain.access.Permission;
 import com.twister.domain.access.Role;
 import com.twister.domain.access.UserId;
+import com.twister.domain.workshop.PaperFormat;
 import com.twister.workflow.access.AccessTestWorkflow;
 import com.twister.workflow.access.RolePermissions;
 import com.twister.workflow.access.UserTile;
+import com.twister.workflow.workshop.ChangeWorkshop;
+import com.twister.workflow.workshop.WorkshopTestWorkflow;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCodeCombination;
@@ -41,6 +46,9 @@ class ShellViewModelTest {
     private static final ShellAction HELP_KEY = new ShellAction(new KeyCodeCombination(KeyCode.F1), null, () -> {});
 
     private final AccessTestWorkflow workflow = new AccessTestWorkflow();
+    private final DesktopSession session = new DesktopSession(Runnable::run);
+    private final WorkshopTestWorkflow workshop = new WorkshopTestWorkflow(session);
+    private final SideMenuState sideMenu = new SideMenuState(null);
     private final ShellViewModel model = new ShellViewModel(
             // Beans come in their @Order, which mixes the sections; each item keeps its place within its own.
             new NavigationMenu(
@@ -49,6 +57,9 @@ class ShellViewModelTest {
             List.of(NEW_ORDER, HELP_KEY),
             new RolePermissions(),
             workflow.choices,
+            workshop.show,
+            session,
+            sideMenu,
             new DirectBackground());
 
     @Test
@@ -133,5 +144,68 @@ class ShellViewModelTest {
         model.loadSignInChoices(shown::add);
 
         assertThat(shown).containsExactly(List.of(), List.of(new UserTile(anna.id(), "Anna")));
+    }
+
+    // The owner's role already allows all the others do, so it alone says who they are.
+    @Test
+    void theRoleCaptionNamesEveryRoleUnlessTheOwnerHasThemAll() {
+        var owner = new Actor(UserId.newId(), "Ivan", Set.of(Role.MECHANIC, Role.OWNER));
+        var both = new Actor(UserId.newId(), "Anna", Set.of(Role.MECHANIC, Role.FRONT_DESK));
+        var oleg = new Actor(UserId.newId(), "Oleg", Set.of(Role.MECHANIC));
+
+        assertThat(model.roleKeys(owner)).containsExactly("access.role.OWNER");
+        assertThat(model.roleKeys(both)).containsExactly("access.role.FRONT_DESK", "access.role.MECHANIC");
+        assertThat(model.roleKeys(oleg)).containsExactly("access.role.MECHANIC");
+    }
+
+    @Test
+    void theAvatarShowsTheInitialsOfTheFirstTwoWords() {
+        assertThat(ShellViewModel.initials("Anna Petrova", Locale.ENGLISH)).isEqualTo("AP");
+        assertThat(ShellViewModel.initials("  иван   сергеевич петров ", Locale.of("ru")))
+                .isEqualTo("ИС");
+        assertThat(ShellViewModel.initials("Oleg", Locale.ENGLISH)).isEqualTo("O");
+    }
+
+    @Test
+    void thePersonChangesTheirPinOrLocksTheApp() {
+        var pinDialogs = new ArrayList<String>();
+        model.setPinDialog(() -> pinDialogs.add("pin"));
+
+        model.changePin();
+        assertThat(pinDialogs).as("nobody signed in").isEmpty();
+
+        session.signIn(new Actor(UserId.newId(), "Anna", Set.of(Role.FRONT_DESK)));
+        model.changePin();
+        assertThat(pinDialogs).containsExactly("pin");
+
+        model.switchUser();
+        assertThat(session.signedIn()).isEmpty();
+        assertThat(session.actorProperty().get()).isNull();
+    }
+
+    @Test
+    void theBrandNamesTheWorkshopOnceTheOwnerSavedIt() {
+        model.loadWorkshopName();
+        assertThat(model.workshopNameProperty().get()).as("locked").isEmpty();
+
+        session.signIn(new Actor(UserId.newId(), "Ivan", Set.of(Role.OWNER)));
+        model.loadWorkshopName();
+        assertThat(model.workshopNameProperty().get()).as("not set up").isEmpty();
+
+        workshop.change.handle(
+                new ChangeWorkshop("Velo Service", null, null, null, null, null, null, PaperFormat.A4, 0));
+        model.loadWorkshopName();
+        assertThat(model.workshopNameProperty().get()).isEqualTo("Velo Service");
+    }
+
+    @Test
+    void theSideMenuCollapsesAndExpands() {
+        assertThat(model.sideMenu().isCollapsed()).isFalse();
+
+        model.sideMenu().toggle();
+        assertThat(model.sideMenu().collapsedProperty().get()).isTrue();
+
+        model.sideMenu().toggle();
+        assertThat(model.sideMenu().isCollapsed()).isFalse();
     }
 }

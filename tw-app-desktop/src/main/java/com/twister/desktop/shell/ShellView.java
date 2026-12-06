@@ -4,6 +4,7 @@ import com.twister.desktop.access.ChangePinDialog;
 import com.twister.desktop.access.DesktopSession;
 import com.twister.desktop.access.FirstRunView;
 import com.twister.desktop.access.SignInView;
+import com.twister.desktop.shell.NavigationSection.Placement;
 import com.twister.domain.access.Actor;
 import com.twister.fx.javafx.dialog.Dialogs;
 import com.twister.fx.javafx.i18n.FxMessages;
@@ -12,31 +13,43 @@ import com.twister.fx.javafx.view.FxView;
 import com.twister.fx.javafx.view.View;
 import com.twister.fx.javafx.view.ViewLoader;
 import com.twister.workflow.access.UserTile;
+import java.text.ListFormat;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import javafx.css.PseudoClass;
 import javafx.fxml.FXML;
-import javafx.geometry.Pos;
+import javafx.geometry.Insets;
+import javafx.geometry.Side;
+import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.ContentDisplay;
+import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
+import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.Pane;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-import lombok.RequiredArgsConstructor;
+import org.kordamp.ikonli.feather.Feather;
 import org.kordamp.ikonli.javafx.FontIcon;
 
 /**
- * The main window: a menu of the {@link NavigationItem} beans the signed-in person may open, under the captions of
- * their {@link NavigationSection}s, the keys of the {@link ShellAction} beans they may use, and the area of the
- * current screen. While nobody is signed in, the sign-in screen covers everything (tw-docs/adr/0010).
+ * The main window: a full-height side panel with the brand, a menu of the {@link NavigationItem} beans the signed-in
+ * person may open under the captions of their {@link NavigationSection}s (those {@linkplain Placement#BOTTOM pinned to
+ * the bottom} above the person), the person with their session's actions, a top bar for global actions, the keys of
+ * the {@link ShellAction} beans they may use, and the area of the current screen. The side panel collapses to its
+ * icons ({@link SideMenuState}). While nobody is signed in, the sign-in screen covers everything (tw-docs/adr/0010).
  */
 @FxView
-@RequiredArgsConstructor
 public class ShellView {
 
     private static final PseudoClass CURRENT = PseudoClass.getPseudoClass("current");
+    private static final PseudoClass COLLAPSED = PseudoClass.getPseudoClass("collapsed");
+    private static final Insets DIVIDER_MARGIN = new Insets(10, 14, 10, 14);
 
     private final ShellViewModel model;
     private final DesktopSession session;
@@ -49,34 +62,126 @@ public class ShellView {
     private BorderPane shell;
 
     @FXML
+    private BorderPane content;
+
+    @FXML
+    private VBox sidePanel;
+
+    @FXML
+    private VBox brandText;
+
+    @FXML
+    private Label workshopName;
+
+    @FXML
     private VBox menu;
+
+    @FXML
+    private VBox bottomMenu;
+
+    @FXML
+    private Button collapse;
+
+    @FXML
+    private FontIcon collapseIcon;
+
+    @FXML
+    private Label collapseText;
+
+    @FXML
+    private Pane collapseGap;
+
+    @FXML
+    private Label collapseHint;
+
+    @FXML
+    private Button userButton;
+
+    @FXML
+    private Label initials;
+
+    @FXML
+    private VBox userText;
 
     @FXML
     private Label userName;
 
     @FXML
+    private Label userRole;
+
+    @FXML
+    private ContextMenu userMenu;
+
+    @FXML
+    private Button lockButton;
+
+    @FXML
     private StackPane overlay;
 
     private final Map<NavigationItem, Button> menuButtons = new LinkedHashMap<>();
+    // The caption and the divider of each section: one shows while expanded, the other while collapsed.
+    private final List<Node> captions = new ArrayList<>();
+    private final List<Node> dividers = new ArrayList<>();
+    private final Tooltip userTooltip = new Tooltip();
     private List<ShellAction> actions = List.of();
+
+    public ShellView(
+            ShellViewModel model,
+            DesktopSession session,
+            Navigator navigator,
+            ViewLoader views,
+            Dialogs dialogs,
+            FxMessages messages) {
+        this.model = model;
+        this.session = session;
+        this.navigator = navigator;
+        this.views = views;
+        this.dialogs = dialogs;
+        this.messages = messages;
+    }
 
     @FXML
     void initialize() {
-        navigator.attach(shell::setCenter);
+        navigator.attach(content::setCenter);
         shell.addEventFilter(KeyEvent.KEY_PRESSED, this::shortcut);
-        navigator.currentProperty().addListener((observable, before, view) -> markCurrent(view));
+        // Only the side panel's own look: the theme's button frame does not belong on the dark panel.
+        collapse.getStyleClass().setAll("tw-nav-item", "tw-collapse");
+        userButton.getStyleClass().setAll("tw-user-button");
+        lockButton.getStyleClass().setAll("tw-user-lock");
+        userButton.setTooltip(userTooltip);
+        model.setPinDialog(() -> dialogs.showModal(ChangePinDialog.class, "pinDialog.title", dialog -> {}));
+        workshopName.textProperty().bind(model.workshopNameProperty());
+        workshopName.visibleProperty().bind(workshopName.textProperty().isNotEmpty());
+        workshopName.managedProperty().bind(workshopName.visibleProperty());
+        navigator.currentProperty().addListener((observable, before, view) -> {
+            markCurrent(view);
+            // The owner may have renamed the workshop on the screen just left.
+            model.loadWorkshopName();
+        });
+        model.sideMenu().collapsedProperty().addListener((observable, before, collapsed) -> showCollapsed());
         session.actorProperty().addListener((observable, before, actor) -> show(actor));
         show(session.actorProperty().get());
+        showCollapsed();
+    }
+
+    @FXML
+    void toggleMenu() {
+        model.sideMenu().toggle();
+    }
+
+    @FXML
+    void showUserMenu() {
+        userMenu.show(userButton, Side.TOP, 0, 0);
     }
 
     @FXML
     void switchUser() {
-        session.lock();
+        model.switchUser();
     }
 
     @FXML
     void changePin() {
-        dialogs.showModal(ChangePinDialog.class, "pinDialog.title", dialog -> {});
+        model.changePin();
     }
 
     private void show(Actor actor) {
@@ -87,19 +192,38 @@ public class ShellView {
         overlay.getChildren().clear();
         overlay.setVisible(false);
         shell.setVisible(true);
-        userName.setText(actor.displayName());
+        showPerson(actor);
+        model.loadWorkshopName();
         List<MenuSection> sections = model.menuFor(actor);
         actions = model.actionsFor(actor);
         menuButtons.clear();
-        menu.getChildren().setAll(sections.stream().map(this::menuSection).toList());
+        captions.clear();
+        dividers.clear();
+        menu.getChildren().setAll(placed(sections, Placement.TOP));
+        bottomMenu.getChildren().setAll(placed(sections, Placement.BOTTOM));
+        bottomMenu.setVisible(!bottomMenu.getChildren().isEmpty());
+        bottomMenu.setManaged(bottomMenu.isVisible());
+        showCollapsed();
         markCurrent(navigator.currentProperty().get());
         if (model.switchesTo(actor)) {
             navigator.switchTo(sections.getFirst().items().getFirst().screen());
         }
     }
 
+    private void showPerson(Actor actor) {
+        String role = ListFormat.getInstance(messages.locale(), ListFormat.Type.UNIT, ListFormat.Style.SHORT)
+                .format(model.roleKeys(actor).stream().map(messages::get).toList());
+        initials.setText(ShellViewModel.initials(actor.displayName(), messages.locale()));
+        userName.setText(actor.displayName());
+        userRole.setText(role);
+        String person = messages.get("shell.user.accessible", actor.displayName(), role);
+        userButton.setAccessibleText(person);
+        userTooltip.setText(person);
+    }
+
     private void lock() {
         actions = List.of();
+        userMenu.hide();
         // Hidden, not only covered: keys must not reach the screen of the last person.
         shell.setVisible(false);
         overlay.setVisible(true);
@@ -130,12 +254,23 @@ public class ShellView {
                 });
     }
 
-    // One node per section, its caption first: a collapsed menu can turn the caption into a divider by style alone.
+    private List<VBox> placed(List<MenuSection> sections, Placement placement) {
+        return sections.stream()
+                .filter(section -> section.section().placement() == placement)
+                .map(this::menuSection)
+                .toList();
+    }
+
     private VBox menuSection(MenuSection section) {
         var caption = new Label(messages.get(section.section().titleKey()));
         caption.getStyleClass().add("tw-nav-caption");
         caption.setMaxWidth(Double.MAX_VALUE);
-        var node = new VBox(caption);
+        var divider = new Region();
+        divider.getStyleClass().add("tw-nav-divider");
+        VBox.setMargin(divider, DIVIDER_MARGIN);
+        captions.add(caption);
+        dividers.add(divider);
+        var node = new VBox(caption, divider);
         node.getStyleClass().add("tw-nav-section");
         section.items().forEach(item -> {
             var button = menuButton(item);
@@ -146,16 +281,47 @@ public class ShellView {
     }
 
     private Button menuButton(NavigationItem item) {
-        var button = new Button(messages.get(item.titleKey()));
+        String title = messages.get(item.titleKey());
+        var button = new Button(title);
         // Only the menu's own look: the theme's button frame does not belong on the dark side menu.
         button.getStyleClass().setAll("tw-nav-item");
         if (item.icon() != null) {
             button.setGraphic(new FontIcon(item.icon()));
         }
-        button.setAlignment(Pos.CENTER_LEFT);
+        button.setAccessibleText(title);
         button.setMaxWidth(Double.MAX_VALUE);
         button.setOnAction(event -> navigator.switchTo(item.screen()));
         return button;
+    }
+
+    // Collapsed, the panel keeps its icons: titles move into tooltips, captions become dividers, and the brand and
+    // the person keep their mark and avatar. The keys of the screen reader stay the same.
+    private void showCollapsed() {
+        boolean collapsed = model.sideMenu().isCollapsed();
+        sidePanel.pseudoClassStateChanged(COLLAPSED, collapsed);
+        menuButtons.forEach((item, button) -> {
+            button.setContentDisplay(collapsed ? ContentDisplay.GRAPHIC_ONLY : ContentDisplay.LEFT);
+            button.setTooltip(collapsed ? new Tooltip(button.getText()) : null);
+        });
+        captions.forEach(caption -> display(caption, !collapsed));
+        dividers.forEach(divider -> display(divider, collapsed));
+        display(brandText, !collapsed);
+        display(userText, !collapsed);
+        display(lockButton, !collapsed);
+        display(collapseText, !collapsed);
+        display(collapseGap, !collapsed);
+        display(collapseHint, !collapsed);
+        String action = messages.get(collapsed ? "shell.menu.expand" : "shell.menu.collapse");
+        collapse.setText(action);
+        collapseText.setText(action);
+        collapseIcon.setIconCode(collapsed ? Feather.CHEVRONS_RIGHT : Feather.CHEVRONS_LEFT);
+        collapse.setTooltip(
+                new Tooltip(messages.get("shell.menu.tooltip", action, messages.get("shell.menu.shortcut"))));
+    }
+
+    private static void display(Node node, boolean shown) {
+        node.setVisible(shown);
+        node.setManaged(shown);
     }
 
     private void markCurrent(View<?> view) {

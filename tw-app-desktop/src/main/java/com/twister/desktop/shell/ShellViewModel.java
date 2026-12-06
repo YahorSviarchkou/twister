@@ -1,21 +1,33 @@
 package com.twister.desktop.shell;
 
+import com.twister.desktop.access.DesktopSession;
 import com.twister.desktop.shared.Background;
 import com.twister.domain.access.Actor;
+import com.twister.domain.access.Role;
 import com.twister.domain.access.UserId;
+import com.twister.domain.workshop.Workshop;
 import com.twister.workflow.access.AccessPolicy;
 import com.twister.workflow.access.SignInChoices;
 import com.twister.workflow.access.SignInChoicesHandler;
 import com.twister.workflow.access.UserTile;
+import com.twister.workflow.workshop.ShowWorkshop;
+import com.twister.workflow.workshop.ShowWorkshopHandler;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
+import javafx.beans.property.ReadOnlyStringProperty;
+import javafx.beans.property.ReadOnlyStringWrapper;
 import org.springframework.beans.factory.config.ConfigurableBeanFactory;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
 
 /**
  * What the main window shows for the person at the PC: the menu entries they may open, the keys that work for them on
- * every screen, and while the app is locked, the people to sign in as.
+ * every screen, who they are with what they can do to their session, the workshop's name under the brand, and while
+ * the app is locked, the people to sign in as.
  */
 @Component
 @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
@@ -25,7 +37,12 @@ public class ShellViewModel {
     private final List<ShellAction> actions;
     private final AccessPolicy access;
     private final SignInChoicesHandler choices;
+    private final ShowWorkshopHandler workshop;
+    private final DesktopSession session;
+    private final SideMenuState sideMenu;
     private final Background background;
+    private final ReadOnlyStringWrapper workshopName = new ReadOnlyStringWrapper("");
+    private Runnable pinDialog = () -> {};
     private UserId lastSignedIn;
 
     public ShellViewModel(
@@ -33,17 +50,23 @@ public class ShellViewModel {
             List<ShellAction> actions,
             AccessPolicy access,
             SignInChoicesHandler choices,
+            ShowWorkshopHandler workshop,
+            DesktopSession session,
+            SideMenuState sideMenu,
             Background background) {
         this.menu = menu;
         this.actions = actions;
         this.access = access;
         this.choices = choices;
+        this.workshop = workshop;
+        this.session = session;
+        this.sideMenu = sideMenu;
         this.background = background;
     }
 
     /**
-     * The sections of the menu with the entries this person may open, in menu order; sections with none are left out.
-     * The first entry of the first section is the screen a person starts on.
+     * The sections of the menu with the entries this person may open, in menu order, those pinned to the bottom last;
+     * sections with none are left out. The first entry of the first section is the screen a person starts on.
      */
     public List<MenuSection> menuFor(Actor actor) {
         return menu.filter(item -> item.requires() == null || access.allows(actor, item.requires()));
@@ -70,5 +93,79 @@ public class ShellViewModel {
     /** Loads the people to sign in as; none means the owner sets up first. */
     public void loadSignInChoices(Consumer<List<UserTile>> show) {
         background.run(() -> choices.handle(new SignInChoices()), show, refused -> show.accept(List.of()));
+    }
+
+    /**
+     * Reads the workshop's name again, for the brand of the side panel; empty until the owner saved the details. Only
+     * while someone is signed in, as anyone may read it but nobody locked out.
+     */
+    public void loadWorkshopName() {
+        if (session.signedIn().isEmpty()) {
+            return;
+        }
+        background.run(
+                () -> workshop.handle(new ShowWorkshop()),
+                stored -> workshopName.set(nameOf(stored)),
+                refused -> {}); // signed out meanwhile: the name stays until the next one signs in
+    }
+
+    public ReadOnlyStringProperty workshopNameProperty() {
+        return workshopName.getReadOnlyProperty();
+    }
+
+    /**
+     * The message keys of the roles to show under the person's name, in the order of {@link Role}. An owner is shown
+     * as the owner only, as that role already allows everything the others do.
+     */
+    public List<String> roleKeys(Actor actor) {
+        if (actor.has(Role.OWNER)) {
+            return List.of(roleKey(Role.OWNER));
+        }
+        return Arrays.stream(Role.values())
+                .filter(actor::has)
+                .map(ShellViewModel::roleKey)
+                .toList();
+    }
+
+    /**
+     * The initials of the avatar: the first letters of the first two words of the name, in upper case; one letter for
+     * a name of one word.
+     */
+    public static String initials(String displayName, Locale locale) {
+        return Arrays.stream(displayName.strip().split("\\s+"))
+                .filter(word -> !word.isEmpty())
+                .limit(2)
+                .map(word -> word.substring(0, Character.charCount(word.codePointAt(0))))
+                .collect(Collectors.joining())
+                .toUpperCase(locale);
+    }
+
+    /** Opens the dialog to change the signed-in person's PIN, through what {@link #setPinDialog} gave. */
+    public void changePin() {
+        if (session.signedIn().isPresent()) {
+            pinDialog.run();
+        }
+    }
+
+    /** What changing the PIN opens: the view knows its dialogs. */
+    public void setPinDialog(Runnable pinDialog) {
+        this.pinDialog = Objects.requireNonNull(pinDialog);
+    }
+
+    /** Locks the app for the next person, as Ctrl+L does. */
+    public void switchUser() {
+        session.lock();
+    }
+
+    public SideMenuState sideMenu() {
+        return sideMenu;
+    }
+
+    private static String nameOf(Workshop stored) {
+        return stored.isSetUp() ? stored.details().name() : "";
+    }
+
+    private static String roleKey(Role role) {
+        return "access.role." + role.name();
     }
 }

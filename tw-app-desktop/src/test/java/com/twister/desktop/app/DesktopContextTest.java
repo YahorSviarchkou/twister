@@ -32,6 +32,7 @@ import com.twister.desktop.shell.NavigationSection;
 import com.twister.desktop.shell.ShellAction;
 import com.twister.desktop.shell.ShellView;
 import com.twister.desktop.shell.ShellViewModel;
+import com.twister.desktop.shell.SideMenuState;
 import com.twister.desktop.stock.SpareDialog;
 import com.twister.desktop.stock.SparesView;
 import com.twister.desktop.workshop.WorkshopView;
@@ -81,6 +82,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import javafx.application.Platform;
 import javafx.css.CssParser;
+import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
@@ -95,6 +97,7 @@ import javafx.scene.input.KeyCombination;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Font;
+import javafx.scene.text.Text;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -159,11 +162,14 @@ class DesktopContextTest {
                 .isEmpty();
     }
 
-    // The intake has no menu entry: the orders table opens it, and Ctrl+N from anywhere for those who accept orders.
+    // The intake has no menu entry: the top bar opens it, and Ctrl+N from anywhere for those who accept orders.
+    // Collapsing the menu (Ctrl+B) and switching user (Ctrl+L) are everyone's.
     @Test
-    void aNewOrderStartsByKeysForThoseWhoAcceptOrders() {
+    void theShellKeysWorkForThoseTheirActionsAllow() {
         var shell = context.getBean(ShellViewModel.class);
         var newOrder = new KeyCodeCombination(KeyCode.N, KeyCombination.SHORTCUT_DOWN);
+        var toggleMenu = new KeyCodeCombination(KeyCode.B, KeyCombination.SHORTCUT_DOWN);
+        var switchUser = new KeyCodeCombination(KeyCode.L, KeyCombination.SHORTCUT_DOWN);
 
         for (Role role : Role.values()) {
             var actor = new Actor(UserId.newId(), role.name(), Set.of(role));
@@ -174,8 +180,100 @@ class DesktopContextTest {
             assertThat(shell.actionsFor(actor))
                     .extracting(ShellAction::shortcut)
                     .as(role.name())
-                    .isEqualTo(role == Role.MECHANIC ? List.of() : List.of(newOrder));
+                    .containsExactlyInAnyOrderElementsOf(
+                            role == Role.MECHANIC
+                                    ? List.of(toggleMenu, switchUser)
+                                    : List.of(newOrder, toggleMenu, switchUser));
         }
+    }
+
+    // Collapsed: 56 wide with icons only. On a low window the top sections scroll, the bottom block stays in sight.
+    @Test
+    void theSidePanelCollapsesToIconsAndKeepsItsBottomInSightOnALowWindow() throws Exception {
+        FxPlatform.start();
+        var themes = context.getBean(ThemeManager.class);
+        var views = context.getBean(ViewLoader.class);
+        var session = context.getBean(DesktopSession.class);
+        var sideMenu = context.getBean(SideMenuState.class);
+
+        var task = new FutureTask<>(() -> {
+            themes.apply();
+            var scene = new Scene(views.load(ShellView.class).root(), 1100, 600);
+            themes.style(scene);
+            session.signIn(new Actor(UserId.newId(), "Ivan Petrov", Set.of(Role.OWNER)));
+            try {
+                var expanded = sidePanel(scene);
+                sideMenu.toggle();
+                var collapsed = sidePanel(scene);
+                return List.of(expanded, collapsed);
+            } finally {
+                sideMenu.toggle();
+                session.lock();
+            }
+        });
+        Platform.runLater(task);
+        var panels = task.get(30, TimeUnit.SECONDS);
+        var expanded = panels.getFirst();
+        var collapsed = panels.getLast();
+
+        assertThat(expanded.width()).isEqualTo(232);
+        var messages = context.getBean(FxMessages.class);
+        assertThat(expanded.itemTexts())
+                .contains(
+                        messages.get("navigation.orders"),
+                        messages.get("navigation.workshop"),
+                        messages.get("shell.menu.collapse"));
+        assertThat(collapsed.width()).isEqualTo(56);
+        assertThat(collapsed.itemTexts()).isEmpty();
+        for (SidePanel panel : panels) {
+            assertThat(panel.userBlockHeight()).isEqualTo(48);
+            assertThat(panel.userBlockBottom()).isLessThanOrEqualTo(600);
+            assertThat(panel.workshopItemBottom()).isLessThanOrEqualTo(panel.userBlockTop());
+        }
+    }
+
+    private record SidePanel(
+            double width,
+            List<String> itemTexts,
+            double workshopItemBottom,
+            double userBlockTop,
+            double userBlockBottom,
+            double userBlockHeight) {}
+
+    private static SidePanel sidePanel(Scene scene) {
+        Parent root = scene.getRoot();
+        root.applyCss();
+        root.layout();
+        var side = (Region) root.lookup(".tw-side");
+        List<String> texts = side.lookupAll(".tw-nav-item").stream()
+                .flatMap(item -> item.lookupAll(".text").stream())
+                .filter(DesktopContextTest::shown)
+                .map(node -> ((Text) node).getText())
+                .filter(text -> !text.isBlank())
+                .toList();
+        // The last entry of the bottom section, just above the collapse control.
+        Node workshopItem = side.lookupAll(".tw-nav-section").stream()
+                .reduce((first, second) -> second)
+                .map(section -> ((VBox) section).getChildren().getLast())
+                .orElseThrow();
+        var user = (Region) side.lookup(".tw-user");
+        Bounds userBounds = user.localToScene(user.getLayoutBounds());
+        return new SidePanel(
+                side.getWidth(),
+                texts,
+                workshopItem.localToScene(workshopItem.getLayoutBounds()).getMaxY(),
+                userBounds.getMinY(),
+                userBounds.getMaxY(),
+                user.getHeight());
+    }
+
+    private static boolean shown(Node node) {
+        for (Node at = node; at != null; at = at.getParent()) {
+            if (!at.isVisible()) {
+                return false;
+            }
+        }
+        return true;
     }
 
     // Everyone lands on the orders; administration, at the bottom, is the owner's alone.
