@@ -30,6 +30,7 @@ import com.twister.desktop.stock.SparesView;
 import com.twister.domain.order.OrderStatus;
 import com.twister.domain.order.WorkItemStatus;
 import com.twister.domain.shared.Money;
+import com.twister.domain.vehicle.VehicleType;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.theme.ThemeManager;
 import com.twister.fx.javafx.view.ViewLoader;
@@ -37,13 +38,13 @@ import com.twister.workflow.access.SetUpFirstOwnerHandler;
 import com.twister.workflow.access.SignInChoices;
 import com.twister.workflow.access.SignInChoicesHandler;
 import com.twister.workflow.access.SignInHandler;
+import com.twister.workflow.dao.reference.ReferenceDao;
 import com.twister.workflow.order.AcceptOrderHandler;
 import com.twister.workflow.order.HandOverOrderHandler;
 import com.twister.workflow.order.OrderRepository;
 import com.twister.workflow.service.reference.CountryService;
 import com.twister.workflow.shared.CurrentActor;
 import com.twister.workflow.vehicle.RegisterVehicleHandler;
-import com.twister.workflow.vehicle.VehicleTypeService;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Files;
@@ -68,6 +69,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
+import org.springframework.core.ResolvableType;
 
 /**
  * The assembly starts on an empty data folder: the migrations run on a new SQLite file, Hibernate validates the
@@ -110,8 +112,13 @@ class DesktopContextTest {
         assertThat(context.getBeanNamesForType(HandOverOrderHandler.class)).hasSize(1);
         assertThat(context.getBeanNamesForType(RegisterVehicleHandler.class)).hasSize(1);
         assertThat(context.getBeanNamesForType(OrderRepository.class)).hasSize(1);
-        // Each reference service gets the DAO of its own type.
-        assertThat(context.getBean(VehicleTypeService.class).getAll()).isEmpty();
+        // Each reference kind has a DAO of its own: the migrations seed the vehicle types, and no country.
+        ReferenceDao<VehicleType> vehicleTypes = context.<ReferenceDao<VehicleType>>getBeanProvider(
+                        ResolvableType.forClassWithGenerics(ReferenceDao.class, VehicleType.class))
+                .getObject();
+        assertThat(vehicleTypes.findAll())
+                .extracting(VehicleType::getName)
+                .containsExactlyInAnyOrder("BIKE", "KICK_SCOOTER", "E_SCOOTER");
         assertThat(context.getBean(CountryService.class).getAll()).isEmpty();
     }
 

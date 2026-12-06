@@ -1,8 +1,11 @@
 package com.twister.workflow.vehicle;
 
 import com.twister.domain.vehicle.Vehicle;
+import com.twister.domain.vehicle.VehicleBrand;
 import com.twister.domain.vehicle.VehicleFilter;
 import com.twister.domain.vehicle.VehicleId;
+import com.twister.domain.vehicle.VehicleType;
+import com.twister.workflow.dao.reference.ReferenceDao;
 import com.twister.workflow.service.reference.CountryService;
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -18,8 +21,8 @@ import org.springframework.stereotype.Service;
 public class VehicleService {
 
     private final VehicleDao vehicleDao;
-    private final VehicleTypeService vehicleTypeService;
-    private final VehicleBrandService vehicleBrandService;
+    private final ReferenceDao<VehicleType> vehicleTypes;
+    private final ReferenceDao<VehicleBrand> vehicleBrands;
     private final CountryService countryService;
 
     public Vehicle getVehicleById(VehicleId id) {
@@ -56,8 +59,8 @@ public class VehicleService {
                 orStored(changes.description(), stored.description()),
                 orStored(changes.model(), stored.model()),
                 orStored(changes.issueYear(), stored.issueYear()),
-                resolved(changes.type(), stored.type(), type -> vehicleTypeService.getById(type.getId())),
-                resolved(changes.brand(), stored.brand(), brand -> vehicleBrandService.getById(brand.getId())),
+                resolved(changes.type(), stored.type(), type -> stored(vehicleTypes, type.getId())),
+                resolved(changes.brand(), stored.brand(), brand -> stored(vehicleBrands, brand.getId())),
                 resolved(changes.country(), stored.country(), country -> countryService.getById(country.getId())),
                 orStored(changes.sku(), stored.sku()),
                 orStored(changes.url(), stored.url())));
@@ -66,6 +69,12 @@ public class VehicleService {
 
     private static <T> T orStored(T value, T stored) {
         return value == null ? stored : value;
+    }
+
+    private static <T> T stored(ReferenceDao<T> references, Long id) {
+        return references
+                .findById(id)
+                .orElseThrow(() -> new NoSuchElementException("Reference not found by id: " + id));
     }
 
     /** A changed reference is loaded again, so that only stored reference data is linked. */

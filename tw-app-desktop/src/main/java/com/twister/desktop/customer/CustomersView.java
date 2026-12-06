@@ -6,6 +6,7 @@ import com.twister.desktop.shared.ui.MoneyFormat;
 import com.twister.desktop.shared.ui.MoneyLabel;
 import com.twister.desktop.shared.ui.SectionHeader;
 import com.twister.desktop.shared.ui.StatusChip;
+import com.twister.desktop.vehicle.VehicleTypeNames;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.WorkItemStatus;
 import com.twister.fx.javafx.dialog.Dialogs;
@@ -312,7 +313,7 @@ public class CustomersView {
 
     private void vehicleColumns() {
         text(vehicleNameColumn, OwnedVehicle::name);
-        text(vehicleTypeColumn, vehicle -> orEmpty(vehicle.type()));
+        text(vehicleTypeColumn, vehicle -> orEmpty(VehicleTypeNames.of(vehicle.type(), messages)));
         text(vehicleBrandColumn, vehicle -> orEmpty(vehicle.brand()));
         text(vehicleModelColumn, vehicle -> orEmpty(vehicle.model()));
     }

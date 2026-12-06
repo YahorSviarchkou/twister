@@ -14,15 +14,16 @@ import com.twister.domain.vehicle.VehicleBrand;
 import com.twister.domain.vehicle.VehicleFilter;
 import com.twister.domain.vehicle.VehicleId;
 import com.twister.domain.vehicle.VehicleType;
+import com.twister.workflow.dao.reference.InMemoryReferenceDao;
 import com.twister.workflow.service.reference.CountryService;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -38,19 +39,19 @@ class VehicleServiceTest {
     private VehicleDao vehicleDao;
 
     @Mock
-    private VehicleTypeService vehicleTypeService;
-
-    @Mock
-    private VehicleBrandService vehicleBrandService;
-
-    @Mock
     private CountryService countryService;
 
-    @InjectMocks
+    private final InMemoryReferenceDao<VehicleType> types = new InMemoryReferenceDao<>();
+    private final InMemoryReferenceDao<VehicleBrand> brands = new InMemoryReferenceDao<>();
     private VehicleService vehicleService;
 
     @Captor
     private ArgumentCaptor<Vehicle> vehicleCaptor;
+
+    @BeforeEach
+    void createService() {
+        vehicleService = new VehicleService(vehicleDao, types, brands, countryService);
+    }
 
     @Test
     void getVehicleByIdReturnsTheStoredVehicle() {
@@ -78,10 +79,8 @@ class VehicleServiceTest {
 
     @Test
     void updateCopiesEveryFieldThatIsSet() {
-        var type = new VehicleType();
-        type.setId(REFERENCE_ID);
-        var brand = new VehicleBrand();
-        brand.setId(REFERENCE_ID);
+        var type = types.save(new VehicleType());
+        var brand = brands.save(new VehicleBrand());
         Country country = Country.builder().id(REFERENCE_ID).build();
         var updating = new Vehicle(
                 ID,
@@ -96,8 +95,6 @@ class VehicleServiceTest {
                 "xxyyzz",
                 "www.vehicle.com");
         when(vehicleDao.findById(ID)).thenReturn(Optional.of(vehicle(ID, "EXISTED")));
-        when(vehicleTypeService.getById(REFERENCE_ID)).thenReturn(type);
-        when(vehicleBrandService.getById(REFERENCE_ID)).thenReturn(brand);
         when(countryService.getById(REFERENCE_ID)).thenReturn(country);
 
         vehicleService.update(updating);
@@ -137,6 +134,18 @@ class VehicleServiceTest {
         when(vehicleDao.findByName(NAME)).thenReturn(Optional.of(vehicle(VehicleId.newId(), NAME)));
 
         assertThrows(IllegalArgumentException.class, () -> vehicleService.update(vehicle(ID, NAME)));
+
+        verify(vehicleDao, never()).save(any());
+    }
+
+    @Test
+    void updateRejectsATypeThatIsNotStored() {
+        when(vehicleDao.findById(ID)).thenReturn(Optional.of(vehicle(ID, "EXISTED")));
+        var type = new VehicleType();
+        type.setId(99L);
+        var changes = new Vehicle(ID, OWNER, null, null, null, null, type, null, null, null, null);
+
+        assertThrows(NoSuchElementException.class, () -> vehicleService.update(changes));
 
         verify(vehicleDao, never()).save(any());
     }

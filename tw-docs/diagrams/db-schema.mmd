@@ -1,4 +1,4 @@
-%% SQLite schema after migrations V1 to V7 (ADR 0009). STRICT tables, UUIDs as text, money as integer minor units,
+%% SQLite schema after migrations V1 to V8 (ADR 0009). STRICT tables, UUIDs as text, money as integer minor units,
 %% timestamps as UTC text. Audit columns (created_at, created_by, updated_at, updated_by) left out.
 %% repair_orders.subject_id is the vehicle id without a foreign key: order tables know nothing of vehicles (ADR 0005).
 erDiagram
@@ -111,4 +111,12 @@ erDiagram
   user_account_roles {
     text user_id PK, FK
     text role PK
+  }
+  vehicle_types {
+    integer id PK
+    text name UK "code: BIKE, KICK_SCOOTER, E_SCOOTER seeded by V8"
+  }
+  vehicle_brands {
+    integer id PK
+    text name UK "as staff typed it"
   }

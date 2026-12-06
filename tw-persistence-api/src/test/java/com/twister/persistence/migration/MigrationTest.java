@@ -4,12 +4,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Properties;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -83,15 +88,15 @@ class MigrationTest {
             statement.executeUpdate(
                     "INSERT INTO customers (id, surname, name, patronymic, created_at, created_by, version)"
                             + " VALUES ('c1', 'Petrova', 'Anna', 'Sergeevna', '2026-12-05T10:00:00.000000000Z', 'SYSTEM', 0)");
-            statement.executeUpdate("INSERT INTO vehicle_types (id, name, created_at, created_by)"
-                    + " VALUES (1, 'BIKE', '2026-12-05T10:00:00.000000000Z', 'SYSTEM')");
-            statement.executeUpdate(vehicle("v1", "c1", "Anna's bike", 1));
+            int bike = Integer.parseInt(
+                    query("SELECT id FROM vehicle_types WHERE name = 'BIKE'").getFirst());
+            statement.executeUpdate(vehicle("v1", "c1", "Anna's bike", bike));
 
-            assertThatThrownBy(() -> statement.executeUpdate(vehicle("v2", "nobody", "Lost bike", 1)))
+            assertThatThrownBy(() -> statement.executeUpdate(vehicle("v2", "nobody", "Lost bike", bike)))
                     .isInstanceOf(SQLException.class);
             assertThatThrownBy(() -> statement.executeUpdate(vehicle("v3", "c1", "Odd scooter", 99)))
                     .isInstanceOf(SQLException.class);
-            assertThatThrownBy(() -> statement.executeUpdate(vehicle("v4", "c1", "Anna's bike", 1)))
+            assertThatThrownBy(() -> statement.executeUpdate(vehicle("v4", "c1", "Anna's bike", bike)))
                     .isInstanceOf(SQLException.class);
             assertThatThrownBy(() -> statement.executeUpdate("INSERT INTO service_types (name, price, created_at,"
                             + " created_by) VALUES ('Brakes', -1, '2026-12-05T10:00:00.000000000Z', 'SYSTEM')"))
@@ -99,6 +104,44 @@ class MigrationTest {
         }
 
         assertThat(query("SELECT id FROM vehicles")).containsExactly("v1");
+    }
+
+    @Test
+    void seedsTheVehicleTypesByUniqueCodesThatHaveDisplayNames() throws SQLException {
+        flyway().migrate();
+
+        List<String> codes = query("SELECT name FROM vehicle_types ORDER BY id");
+
+        assertThat(codes).containsExactly("BIKE", "KICK_SCOOTER", "E_SCOOTER");
+        try (var connection = DriverManager.getConnection(url);
+                var statement = connection.createStatement()) {
+            assertThatThrownBy(() -> statement.executeUpdate("INSERT INTO vehicle_types (name, created_at, created_by)"
+                            + " VALUES ('BIKE', '2026-12-06T10:00:00.000000000Z', 'SYSTEM')"))
+                    .isInstanceOf(SQLException.class);
+        }
+        // The screens show a type by its key in the bundle of tw-core, in every language it ships.
+        for (String bundle : List.of("i18n/core/messages.properties", "i18n/core/messages_ru.properties")) {
+            Properties names = bundle(bundle);
+            assertThat(codes)
+                    .allSatisfy(code -> assertThat(names.getProperty("vehicle.type." + code))
+                            .as("%s in %s", code, bundle)
+                            .isNotBlank());
+        }
+    }
+
+    @Test
+    void aVehicleTypeStoredBeforeTheSeedKeepsItsRow() throws SQLException {
+        flyway("7").migrate();
+        try (var connection = DriverManager.getConnection(url);
+                var statement = connection.createStatement()) {
+            statement.executeUpdate("INSERT INTO vehicle_types (id, name, created_at, created_by)"
+                    + " VALUES (7, 'BIKE', '2026-12-05T10:00:00.000000000Z', 'SYSTEM')");
+        }
+
+        flyway().migrate();
+
+        assertThat(query("SELECT id || ':' || name FROM vehicle_types ORDER BY name"))
+                .containsExactly("7:BIKE", "9:E_SCOOTER", "8:KICK_SCOOTER");
     }
 
     @Test
@@ -194,6 +237,17 @@ class MigrationTest {
         return "INSERT INTO vehicles (id, owner_id, name, type_id, created_at, created_by, version)"
                 + " VALUES ('%s', '%s', '%s', %s, '2026-12-05T10:00:00.000000000Z', 'SYSTEM', 0)"
                         .formatted(id, owner, name.replace("'", "''"), type);
+    }
+
+    private static Properties bundle(String resource) {
+        try (InputStream stream = MigrationTest.class.getClassLoader().getResourceAsStream(resource)) {
+            assertThat(stream).as(resource).isNotNull();
+            Properties properties = new Properties();
+            properties.load(new InputStreamReader(stream, StandardCharsets.UTF_8));
+            return properties;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     private Flyway flyway() {

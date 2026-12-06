@@ -1,25 +1,22 @@
 package com.twister.desktop.intake;
 
 import com.twister.desktop.shared.Background;
+import com.twister.desktop.vehicle.TypeAndBrand;
 import com.twister.domain.customer.CustomerId;
-import com.twister.domain.reference.Reference;
-import com.twister.domain.vehicle.VehicleBrand;
 import com.twister.domain.vehicle.VehicleId;
-import com.twister.domain.vehicle.VehicleType;
 import com.twister.workflow.customer.CustomerMatch.OwnedVehicle;
+import com.twister.workflow.vehicle.AddVehicleBrandHandler;
+import com.twister.workflow.vehicle.ListVehicleChoicesHandler;
 import com.twister.workflow.vehicle.RegisterVehicle;
 import com.twister.workflow.vehicle.RegisterVehicleHandler;
+import com.twister.workflow.vehicle.VehicleBrandChoice;
 import java.time.Clock;
 import java.time.Year;
 import java.util.function.Consumer;
 import javafx.beans.property.BooleanProperty;
-import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.SimpleBooleanProperty;
-import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
-import javafx.collections.FXCollections;
-import javafx.collections.ObservableList;
 
 /** The inline form of the intake screen that registers a vehicle the customer brought for the first time. */
 public class NewVehicleForm {
@@ -30,21 +27,33 @@ public class NewVehicleForm {
     private final RegisterVehicleHandler register;
     private final Background background;
     private final Clock clock;
+    private final TypeAndBrand typeAndBrand;
 
     private final BooleanProperty open = new SimpleBooleanProperty();
     private final StringProperty name = new SimpleStringProperty("");
-    private final ObjectProperty<VehicleType> type = new SimpleObjectProperty<>();
-    private final ObjectProperty<VehicleBrand> brand = new SimpleObjectProperty<>();
     private final StringProperty model = new SimpleStringProperty("");
     private final StringProperty year = new SimpleStringProperty("");
     private final StringProperty errorKey = new SimpleStringProperty();
-    private final ObservableList<VehicleType> types = FXCollections.observableArrayList();
-    private final ObservableList<VehicleBrand> brands = FXCollections.observableArrayList();
 
-    NewVehicleForm(RegisterVehicleHandler register, Background background, Clock clock) {
+    NewVehicleForm(
+            RegisterVehicleHandler register,
+            ListVehicleChoicesHandler choices,
+            AddVehicleBrandHandler addBrand,
+            Background background,
+            Clock clock) {
         this.register = register;
         this.background = background;
         this.clock = clock;
+        typeAndBrand = new TypeAndBrand(choices, addBrand, background);
+    }
+
+    /**
+     * Loads the vehicle types and brands to pick from.
+     *
+     * @param onRefused receives the message key of a refusal
+     */
+    public void load(Consumer<String> onRefused) {
+        typeAndBrand.load(onRefused);
     }
 
     public void open() {
@@ -57,7 +66,7 @@ public class NewVehicleForm {
     }
 
     /**
-     * Registers the vehicle for this customer.
+     * Registers the vehicle for this customer, adding a brand typed that is not known yet.
      *
      * @param onRegistered receives the vehicle as the customer search would list it
      */
@@ -68,24 +77,40 @@ public class NewVehicleForm {
             errorKey.set("intake.vehicle.year.invalid");
             return;
         }
-        var command = new RegisterVehicle(
-                owner,
-                name.get().strip(),
-                null,
-                blankAsNull(model.get()),
-                issueYear,
-                type.get(),
-                brand.get(),
-                null,
-                null,
-                null);
+        String typedName = name.get().strip();
+        String typedModel = blankAsNull(model.get());
+        TypeAndBrand.Picked picked = typeAndBrand.picked();
         background.run(
-                () -> register.handle(command),
-                id -> {
-                    clear();
-                    onRegistered.accept(owned(id, command));
+                () -> {
+                    VehicleBrandChoice brand = typeAndBrand.brand(picked);
+                    VehicleId id = register.handle(new RegisterVehicle(
+                            owner,
+                            typedName,
+                            null,
+                            typedModel,
+                            issueYear,
+                            picked.typeId(),
+                            brand == null ? null : brand.id(),
+                            null,
+                            null,
+                            null));
+                    return new OwnedVehicle(
+                            id,
+                            typedName,
+                            picked.type() == null ? null : picked.type().code(),
+                            brand == null ? null : brand.name(),
+                            typedModel);
                 },
-                refused -> errorKey.set(refused.messageKey()));
+                owned -> {
+                    clear();
+                    onRegistered.accept(owned);
+                    typeAndBrand.load(errorKey::set);
+                },
+                refused -> {
+                    errorKey.set(refused.messageKey());
+                    // A new brand may have been added before the vehicle was refused.
+                    typeAndBrand.load(errorKey::set);
+                });
     }
 
     /** The typed year, {@code null} if it is not one; next year's models are sold in autumn. */
@@ -99,14 +124,6 @@ public class NewVehicleForm {
         return value < FIRST_YEAR || value > Year.now(clock).getValue() + 1 ? null : value;
     }
 
-    private static OwnedVehicle owned(VehicleId id, RegisterVehicle command) {
-        return new OwnedVehicle(id, command.name(), nameOf(command.type()), nameOf(command.brand()), command.model());
-    }
-
-    private static String nameOf(Reference reference) {
-        return reference == null ? null : reference.getName();
-    }
-
     private static String blankAsNull(String text) {
         return text.isBlank() ? null : text.strip();
     }
@@ -114,8 +131,7 @@ public class NewVehicleForm {
     private void clear() {
         open.set(false);
         name.set("");
-        type.set(null);
-        brand.set(null);
+        typeAndBrand.clear();
         model.set("");
         year.set("");
         errorKey.set(null);
@@ -127,14 +143,6 @@ public class NewVehicleForm {
 
     public StringProperty nameProperty() {
         return name;
-    }
-
-    public ObjectProperty<VehicleType> typeProperty() {
-        return type;
-    }
-
-    public ObjectProperty<VehicleBrand> brandProperty() {
-        return brand;
     }
 
     public StringProperty modelProperty() {
@@ -150,12 +158,8 @@ public class NewVehicleForm {
         return errorKey;
     }
 
-    /** The vehicle types to pick from, loaded with the screen. */
-    public ObservableList<VehicleType> types() {
-        return types;
-    }
-
-    public ObservableList<VehicleBrand> brands() {
-        return brands;
+    /** The type picked and the brand picked or typed, with what to pick from. */
+    public TypeAndBrand typeAndBrand() {
+        return typeAndBrand;
     }
 }

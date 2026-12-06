@@ -7,20 +7,70 @@ import com.twister.domain.customer.CustomerId;
 import com.twister.domain.vehicle.Vehicle;
 import com.twister.domain.vehicle.VehicleId;
 import com.twister.workflow.customer.CustomerCardTestWorkflow;
+import com.twister.workflow.vehicle.AddVehicleBrand;
+import com.twister.workflow.vehicle.InMemoryVehicleTypes;
+import com.twister.workflow.vehicle.VehicleTypeChoice;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 class VehicleDialogViewModelTest {
 
     private final CustomerCardTestWorkflow workflow = new CustomerCardTestWorkflow();
-    private final VehicleDialogViewModel model =
-            new VehicleDialogViewModel(workflow.registerVehicle, new DirectBackground());
+    private final VehicleDialogViewModel model = new VehicleDialogViewModel(
+            workflow.registerVehicle, workflow.vehicleChoices, workflow.addVehicleBrand, new DirectBackground());
     private CustomerId anna;
 
     @BeforeEach
     void annaIsACustomer() {
         anna = workflow.customer("Petrova", "Anna", null);
+        workflow.addVehicleBrand.handle(new AddVehicleBrand("Merida"));
         model.forOwner(anna);
+        model.load();
+    }
+
+    @Test
+    void picksASeededTypeAndAKnownBrandTypedInAnotherCase() {
+        var fields = model.typeAndBrand();
+        assertThat(fields.types())
+                .extracting(VehicleTypeChoice::code)
+                .containsExactly("BIKE", "KICK_SCOOTER", "E_SCOOTER");
+        assertThat(fields.brandNames()).containsExactly("Merida");
+        model.nameProperty().set("Blue Merida");
+        fields.typeProperty().set(fields.types().getFirst());
+        fields.brandNameProperty().set(" MERIDA ");
+
+        model.save();
+
+        Vehicle vehicle =
+                workflow.vehicles.findById(model.savedProperty().get()).orElseThrow();
+        assertThat(vehicle.type().getId()).isEqualTo(InMemoryVehicleTypes.BIKE);
+        assertThat(vehicle.brand().getName()).isEqualTo("Merida");
+        assertThat(workflow.vehicleBrands.count()).isOne();
+    }
+
+    @Test
+    void addsABrandTheListLacks() {
+        model.nameProperty().set("Grey Kugoo");
+        model.typeAndBrand().typeProperty().set(model.typeAndBrand().types().getLast());
+        model.typeAndBrand().brandNameProperty().set("Kugoo");
+
+        model.save();
+
+        Vehicle vehicle =
+                workflow.vehicles.findById(model.savedProperty().get()).orElseThrow();
+        assertThat(vehicle.type().getName()).isEqualTo("E_SCOOTER");
+        assertThat(vehicle.brand().getName()).isEqualTo("Kugoo");
+        assertThat(workflow.vehicleBrands.count()).isEqualTo(2);
+    }
+
+    @Test
+    void aBrandAddedBeforeTheVehicleIsRefusedIsOfferedNext() {
+        model.typeAndBrand().brandNameProperty().set("Kugoo");
+
+        model.save();
+
+        assertThat(model.errorKeyProperty().get()).isEqualTo("vehicle.name.missing");
+        assertThat(model.typeAndBrand().brandNames()).containsExactly("Kugoo", "Merida");
     }
 
     @Test
@@ -39,6 +89,8 @@ class VehicleDialogViewModelTest {
         assertThat(vehicle.model()).isEqualTo("Big.Nine 300");
         assertThat(vehicle.issueYear()).isEqualTo(2021);
         assertThat(vehicle.description()).isNull();
+        assertThat(vehicle.type()).isNull();
+        assertThat(vehicle.brand()).isNull();
     }
 
     @Test

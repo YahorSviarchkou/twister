@@ -2,16 +2,16 @@ package com.twister.desktop.intake;
 
 import com.twister.desktop.order.card.OrderCardView;
 import com.twister.desktop.shared.MessageLabels;
+import com.twister.desktop.vehicle.TypeAndBrandFields;
+import com.twister.desktop.vehicle.VehicleTypeNames;
 import com.twister.domain.customer.CustomerId;
-import com.twister.domain.reference.Reference;
-import com.twister.domain.vehicle.VehicleBrand;
 import com.twister.domain.vehicle.VehicleId;
-import com.twister.domain.vehicle.VehicleType;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.navigation.Navigator;
 import com.twister.fx.javafx.view.FxView;
 import com.twister.workflow.customer.CustomerMatch;
 import com.twister.workflow.customer.CustomerMatch.OwnedVehicle;
+import com.twister.workflow.vehicle.VehicleTypeChoice;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -135,10 +135,10 @@ public class IntakeView {
     private TextField vehicleName;
 
     @FXML
-    private ComboBox<VehicleType> vehicleType;
+    private ComboBox<VehicleTypeChoice> vehicleType;
 
     @FXML
-    private ComboBox<VehicleBrand> vehicleBrand;
+    private ComboBox<String> vehicleBrand;
 
     @FXML
     private TextField vehicleModel;
@@ -275,12 +275,7 @@ public class IntakeView {
         showWhen(vehicles, chosen.isNotNull().and(vehicleForm.openProperty().not()));
         showWhen(newVehicle, vehicleForm.openProperty());
         vehicleName.textProperty().bindBidirectional(vehicleForm.nameProperty());
-        vehicleType.setItems(vehicleForm.types());
-        vehicleType.setConverter(new ReferenceNames<>());
-        vehicleType.valueProperty().bindBidirectional(vehicleForm.typeProperty());
-        vehicleBrand.setItems(vehicleForm.brands());
-        vehicleBrand.setConverter(new ReferenceNames<>());
-        vehicleBrand.valueProperty().bindBidirectional(vehicleForm.brandProperty());
+        TypeAndBrandFields.bind(vehicleType, vehicleBrand, vehicleForm.typeAndBrand(), messages);
         vehicleModel.textProperty().bindBidirectional(vehicleForm.modelProperty());
         vehicleYear.textProperty().bindBidirectional(vehicleForm.yearProperty());
         MessageLabels.bind(vehicleError, vehicleForm.errorKeyProperty(), messages);
@@ -299,7 +294,7 @@ public class IntakeView {
         vehicleChoice.getToggles().clear();
         List<Node> tiles = new ArrayList<>();
         for (OwnedVehicle owned : model.vehicles()) {
-            var details = new Label(joined(owned.type(), owned.brand(), owned.model()));
+            var details = new Label(joined(VehicleTypeNames.of(owned.type(), messages), owned.brand(), owned.model()));
             details.getStyleClass().add("tw-intake-hint");
             var title = new Label(owned.name());
             title.getStyleClass().add("tw-intake-strong");
@@ -483,20 +478,6 @@ public class IntakeView {
             } catch (DateTimeParseException e) {
                 return model.dueDateProperty().get();
             }
-        }
-    }
-
-    /** Reference data by its name. */
-    private static final class ReferenceNames<T extends Reference> extends StringConverter<T> {
-
-        @Override
-        public String toString(T reference) {
-            return reference == null ? "" : reference.getName();
-        }
-
-        @Override
-        public T fromString(String text) {
-            throw new UnsupportedOperationException("not editable");
         }
     }
 }
