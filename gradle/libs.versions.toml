@@ -14,6 +14,7 @@ spotless = "8.12.0"
 palantir-java-format = "2.103.0"
 atlantafx = "3.0.0"
 ikonli = "12.4.0"
+zxing = "3.5.4"
 
 [libraries]
 # SPRING
@@ -29,6 +30,8 @@ atlantafx-base = { module = "io.github.mkpaz:atlantafx-base", version.ref = "atl
 ikonli-javafx = { module = "org.kordamp.ikonli:ikonli-javafx", version.ref = "ikonli" }
 # Feather: line icons for the menu and the status chips, about 60 KB.
 ikonli-feather = { module = "org.kordamp.ikonli:ikonli-feather-pack", version.ref = "ikonli" }
+# QR codes on the order tag (Apache 2.0): the desktop encodes with it, its tests read the codes back.
+zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 
 # UTILS
 caffeine = { module = "com.github.ben-manes.caffeine:caffeine" }

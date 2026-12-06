@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Hyperlink?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.RadioButton?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.Tooltip?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<BorderPane xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml" fx:id="root"
+            fx:controller="com.twister.desktop.print.PrintPreviewDialog" styleClass="tw-dialog, tw-print-dialog"
+            stylesheets="@PrintPreviewDialog.css">
+    <left>
+        <VBox styleClass="tw-print-options">
+            <VBox styleClass="tw-print-option">
+                <Label text="%print.printer" styleClass="tw-field-label"/>
+                <ComboBox fx:id="printer" maxWidth="Infinity"/>
+                <Label fx:id="noPrinters" text="%print.printer.none" styleClass="tw-print-warning" wrapText="true"/>
+            </VBox>
+            <VBox styleClass="tw-print-option">
+                <Label text="%print.paper" styleClass="tw-field-label"/>
+                <RadioButton fx:id="a4" text="%workshop.paperFormat.A4"/>
+                <RadioButton fx:id="roll" text="%workshop.paperFormat.ROLL_80"/>
+                <Label text="%print.paper.hint" styleClass="tw-muted" wrapText="true"/>
+                <Label fx:id="rollMissing" text="%print.roll.missing" styleClass="tw-print-warning" wrapText="true"/>
+            </VBox>
+            <VBox fx:id="workshopMissing" styleClass="tw-print-option">
+                <Label text="%print.workshop.missing" styleClass="tw-print-warning" wrapText="true"/>
+                <Hyperlink fx:id="openWorkshop" text="%print.workshop.fillIn" onAction="#openWorkshop"/>
+            </VBox>
+            <Label fx:id="error" styleClass="tw-error" wrapText="true"/>
+        </VBox>
+    </left>
+    <center>
+        <ScrollPane fitToWidth="true" styleClass="tw-print-preview">
+            <VBox fx:id="pages" styleClass="tw-print-pages"/>
+        </ScrollPane>
+    </center>
+    <bottom>
+        <HBox styleClass="tw-print-actions">
+            <Button text="%javafx.dialog.close" onAction="#close" cancelButton="true"/>
+            <Button fx:id="print" text="%print.print" onAction="#print" defaultButton="true" styleClass="accent">
+                <tooltip>
+                    <Tooltip text="%print.print.shortcut"/>
+                </tooltip>
+            </Button>
+        </HBox>
+    </bottom>
+</BorderPane>

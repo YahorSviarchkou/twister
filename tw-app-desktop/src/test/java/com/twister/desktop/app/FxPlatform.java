@@ -7,11 +7,11 @@ import java.util.concurrent.TimeUnit;
 import javafx.application.Platform;
 
 /** Starts the JavaFX toolkit once per test run, headless (see {@code build.gradle.kts}). */
-final class FxPlatform {
+public final class FxPlatform {
 
     private FxPlatform() {}
 
-    static void start() throws InterruptedException {
+    public static void start() throws InterruptedException {
         var started = new CountDownLatch(1);
         try {
             Platform.startup(started::countDown);

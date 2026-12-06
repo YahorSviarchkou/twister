@@ -1,0 +1,123 @@
+/*
+ * The printed intake receipt and order tag (IntakePages). Sizes are in px, which are points on paper: JavaFX prints
+ * one unit as 1/72 inch. Colours are fixed, so that neither theme reaches the paper. The fonts are the IBM Plex files
+ * of fonts/ibm-plex, under the short family names inside them (see styles/twister.css).
+ */
+
+.tw-print-page {
+    -fx-background-color: white;
+    -fx-font-family: "IBM Plex Sans";
+    -fx-font-size: 9px;
+}
+
+.tw-print-page .label {
+    -fx-text-fill: black;
+    -fx-padding: 0;
+}
+
+.tw-print-page .tw-print-muted {
+    -fx-text-fill: #555555;
+}
+
+.tw-print-sheet {
+    -fx-spacing: 12px;
+}
+
+.tw-print-slip {
+    -fx-spacing: 5px;
+    -fx-alignment: top-center;
+}
+
+.tw-print-row {
+    -fx-spacing: 16px;
+}
+
+.tw-print-block,
+.tw-print-field {
+    -fx-spacing: 2px;
+}
+
+.tw-print-facts {
+    -fx-hgap: 14px;
+    -fx-vgap: 5px;
+}
+
+.tw-print-workshop {
+    -fx-font-family: "IBM Plex Sans SmBld";
+    -fx-font-size: 13px;
+}
+
+.tw-print-title,
+.tw-print-heading,
+.tw-print-strong {
+    -fx-font-family: "IBM Plex Sans SmBld";
+}
+
+.tw-print-title {
+    -fx-font-size: 11px;
+}
+
+/* Numbers in the monospaced family, as on screen: the desk reads them aloud and the mechanic finds them on the tag. */
+.tw-print-number {
+    -fx-font-family: "IBM Plex Mono Medm";
+    -fx-font-size: 22px;
+}
+
+.tw-print-tag-number {
+    -fx-font-family: "IBM Plex Mono Medm";
+    -fx-font-size: 28px;
+}
+
+.tw-print-small {
+    -fx-font-size: 7.5px;
+}
+
+.tw-print-rule {
+    -fx-border-color: black;
+    -fx-border-width: 2px 0 0 0;
+}
+
+.tw-print-dashed {
+    -fx-border-color: #888888;
+    -fx-border-width: 1px 0 0 0;
+    -fx-border-style: dashed;
+}
+
+.tw-print-signatures {
+    -fx-spacing: 32px;
+    -fx-padding: 14px 0 0 0;
+}
+
+.tw-print-signature {
+    -fx-spacing: 6px;
+}
+
+.tw-print-signature-line {
+    -fx-border-color: black;
+    -fx-border-width: 0 0 0.75px 0;
+    -fx-min-width: 60px;
+}
+
+.tw-print-tag {
+    -fx-spacing: 16px;
+    -fx-padding: 12px;
+    -fx-border-color: black;
+    -fx-border-width: 1px;
+}
+
+/* An 80 mm roll is a third of A4's width: the same parts, condensed. */
+.tw-print-slip .tw-print-workshop {
+    -fx-font-size: 11px;
+}
+
+.tw-print-slip .tw-print-number {
+    -fx-font-size: 20px;
+}
+
+.tw-print-slip .tw-print-tag-number {
+    -fx-font-size: 24px;
+}
+
+.tw-print-slip .tw-print-signature {
+    -fx-padding: 12px 0 0 0;
+}

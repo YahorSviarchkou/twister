@@ -19,6 +19,8 @@ import com.twister.desktop.order.card.ApproveEstimateDialog;
 import com.twister.desktop.order.card.DueDateDialog;
 import com.twister.desktop.order.card.OrderCardView;
 import com.twister.desktop.order.card.WorkItemDialog;
+import com.twister.desktop.print.IntakePages;
+import com.twister.desktop.print.PrintPreviewDialog;
 import com.twister.desktop.reference.PriceListView;
 import com.twister.desktop.reference.ServiceTypeDialog;
 import com.twister.desktop.shared.ui.MoneyLabel;
@@ -28,10 +30,12 @@ import com.twister.desktop.shell.ShellView;
 import com.twister.desktop.stock.SpareDialog;
 import com.twister.desktop.stock.SparesView;
 import com.twister.desktop.workshop.WorkshopView;
+import com.twister.domain.order.OrderNumber;
 import com.twister.domain.order.OrderStatus;
 import com.twister.domain.order.WorkItemStatus;
 import com.twister.domain.shared.Money;
 import com.twister.domain.vehicle.VehicleType;
+import com.twister.domain.workshop.PaperFormat;
 import com.twister.fx.javafx.JavaFxProperties;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.splash.SplashView;
@@ -45,6 +49,7 @@ import com.twister.workflow.dao.reference.ReferenceDao;
 import com.twister.workflow.order.AcceptOrderHandler;
 import com.twister.workflow.order.HandOverOrderHandler;
 import com.twister.workflow.order.OrderRepository;
+import com.twister.workflow.print.IntakeDocuments;
 import com.twister.workflow.service.reference.CountryService;
 import com.twister.workflow.shared.CurrentActor;
 import com.twister.workflow.vehicle.RegisterVehicleHandler;
@@ -53,6 +58,8 @@ import java.net.URI;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -68,6 +75,7 @@ import javafx.scene.Scene;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Font;
 import org.junit.jupiter.api.BeforeAll;
@@ -160,7 +168,8 @@ class DesktopContextTest {
                 CustomerDialog.class,
                 VehicleDialog.class,
                 IntakeView.class,
-                WorkshopView.class);
+                WorkshopView.class,
+                PrintPreviewDialog.class);
 
         for (Class<?> screen : screens) {
             var task = new FutureTask<>(() -> views.load(screen).root());
@@ -198,6 +207,11 @@ class DesktopContextTest {
             samples.add(views.load(CustomersView.class).root());
             samples.add(views.load(IntakeView.class).root());
             samples.add(views.load(WorkshopView.class).root());
+            samples.add(views.load(PrintPreviewDialog.class).root());
+            Region sheet = new IntakePages(messages)
+                    .build(PRINTED, PaperFormat.A4, IntakePages.A4_WIDTH, IntakePages.A4_HEIGHT)
+                    .getFirst();
+            samples.add(sheet);
             for (OrderStatus status : OrderStatus.values()) {
                 var chip = new StatusChip(messages);
                 chip.show(status);
@@ -226,7 +240,9 @@ class DesktopContextTest {
                     List.copyOf(CssParser.errorsProperty()),
                     money.getFont(),
                     ((Label) header.getChildren().getFirst()).getFont(),
-                    ((Label) table.lookup(".column-header .label")).getFont());
+                    ((Label) table.lookup(".column-header .label")).getFont(),
+                    ((Label) sheet.lookup(".tw-print-number")).getFont(),
+                    ((Label) sheet.lookup(".tw-print-small")).getFont());
         });
         Platform.runLater(task);
         var sample = task.get(30, TimeUnit.SECONDS);
@@ -236,6 +252,10 @@ class DesktopContextTest {
         assertThat(sample.money().getFamily()).isEqualTo("IBM Plex Mono Medm");
         assertThat(sample.title().getFamily()).isEqualTo("IBM Plex Sans SmBld");
         assertThat(sample.columnHeader().getFamily()).isEqualTo("IBM Plex Sans Cond SmBld");
+        // Printed documents carry the same fonts, at sizes in points.
+        assertThat(sample.printedNumber().getFamily()).isEqualTo("IBM Plex Mono Medm");
+        assertThat(sample.printedNumber().getSize()).isEqualTo(22);
+        assertThat(sample.printedText().getFamily()).isEqualTo("IBM Plex Sans");
     }
 
     // The starter loads it before the context exists, from the properties: a wrong key, id or style shows up here.
@@ -281,5 +301,26 @@ class DesktopContextTest {
 
     private record SplashSample(List<CssParser.ParseError> errors, Font name, String version) {}
 
-    private record StyledSample(List<CssParser.ParseError> errors, Font money, Font title, Font columnHeader) {}
+    private static final IntakeDocuments PRINTED = new IntakeDocuments(
+            null,
+            PaperFormat.A4,
+            new OrderNumber(2026, 1),
+            LocalDateTime.of(2026, 12, 6, 10, 0),
+            "Petrova Anna",
+            "Petrova A.",
+            null,
+            "Blue Merida",
+            "BIKE",
+            null,
+            null,
+            "Brakes squeal",
+            LocalDate.of(2026, 12, 10));
+
+    private record StyledSample(
+            List<CssParser.ParseError> errors,
+            Font money,
+            Font title,
+            Font columnHeader,
+            Font printedNumber,
+            Font printedText) {}
 }

@@ -13,6 +13,7 @@
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
 <?import com.twister.desktop.shared.ui.SectionHeader?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml" fx:id="root"
       fx:controller="com.twister.desktop.order.card.OrderCardView" spacing="12" styleClass="tw-page">
@@ -27,6 +28,11 @@
             <Label fx:id="title" styleClass="tw-title, tw-num"/>
             <HBox fx:id="statusBox" alignment="CENTER_LEFT"/>
             <Region HBox.hgrow="ALWAYS"/>
+            <Button fx:id="print" text="%print.button" onAction="#print">
+                <graphic>
+                    <FontIcon iconLiteral="fth-printer"/>
+                </graphic>
+            </Button>
             <HBox fx:id="actionsBox" spacing="8" alignment="CENTER_RIGHT"/>
         </HBox>
         <HBox spacing="32">
