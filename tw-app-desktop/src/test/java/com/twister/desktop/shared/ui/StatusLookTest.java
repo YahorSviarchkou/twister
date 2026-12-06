@@ -3,6 +3,7 @@ package com.twister.desktop.shared.ui;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.twister.domain.order.OrderStatus;
+import com.twister.domain.order.WorkItemStatus;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -49,6 +50,35 @@ class StatusLookTest {
     @EnumSource(OrderStatus.class)
     void theTextIsTheKeyOfTheStatus(OrderStatus status) {
         assertThat(StatusLook.of(status).messageKey()).isEqualTo("order.status." + status.name());
+    }
+
+    // A work item reads like the order in the same situation: waiting for parts is amber in both.
+    @Test
+    void mapsTheWorkItemStatusesLikeTheOrderStatusesOfTheSameMeaning() {
+        Map<WorkItemStatus, StatusFamily> families = Arrays.stream(WorkItemStatus.values())
+                .collect(Collectors.toMap(
+                        Function.identity(), status -> StatusLook.of(status).family()));
+
+        assertThat(families)
+                .containsExactlyInAnyOrderEntriesOf(Map.of(
+                        WorkItemStatus.CREATED, StatusFamily.NEUTRAL,
+                        WorkItemStatus.WAITING_FOR_PARTS,
+                                StatusLook.of(OrderStatus.WAITING_FOR_PARTS).family(),
+                        WorkItemStatus.IN_PROGRESS,
+                                StatusLook.of(OrderStatus.IN_PROGRESS).family(),
+                        WorkItemStatus.DONE, StatusFamily.GREEN,
+                        WorkItemStatus.CANCELLED,
+                                StatusLook.of(OrderStatus.CANCELLED).family()));
+        assertThat(Arrays.stream(WorkItemStatus.values())
+                        .map(status -> StatusLook.of(status).icon())
+                        .distinct())
+                .hasSize(WorkItemStatus.values().length);
+    }
+
+    @ParameterizedTest
+    @EnumSource(WorkItemStatus.class)
+    void theTextOfAWorkItemIsTheKeyOfItsStatus(WorkItemStatus status) {
+        assertThat(StatusLook.of(status).messageKey()).isEqualTo("workItem.status." + status.name());
     }
 
     @ParameterizedTest

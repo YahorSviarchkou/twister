@@ -1,6 +1,7 @@
 package com.twister.desktop.shared.ui;
 
 import com.twister.domain.order.OrderStatus;
+import com.twister.domain.order.WorkItemStatus;
 import org.kordamp.ikonli.Ikon;
 import org.kordamp.ikonli.feather.Feather;
 
@@ -25,6 +26,18 @@ public record StatusLook(StatusFamily family, Ikon icon, String messageKey) {
             case WAITING_FOR_PARTS -> new StatusLook(StatusFamily.AMBER, Feather.PACKAGE, key);
             case READY -> new StatusLook(StatusFamily.GREEN, Feather.CHECK_CIRCLE, key);
             case HANDED_OVER -> new StatusLook(StatusFamily.GRAPHITE, Feather.ARCHIVE, key);
+            case CANCELLED -> new StatusLook(StatusFamily.RED, Feather.X_CIRCLE, key);
+        };
+    }
+
+    /** The look of a work item status, in the same families as the order statuses with the same meaning. */
+    public static StatusLook of(WorkItemStatus status) {
+        String key = "workItem.status." + status.name();
+        return switch (status) {
+            case CREATED -> new StatusLook(StatusFamily.NEUTRAL, Feather.CIRCLE, key);
+            case WAITING_FOR_PARTS -> new StatusLook(StatusFamily.AMBER, Feather.PACKAGE, key);
+            case IN_PROGRESS -> new StatusLook(StatusFamily.BLUE, Feather.TOOL, key);
+            case DONE -> new StatusLook(StatusFamily.GREEN, Feather.CHECK_CIRCLE, key);
             case CANCELLED -> new StatusLook(StatusFamily.RED, Feather.X_CIRCLE, key);
         };
     }

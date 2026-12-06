@@ -1,6 +1,7 @@
 package com.twister.desktop.shared.ui;
 
 import com.twister.domain.order.OrderStatus;
+import com.twister.domain.order.WorkItemStatus;
 import com.twister.fx.javafx.i18n.FxMessages;
 import java.util.Arrays;
 import javafx.scene.control.Label;
@@ -23,16 +24,24 @@ public class StatusChip extends Label {
 
     /** Shows the status, nothing for {@code null}. */
     public void show(OrderStatus status) {
+        show(status == null ? null : StatusLook.of(status));
+    }
+
+    /** Shows the status of a work item, nothing for {@code null}. */
+    public void show(WorkItemStatus status) {
+        show(status == null ? null : StatusLook.of(status));
+    }
+
+    private void show(StatusLook look) {
         getStyleClass()
                 .removeAll(Arrays.stream(StatusFamily.values())
                         .map(StatusFamily::styleClass)
                         .toList());
-        setVisible(status != null);
-        if (status == null) {
+        setVisible(look != null);
+        if (look == null) {
             setText("");
             return;
         }
-        StatusLook look = StatusLook.of(status);
         getStyleClass().add(look.family().styleClass());
         icon.setIconCode(look.icon());
         setText(messages.get(look.messageKey()));
