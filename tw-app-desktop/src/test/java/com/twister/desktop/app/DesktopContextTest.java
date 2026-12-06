@@ -9,10 +9,14 @@ import com.twister.desktop.access.FirstRunView;
 import com.twister.desktop.access.SignInView;
 import com.twister.desktop.access.UserDialog;
 import com.twister.desktop.access.UsersView;
+import com.twister.desktop.reference.PriceListView;
+import com.twister.desktop.reference.ServiceTypeDialog;
 import com.twister.desktop.shared.ui.MoneyLabel;
 import com.twister.desktop.shared.ui.SectionHeader;
 import com.twister.desktop.shared.ui.StatusChip;
 import com.twister.desktop.shell.ShellView;
+import com.twister.desktop.stock.SpareDialog;
+import com.twister.desktop.stock.SparesView;
 import com.twister.domain.order.OrderStatus;
 import com.twister.domain.shared.Money;
 import com.twister.fx.javafx.i18n.FxMessages;
@@ -108,7 +112,7 @@ class DesktopContextTest {
 
     // The FXML is only read at runtime: a wrong fx:id, handler or key shows up here instead of at the desk.
     @Test
-    void everyAccessScreenLoads() throws Exception {
+    void everyScreenLoads() throws Exception {
         FxPlatform.start();
         var views = context.getBean(ViewLoader.class);
         var screens = List.of(
@@ -117,7 +121,11 @@ class DesktopContextTest {
                 FirstRunView.class,
                 UsersView.class,
                 UserDialog.class,
-                ChangePinDialog.class);
+                ChangePinDialog.class,
+                PriceListView.class,
+                ServiceTypeDialog.class,
+                SparesView.class,
+                SpareDialog.class);
 
         for (Class<?> screen : screens) {
             var task = new FutureTask<>(() -> views.load(screen).root());
@@ -146,6 +154,9 @@ class DesktopContextTest {
             List<Node> samples = new ArrayList<>();
             samples.add(views.load(ShellView.class).root());
             samples.add(views.load(UsersView.class).root());
+            samples.add(views.load(PriceListView.class).root());
+            samples.add(views.load(SparesView.class).root());
+            samples.add(views.load(SpareDialog.class).root());
             for (OrderStatus status : OrderStatus.values()) {
                 var chip = new StatusChip(messages);
                 chip.show(status);

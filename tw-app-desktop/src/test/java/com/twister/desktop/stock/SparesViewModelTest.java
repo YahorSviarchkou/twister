@@ -1,0 +1,82 @@
+package com.twister.desktop.stock;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.twister.desktop.shared.DirectBackground;
+import com.twister.domain.access.Actor;
+import com.twister.domain.access.Role;
+import com.twister.domain.access.UserId;
+import com.twister.domain.shared.Money;
+import com.twister.workflow.access.AccessTestWorkflow;
+import com.twister.workflow.access.RolePermissions;
+import com.twister.workflow.stock.AddSpare;
+import com.twister.workflow.stock.AddSpareBrand;
+import com.twister.workflow.stock.SpareRow;
+import com.twister.workflow.stock.StockTestWorkflow;
+import java.util.Set;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+class SparesViewModelTest {
+
+    private static final Actor OWNER = new Actor(UserId.newId(), "Oleg", Set.of(Role.OWNER));
+
+    private final AccessTestWorkflow.Session session = new AccessTestWorkflow.Session();
+    private final StockTestWorkflow workflow = new StockTestWorkflow(session);
+    private final SparesViewModel model =
+            new SparesViewModel(workflow.list, session, new RolePermissions(), new DirectBackground());
+
+    @BeforeEach
+    void stockHasSpares() {
+        session.actor = OWNER;
+        long shimano = workflow.addBrand.handle(new AddSpareBrand("Shimano")).id();
+        workflow.add.handle(new AddSpare("Цепь CN-HG54", null, shimano, null, new Money(2_190_00), 6));
+        workflow.add.handle(new AddSpare("Цепь X9", null, null, null, new Money(1_750_00), 3));
+    }
+
+    @Test
+    void ownerSeesTheSparesAndMayChangeThem() {
+        model.load();
+
+        assertThat(model.spares()).extracting(SpareRow::name).containsExactly("Цепь CN-HG54", "Цепь X9");
+        assertThat(model.mayManageProperty().get()).isTrue();
+    }
+
+    @Test
+    void frontDeskFindsSparesByBrandButMayNotChangeThem() {
+        session.actor = new Actor(UserId.newId(), "Anna", Set.of(Role.FRONT_DESK));
+        model.load();
+        model.selectedProperty().set(model.spares().getFirst());
+
+        model.queryProperty().set("shimano");
+
+        assertThat(model.spares()).extracting(SpareRow::name).containsExactly("Цепь CN-HG54");
+        assertThat(model.selectedProperty().get().name()).isEqualTo("Цепь CN-HG54");
+        assertThat(model.mayManageProperty().get()).isFalse();
+
+        model.queryProperty().set("x9");
+
+        assertThat(model.nothingSelected().get()).isTrue();
+    }
+
+    @Test
+    void savedSpareIsAnnouncedAndShown() {
+        model.load();
+        workflow.add.handle(new AddSpare("Смазка", null, null, null, new Money(890_00), 1));
+
+        model.saved();
+
+        assertThat(model.doneKeyProperty().get()).isEqualTo("spares.saved");
+        assertThat(model.spares()).hasSize(3);
+    }
+
+    @Test
+    void nobodySignedInSeesNothing() {
+        session.actor = null;
+
+        model.load();
+
+        assertThat(model.errorKeyProperty().get()).isEqualTo("access.notSignedIn");
+        assertThat(model.spares()).isEmpty();
+    }
+}

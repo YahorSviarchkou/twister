@@ -20,8 +20,6 @@ import com.twister.domain.order.RepairOrder;
 import com.twister.domain.order.WorkItemAction;
 import com.twister.domain.order.WorkItemId;
 import com.twister.domain.order.WorkItemStatus;
-import com.twister.domain.reference.ServiceType;
-import com.twister.domain.reference.Spare;
 import com.twister.domain.shared.Money;
 import com.twister.domain.shared.StatusChange;
 import com.twister.domain.vehicle.VehicleId;
@@ -51,12 +49,13 @@ import com.twister.workflow.order.StartDiagnosis;
 import com.twister.workflow.order.StartDiagnosisHandler;
 import com.twister.workflow.order.SubmitEstimate;
 import com.twister.workflow.order.SubmitEstimateHandler;
-import com.twister.workflow.service.reference.ServiceTypeService;
-import com.twister.workflow.service.reference.SpareService;
+import com.twister.workflow.reference.AddServiceType;
+import com.twister.workflow.reference.AddServiceTypeHandler;
+import com.twister.workflow.stock.AddSpare;
+import com.twister.workflow.stock.AddSpareHandler;
 import com.twister.workflow.vehicle.RegisterVehicle;
 import com.twister.workflow.vehicle.RegisterVehicleHandler;
 import java.io.IOException;
-import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.SQLException;
@@ -106,25 +105,12 @@ class OrderLifecycleTest {
         // The owner sets up the app and holds every permission.
         bean(DesktopSession.class)
                 .signIn(bean(SetUpFirstOwnerHandler.class).handle(new SetUpFirstOwner("Oleg", new Pin("1234"))));
-        long chainService = bean(ServiceTypeService.class)
-                .create(ServiceType.builder()
-                        .name("Chain")
-                        .price(new BigDecimal("30.00"))
-                        .build())
-                .getId();
-        long brakeService = bean(ServiceTypeService.class)
-                .create(ServiceType.builder()
-                        .name("Brakes")
-                        .price(new BigDecimal("20.00"))
-                        .build())
-                .getId();
-        long pads = bean(SpareService.class)
-                .create(Spare.builder()
-                        .name("Brake pads")
-                        .price(new BigDecimal("45.00"))
-                        .warehouseQuantity(5)
-                        .build())
-                .getId();
+        long chainService =
+                bean(AddServiceTypeHandler.class).handle(new AddServiceType("Chain", null, new Money(3_000)));
+        long brakeService =
+                bean(AddServiceTypeHandler.class).handle(new AddServiceType("Brakes", null, new Money(2_000)));
+        long pads =
+                bean(AddSpareHandler.class).handle(new AddSpare("Brake pads", null, null, null, new Money(4_500), 5));
         CustomerId anna = bean(RegisterCustomerHandler.class)
                 .handle(new RegisterCustomer("Petrova", "Anna", null, "+375 29 000 00 00", null));
         VehicleId bike = bean(RegisterVehicleHandler.class)

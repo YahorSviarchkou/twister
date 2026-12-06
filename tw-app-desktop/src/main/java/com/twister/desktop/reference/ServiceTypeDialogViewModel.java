@@ -1,0 +1,110 @@
+package com.twister.desktop.reference;
+
+import com.twister.desktop.shared.Background;
+import com.twister.desktop.shared.ui.MoneyFormat;
+import com.twister.domain.shared.Money;
+import com.twister.fx.javafx.i18n.FxMessages;
+import com.twister.workflow.reference.AddServiceType;
+import com.twister.workflow.reference.AddServiceTypeHandler;
+import com.twister.workflow.reference.ChangeServiceType;
+import com.twister.workflow.reference.ChangeServiceTypeHandler;
+import com.twister.workflow.reference.ServiceTypeRow;
+import java.util.Locale;
+import java.util.Optional;
+import javafx.beans.property.ReadOnlyBooleanProperty;
+import javafx.beans.property.ReadOnlyBooleanWrapper;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.beans.property.StringProperty;
+import org.springframework.beans.factory.config.ConfigurableBeanFactory;
+import org.springframework.context.annotation.Scope;
+import org.springframework.stereotype.Component;
+
+/** Adds a service to the price list or changes one; the price is typed as the selected language writes amounts. */
+@Component
+@Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
+public class ServiceTypeDialogViewModel {
+
+    private final AddServiceTypeHandler add;
+    private final ChangeServiceTypeHandler change;
+    private final Background background;
+    private final Locale locale;
+
+    private final StringProperty name = new SimpleStringProperty("");
+    private final StringProperty description = new SimpleStringProperty("");
+    private final StringProperty price = new SimpleStringProperty("");
+    private final StringProperty errorKey = new SimpleStringProperty();
+    private final ReadOnlyBooleanWrapper saved = new ReadOnlyBooleanWrapper();
+    private ServiceTypeRow editing;
+
+    public ServiceTypeDialogViewModel(
+            AddServiceTypeHandler add, ChangeServiceTypeHandler change, Background background, FxMessages messages) {
+        this.add = add;
+        this.change = change;
+        this.background = background;
+        this.locale = messages.locale();
+    }
+
+    /** Changes this service instead of adding a new one. */
+    public void edit(ServiceTypeRow service) {
+        editing = service;
+        name.set(service.name());
+        description.set(service.description() == null ? "" : service.description());
+        price.set(service.price() == null ? "" : MoneyFormat.format(service.price(), locale));
+    }
+
+    public void save() {
+        Money amount = null;
+        if (!price.get().isBlank()) {
+            Optional<Money> parsed = MoneyFormat.parse(price.get(), locale);
+            if (parsed.isEmpty()) {
+                errorKey.set("money.invalid");
+                return;
+            }
+            amount = parsed.get();
+        }
+        // A blank price goes on as missing, so the use case names the problem.
+        Runnable action = editing == null ? addWith(amount) : changeWith(editing.id(), amount);
+        background.run(
+                () -> {
+                    action.run();
+                    return null;
+                },
+                done -> {
+                    errorKey.set(null);
+                    saved.set(true);
+                },
+                refused -> errorKey.set(refused.messageKey()));
+    }
+
+    private Runnable addWith(Money amount) {
+        var command = new AddServiceType(name.get(), description.get(), amount);
+        return () -> add.handle(command);
+    }
+
+    private Runnable changeWith(long id, Money amount) {
+        var command = new ChangeServiceType(id, name.get(), description.get(), amount);
+        return () -> change.handle(command);
+    }
+
+    public StringProperty nameProperty() {
+        return name;
+    }
+
+    public StringProperty descriptionProperty() {
+        return description;
+    }
+
+    public StringProperty priceProperty() {
+        return price;
+    }
+
+    /** The message key of the last problem, {@code null} if there is none. */
+    public StringProperty errorKeyProperty() {
+        return errorKey;
+    }
+
+    /** Becomes true once the service is stored; the dialog closes then. */
+    public ReadOnlyBooleanProperty savedProperty() {
+        return saved.getReadOnlyProperty();
+    }
+}

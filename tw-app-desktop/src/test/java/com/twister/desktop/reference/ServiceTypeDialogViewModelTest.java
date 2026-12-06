@@ -1,0 +1,106 @@
+package com.twister.desktop.reference;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.twister.desktop.shared.DirectBackground;
+import com.twister.domain.access.Actor;
+import com.twister.domain.access.Role;
+import com.twister.domain.access.UserId;
+import com.twister.domain.shared.Money;
+import com.twister.fx.javafx.i18n.FxMessages;
+import com.twister.workflow.access.AccessTestWorkflow;
+import com.twister.workflow.reference.AddServiceType;
+import com.twister.workflow.reference.ListServiceTypes;
+import com.twister.workflow.reference.PriceListTestWorkflow;
+import com.twister.workflow.reference.ServiceTypeRow;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.context.support.StaticMessageSource;
+
+class ServiceTypeDialogViewModelTest {
+
+    private static final Locale RUSSIAN = Locale.forLanguageTag("ru-RU");
+
+    private final AccessTestWorkflow.Session session = new AccessTestWorkflow.Session();
+    private final PriceListTestWorkflow workflow = new PriceListTestWorkflow(session);
+    private final ServiceTypeDialogViewModel model = new ServiceTypeDialogViewModel(
+            workflow.add, workflow.change, new DirectBackground(), new FxMessages(new StaticMessageSource(), RUSSIAN));
+
+    @BeforeEach
+    void ownerIsSignedIn() {
+        session.actor = new Actor(UserId.newId(), "Oleg", Set.of(Role.OWNER));
+    }
+
+    @Test
+    void addsAServiceWithThePriceTypedInTheLanguage() {
+        model.nameProperty().set("Замена цепи");
+        model.priceProperty().set("1 300,50");
+
+        model.save();
+
+        assertThat(model.savedProperty().get()).isTrue();
+        assertThat(services()).containsExactly(new ServiceTypeRow(1, "Замена цепи", null, new Money(130_050)));
+    }
+
+    @Test
+    void showsTheServiceAsTheLanguageWritesItAndStoresTheChange() {
+        workflow.add.handle(new AddServiceType("Chain", "Old", new Money(1_245_000)));
+        ServiceTypeRow chain = services().getFirst();
+
+        model.edit(chain);
+
+        // Russian groups digits with a no-break space.
+        assertThat(model.priceProperty().get()).isEqualTo("12 450,00");
+        assertThat(model.descriptionProperty().get()).isEqualTo("Old");
+
+        model.descriptionProperty().set("");
+        model.priceProperty().set("12 500");
+        model.save();
+
+        assertThat(model.savedProperty().get()).isTrue();
+        assertThat(services()).containsExactly(new ServiceTypeRow(chain.id(), "Chain", null, new Money(1_250_000)));
+    }
+
+    @Test
+    void amountThatIsNoAmountStaysInTheDialog() {
+        model.nameProperty().set("Chain");
+        model.priceProperty().set("12,5,5");
+
+        model.save();
+
+        assertThat(model.errorKeyProperty().get()).isEqualTo("money.invalid");
+        assertThat(model.savedProperty().get()).isFalse();
+        assertThat(workflow.serviceTypes.count()).isZero();
+    }
+
+    @Test
+    void refusalOfTheUseCaseIsShown() {
+        model.nameProperty().set("Chain");
+
+        model.save();
+
+        assertThat(model.errorKeyProperty().get()).isEqualTo("serviceType.price.missing");
+
+        session.actor = new Actor(UserId.newId(), "Anna", Set.of(Role.FRONT_DESK));
+        model.priceProperty().set("10");
+        model.save();
+
+        assertThat(model.errorKeyProperty().get()).isEqualTo("access.denied");
+        assertThat(model.savedProperty().get()).isFalse();
+    }
+
+    @Test
+    void serviceWithoutAPriceOpensWithAnEmptyPrice() {
+        model.edit(new ServiceTypeRow(3, "Imported", null, null));
+
+        assertThat(model.priceProperty().get()).isEmpty();
+        assertThat(model.descriptionProperty().get()).isEmpty();
+    }
+
+    private List<ServiceTypeRow> services() {
+        return workflow.list.handle(new ListServiceTypes(null));
+    }
+}

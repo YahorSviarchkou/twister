@@ -121,6 +121,11 @@
     -fx-alignment: CENTER_RIGHT;
 }
 
+/* Counts such as stock line up on the right like amounts. */
+.tw-count {
+    -fx-alignment: CENTER_RIGHT;
+}
+
 /* Controls: 32 by default, 28 small, 40 large. */
 .button,
 .toggle-button {
