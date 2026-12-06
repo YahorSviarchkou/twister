@@ -124,6 +124,14 @@ public class JdbcOrderQueries implements OrderQueries {
                     "statuses",
                     filter.statuses().stream().map(OrderStatus::name).toList());
         }
+        if (filter.customer() != null) {
+            conditions.add("o.customer_id = :customer");
+            params.put("customer", filter.customer().value().toString());
+        }
+        if (filter.subject() != null) {
+            conditions.add("o.subject_id = :subject");
+            params.put("subject", filter.subject().value().toString());
+        }
         if (filter.nameWords() != null) {
             String[] words = filter.nameWords().strip().split("\\s+");
             for (int i = 0; i < words.length; i++) {
