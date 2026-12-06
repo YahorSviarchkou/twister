@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ContextMenu?>
 <?import javafx.scene.control.Label?>
+<?import javafx.scene.control.MenuItem?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Pane?>
@@ -9,41 +13,111 @@
 <?import javafx.scene.layout.VBox?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
-<!-- The brand block of the top bar is as wide as the side menu and has its colour: together they form one column. -->
+<!--
+  The side panel takes the whole height on the left: brand, the menu (its top sections scroll on a low window), and
+  pinned at the bottom the bottom sections, the collapse control and the person. The top bar and the current screen
+  share the rest.
+-->
 <StackPane xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
            fx:controller="com.twister.desktop.shell.ShellView">
     <BorderPane fx:id="shell" visible="false" styleClass="tw-shell">
-        <top>
-            <HBox styleClass="tw-topbar">
-                <HBox styleClass="tw-brand">
+        <left>
+            <VBox fx:id="sidePanel" styleClass="tw-side">
+                <HBox styleClass="tw-side-header">
                     <StackPane styleClass="tw-brand-mark">
                         <FontIcon iconLiteral="fth-tool"/>
                     </StackPane>
-                    <Label text="%shell.title" styleClass="tw-brand-name"/>
+                    <VBox fx:id="brandText" styleClass="tw-brand-text" HBox.hgrow="ALWAYS">
+                        <Label text="%shell.title" styleClass="tw-brand-name"/>
+                        <Label fx:id="workshopName" styleClass="tw-workshop-name"/>
+                    </VBox>
                 </HBox>
-                <Pane HBox.hgrow="ALWAYS"/>
-                <HBox styleClass="tw-topbar-actions">
-                    <Label fx:id="userName" styleClass="tw-user-name">
+                <ScrollPane fitToWidth="true" hbarPolicy="NEVER" focusTraversable="false" VBox.vgrow="ALWAYS"
+                            styleClass="tw-nav-scroll">
+                    <VBox fx:id="menu" styleClass="tw-nav"/>
+                </ScrollPane>
+                <VBox fx:id="sideBottom" styleClass="tw-side-bottom">
+                    <VBox fx:id="bottomMenu" styleClass="tw-nav"/>
+                    <Button fx:id="collapse" onAction="#toggleMenu" contentDisplay="GRAPHIC_ONLY"
+                            maxWidth="Infinity">
                         <graphic>
-                            <FontIcon iconLiteral="fth-user"/>
-                        </graphic>
-                    </Label>
-                    <Button text="%shell.user.changePin" styleClass="flat" onAction="#changePin">
-                        <graphic>
-                            <FontIcon iconLiteral="fth-key"/>
+                            <HBox styleClass="tw-nav-item-content">
+                                <FontIcon fx:id="collapseIcon" iconLiteral="fth-chevrons-left"/>
+                                <Label fx:id="collapseText"/>
+                                <Pane fx:id="collapseGap" HBox.hgrow="ALWAYS"/>
+                                <Label fx:id="collapseHint" text="%shell.menu.shortcut" styleClass="tw-kbd"/>
+                            </HBox>
                         </graphic>
                     </Button>
-                    <Button text="%shell.user.switch" onAction="#switchUser">
-                        <graphic>
-                            <FontIcon iconLiteral="fth-lock"/>
-                        </graphic>
-                    </Button>
-                </HBox>
-            </HBox>
-        </top>
-        <left>
-            <VBox fx:id="menu" styleClass="tw-nav"/>
+                    <HBox fx:id="userBlock" styleClass="tw-user">
+                        <Button fx:id="userButton" onAction="#showUserMenu" contentDisplay="GRAPHIC_ONLY"
+                                maxWidth="Infinity" HBox.hgrow="ALWAYS">
+                            <graphic>
+                                <HBox styleClass="tw-user-content">
+                                    <StackPane styleClass="tw-avatar">
+                                        <Label fx:id="initials" styleClass="tw-avatar-text"/>
+                                    </StackPane>
+                                    <VBox fx:id="userText" styleClass="tw-user-text">
+                                        <Label fx:id="userName" styleClass="tw-user-name"/>
+                                        <Label fx:id="userRole" styleClass="tw-user-role"/>
+                                    </VBox>
+                                </HBox>
+                            </graphic>
+                            <contextMenu>
+                                <ContextMenu fx:id="userMenu">
+                                    <items>
+                                        <MenuItem text="%shell.user.changePin" onAction="#changePin">
+                                            <graphic>
+                                                <FontIcon iconLiteral="fth-key"/>
+                                            </graphic>
+                                        </MenuItem>
+                                        <MenuItem text="%shell.user.switch" onAction="#switchUser">
+                                            <graphic>
+                                                <FontIcon iconLiteral="fth-lock"/>
+                                            </graphic>
+                                        </MenuItem>
+                                    </items>
+                                </ContextMenu>
+                            </contextMenu>
+                        </Button>
+                        <Button fx:id="lockButton" onAction="#switchUser" contentDisplay="GRAPHIC_ONLY"
+                                text="%shell.user.switch">
+                            <graphic>
+                                <FontIcon iconLiteral="fth-lock"/>
+                            </graphic>
+                            <tooltip>
+                                <Tooltip text="%shell.user.switch.tooltip"/>
+                            </tooltip>
+                        </Button>
+                    </HBox>
+                </VBox>
+            </VBox>
         </left>
+        <center>
+            <BorderPane fx:id="content">
+                <top>
+                    <HBox styleClass="tw-topbar">
+                        <!-- The search goes here, on the left; global actions stay at the right end. -->
+                        <HBox fx:id="topbarStart" styleClass="tw-topbar-start" HBox.hgrow="ALWAYS"/>
+                        <HBox styleClass="tw-topbar-actions">
+                            <Button fx:id="newOrder" text="%shell.newOrder" onAction="#newOrder"
+                                    contentDisplay="GRAPHIC_ONLY" styleClass="accent, tw-new-order">
+                                <graphic>
+                                    <HBox styleClass="tw-button-content">
+                                        <FontIcon iconLiteral="fth-plus"/>
+                                        <Label text="%shell.newOrder"/>
+                                        <Label text="%shell.newOrder.shortcut" styleClass="tw-kbd"/>
+                                    </HBox>
+                                </graphic>
+                                <tooltip>
+                                    <Tooltip text="%shell.newOrder.tooltip"/>
+                                </tooltip>
+                            </Button>
+                        </HBox>
+                    </HBox>
+                </top>
+            </BorderPane>
+        </center>
     </BorderPane>
     <StackPane fx:id="overlay"/>
 </StackPane>

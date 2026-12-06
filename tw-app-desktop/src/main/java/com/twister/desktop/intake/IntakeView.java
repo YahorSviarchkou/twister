@@ -216,7 +216,7 @@ public class IntakeView {
         model.startFor(customer, vehicle);
     }
 
-    /** Ctrl+N while this screen is shown; see {@link IntakeViewModel#startAnother()}. */
+    /** A new order asked for while this screen is shown; see {@link IntakeViewModel#startAnother()}. */
     public void startAnother() {
         if (model.startAnother()) {
             query.requestFocus();

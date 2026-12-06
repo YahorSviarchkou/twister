@@ -1,7 +1,6 @@
 package com.twister.desktop.order;
 
 import com.twister.desktop.order.card.OrderCardView;
-import com.twister.desktop.shared.IntakeStarter;
 import com.twister.desktop.shared.ui.MoneyFormat;
 import com.twister.desktop.shared.ui.StatusChip;
 import com.twister.fx.javafx.dialog.Dialogs;
@@ -37,12 +36,8 @@ import javafx.scene.layout.VBox;
 import javafx.util.Duration;
 import org.kordamp.ikonli.feather.Feather;
 import org.kordamp.ikonli.javafx.FontIcon;
-import org.springframework.beans.factory.ObjectProvider;
 
-/**
- * The orders table; see {@link OrdersViewModel}. "New order" goes through the {@link IntakeStarter} bean, if the app
- * has one.
- */
+/** The orders table; see {@link OrdersViewModel}. A new order starts from the top bar of the shell. */
 @FxView
 public class OrdersView {
 
@@ -50,7 +45,6 @@ public class OrdersView {
     private static final PseudoClass OVERDUE = PseudoClass.getPseudoClass("overdue");
 
     private final OrdersViewModel model;
-    private final IntakeStarter intake;
     private final Navigator navigator;
     private final Dialogs dialogs;
     private final Notifier notifier;
@@ -59,9 +53,6 @@ public class OrdersView {
 
     @FXML
     private VBox root;
-
-    @FXML
-    private Button newOrder;
 
     @FXML
     private TextField search;
@@ -116,14 +107,12 @@ public class OrdersView {
 
     public OrdersView(
             OrdersViewModel model,
-            ObjectProvider<IntakeStarter> intake,
             Navigator navigator,
             Dialogs dialogs,
             Notifier notifier,
             FxMessages messages,
             Clock clock) {
         this.model = model;
-        this.intake = intake.getIfAvailable();
         this.navigator = navigator;
         this.dialogs = dialogs;
         this.notifier = notifier;
@@ -136,9 +125,6 @@ public class OrdersView {
 
     @FXML
     void initialize() {
-        model.setIntakeStarter(intake);
-        newOrder.visibleProperty().bind(model.mayStartOrderProperty());
-        newOrder.managedProperty().bind(newOrder.visibleProperty());
         Map.of(
                         activeGroup, StatusGroup.ACTIVE,
                         readyGroup, StatusGroup.READY,
@@ -180,11 +166,6 @@ public class OrdersView {
                 model.shown();
             }
         });
-    }
-
-    @FXML
-    void newOrder() {
-        model.startOrder();
     }
 
     @FXML

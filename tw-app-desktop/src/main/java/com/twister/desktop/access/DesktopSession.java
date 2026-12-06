@@ -26,8 +26,8 @@ public class DesktopSession implements CurrentActor {
         this(FxThread::run);
     }
 
-    /** For view model tests, which run without the FX toolkit. */
-    DesktopSession(Consumer<Runnable> onFxThread) {
+    /** For view model tests, which run without the FX toolkit; the shell's are in another package. */
+    public DesktopSession(Consumer<Runnable> onFxThread) {
         this.onFxThread = onFxThread;
     }
 

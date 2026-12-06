@@ -105,7 +105,8 @@ import org.springframework.core.ResolvableType;
 /**
  * The assembly starts on an empty data folder: the migrations run on a new SQLite file, Hibernate validates the
  * entities against them, the use cases find their ports and every screen of the sign-in loads. Without the primary
- * stage, which only the launcher opens.
+ * stage, which only the launcher opens. Nobody signs in here: the main window with someone signed in is {@link
+ * ShellLayoutTest}, in a context of its own.
  */
 @SpringBootTest(
         classes = TwisterDesktopApplication.class,
@@ -159,11 +160,14 @@ class DesktopContextTest {
                 .isEmpty();
     }
 
-    // The intake has no menu entry: the orders table opens it, and Ctrl+N from anywhere for those who accept orders.
+    // The intake has no menu entry: the top bar opens it, and Ctrl+N from anywhere for those who accept orders.
+    // Collapsing the menu (Ctrl+B) and switching user (Ctrl+L) are everyone's.
     @Test
-    void aNewOrderStartsByKeysForThoseWhoAcceptOrders() {
+    void theShellKeysWorkForThoseTheirActionsAllow() {
         var shell = context.getBean(ShellViewModel.class);
         var newOrder = new KeyCodeCombination(KeyCode.N, KeyCombination.SHORTCUT_DOWN);
+        var toggleMenu = new KeyCodeCombination(KeyCode.B, KeyCombination.SHORTCUT_DOWN);
+        var switchUser = new KeyCodeCombination(KeyCode.L, KeyCombination.SHORTCUT_DOWN);
 
         for (Role role : Role.values()) {
             var actor = new Actor(UserId.newId(), role.name(), Set.of(role));
@@ -174,7 +178,10 @@ class DesktopContextTest {
             assertThat(shell.actionsFor(actor))
                     .extracting(ShellAction::shortcut)
                     .as(role.name())
-                    .isEqualTo(role == Role.MECHANIC ? List.of() : List.of(newOrder));
+                    .containsExactlyInAnyOrderElementsOf(
+                            role == Role.MECHANIC
+                                    ? List.of(toggleMenu, switchUser)
+                                    : List.of(newOrder, toggleMenu, switchUser));
         }
     }
 
@@ -268,10 +275,12 @@ class DesktopContextTest {
             samples.add(views.load(IntakeView.class).root());
             samples.add(views.load(WorkshopView.class).root());
             samples.add(views.load(PrintPreviewDialog.class).root());
+            // Checked in the scene IntakePages styles it in: a node styled in one scene and moved into another made
+            // JavaFX report lookup errors now and then while the new scene reset its old styles, about one run in
+            // twenty ('*.button' colours that cannot be resolved).
             Region sheet = new IntakePages(messages)
                     .build(PRINTED, PaperFormat.A4, IntakePages.A4_WIDTH, IntakePages.A4_HEIGHT)
                     .getFirst();
-            samples.add(sheet);
             for (OrderStatus status : OrderStatus.values()) {
                 var chip = new StatusChip(messages);
                 chip.show(status);

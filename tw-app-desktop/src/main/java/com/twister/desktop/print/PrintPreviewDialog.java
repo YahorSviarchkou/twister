@@ -189,6 +189,9 @@ public class PrintPreviewDialog {
 
     // The page keeps its own transform when it was scaled to fit; the preview's scale goes on a group around it, and
     // the outer group measures the scaled result.
+    // TODO(discuss): the page was styled in the scene IntakePages lays it out in and moves into this dialog's scene;
+    // in tests such a move made JavaFX report CSS lookup errors about once in twenty. Lay the pages out in the
+    // dialog's scene, or show snapshots of them?
     private static Node sheet(Region page, double scale, double margin) {
         var scaled = new Group(page);
         scaled.getTransforms().add(new Scale(scale, scale));

@@ -156,28 +156,60 @@
     -fx-text-fill: -tw-text-2;
 }
 
-/* Shell: top bar 52, side menu 232. */
+/*
+ * Shell: a full-height side panel, 232 wide or 56 collapsed (:collapsed), with its header as high as the top bar
+ * (52) beside it. Collapsed, the shell hides the texts of the panel; the rules below only resize and centre.
+ */
 .tw-shell {
     -fx-background-color: -tw-bg;
 }
 
 .tw-topbar {
     -fx-alignment: CENTER_LEFT;
+    -fx-spacing: 16px;
+    -fx-padding: 0 16px 0 24px;
     -fx-min-height: 52px;
     -fx-pref-height: 52px;
     -fx-background-color: -tw-border, -tw-surface;
     -fx-background-insets: 0, 0 0 1px 0;
 }
 
-.tw-brand {
+.tw-topbar-start {
     -fx-alignment: CENTER_LEFT;
-    -fx-spacing: 12px;
-    -fx-padding: 0 16px 0 16px;
+    -fx-spacing: 8px;
+}
+
+.tw-side {
     -fx-min-width: 232px;
     -fx-pref-width: 232px;
     -fx-max-width: 232px;
+    -fx-background-color: -tw-nav-bg;
+}
+
+.tw-side:collapsed {
+    -fx-min-width: 56px;
+    -fx-pref-width: 56px;
+    -fx-max-width: 56px;
+}
+
+.tw-side-header {
+    -fx-alignment: CENTER_LEFT;
+    -fx-spacing: 12px;
+    -fx-padding: 0 16px 0 16px;
+    -fx-min-height: 52px;
+    -fx-pref-height: 52px;
     -fx-background-color: -tw-nav-border, -tw-nav-bg;
     -fx-background-insets: 0, 0 0 1px 0;
+}
+
+.tw-side:collapsed .tw-side-header {
+    -fx-alignment: CENTER;
+    -fx-padding: 0;
+}
+
+.tw-brand-text {
+    -fx-alignment: CENTER_LEFT;
+    -fx-min-width: 0;
 }
 
 .tw-brand-mark {
@@ -200,30 +232,172 @@
     -fx-text-fill: #FFFFFF;
 }
 
+.tw-workshop-name {
+    -fx-font-size: 11px;
+    -fx-text-fill: -tw-nav-muted;
+    -fx-text-overrun: ellipsis;
+}
+
 .tw-topbar-actions {
     -fx-alignment: CENTER_RIGHT;
     -fx-spacing: 8px;
-    -fx-padding: 0 16px 0 16px;
+}
+
+/* A key hint inside a button, such as Ctrl+N. */
+.tw-kbd {
+    -fx-font-family: "IBM Plex Mono Medm";
+    -fx-font-size: 11px;
+}
+
+/* Icon, text and key hint of a button that shows them as its graphic. */
+.tw-button-content {
+    -fx-alignment: CENTER_LEFT;
+    -fx-spacing: 8px;
+}
+
+.tw-new-order .label {
+    -fx-text-fill: #FFFFFF;
+}
+
+.tw-new-order .tw-kbd {
+    -fx-opacity: 0.75;
+}
+
+.tw-new-order .ikonli-font-icon {
+    -fx-icon-color: #FFFFFF;
+    -fx-icon-size: 16px;
+}
+
+/* The top sections scroll on a low window; the panel's colour shows through. */
+.tw-nav-scroll,
+.tw-nav-scroll > .viewport,
+.tw-nav-scroll > .corner {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-border-width: 0;
+    -fx-padding: 0;
+}
+
+.tw-nav {
+    -fx-spacing: 12px;
+    -fx-padding: 4px 0 8px 0;
+    -fx-background-color: -tw-nav-bg;
+}
+
+/* Pinned to the bottom: the bottom sections, the collapse control and the person, under a line. */
+.tw-side-bottom {
+    -fx-padding: 1px 0 0 0;
+    -fx-background-color: -tw-nav-border, -tw-nav-bg;
+    -fx-background-insets: 0, 1px 0 0 0;
+}
+
+.tw-side:collapsed .tw-nav-divider {
+    -fx-min-height: 1px;
+    -fx-pref-height: 1px;
+    -fx-max-height: 1px;
+    -fx-background-color: -tw-nav-border;
+}
+
+.tw-nav-item-content {
+    -fx-alignment: CENTER_LEFT;
+    -fx-spacing: 12px;
+}
+
+.tw-collapse .label {
+    -fx-text-fill: -tw-nav-text;
+}
+
+.tw-collapse .tw-kbd {
+    -fx-text-fill: -tw-nav-muted;
+}
+
+/* The person: 48 high, a 28 avatar with initials, name and role, and the one-click lock at the right. */
+.tw-user {
+    -fx-alignment: CENTER_LEFT;
+    -fx-min-height: 48px;
+    -fx-pref-height: 48px;
+    -fx-padding: 0 8px 0 0;
+}
+
+.tw-side:collapsed .tw-user {
+    -fx-alignment: CENTER;
+    -fx-padding: 0;
+}
+
+.tw-user-button {
+    -fx-alignment: CENTER_LEFT;
+    -fx-min-height: 40px;
+    -fx-padding: 0 8px 0 14px;
+    -fx-background-color: transparent;
+    -fx-cursor: hand;
+}
+
+.tw-side:collapsed .tw-user-button {
+    -fx-alignment: CENTER;
+    -fx-padding: 0;
+}
+
+.tw-user-button:hover,
+.tw-user-lock:hover {
+    -fx-background-color: derive(-tw-nav-bg, 12%);
+}
+
+.tw-user-button:focused,
+.tw-user-lock:focused {
+    -fx-background-color: -tw-focus, -tw-nav-bg;
+    -fx-background-insets: 0, 2px;
+}
+
+.tw-user-content {
+    -fx-alignment: CENTER_LEFT;
+    -fx-spacing: 10px;
+}
+
+.tw-avatar {
+    -fx-min-width: 28px;
+    -fx-min-height: 28px;
+    -fx-max-width: 28px;
+    -fx-max-height: 28px;
+    -fx-background-color: -tw-nav-active;
+    -fx-background-radius: 14px;
+}
+
+.tw-avatar-text {
+    -fx-font-family: "IBM Plex Sans SmBld";
+    -fx-font-size: 11px;
+    -fx-text-fill: #FFFFFF;
+}
+
+.tw-user-text {
+    -fx-alignment: CENTER_LEFT;
+    -fx-min-width: 0;
 }
 
 .tw-user-name {
     -fx-font-family: "IBM Plex Sans Medm";
-    -fx-graphic-text-gap: 8px;
-    -fx-padding: 0 8px 0 0;
+    -fx-font-size: 13px;
+    -fx-text-fill: #FFFFFF;
+    -fx-text-overrun: ellipsis;
 }
 
-.tw-user-name .ikonli-font-icon {
-    -fx-icon-color: -tw-text-3;
+.tw-user-role {
+    -fx-font-size: 11px;
+    -fx-text-fill: -tw-nav-muted;
+    -fx-text-overrun: ellipsis;
+}
+
+.tw-user-lock {
+    -fx-min-width: 32px;
+    -fx-min-height: 32px;
+    -fx-padding: 0;
+    -fx-background-color: transparent;
+    -fx-background-radius: 4px;
+    -fx-cursor: hand;
+}
+
+.tw-user-lock .ikonli-font-icon {
+    -fx-icon-color: -tw-nav-muted;
     -fx-icon-size: 16px;
-}
-
-.tw-nav {
-    -fx-min-width: 232px;
-    -fx-pref-width: 232px;
-    -fx-max-width: 232px;
-    -fx-spacing: 12px;
-    -fx-padding: 4px 0 8px 0;
-    -fx-background-color: -tw-nav-bg;
 }
 
 /* A captioned group of entries; the caption is its first child, so a collapsed menu can restyle it as a divider. */
@@ -241,6 +415,7 @@
 
 /* Active entry: fill, a bar on the left and heavier text, so it reads without colour too. */
 .tw-nav-item {
+    -fx-alignment: CENTER_LEFT;
     -fx-min-height: 40px;
     -fx-padding: 0 16px 0 16px;
     -fx-graphic-text-gap: 12px;
@@ -272,6 +447,11 @@
 
 .tw-nav-item:current .ikonli-font-icon {
     -fx-icon-color: #FFFFFF;
+}
+
+.tw-side:collapsed .tw-nav-item {
+    -fx-alignment: CENTER;
+    -fx-padding: 0;
 }
 
 /* Screens. */

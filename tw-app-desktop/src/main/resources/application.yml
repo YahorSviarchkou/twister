@@ -16,6 +16,9 @@ twister:
         # Flyway runs the backup and the migrations, Hibernate then checks the entities against the tables.
         "[flywayInitializer]": splash.database
         "[entityManagerFactory]": splash.database
+  shell:
+    # What the main window remembers on this PC besides its placement, such as a collapsed side menu.
+    state-file: ${twister.data-dir}/shell-state.properties
   access:
     # Locks the app after this long without input; 0 turns it off (tw-docs/adr/0010).
     idle-lock: 10m
