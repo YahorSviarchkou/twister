@@ -176,6 +176,11 @@
             <Label fx:id="orderNumber" styleClass="tw-num, tw-intake-number"/>
             <HBox spacing="8" alignment="CENTER">
                 <Button fx:id="openOrder" text="%intake.openOrder" onAction="#openOrder"/>
+                <Button text="%print.button" onAction="#print">
+                    <graphic>
+                        <FontIcon iconLiteral="fth-printer"/>
+                    </graphic>
+                </Button>
                 <Button text="%intake.newIntake" onAction="#newIntake" styleClass="accent">
                     <tooltip>
                         <Tooltip text="%intake.newIntake.shortcut"/>

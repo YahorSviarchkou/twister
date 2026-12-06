@@ -2,6 +2,7 @@ package com.twister.desktop.order.card;
 
 import com.twister.desktop.order.CancelOrderDialog;
 import com.twister.desktop.order.OrdersChangedRelay;
+import com.twister.desktop.print.PrintPreview;
 import com.twister.desktop.shared.ui.MoneyFormat;
 import com.twister.desktop.shared.ui.StatusChip;
 import com.twister.domain.order.OrderAction;
@@ -62,6 +63,7 @@ public class OrderCardView {
     private final OrderCardViewModel model;
     private final OrdersChangedRelay relay;
     private final Navigator navigator;
+    private final PrintPreview printPreview;
     private final Dialogs dialogs;
     private final Notifier notifier;
     private final FxMessages messages;
@@ -77,6 +79,9 @@ public class OrderCardView {
 
     @FXML
     private HBox statusBox;
+
+    @FXML
+    private Button print;
 
     @FXML
     private HBox actionsBox;
@@ -154,6 +159,7 @@ public class OrderCardView {
             OrderCardViewModel model,
             OrdersChangedRelay relay,
             Navigator navigator,
+            PrintPreview printPreview,
             Dialogs dialogs,
             Notifier notifier,
             FxMessages messages,
@@ -162,6 +168,7 @@ public class OrderCardView {
         this.relay = relay;
         this.ordersChanged = model::ordersChanged;
         this.navigator = navigator;
+        this.printPreview = printPreview;
         this.dialogs = dialogs;
         this.notifier = notifier;
         this.messages = messages;
@@ -176,6 +183,8 @@ public class OrderCardView {
     @FXML
     void initialize() {
         statusBox.getChildren().add(status);
+        // Showing the card already took ORDER_VIEW, which is all a reprint needs.
+        print.disableProperty().bind(model.cardProperty().isNull());
         setUpEstimateTable();
         setUpItemsTable();
         setUpHistoryTable();
@@ -213,6 +222,11 @@ public class OrderCardView {
     @FXML
     void back() {
         navigator.back();
+    }
+
+    @FXML
+    void print() {
+        printPreview.open(model.orderId());
     }
 
     @FXML

@@ -1,6 +1,7 @@
 package com.twister.desktop.intake;
 
 import com.twister.desktop.order.card.OrderCardView;
+import com.twister.desktop.print.PrintPreview;
 import com.twister.desktop.shared.MessageLabels;
 import com.twister.desktop.vehicle.TypeAndBrandFields;
 import com.twister.desktop.vehicle.VehicleTypeNames;
@@ -66,6 +67,7 @@ public class IntakeView {
     private final IntakeViewModel model;
     private final FxMessages messages;
     private final Navigator navigator;
+    private final PrintPreview printPreview;
     private final DateTimeFormatter dates;
 
     @FXML
@@ -175,10 +177,11 @@ public class IntakeView {
 
     private final ToggleGroup vehicleChoice = new ToggleGroup();
 
-    public IntakeView(IntakeViewModel model, FxMessages messages, Navigator navigator) {
+    public IntakeView(IntakeViewModel model, FxMessages messages, Navigator navigator, PrintPreview printPreview) {
         this.model = model;
         this.messages = messages;
         this.navigator = navigator;
+        this.printPreview = printPreview;
         dates = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(messages.locale());
     }
 
@@ -421,6 +424,15 @@ public class IntakeView {
         var accepted = model.acceptedProperty().get();
         if (accepted != null) {
             navigator.open(OrderCardView.class, card -> card.show(accepted.id()));
+        }
+    }
+
+    // Whoever may accept an order may also view it (tw-docs/adr/0010), so the button needs no check of its own.
+    @FXML
+    void print() {
+        var accepted = model.acceptedProperty().get();
+        if (accepted != null) {
+            printPreview.open(accepted.id());
         }
     }
 

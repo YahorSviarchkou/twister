@@ -1,0 +1,51 @@
+/*
+ * The print preview (design Print.dc.html) over the tokens of styles/twister.css: options on the left, the pages on a
+ * grey desk in the middle, the actions below. The pages carry their own stylesheet, IntakePages.css.
+ */
+
+.tw-print-dialog {
+    -fx-pref-width: 1040px;
+    -fx-pref-height: 760px;
+}
+
+.tw-print-options {
+    -fx-spacing: 20px;
+    -fx-padding: 20px;
+    -fx-pref-width: 320px;
+    -fx-min-width: 260px;
+    -fx-border-color: -tw-border;
+    -fx-border-width: 0 1px 0 0;
+}
+
+.tw-print-option {
+    -fx-spacing: 8px;
+}
+
+.tw-print-warning {
+    -fx-text-fill: -tw-warn;
+}
+
+.tw-print-preview,
+.tw-print-preview > .viewport {
+    -fx-background-color: -tw-surface-3;
+    -fx-background-insets: 0;
+}
+
+.tw-print-pages {
+    -fx-spacing: 24px;
+    -fx-padding: 24px 32px 24px 32px;
+    -fx-alignment: top-center;
+}
+
+.tw-print-paper {
+    -fx-background-color: white;
+    -fx-effect: dropshadow(gaussian, rgba(18, 32, 34, 0.18), 12, 0, 0, 2);
+}
+
+.tw-print-actions {
+    -fx-spacing: 8px;
+    -fx-padding: 14px 20px 14px 20px;
+    -fx-alignment: center-right;
+    -fx-border-color: -tw-border;
+    -fx-border-width: 1px 0 0 0;
+}
