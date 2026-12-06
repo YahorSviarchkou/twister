@@ -41,6 +41,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.SplitPane;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableRow;
@@ -75,6 +76,8 @@ public class CustomersView {
     private final NumberFormat counts;
     // One instance, so that the relay can tell it apart when the screen goes away.
     private final Consumer<Set<OrderId>> ordersChanged;
+    // Where the person left the divider, so that the card opens again at the same width.
+    private double cardDivider;
 
     @FXML
     private VBox root;
@@ -119,7 +122,7 @@ public class CustomersView {
     private Button nextPage;
 
     @FXML
-    private Label noCustomer;
+    private SplitPane split;
 
     @FXML
     private ScrollPane card;
@@ -234,6 +237,10 @@ public class CustomersView {
         // AtlantaFX stripes: one band per order of the book.
         bookList.getStyleClass().add("striped");
         follow(customersTable, model.selectedProperty());
+        customersTable.setRowFactory(view -> customerRow());
+        cardDivider = split.getDividerPositions()[0];
+        model.cardOpenProperty().addListener((observable, before, open) -> showCard(open));
+        showCard(model.cardOpenProperty().get());
         follow(vehiclesTable, model.selectedVehicleProperty());
         model.selectedProperty().addListener((observable, before, now) -> fill(now));
         model.selectedVehicleProperty().addListener((observable, before, now) -> titleBook(now));
@@ -299,6 +306,11 @@ public class CustomersView {
     @FXML
     void newOrder() {
         model.startOrder();
+    }
+
+    @FXML
+    void closeCard() {
+        model.closeCard();
     }
 
     @FXML
@@ -376,6 +388,29 @@ public class CustomersView {
         text(orderTotalColumn, row -> MoneyFormat.format(row.estimateTotal(), messages.locale()), "tw-num", "tw-money");
     }
 
+    // Only a click opens the card: keys move through the list without it.
+    // TODO(discuss): a keyboard-only user cannot open the card; should Enter on a customer open it too?
+    private TableRow<CustomerMatch> customerRow() {
+        var row = new TableRow<CustomerMatch>();
+        row.setOnMouseClicked(click -> {
+            if (click.getButton() == MouseButton.PRIMARY && !row.isEmpty()) {
+                model.openCard();
+            }
+        });
+        return row;
+    }
+
+    private void showCard(boolean open) {
+        var items = split.getItems();
+        if (open && !items.contains(card)) {
+            items.add(card);
+            split.setDividerPositions(cardDivider);
+        } else if (!open && items.contains(card)) {
+            cardDivider = split.getDividerPositions()[0];
+            items.remove(card);
+        }
+    }
+
     private TableRow<BoardRow> orderRow() {
         var row = new TableRow<BoardRow>();
         row.setOnMouseClicked(click -> {
@@ -387,8 +422,6 @@ public class CustomersView {
     }
 
     private void fill(CustomerMatch customer) {
-        noCustomer.setVisible(customer == null);
-        card.setVisible(customer != null);
         if (customer == null) {
             return;
         }

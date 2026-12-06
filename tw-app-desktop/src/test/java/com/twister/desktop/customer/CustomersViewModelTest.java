@@ -25,6 +25,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import javafx.collections.ListChangeListener;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -169,6 +170,89 @@ class CustomersViewModelTest {
         assertThat(ids()).containsExactly(ivan, maria, anna);
         assertThat(model.selectedProperty().get().id()).isEqualTo(anna);
         assertThat(model.pagerProperty().get()).isEqualTo(new Pager(1, 3, 3));
+    }
+
+    @Test
+    void cardOpensOnAClickOnly() {
+        model.shown();
+
+        assertThat(model.cardOpenProperty().get()).isFalse();
+
+        model.openCard();
+
+        assertThat(model.cardOpenProperty().get()).isFalse();
+
+        model.selectedProperty().set(model.customers().getFirst());
+        model.selectedProperty().set(model.customers().getLast());
+
+        assertThat(model.cardOpenProperty().get()).isFalse();
+        assertThat(model.vehicles()).hasSize(2);
+
+        model.openCard();
+
+        assertThat(model.cardOpenProperty().get()).isTrue();
+
+        model.selectedProperty().set(model.customers().getFirst());
+
+        assertThat(model.cardOpenProperty().get()).isTrue();
+        assertThat(model.vehicles()).isEmpty();
+    }
+
+    @Test
+    void closingTheCardLetsTheCustomerGoAndDropsTheirPendingReads() {
+        workflow.order(anna, bike, "Brakes squeal");
+        var background = new HeldBackground();
+        var held = model(workflow, background);
+        held.search("Petrova");
+        background.finishAll();
+        held.selectedProperty().set(held.customers().getFirst());
+        held.openCard();
+
+        held.closeCard();
+        background.finishAll();
+
+        assertThat(held.cardOpenProperty().get()).isFalse();
+        assertThat(held.selectedProperty().get()).isNull();
+        assertThat(held.orders()).isEmpty();
+        assertThat(held.serviceBook()).isEmpty();
+    }
+
+    @Test
+    void storedCustomerAndAddedVehicleOpenTheCard() {
+        model.shown();
+        CustomerId ivan = workflow.customer("Ivanov", "Ivan", null);
+
+        model.customerSaved(ivan);
+
+        assertThat(model.cardOpenProperty().get()).isTrue();
+
+        model.selectedProperty().set(byId(anna));
+        model.closeCard();
+        model.selectedProperty().set(byId(anna));
+        model.vehicleAdded(workflow.vehicle(anna, "Micro Speed"));
+
+        assertThat(model.cardOpenProperty().get()).isTrue();
+        assertThat(model.selectedProperty().get().id()).isEqualTo(anna);
+    }
+
+    @Test
+    void cardStaysOpenWhileTheListHasTheCustomerAndClosesWithoutThem() {
+        model.shown();
+        // As the table does, which drops its selection while its rows are replaced.
+        model.customers().addListener((ListChangeListener<CustomerMatch>)
+                change -> model.selectedProperty().set(null));
+        model.selectedProperty().set(byId(anna));
+        model.openCard();
+
+        model.shown();
+
+        assertThat(model.selectedProperty().get().id()).isEqualTo(anna);
+        assertThat(model.cardOpenProperty().get()).isTrue();
+
+        model.search("Orlova");
+
+        assertThat(model.selectedProperty().get()).isNull();
+        assertThat(model.cardOpenProperty().get()).isFalse();
     }
 
     @Test
@@ -376,6 +460,13 @@ class CustomersViewModelTest {
 
     private List<CustomerId> ids() {
         return model.customers().stream().map(CustomerMatch::id).toList();
+    }
+
+    private CustomerMatch byId(CustomerId id) {
+        return model.customers().stream()
+                .filter(customer -> customer.id().equals(id))
+                .findFirst()
+                .orElseThrow();
     }
 
     private void pickAnna() {
