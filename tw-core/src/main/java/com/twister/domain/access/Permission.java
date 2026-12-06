@@ -18,5 +18,7 @@ public enum Permission {
     REFERENCES_VIEW,
     /** Add and change services, spares and their types and brands. */
     REFERENCES_MANAGE,
-    USERS_MANAGE
+    USERS_MANAGE,
+    /** Change the workshop's details and print settings. Everybody signed in may read them. */
+    WORKSHOP_MANAGE
 }
