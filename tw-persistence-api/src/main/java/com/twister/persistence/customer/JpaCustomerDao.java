@@ -9,22 +9,34 @@ import com.twister.persistence.repository.specification.CustomerSpecification;
 import com.twister.workflow.dao.CustomerDao;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
+import javax.sql.DataSource;
 import org.springframework.data.domain.Sort;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * {@link CustomerDao} on the {@code customers} table. A save copies the customer into the stored row, so its audit
  * fields and version stay, and flushes at once: an order saved with plain JDBC in the same transaction must see the
- * row for its foreign key.
+ * row for its foreign key. The most recent customers are read with plain SQL, joined with the visits {@link
+ * JdbcCustomerVisits} counts.
  */
 public class JpaCustomerDao implements CustomerDao {
 
     private static final Sort BY_NAME = Sort.by("surname", "name", "patronymic");
 
-    private final CustomerRepository repository;
+    // Instants are fixed-width UTC text (StoredInstants), so the last visit and the registration compare as text.
+    private static final String RECENT_FIRST = "SELECT c.id, c.surname, c.name, c.patronymic, c.phone, c.email"
+            + " FROM customers c LEFT JOIN (SELECT o.customer_id, max(h.changed_at) AS last_visit"
+            + JdbcCustomerVisits.VISITS + " GROUP BY o.customer_id) v ON v.customer_id = c.id"
+            + " ORDER BY coalesce(v.last_visit, c.created_at) DESC, c.id DESC LIMIT :limit OFFSET :offset";
 
-    public JpaCustomerDao(CustomerRepository repository) {
+    private final CustomerRepository repository;
+    private final JdbcClient jdbc;
+
+    public JpaCustomerDao(CustomerRepository repository, DataSource dataSource) {
         this.repository = repository;
+        this.jdbc = JdbcClient.create(dataSource);
     }
 
     @Override
@@ -43,6 +55,28 @@ public class JpaCustomerDao implements CustomerDao {
                 .stream()
                 .map(JpaCustomerDao::toDomain)
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Customer> findRecentFirst(int offset, int limit) {
+        return jdbc.sql(RECENT_FIRST)
+                .param("offset", offset)
+                .param("limit", limit)
+                .query((row, number) -> new Customer(
+                        new CustomerId(UUID.fromString(row.getString("id"))),
+                        row.getString("surname"),
+                        row.getString("name"),
+                        row.getString("patronymic"),
+                        row.getString("phone"),
+                        row.getString("email")))
+                .list();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public int count() {
+        return Math.toIntExact(repository.count());
     }
 
     @Override
