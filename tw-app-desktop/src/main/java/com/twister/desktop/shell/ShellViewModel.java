@@ -2,7 +2,9 @@ package com.twister.desktop.shell;
 
 import com.twister.desktop.access.DesktopSession;
 import com.twister.desktop.shared.Background;
+import com.twister.desktop.shared.IntakeStarter;
 import com.twister.domain.access.Actor;
+import com.twister.domain.access.Permission;
 import com.twister.domain.access.Role;
 import com.twister.domain.access.UserId;
 import com.twister.domain.workshop.Workshop;
@@ -26,8 +28,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * What the main window shows for the person at the PC: the menu entries they may open, the keys that work for them on
- * every screen, who they are with what they can do to their session, the workshop's name under the brand, and while
- * the app is locked, the people to sign in as.
+ * every screen, the new order of the top bar, who they are with what they can do to their session, the workshop's
+ * name under the brand, and while the app is locked, the people to sign in as.
  */
 @Component
 @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
@@ -43,6 +45,7 @@ public class ShellViewModel {
     private final Background background;
     private final ReadOnlyStringWrapper workshopName = new ReadOnlyStringWrapper("");
     private Runnable pinDialog = () -> {};
+    private IntakeStarter intake;
     private UserId lastSignedIn;
 
     public ShellViewModel(
@@ -150,6 +153,25 @@ public class ShellViewModel {
     /** What changing the PIN opens: the view knows its dialogs. */
     public void setPinDialog(Runnable pinDialog) {
         this.pinDialog = Objects.requireNonNull(pinDialog);
+    }
+
+    /**
+     * Where a new order starts; {@code null} while the app has no intake, which hides the top bar's button.
+     */
+    public void setIntakeStarter(IntakeStarter intake) {
+        this.intake = intake;
+    }
+
+    /** Whether the top bar offers this person a new order: the app has an intake and they may accept orders. */
+    public boolean mayStartOrder(Actor actor) {
+        return intake != null && access.allows(actor, Permission.ORDER_ACCEPT);
+    }
+
+    /** Opens the intake of a new order over the current screen, as Ctrl+N does, if the signed-in person may. */
+    public void startOrder() {
+        if (session.signedIn().filter(this::mayStartOrder).isPresent()) {
+            intake.start();
+        }
     }
 
     /** Locks the app for the next person, as Ctrl+L does. */

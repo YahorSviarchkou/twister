@@ -17,26 +17,22 @@ class IntakeOpener implements IntakeStarter {
         this.navigator = navigator;
     }
 
+    /**
+     * An intake over the current screen, or if the intake is already shown, the next one only after an accepted order,
+     * so an intake being filled in is never lost: the top bar's button and Ctrl+N work on the intake too.
+     */
     @Override
     public void start() {
-        navigator.open(IntakeView.class);
+        View<?> current = navigator.currentProperty().get();
+        if (current != null && current.controller() instanceof IntakeView intake) {
+            intake.startAnother();
+        } else {
+            navigator.open(IntakeView.class);
+        }
     }
 
     @Override
     public void startFor(CustomerId customer, VehicleId vehicle) {
         navigator.open(IntakeView.class, intake -> intake.startFor(customer, vehicle));
-    }
-
-    /**
-     * What Ctrl+N does: an intake over the current screen, or if the intake is already shown, the next one only after
-     * an accepted order, so an intake being filled in is never lost.
-     */
-    void startFromShortcut() {
-        View<?> current = navigator.currentProperty().get();
-        if (current != null && current.controller() instanceof IntakeView intake) {
-            intake.startAnother();
-        } else {
-            start();
-        }
     }
 }

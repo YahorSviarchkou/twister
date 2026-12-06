@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.twister.desktop.access.DesktopSession;
 import com.twister.desktop.shared.DirectBackground;
+import com.twister.desktop.shared.RecordingIntakeStarter;
 import com.twister.domain.access.Actor;
 import com.twister.domain.access.Permission;
 import com.twister.domain.access.Role;
@@ -196,6 +197,29 @@ class ShellViewModelTest {
                 new ChangeWorkshop("Velo Service", null, null, null, null, null, null, PaperFormat.A4, 0));
         model.loadWorkshopName();
         assertThat(model.workshopNameProperty().get()).isEqualTo("Velo Service");
+    }
+
+    @Test
+    void theTopBarStartsANewOrderForThoseWhoAcceptOrders() {
+        var intake = new RecordingIntakeStarter();
+        var anna = new Actor(UserId.newId(), "Anna", Set.of(Role.FRONT_DESK));
+        var oleg = new Actor(UserId.newId(), "Oleg", Set.of(Role.MECHANIC));
+        var ivan = new Actor(UserId.newId(), "Ivan", Set.of(Role.OWNER));
+        assertThat(model.mayStartOrder(anna)).as("no intake in the app").isFalse();
+        model.setIntakeStarter(intake);
+
+        assertThat(model.mayStartOrder(ivan)).isTrue();
+        assertThat(model.mayStartOrder(anna)).isTrue();
+        assertThat(model.mayStartOrder(oleg)).isFalse();
+
+        model.startOrder();
+        session.signIn(oleg);
+        model.startOrder();
+        assertThat(intake.started).as("locked, then a mechanic").isEmpty();
+
+        session.signIn(anna);
+        model.startOrder();
+        assertThat(intake.started).containsExactly("new");
     }
 
     @Test

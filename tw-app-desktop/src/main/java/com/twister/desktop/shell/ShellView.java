@@ -4,6 +4,7 @@ import com.twister.desktop.access.ChangePinDialog;
 import com.twister.desktop.access.DesktopSession;
 import com.twister.desktop.access.FirstRunView;
 import com.twister.desktop.access.SignInView;
+import com.twister.desktop.shared.IntakeStarter;
 import com.twister.desktop.shell.NavigationSection.Placement;
 import com.twister.domain.access.Actor;
 import com.twister.fx.javafx.dialog.Dialogs;
@@ -36,12 +37,14 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import org.kordamp.ikonli.feather.Feather;
 import org.kordamp.ikonli.javafx.FontIcon;
+import org.springframework.beans.factory.ObjectProvider;
 
 /**
  * The main window: a full-height side panel with the brand, a menu of the {@link NavigationItem} beans the signed-in
  * person may open under the captions of their {@link NavigationSection}s (those {@linkplain Placement#BOTTOM pinned to
- * the bottom} above the person), the person with their session's actions, a top bar for global actions, the keys of
- * the {@link ShellAction} beans they may use, and the area of the current screen. The side panel collapses to its
+ * the bottom} above the person), the person with their session's actions, a top bar for global actions (a new order
+ * through the {@link IntakeStarter}, if the app has one), the keys of the {@link ShellAction} beans they may use, and
+ * the area of the current screen. The side panel collapses to its
  * icons ({@link SideMenuState}). While nobody is signed in, the sign-in screen covers everything (tw-docs/adr/0010).
  */
 @FxView
@@ -116,6 +119,9 @@ public class ShellView {
     private Button lockButton;
 
     @FXML
+    private Button newOrder;
+
+    @FXML
     private StackPane overlay;
 
     private final Map<NavigationItem, Button> menuButtons = new LinkedHashMap<>();
@@ -131,8 +137,10 @@ public class ShellView {
             Navigator navigator,
             ViewLoader views,
             Dialogs dialogs,
-            FxMessages messages) {
+            FxMessages messages,
+            ObjectProvider<IntakeStarter> intake) {
         this.model = model;
+        model.setIntakeStarter(intake.getIfAvailable());
         this.session = session;
         this.navigator = navigator;
         this.views = views;
@@ -165,6 +173,11 @@ public class ShellView {
     }
 
     @FXML
+    void newOrder() {
+        model.startOrder();
+    }
+
+    @FXML
     void toggleMenu() {
         model.sideMenu().toggle();
     }
@@ -193,6 +206,7 @@ public class ShellView {
         overlay.setVisible(false);
         shell.setVisible(true);
         showPerson(actor);
+        display(newOrder, model.mayStartOrder(actor));
         model.loadWorkshopName();
         List<MenuSection> sections = model.menuFor(actor);
         actions = model.actionsFor(actor);

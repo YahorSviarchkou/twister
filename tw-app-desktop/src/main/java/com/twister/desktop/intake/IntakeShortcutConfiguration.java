@@ -8,7 +8,7 @@ import javafx.scene.input.KeyCombination;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-// The intake has no menu entry: the orders table and the customer card open it, Ctrl+N from any screen.
+// The intake has no menu entry: the top bar's "New order" and the customer card open it, Ctrl+N from any screen.
 @Configuration(proxyBeanMethods = false)
 class IntakeShortcutConfiguration {
 
@@ -17,6 +17,6 @@ class IntakeShortcutConfiguration {
         return new ShellAction(
                 new KeyCodeCombination(KeyCode.N, KeyCombination.SHORTCUT_DOWN),
                 Permission.ORDER_ACCEPT,
-                opener::startFromShortcut);
+                opener::start);
     }
 }

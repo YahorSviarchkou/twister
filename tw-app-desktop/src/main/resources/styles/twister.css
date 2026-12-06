@@ -249,6 +249,25 @@
     -fx-font-size: 11px;
 }
 
+/* Icon, text and key hint of a button that shows them as its graphic. */
+.tw-button-content {
+    -fx-alignment: CENTER_LEFT;
+    -fx-spacing: 8px;
+}
+
+.tw-new-order .label {
+    -fx-text-fill: #FFFFFF;
+}
+
+.tw-new-order .tw-kbd {
+    -fx-opacity: 0.75;
+}
+
+.tw-new-order .ikonli-font-icon {
+    -fx-icon-color: #FFFFFF;
+    -fx-icon-size: 16px;
+}
+
 /* The top sections scroll on a low window; the panel's colour shows through. */
 .tw-nav-scroll,
 .tw-nav-scroll > .viewport,

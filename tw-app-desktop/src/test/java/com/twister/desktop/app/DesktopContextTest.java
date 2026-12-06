@@ -232,6 +232,37 @@ class DesktopContextTest {
         }
     }
 
+    // One "New order" for every screen: in the top bar, for those who accept orders, and no longer on the orders.
+    @Test
+    void theTopBarOffersANewOrderToThoseWhoAcceptOrders() throws Exception {
+        FxPlatform.start();
+        var views = context.getBean(ViewLoader.class);
+        var session = context.getBean(DesktopSession.class);
+
+        var task = new FutureTask<>(() -> {
+            var shell = views.load(ShellView.class).root();
+            Map<Role, Boolean> shown = new LinkedHashMap<>();
+            try {
+                for (Role role : Role.values()) {
+                    session.signIn(new Actor(UserId.newId(), role.name(), Set.of(role)));
+                    shown.put(role, shell.lookup("#newOrder").isVisible());
+                }
+            } finally {
+                session.lock();
+            }
+            return new NewOrder(shown, views.load(OrdersView.class).root().lookup("#newOrder") == null);
+        });
+        Platform.runLater(task);
+        var newOrder = task.get(30, TimeUnit.SECONDS);
+
+        assertThat(newOrder.shown())
+                .containsExactlyInAnyOrderEntriesOf(
+                        Map.of(Role.OWNER, true, Role.FRONT_DESK, true, Role.MECHANIC, false));
+        assertThat(newOrder.notOnTheOrders()).isTrue();
+    }
+
+    private record NewOrder(Map<Role, Boolean> shown, boolean notOnTheOrders) {}
+
     private record SidePanel(
             double width,
             List<String> itemTexts,

@@ -99,7 +99,21 @@
                     <HBox styleClass="tw-topbar">
                         <!-- The search goes here, on the left; global actions stay at the right end. -->
                         <HBox fx:id="topbarStart" styleClass="tw-topbar-start" HBox.hgrow="ALWAYS"/>
-                        <HBox fx:id="topbarActions" styleClass="tw-topbar-actions"/>
+                        <HBox styleClass="tw-topbar-actions">
+                            <Button fx:id="newOrder" text="%shell.newOrder" onAction="#newOrder"
+                                    contentDisplay="GRAPHIC_ONLY" styleClass="accent, tw-new-order">
+                                <graphic>
+                                    <HBox styleClass="tw-button-content">
+                                        <FontIcon iconLiteral="fth-plus"/>
+                                        <Label text="%shell.newOrder"/>
+                                        <Label text="%shell.newOrder.shortcut" styleClass="tw-kbd"/>
+                                    </HBox>
+                                </graphic>
+                                <tooltip>
+                                    <Tooltip text="%shell.newOrder.tooltip"/>
+                                </tooltip>
+                            </Button>
+                        </HBox>
                     </HBox>
                 </top>
             </BorderPane>
