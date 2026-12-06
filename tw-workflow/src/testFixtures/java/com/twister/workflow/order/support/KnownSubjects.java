@@ -26,6 +26,11 @@ public class KnownSubjects implements OrderSubjects, SubjectNames {
         return id;
     }
 
+    /** Registers a subject another fake knows, for example a vehicle, under its id. */
+    public void register(SubjectId id, String name) {
+        known.put(id, name);
+    }
+
     @Override
     public boolean exists(SubjectId id) {
         return known.containsKey(id);

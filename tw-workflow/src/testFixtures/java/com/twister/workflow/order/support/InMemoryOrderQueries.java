@@ -64,6 +64,8 @@ public class InMemoryOrderQueries implements OrderQueries {
         List<BoardRow> matching = orders.all().stream()
                 .filter(order ->
                         filter.statuses().isEmpty() || filter.statuses().contains(order.status()))
+                .filter(order -> filter.customer() == null || filter.customer().equals(order.customerId()))
+                .filter(order -> filter.subject() == null || filter.subject().equals(order.subjectId()))
                 .map(order -> row(order, today))
                 .filter(row -> matchesName(row, filter.nameWords()))
                 .filter(row -> matchesNumberOrPhone(row, filter))
