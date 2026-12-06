@@ -6,18 +6,15 @@ import com.twister.desktop.shared.DirectBackground;
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.order.OrderNumber;
 import com.twister.domain.order.RepairOrder;
-import com.twister.domain.reference.Reference;
-import com.twister.domain.vehicle.VehicleBrand;
 import com.twister.domain.vehicle.VehicleId;
-import com.twister.domain.vehicle.VehicleType;
 import com.twister.workflow.customer.CustomerCardTestWorkflow;
 import com.twister.workflow.customer.CustomerMatch;
 import com.twister.workflow.order.support.SwitchableActor;
 import com.twister.workflow.order.support.TestWorkflow;
+import com.twister.workflow.vehicle.AddVehicleBrand;
+import com.twister.workflow.vehicle.InMemoryVehicleTypes;
 import com.twister.workflow.vehicle.RegisterVehicle;
-import com.twister.workflow.vehicle.VehicleBrandService;
-import com.twister.workflow.vehicle.VehicleTypeService;
-import java.util.List;
+import com.twister.workflow.vehicle.VehicleTypeChoice;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -26,26 +23,14 @@ class IntakeViewModelTest {
 
     private final CustomerCardTestWorkflow people = new CustomerCardTestWorkflow();
     private final TestWorkflow orders = people.orders;
-    private final VehicleType bike = reference(new VehicleType(), "Bike");
-    private final VehicleBrand merida = reference(new VehicleBrand(), "Merida");
     private final IntakeViewModel model = new IntakeViewModel(
             people.find,
             people.show,
             people.register,
             people.registerVehicle,
             orders.accept,
-            new VehicleTypeService() {
-                @Override
-                public List<VehicleType> getAll() {
-                    return List.of(bike);
-                }
-            },
-            new VehicleBrandService() {
-                @Override
-                public List<VehicleBrand> getAll() {
-                    return List.of(merida);
-                }
-            },
+            people.vehicleChoices,
+            people.addVehicleBrand,
             orders.clock,
             new DirectBackground());
 
@@ -56,8 +41,10 @@ class IntakeViewModelTest {
     void frontDeskWithARegularCustomer() {
         orders.session.switchTo(SwitchableActor.FRONT_DESK);
         ivanova = people.customer("Ivanova", "Anna", "+375291234567");
-        blueCube = people.registerVehicle.handle(
-                new RegisterVehicle(ivanova, "Blue Cube", null, "Aim", 2022, bike, merida, null, null, null));
+        long merida =
+                people.addVehicleBrand.handle(new AddVehicleBrand("Merida")).id();
+        blueCube = people.registerVehicle.handle(new RegisterVehicle(
+                ivanova, "Blue Cube", null, "Aim", 2022, InMemoryVehicleTypes.BIKE, merida, null, null, null));
         model.load();
     }
 
@@ -173,11 +160,14 @@ class IntakeViewModelTest {
         chooseIvanova();
         model.openNewVehicle();
         var form = model.newVehicle();
-        assertThat(form.types()).containsExactly(bike);
-        assertThat(form.brands()).containsExactly(merida);
+        var fields = form.typeAndBrand();
+        assertThat(fields.types())
+                .extracting(VehicleTypeChoice::code)
+                .containsExactly("BIKE", "KICK_SCOOTER", "E_SCOOTER");
+        assertThat(fields.brandNames()).containsExactly("Merida");
         form.nameProperty().set("Red Merida");
-        form.typeProperty().set(bike);
-        form.brandProperty().set(merida);
+        fields.typeProperty().set(fields.types().getFirst());
+        fields.brandNameProperty().set("merida");
         form.modelProperty().set("Big.Nine 300");
         form.yearProperty().set("2021");
 
@@ -185,12 +175,35 @@ class IntakeViewModelTest {
 
         var added = model.vehicleProperty().get();
         assertThat(added.name()).isEqualTo("Red Merida");
+        assertThat(added.type()).isEqualTo("BIKE");
         assertThat(added.brand()).isEqualTo("Merida");
         assertThat(model.vehicles()).hasSize(2).contains(added);
         var stored = people.vehicles.findById(added.id()).orElseThrow();
         assertThat(stored.owner()).isEqualTo(ivanova);
         assertThat(stored.issueYear()).isEqualTo(2021);
         assertThat(form.openProperty().get()).isFalse();
+        assertThat(fields.typeProperty().get()).isNull();
+        assertThat(fields.brandNameProperty().get()).isEmpty();
+        assertThat(people.vehicleBrands.count()).isOne();
+    }
+
+    @Test
+    void addsABrandTypedForANewVehicleAndOffersItNextTime() {
+        chooseIvanova();
+        model.openNewVehicle();
+        var form = model.newVehicle();
+        form.nameProperty().set("Grey Kugoo");
+        form.typeAndBrand().typeProperty().set(form.typeAndBrand().types().getLast());
+        form.typeAndBrand().brandNameProperty().set(" Kugoo ");
+
+        model.saveNewVehicle();
+
+        var added = model.vehicleProperty().get();
+        assertThat(added.type()).isEqualTo("E_SCOOTER");
+        assertThat(added.brand()).isEqualTo("Kugoo");
+        assertThat(people.vehicles.findById(added.id()).orElseThrow().brand().getName())
+                .isEqualTo("Kugoo");
+        assertThat(form.typeAndBrand().brandNames()).containsExactly("Kugoo", "Merida");
     }
 
     @Test
@@ -316,11 +329,5 @@ class IntakeViewModelTest {
     private void search(String text) {
         model.queryProperty().set(text);
         model.search();
-    }
-
-    private static <T extends Reference> T reference(T reference, String name) {
-        reference.setId((long) name.hashCode());
-        reference.setName(name);
-        return reference;
     }
 }

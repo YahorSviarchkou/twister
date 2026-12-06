@@ -119,7 +119,8 @@
                                               GridPane.columnIndex="1" GridPane.rowIndex="1"/>
                                     <Label text="%intake.vehicle.brand" styleClass="tw-field-label"
                                            GridPane.columnIndex="2" GridPane.rowIndex="0"/>
-                                    <ComboBox fx:id="vehicleBrand" maxWidth="Infinity"
+                                    <ComboBox fx:id="vehicleBrand" editable="true" maxWidth="Infinity"
+                                              promptText="%vehicle.brand.pickOrType"
                                               GridPane.columnIndex="2" GridPane.rowIndex="1"/>
                                     <Label text="%intake.vehicle.model" styleClass="tw-field-label"
                                            GridPane.columnIndex="3" GridPane.rowIndex="0"/>

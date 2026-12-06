@@ -1,12 +1,15 @@
 package com.twister.desktop.customer;
 
 import com.twister.desktop.shared.MessageLabels;
+import com.twister.desktop.vehicle.TypeAndBrandFields;
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.vehicle.VehicleId;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
+import com.twister.workflow.vehicle.VehicleTypeChoice;
 import java.util.Optional;
 import javafx.fxml.FXML;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.VBox;
@@ -23,6 +26,12 @@ public class VehicleDialog {
 
     @FXML
     private TextField name;
+
+    @FXML
+    private ComboBox<VehicleTypeChoice> type;
+
+    @FXML
+    private ComboBox<String> brand;
 
     @FXML
     private TextField vehicleModel;
@@ -44,6 +53,7 @@ public class VehicleDialog {
     @FXML
     void initialize() {
         name.textProperty().bindBidirectional(model.nameProperty());
+        TypeAndBrandFields.bind(type, brand, model.typeAndBrand(), messages);
         vehicleModel.textProperty().bindBidirectional(model.modelProperty());
         year.textProperty().bindBidirectional(model.yearProperty());
         description.textProperty().bindBidirectional(model.descriptionProperty());
@@ -53,6 +63,7 @@ public class VehicleDialog {
                 close();
             }
         });
+        model.load();
     }
 
     public void forOwner(CustomerId owner) {

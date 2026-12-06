@@ -1,10 +1,14 @@
 package com.twister.desktop.customer;
 
 import com.twister.desktop.shared.Background;
+import com.twister.desktop.vehicle.TypeAndBrand;
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.vehicle.VehicleId;
+import com.twister.workflow.vehicle.AddVehicleBrandHandler;
+import com.twister.workflow.vehicle.ListVehicleChoicesHandler;
 import com.twister.workflow.vehicle.RegisterVehicle;
 import com.twister.workflow.vehicle.RegisterVehicleHandler;
+import com.twister.workflow.vehicle.VehicleBrandChoice;
 import java.util.regex.Pattern;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
@@ -14,9 +18,10 @@ import org.springframework.beans.factory.config.ConfigurableBeanFactory;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
 
-/** Registers a vehicle of a customer: a name to tell it apart, and optionally its model, year and a note. */
-// TODO(tw-70): vehicle types and brands have no seed data and no screen yet, so this form leaves them out. Seed
-//  bike, kick scooter and e-scooter in a migration and pick them here, as the intake (#53) will?
+/**
+ * Registers a vehicle of a customer: a name to tell it apart, and optionally its type, brand, model, year and a note.
+ * A brand typed that is not known yet is added on save.
+ */
 @Component
 @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
 public class VehicleDialogViewModel {
@@ -25,6 +30,7 @@ public class VehicleDialogViewModel {
 
     private final RegisterVehicleHandler register;
     private final Background background;
+    private final TypeAndBrand typeAndBrand;
 
     private final StringProperty name = new SimpleStringProperty("");
     private final StringProperty model = new SimpleStringProperty("");
@@ -34,9 +40,19 @@ public class VehicleDialogViewModel {
     private final ReadOnlyObjectWrapper<VehicleId> saved = new ReadOnlyObjectWrapper<>();
     private CustomerId owner;
 
-    public VehicleDialogViewModel(RegisterVehicleHandler register, Background background) {
+    public VehicleDialogViewModel(
+            RegisterVehicleHandler register,
+            ListVehicleChoicesHandler choices,
+            AddVehicleBrandHandler addBrand,
+            Background background) {
         this.register = register;
         this.background = background;
+        typeAndBrand = new TypeAndBrand(choices, addBrand, background);
+    }
+
+    /** Loads the vehicle types and brands to pick from. */
+    public void load() {
+        typeAndBrand.load(errorKey::set);
     }
 
     /** The customer the new vehicle belongs to; required before {@link #save()}. */
@@ -50,24 +66,36 @@ public class VehicleDialogViewModel {
             errorKey.set("vehicleDialog.year.invalid");
             return;
         }
-        var command = new RegisterVehicle(
-                owner,
-                name.get().strip(),
-                blankToNull(description.get()),
-                blankToNull(model.get()),
-                typedYear.isEmpty() ? null : Integer.valueOf(typedYear),
-                null,
-                null,
-                null,
-                null,
-                null);
+        CustomerId forOwner = owner;
+        String typedName = name.get().strip();
+        String typedDescription = blankToNull(description.get());
+        String typedModel = blankToNull(model.get());
+        Integer issueYear = typedYear.isEmpty() ? null : Integer.valueOf(typedYear);
+        TypeAndBrand.Picked picked = typeAndBrand.picked();
         background.run(
-                () -> register.handle(command),
+                () -> {
+                    VehicleBrandChoice brand = typeAndBrand.brand(picked);
+                    return register.handle(new RegisterVehicle(
+                            forOwner,
+                            typedName,
+                            typedDescription,
+                            typedModel,
+                            issueYear,
+                            picked.typeId(),
+                            brand == null ? null : brand.id(),
+                            null,
+                            null,
+                            null));
+                },
                 stored -> {
                     errorKey.set(null);
                     saved.set(stored);
                 },
-                refused -> errorKey.set(refused.messageKey()));
+                refused -> {
+                    errorKey.set(refused.messageKey());
+                    // A new brand may have been added before the vehicle was refused.
+                    load();
+                });
     }
 
     private static String blankToNull(String text) {
@@ -76,6 +104,11 @@ public class VehicleDialogViewModel {
 
     public StringProperty nameProperty() {
         return name;
+    }
+
+    /** The type picked and the brand picked or typed, with what to pick from. */
+    public TypeAndBrand typeAndBrand() {
+        return typeAndBrand;
     }
 
     public StringProperty modelProperty() {

@@ -2,9 +2,7 @@ package com.twister.desktop.intake;
 
 import com.twister.desktop.shared.Background;
 import com.twister.domain.customer.CustomerId;
-import com.twister.domain.vehicle.VehicleBrand;
 import com.twister.domain.vehicle.VehicleId;
-import com.twister.domain.vehicle.VehicleType;
 import com.twister.workflow.customer.CustomerMatch;
 import com.twister.workflow.customer.CustomerMatch.OwnedVehicle;
 import com.twister.workflow.customer.FindCustomers;
@@ -15,13 +13,12 @@ import com.twister.workflow.customer.ShowCustomerHandler;
 import com.twister.workflow.order.AcceptOrder;
 import com.twister.workflow.order.AcceptOrderHandler;
 import com.twister.workflow.order.AcceptedOrder;
+import com.twister.workflow.vehicle.AddVehicleBrandHandler;
+import com.twister.workflow.vehicle.ListVehicleChoicesHandler;
 import com.twister.workflow.vehicle.RegisterVehicleHandler;
-import com.twister.workflow.vehicle.VehicleBrandService;
-import com.twister.workflow.vehicle.VehicleTypeService;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.List;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.BooleanProperty;
@@ -50,8 +47,6 @@ public class IntakeViewModel {
     private final FindCustomersHandler find;
     private final ShowCustomerHandler show;
     private final AcceptOrderHandler accept;
-    private final VehicleTypeService vehicleTypes;
-    private final VehicleBrandService vehicleBrands;
     private final Clock clock;
     private final Background background;
     private final NewCustomerForm newCustomer;
@@ -76,19 +71,17 @@ public class IntakeViewModel {
             RegisterCustomerHandler registerCustomer,
             RegisterVehicleHandler registerVehicle,
             AcceptOrderHandler accept,
-            VehicleTypeService vehicleTypes,
-            VehicleBrandService vehicleBrands,
+            ListVehicleChoicesHandler vehicleChoices,
+            AddVehicleBrandHandler addVehicleBrand,
             Clock clock,
             Background background) {
         this.find = find;
         this.show = show;
         this.accept = accept;
-        this.vehicleTypes = vehicleTypes;
-        this.vehicleBrands = vehicleBrands;
         this.clock = clock;
         this.background = background;
         newCustomer = new NewCustomerForm(registerCustomer, show, background);
-        newVehicle = new NewVehicleForm(registerVehicle, background, clock);
+        newVehicle = new NewVehicleForm(registerVehicle, vehicleChoices, addVehicleBrand, background, clock);
         canAccept = Bindings.createBooleanBinding(
                 () -> customer.get() != null
                         && vehicle.get() != null
@@ -106,13 +99,7 @@ public class IntakeViewModel {
 
     /** Loads the vehicle types and brands the new vehicle form offers. */
     public void load() {
-        background.run(
-                () -> new References(vehicleTypes.getAll(), vehicleBrands.getAll()),
-                loaded -> {
-                    newVehicle.types().setAll(loaded.types());
-                    newVehicle.brands().setAll(loaded.brands());
-                },
-                refused -> errorKey.set(refused.messageKey()));
+        newVehicle.load(errorKey::set);
     }
 
     /** Looks for customers by the {@linkplain #queryProperty() query}; the screen calls it once typing pauses. */
@@ -309,6 +296,4 @@ public class IntakeViewModel {
     public NewVehicleForm newVehicle() {
         return newVehicle;
     }
-
-    private record References(List<VehicleType> types, List<VehicleBrand> brands) {}
 }
