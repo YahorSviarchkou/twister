@@ -1,6 +1,7 @@
 package com.twister.desktop.customer;
 
 import com.twister.desktop.shell.NavigationItem;
+import com.twister.desktop.shell.NavigationSection;
 import com.twister.domain.access.Permission;
 import org.kordamp.ikonli.feather.Feather;
 import org.springframework.context.annotation.Bean;
@@ -14,6 +15,11 @@ class CustomerNavigationConfiguration {
     @Bean
     @Order(10)
     NavigationItem customersNavigationItem() {
-        return new NavigationItem("navigation.customers", CustomersView.class, Permission.CUSTOMER_VIEW, Feather.USER);
+        return new NavigationItem(
+                NavigationSection.WORK,
+                "navigation.customers",
+                CustomersView.class,
+                Permission.CUSTOMER_VIEW,
+                Feather.USER);
     }
 }

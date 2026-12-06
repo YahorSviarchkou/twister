@@ -28,9 +28,9 @@ import lombok.RequiredArgsConstructor;
 import org.kordamp.ikonli.javafx.FontIcon;
 
 /**
- * The main window: a menu of the {@link NavigationItem} beans the signed-in person may open, the keys of the
- * {@link ShellAction} beans they may use, and the area of the current screen. While nobody is signed in, the sign-in
- * screen covers everything (tw-docs/adr/0010).
+ * The main window: a menu of the {@link NavigationItem} beans the signed-in person may open, under the captions of
+ * their {@link NavigationSection}s, the keys of the {@link ShellAction} beans they may use, and the area of the
+ * current screen. While nobody is signed in, the sign-in screen covers everything (tw-docs/adr/0010).
  */
 @FxView
 @RequiredArgsConstructor
@@ -58,7 +58,6 @@ public class ShellView {
     private StackPane overlay;
 
     private final Map<NavigationItem, Button> menuButtons = new LinkedHashMap<>();
-    private List<NavigationItem> allowed = List.of();
     private List<ShellAction> actions = List.of();
 
     @FXML
@@ -89,19 +88,17 @@ public class ShellView {
         overlay.setVisible(false);
         shell.setVisible(true);
         userName.setText(actor.displayName());
-        allowed = model.menuFor(actor);
+        List<MenuSection> sections = model.menuFor(actor);
         actions = model.actionsFor(actor);
         menuButtons.clear();
-        allowed.forEach(item -> menuButtons.put(item, menuButton(item)));
-        menu.getChildren().setAll(menuButtons.values());
+        menu.getChildren().setAll(sections.stream().map(this::menuSection).toList());
         markCurrent(navigator.currentProperty().get());
         if (model.switchesTo(actor)) {
-            navigator.switchTo(allowed.getFirst().screen());
+            navigator.switchTo(sections.getFirst().items().getFirst().screen());
         }
     }
 
     private void lock() {
-        allowed = List.of();
         actions = List.of();
         // Hidden, not only covered: keys must not reach the screen of the last person.
         shell.setVisible(false);
@@ -131,6 +128,21 @@ public class ShellView {
                     event.consume();
                     action.action().run();
                 });
+    }
+
+    // One node per section, its caption first: a collapsed menu can turn the caption into a divider by style alone.
+    private VBox menuSection(MenuSection section) {
+        var caption = new Label(messages.get(section.section().titleKey()));
+        caption.getStyleClass().add("tw-nav-caption");
+        caption.setMaxWidth(Double.MAX_VALUE);
+        var node = new VBox(caption);
+        node.getStyleClass().add("tw-nav-section");
+        section.items().forEach(item -> {
+            var button = menuButton(item);
+            menuButtons.put(item, button);
+            node.getChildren().add(button);
+        });
+        return node;
     }
 
     private Button menuButton(NavigationItem item) {

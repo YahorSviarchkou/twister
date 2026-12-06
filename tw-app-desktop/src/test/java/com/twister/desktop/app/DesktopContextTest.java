@@ -26,7 +26,9 @@ import com.twister.desktop.reference.ServiceTypeDialog;
 import com.twister.desktop.shared.ui.MoneyLabel;
 import com.twister.desktop.shared.ui.SectionHeader;
 import com.twister.desktop.shared.ui.StatusChip;
+import com.twister.desktop.shell.MenuSection;
 import com.twister.desktop.shell.NavigationItem;
+import com.twister.desktop.shell.NavigationSection;
 import com.twister.desktop.shell.ShellAction;
 import com.twister.desktop.shell.ShellView;
 import com.twister.desktop.shell.ShellViewModel;
@@ -68,8 +70,10 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.concurrent.FutureTask;
@@ -163,11 +167,38 @@ class DesktopContextTest {
 
         for (Role role : Role.values()) {
             var actor = new Actor(UserId.newId(), role.name(), Set.of(role));
-            assertThat(shell.menuFor(actor)).extracting(NavigationItem::screen).doesNotContain(IntakeView.class);
+            assertThat(shell.menuFor(actor))
+                    .flatExtracting(MenuSection::items)
+                    .extracting(NavigationItem::screen)
+                    .doesNotContain(IntakeView.class);
             assertThat(shell.actionsFor(actor))
                     .extracting(ShellAction::shortcut)
                     .as(role.name())
                     .isEqualTo(role == Role.MECHANIC ? List.of() : List.of(newOrder));
+        }
+    }
+
+    // Everyone lands on the orders; administration, at the bottom, is the owner's alone.
+    @Test
+    void theMenuGroupsTheScreensInSectionsForEachRole() {
+        var shell = context.getBean(ShellViewModel.class);
+        Map<String, List<Class<?>>> everyone = new LinkedHashMap<>();
+        everyone.put(NavigationSection.WORK, List.of(OrdersView.class, CustomersView.class));
+        everyone.put(NavigationSection.CATALOGUES, List.of(PriceListView.class, SparesView.class));
+        Map<String, List<Class<?>>> owner = new LinkedHashMap<>(everyone);
+        owner.put(NavigationSection.ADMINISTRATION, List.of(UsersView.class, WorkshopView.class));
+
+        for (Role role : Role.values()) {
+            var actor = new Actor(UserId.newId(), role.name(), Set.of(role));
+            Map<String, List<Class<?>>> menu = new LinkedHashMap<>();
+            shell.menuFor(actor)
+                    .forEach(section -> menu.put(
+                            section.section().id(),
+                            section.items().stream()
+                                    .<Class<?>>map(NavigationItem::screen)
+                                    .toList()));
+
+            assertThat(menu).as(role.name()).containsExactlyEntriesOf(role == Role.OWNER ? owner : everyone);
         }
     }
 

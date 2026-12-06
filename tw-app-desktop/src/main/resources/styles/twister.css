@@ -221,9 +221,22 @@
     -fx-min-width: 232px;
     -fx-pref-width: 232px;
     -fx-max-width: 232px;
-    -fx-spacing: 2px;
-    -fx-padding: 8px 0 8px 0;
+    -fx-spacing: 12px;
+    -fx-padding: 4px 0 8px 0;
     -fx-background-color: -tw-nav-bg;
+}
+
+/* A captioned group of entries; the caption is its first child, so a collapsed menu can restyle it as a divider. */
+.tw-nav-section {
+    -fx-spacing: 2px;
+}
+
+/* JavaFX CSS has no letter-spacing or text-transform: small, medium weight and muted stands in for small caps. */
+.tw-nav-caption {
+    -fx-font-family: "IBM Plex Sans Medm";
+    -fx-font-size: 11px;
+    -fx-text-fill: -tw-nav-muted;
+    -fx-padding: 8px 16px 4px 16px;
 }
 
 /* Active entry: fill, a bar on the left and heavier text, so it reads without colour too. */
