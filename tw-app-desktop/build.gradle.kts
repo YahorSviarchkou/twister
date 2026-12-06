@@ -32,6 +32,11 @@ javafx {
 // cannot have a module path. Put JavaFX into the runtime image when the installer is built?
 springBoot {
     mainClass = "com.twister.desktop.Launcher"
+    // The splash window shows the version from META-INF/build-info.properties. Without the time the file only
+    // changes with the version, so it does not make every build out of date.
+    buildInfo {
+        excludes = setOf("time")
+    }
 }
 
 // JavaFX and SQLite load native libraries, which Java 25 warns about unless allowed.

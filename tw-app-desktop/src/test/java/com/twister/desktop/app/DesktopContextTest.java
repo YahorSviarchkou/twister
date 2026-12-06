@@ -32,7 +32,9 @@ import com.twister.domain.order.OrderStatus;
 import com.twister.domain.order.WorkItemStatus;
 import com.twister.domain.shared.Money;
 import com.twister.domain.vehicle.VehicleType;
+import com.twister.fx.javafx.JavaFxProperties;
 import com.twister.fx.javafx.i18n.FxMessages;
+import com.twister.fx.javafx.splash.SplashView;
 import com.twister.fx.javafx.theme.ThemeManager;
 import com.twister.fx.javafx.view.ViewLoader;
 import com.twister.workflow.access.SetUpFirstOwnerHandler;
@@ -48,11 +50,14 @@ import com.twister.workflow.shared.CurrentActor;
 import com.twister.workflow.vehicle.RegisterVehicleHandler;
 import java.io.IOException;
 import java.net.URI;
+import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
+import java.util.ResourceBundle;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
@@ -232,6 +237,49 @@ class DesktopContextTest {
         assertThat(sample.title().getFamily()).isEqualTo("IBM Plex Sans SmBld");
         assertThat(sample.columnHeader().getFamily()).isEqualTo("IBM Plex Sans Cond SmBld");
     }
+
+    // The starter loads it before the context exists, from the properties: a wrong key, id or style shows up here.
+    @Test
+    void theSplashLoadsInTheDesignWithATextForEveryPhase() throws Exception {
+        FxPlatform.start();
+        var splash = context.getBean(JavaFxProperties.class).splash();
+        var themes = context.getBean(ThemeManager.class);
+        var resources = context.getBean(ResourceBundle.class);
+        URL location = context.getResource(splash.view()).getURL();
+
+        var task = new FutureTask<>(() -> {
+            themes.apply();
+            CssParser.errorsProperty().clear();
+            new CssParser()
+                    .parse(URI.create(location.toExternalForm())
+                            .resolve("Splash.css")
+                            .toURL());
+
+            var view = SplashView.load(location, resources, "1.2.3");
+            var scene = new Scene(view.root());
+            themes.style(scene);
+            scene.getRoot().applyCss();
+            scene.getRoot().layout();
+            return new SplashSample(
+                    List.copyOf(CssParser.errorsProperty()),
+                    ((Label) scene.getRoot().lookup(".tw-splash-name")).getFont(),
+                    ((Label) scene.getRoot().lookup(".tw-splash-version")).getText());
+        });
+        Platform.runLater(task);
+        var sample = task.get(30, TimeUnit.SECONDS);
+
+        assertThat(sample.errors()).as("CSS errors").isEmpty();
+        assertThat(sample.name().getFamily()).isEqualTo("IBM Plex Sans SmBld");
+        assertThat(sample.version()).isEqualTo("1.2.3");
+        assertThat(splash.phases()).isNotEmpty();
+        for (String key : splash.phases().values()) {
+            assertThat(context.getMessage(key, null, Locale.ENGLISH)).isNotBlank();
+            assertThat(context.getMessage(key, null, Locale.of("ru")))
+                    .isNotEqualTo(context.getMessage(key, null, Locale.ENGLISH));
+        }
+    }
+
+    private record SplashSample(List<CssParser.ParseError> errors, Font name, String version) {}
 
     private record StyledSample(List<CssParser.ParseError> errors, Font money, Font title, Font columnHeader) {}
 }
