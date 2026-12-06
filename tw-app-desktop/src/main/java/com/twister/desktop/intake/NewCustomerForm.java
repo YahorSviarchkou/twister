@@ -1,0 +1,139 @@
+package com.twister.desktop.intake;
+
+import com.twister.desktop.shared.Background;
+import com.twister.domain.customer.CustomerId;
+import com.twister.workflow.customer.CustomerMatch;
+import com.twister.workflow.customer.RegisterCustomer;
+import com.twister.workflow.customer.RegisterCustomerHandler;
+import com.twister.workflow.customer.ShowCustomer;
+import com.twister.workflow.customer.ShowCustomerHandler;
+import java.util.function.Consumer;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import javafx.beans.binding.Bindings;
+import javafx.beans.binding.StringBinding;
+import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.SimpleBooleanProperty;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.beans.property.StringProperty;
+
+/** The inline form of the intake screen that registers a customer the search did not find. */
+public class NewCustomerForm {
+
+    // Keys of customer rules name the field: customer.<field>.<problem>, also under the screen's own prefix.
+    private static final Pattern FIELD_KEY = Pattern.compile("(?:^|\\.)customer\\.(\\w+)\\.\\w+$");
+
+    private final RegisterCustomerHandler register;
+    private final ShowCustomerHandler show;
+    private final Background background;
+
+    private final BooleanProperty open = new SimpleBooleanProperty();
+    private final StringProperty surname = new SimpleStringProperty("");
+    private final StringProperty name = new SimpleStringProperty("");
+    private final StringProperty patronymic = new SimpleStringProperty("");
+    private final StringProperty phone = new SimpleStringProperty("");
+    private final StringProperty email = new SimpleStringProperty("");
+    private final StringProperty errorKey = new SimpleStringProperty();
+    private final StringBinding errorField = Bindings.createStringBinding(() -> fieldOf(errorKey.get()), errorKey);
+
+    NewCustomerForm(RegisterCustomerHandler register, ShowCustomerHandler show, Background background) {
+        this.register = register;
+        this.show = show;
+        this.background = background;
+    }
+
+    /** Opens the form empty, or with the phone or name the search was given. */
+    public void open(String query) {
+        clear();
+        String typed = query == null ? "" : query.strip();
+        if (typed.chars().anyMatch(Character::isDigit)) {
+            phone.set(typed);
+        } else {
+            surname.set(typed);
+        }
+        open.set(true);
+    }
+
+    public void cancel() {
+        clear();
+    }
+
+    /**
+     * Registers the customer and hands them over as the search would show them, with the details as stored.
+     *
+     * @param onRegistered receives the new customer, who has no vehicles and no visits yet
+     */
+    public void save(Consumer<CustomerMatch> onRegistered) {
+        // The workshop calls the customer when the vehicle is ready, so intake needs a phone the record may lack.
+        if (phone.get().isBlank()) {
+            errorKey.set("intake.customer.phone.missing");
+            return;
+        }
+        var command = new RegisterCustomer(surname.get(), name.get(), patronymic.get(), phone.get(), email.get());
+        background.run(
+                () -> {
+                    CustomerId id = register.handle(command);
+                    return show.handle(new ShowCustomer(id));
+                },
+                customer -> {
+                    clear();
+                    onRegistered.accept(customer);
+                },
+                refused -> errorKey.set(refused.messageKey()));
+    }
+
+    private void clear() {
+        open.set(false);
+        surname.set("");
+        name.set("");
+        patronymic.set("");
+        phone.set("");
+        email.set("");
+        errorKey.set(null);
+    }
+
+    private static String fieldOf(String key) {
+        if (key == null) {
+            return null;
+        }
+        Matcher matcher = FIELD_KEY.matcher(key);
+        return matcher.find() ? matcher.group(1) : null;
+    }
+
+    public BooleanProperty openProperty() {
+        return open;
+    }
+
+    public StringProperty surnameProperty() {
+        return surname;
+    }
+
+    public StringProperty nameProperty() {
+        return name;
+    }
+
+    public StringProperty patronymicProperty() {
+        return patronymic;
+    }
+
+    public StringProperty phoneProperty() {
+        return phone;
+    }
+
+    public StringProperty emailProperty() {
+        return email;
+    }
+
+    /** The message key of the last problem, {@code null} if there is none. */
+    public StringProperty errorKeyProperty() {
+        return errorKey;
+    }
+
+    /**
+     * The field the last problem is about: {@code surname}, {@code name}, {@code phone} or {@code email}; {@code null}
+     * if none.
+     */
+    public StringBinding errorField() {
+        return errorField;
+    }
+}

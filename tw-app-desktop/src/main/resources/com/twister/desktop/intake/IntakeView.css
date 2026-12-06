@@ -1,0 +1,116 @@
+/*
+ * The intake screen (design Intake.dc.html) over the tokens of styles/twister.css, which the scene's root defines.
+ */
+
+.tw-intake-panel {
+    -fx-background-color: -tw-surface;
+    -fx-border-color: -tw-border;
+    -fx-border-radius: 4px;
+    -fx-background-radius: 4px;
+}
+
+.tw-intake-scroll,
+.tw-intake-scroll > .viewport {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+
+.tw-intake-step {
+    -fx-spacing: 16px;
+    -fx-padding: 20px 24px 20px 24px;
+    -fx-border-color: transparent transparent -tw-border transparent;
+}
+
+.tw-intake-step:disabled {
+    -fx-opacity: 0.6;
+}
+
+.tw-intake-step-number {
+    -fx-font-family: "IBM Plex Mono Medm";
+    -fx-font-size: 12px;
+    -fx-text-fill: -tw-accent-text;
+    -fx-background-color: -tw-accent-soft;
+    -fx-background-radius: 4px;
+    -fx-alignment: CENTER;
+    -fx-min-width: 24px;
+    -fx-min-height: 24px;
+}
+
+.tw-intake-step-body {
+    -fx-spacing: 12px;
+}
+
+.tw-intake-step-title {
+    -fx-font-family: "IBM Plex Sans SmBld";
+    -fx-font-size: 16px;
+}
+
+.tw-intake-hint {
+    -fx-font-size: 12px;
+    -fx-text-fill: -tw-text-2;
+}
+
+.tw-intake-strong {
+    -fx-font-family: "IBM Plex Sans SmBld";
+}
+
+.tw-intake-matches {
+    -fx-pref-height: 200px;
+}
+
+.tw-intake-card,
+.tw-intake-vehicle {
+    -fx-spacing: 14px;
+    -fx-alignment: CENTER_LEFT;
+    -fx-padding: 12px 14px 12px 14px;
+    -fx-background-color: -tw-accent-soft;
+    -fx-border-color: -tw-accent;
+    -fx-border-radius: 4px;
+    -fx-background-radius: 4px;
+}
+
+.tw-intake-card-icon {
+    -fx-icon-color: -tw-accent;
+    -fx-icon-size: 20px;
+}
+
+.tw-intake-vehicle {
+    -fx-background-color: -tw-surface;
+    -fx-border-color: -tw-border;
+    -fx-content-display: LEFT;
+    -fx-graphic-text-gap: 8px;
+}
+
+.tw-intake-vehicle:hover {
+    -fx-background-color: -tw-hover;
+}
+
+.tw-intake-vehicle:selected {
+    -fx-background-color: -tw-accent-soft;
+    -fx-border-color: -tw-accent;
+}
+
+.tw-intake-footer {
+    -fx-spacing: 8px;
+    -fx-alignment: CENTER_LEFT;
+    -fx-padding: 12px 24px 12px 24px;
+    -fx-background-color: -tw-surface-2;
+    -fx-border-color: -tw-border transparent transparent transparent;
+}
+
+.tw-intake-result {
+    -fx-spacing: 16px;
+    -fx-alignment: CENTER;
+    -fx-padding: 48px;
+}
+
+.tw-intake-result-icon {
+    -fx-icon-color: -tw-ok;
+    -fx-icon-size: 40px;
+}
+
+.tw-intake-number {
+    -fx-font-size: 32px;
+    -fx-text-fill: -tw-accent-text;
+}
