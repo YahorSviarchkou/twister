@@ -47,7 +47,8 @@ import org.springframework.stereotype.Component;
 /**
  * The customers screen: every customer a page at a time, the most recent first, or those a search finds; the card of
  * the customer picked with their contacts, vehicles and orders, and the service book of the vehicle picked. Everybody
- * reads it; who may change customers or start an order is decided by the person's roles.
+ * reads it; who may change customers or start an order is decided by the person's roles. The card stays closed, so
+ * the list has the whole width, until the person clicks a customer or stores one.
  */
 @Component
 @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
@@ -69,6 +70,7 @@ public class CustomersViewModel {
     private final ReadOnlyObjectWrapper<Pager> pager = new ReadOnlyObjectWrapper<>();
     private final ReadOnlyStringWrapper emptyKey = new ReadOnlyStringWrapper();
     private final ObjectProperty<CustomerMatch> selected = new SimpleObjectProperty<>();
+    private final ReadOnlyBooleanWrapper cardOpen = new ReadOnlyBooleanWrapper();
     private final ObservableList<OwnedVehicle> vehicles = FXCollections.observableArrayList();
     private final ObjectProperty<OwnedVehicle> selectedVehicle = new SimpleObjectProperty<>();
     private final ObservableList<BoardRow> orders = FXCollections.observableArrayList();
@@ -84,6 +86,8 @@ public class CustomersViewModel {
     private Consumer<OrderId> opener = id -> {};
     private IntakeStarter intake;
     private boolean shownBefore;
+    // While the list is replaced the table may drop its selection for a moment; that must not close the card.
+    private boolean replacing;
     // Each read takes the next number; an answer to an older one is stale and dropped.
     private long searches;
     private long orderReads;
@@ -106,7 +110,12 @@ public class CustomersViewModel {
         this.access = access;
         this.actor = actor;
         this.background = background;
-        selected.addListener((observable, before, now) -> customerPicked(before, now));
+        selected.addListener((observable, before, now) -> {
+            customerPicked(before, now);
+            if (now == null && !replacing) {
+                cardOpen.set(false);
+            }
+        });
         selectedVehicle.addListener((observable, before, now) -> readBook());
     }
 
@@ -196,6 +205,19 @@ public class CustomersViewModel {
         }
     }
 
+    /** Opens the card of the customer picked, if there is one: the person clicked them, keys alone do not open it. */
+    public void openCard() {
+        if (selected.get() != null) {
+            cardOpen.set(true);
+        }
+    }
+
+    /** Closes the card and lets the customer go, so that their orders and service book are no longer read. */
+    public void closeCard() {
+        cardOpen.set(false);
+        selected.set(null);
+    }
+
     /** Opens the order card through what {@link #setOpener} gave. */
     public void openOrder(OrderId id) {
         if (id != null) {
@@ -262,28 +284,46 @@ public class CustomersViewModel {
         showList(page.customers());
     }
 
+    // A customer the new list no longer has is let go, and their card closes.
     private void showList(List<CustomerMatch> found) {
         CustomerMatch before = selected.get();
-        customers.setAll(found);
-        selected.set(before == null ? null : byId(found, before.id()));
+        replace(() -> {
+            customers.setAll(found);
+            selected.set(before == null ? null : byId(found, before.id()));
+        });
+        if (selected.get() == null) {
+            cardOpen.set(false);
+        }
     }
 
     private void readCustomer(CustomerId id, VehicleId pickVehicle) {
         background.run(
                 () -> show.handle(new ShowCustomer(id)),
                 customer -> {
-                    int index = indexOf(customer.id());
-                    if (index < 0) {
-                        customers.addFirst(customer);
-                    } else {
-                        customers.set(index, customer);
-                    }
-                    selected.set(customer);
+                    replace(() -> {
+                        int index = indexOf(customer.id());
+                        if (index < 0) {
+                            customers.addFirst(customer);
+                        } else {
+                            customers.set(index, customer);
+                        }
+                        selected.set(customer);
+                    });
+                    cardOpen.set(true);
                     if (pickVehicle != null) {
                         selectedVehicle.set(vehicleById(pickVehicle));
                     }
                 },
                 refused -> errorKey.set(refused.messageKey()));
+    }
+
+    private void replace(Runnable change) {
+        replacing = true;
+        try {
+            change.run();
+        } finally {
+            replacing = false;
+        }
     }
 
     // The same customer read again keeps the vehicle picked; another one starts with their first vehicle.
@@ -389,6 +429,11 @@ public class CustomersViewModel {
     /** The customer whose card is shown, {@code null} for none. */
     public ObjectProperty<CustomerMatch> selectedProperty() {
         return selected;
+    }
+
+    /** Whether the card of the customer picked is on show; closed while no customer is picked. */
+    public ReadOnlyBooleanProperty cardOpenProperty() {
+        return cardOpen.getReadOnlyProperty();
     }
 
     /** The vehicles of the customer picked. */
