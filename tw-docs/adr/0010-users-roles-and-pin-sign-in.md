@@ -6,6 +6,7 @@
 - **Amended:** 2026-12-06 while implementing #49: customer use cases and vehicle registration join the matrix with `CUSTOMER_VIEW` (every role) and `CUSTOMER_MANAGE` (owner and front desk).
 - **Amended:** 2026-12-06 while implementing #48: the order board and the order card join the matrix with `ORDER_VIEW` (every role), and ChangeDueDate (from #51) is listed under `ORDER_ACCEPT`, which it has always checked.
 - **Amended:** 2026-12-06 while implementing #52: the service price list and the spares join the matrix with `REFERENCES_VIEW` (every role) and `REFERENCES_MANAGE` (owner only).
+- **Amended:** 2026-12-06 while implementing #70: the vehicle types and brands of the vehicle forms (ListVehicleChoices) join `CUSTOMER_VIEW`, and adding a vehicle brand (AddVehicleBrand) joins `CUSTOMER_MANAGE`, so the front desk can add the brand it needs while registering a vehicle.
 
 ## Context
 
@@ -27,8 +28,8 @@ We will have staff accounts with fixed roles, sign-in by PIN and a role-based pe
   | CancelOrder | `ORDER_CANCEL` | yes | yes | no |
   | ChangeWorkItemStatus | `WORK_ITEM_CHANGE` | yes | no | yes |
   | HandOverOrder | `ORDER_HAND_OVER` | yes | yes | no |
-  | FindCustomers | `CUSTOMER_VIEW` | yes | yes | yes |
-  | RegisterCustomer, UpdateCustomer, RegisterVehicle | `CUSTOMER_MANAGE` | yes | yes | no |
+  | FindCustomers, ListVehicleChoices | `CUSTOMER_VIEW` | yes | yes | yes |
+  | RegisterCustomer, UpdateCustomer, RegisterVehicle, AddVehicleBrand | `CUSTOMER_MANAGE` | yes | yes | no |
   | ListServiceTypes, ListSpares, ListSpareChoices | `REFERENCES_VIEW` | yes | yes | yes |
   | AddServiceType, ChangeServiceType, AddSpare, ChangeSpare, AddSpareType, AddSpareBrand | `REFERENCES_MANAGE` | yes | no | no |
   | Users: list, create, update, reset PIN, deactivate, reactivate | `USERS_MANAGE` | yes | no | no |
