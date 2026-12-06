@@ -1,0 +1,479 @@
+package com.twister.desktop.customer;
+
+import com.twister.desktop.order.OrdersChangedRelay;
+import com.twister.desktop.order.card.OrderCardView;
+import com.twister.desktop.shared.ui.MoneyFormat;
+import com.twister.desktop.shared.ui.MoneyLabel;
+import com.twister.desktop.shared.ui.SectionHeader;
+import com.twister.desktop.shared.ui.StatusChip;
+import com.twister.domain.order.OrderId;
+import com.twister.domain.order.WorkItemStatus;
+import com.twister.fx.javafx.dialog.Dialogs;
+import com.twister.fx.javafx.dialog.Notifier;
+import com.twister.fx.javafx.i18n.FxMessages;
+import com.twister.fx.javafx.navigation.Navigator;
+import com.twister.fx.javafx.view.FxView;
+import com.twister.workflow.customer.CustomerMatch;
+import com.twister.workflow.customer.CustomerMatch.OwnedVehicle;
+import com.twister.workflow.order.BoardRow;
+import com.twister.workflow.order.OrderCard;
+import com.twister.workflow.vehicle.ServiceRecord;
+import java.text.NumberFormat;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.format.DateTimeFormatter;
+import java.time.format.FormatStyle;
+import java.util.Set;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import javafx.animation.PauseTransition;
+import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.beans.value.ObservableBooleanValue;
+import javafx.fxml.FXML;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.control.Button;
+import javafx.scene.control.ContentDisplay;
+import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.ListView;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TableCell;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableRow;
+import javafx.scene.control.TableView;
+import javafx.scene.control.TextField;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.MouseButton;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
+import javafx.util.Duration;
+import org.springframework.beans.factory.ObjectProvider;
+
+/**
+ * The customers with their card; see {@link CustomersViewModel}. "New order for this customer" goes through the
+ * {@link IntakeStarter} bean, if the app has one.
+ */
+@FxView
+public class CustomersView {
+
+    private static final Duration SEARCH_DELAY = Duration.millis(250);
+
+    private final CustomersViewModel model;
+    private final IntakeStarter intake;
+    private final OrdersChangedRelay relay;
+    private final Navigator navigator;
+    private final Dialogs dialogs;
+    private final Notifier notifier;
+    private final FxMessages messages;
+    private final DateTimeFormatter dates;
+    private final NumberFormat counts;
+    // One instance, so that the relay can tell it apart when the screen goes away.
+    private final Consumer<Set<OrderId>> ordersChanged;
+
+    @FXML
+    private VBox root;
+
+    @FXML
+    private TextField search;
+
+    @FXML
+    private Button newCustomer;
+
+    @FXML
+    private TableView<CustomerMatch> customersTable;
+
+    @FXML
+    private TableColumn<CustomerMatch, String> nameColumn;
+
+    @FXML
+    private TableColumn<CustomerMatch, String> phoneColumn;
+
+    @FXML
+    private TableColumn<CustomerMatch, String> vehiclesColumn;
+
+    @FXML
+    private TableColumn<CustomerMatch, String> ordersColumn;
+
+    @FXML
+    private TableColumn<CustomerMatch, String> lastVisitColumn;
+
+    @FXML
+    private Label noCustomer;
+
+    @FXML
+    private ScrollPane card;
+
+    @FXML
+    private Label fullName;
+
+    @FXML
+    private Button edit;
+
+    @FXML
+    private Button newOrder;
+
+    @FXML
+    private Label phone;
+
+    @FXML
+    private Label email;
+
+    @FXML
+    private Label orderCount;
+
+    @FXML
+    private Label total;
+
+    @FXML
+    private Label lastVisit;
+
+    @FXML
+    private Button addVehicle;
+
+    @FXML
+    private TableView<OwnedVehicle> vehiclesTable;
+
+    @FXML
+    private TableColumn<OwnedVehicle, String> vehicleNameColumn;
+
+    @FXML
+    private TableColumn<OwnedVehicle, String> vehicleTypeColumn;
+
+    @FXML
+    private TableColumn<OwnedVehicle, String> vehicleBrandColumn;
+
+    @FXML
+    private TableColumn<OwnedVehicle, String> vehicleModelColumn;
+
+    @FXML
+    private TableView<BoardRow> ordersTable;
+
+    @FXML
+    private TableColumn<BoardRow, String> orderNumberColumn;
+
+    @FXML
+    private TableColumn<BoardRow, BoardRow> orderStatusColumn;
+
+    @FXML
+    private TableColumn<BoardRow, String> orderAcceptedColumn;
+
+    @FXML
+    private TableColumn<BoardRow, String> orderVehicleColumn;
+
+    @FXML
+    private TableColumn<BoardRow, String> orderTotalColumn;
+
+    @FXML
+    private SectionHeader bookHeader;
+
+    @FXML
+    private ListView<ServiceRecord> bookList;
+
+    public CustomersView(
+            CustomersViewModel model,
+            ObjectProvider<IntakeStarter> intake,
+            OrdersChangedRelay relay,
+            Navigator navigator,
+            Dialogs dialogs,
+            Notifier notifier,
+            FxMessages messages,
+            Clock clock) {
+        this.model = model;
+        this.intake = intake.getIfAvailable();
+        this.relay = relay;
+        this.navigator = navigator;
+        this.dialogs = dialogs;
+        this.notifier = notifier;
+        this.messages = messages;
+        this.ordersChanged = model::ordersChanged;
+        // Visits are shown as the workshop's calendar day, the zone use cases count due dates in.
+        this.dates = DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT)
+                .withLocale(messages.locale())
+                .withZone(clock.getZone());
+        this.counts = NumberFormat.getIntegerInstance(messages.locale());
+    }
+
+    @FXML
+    void initialize() {
+        model.setIntakeStarter(intake);
+        model.setOpener(id -> navigator.open(OrderCardView.class, orderCard -> orderCard.show(id)));
+        searchAsYouType();
+        customerColumns();
+        vehicleColumns();
+        orderColumns();
+        customersTable.setItems(model.customers());
+        vehiclesTable.setItems(model.vehicles());
+        ordersTable.setItems(model.orders());
+        bookList.setItems(model.serviceBook());
+        bookList.setCellFactory(list -> new ServiceRecordCell());
+        // AtlantaFX stripes: one band per order of the book.
+        bookList.getStyleClass().add("striped");
+        follow(customersTable, model.selectedProperty());
+        follow(vehiclesTable, model.selectedVehicleProperty());
+        model.selectedProperty().addListener((observable, before, now) -> fill(now));
+        model.selectedVehicleProperty().addListener((observable, before, now) -> titleBook(now));
+        model.ordersTotalProperty()
+                .addListener((observable, before, now) ->
+                        total.setText(now == null ? "" : MoneyFormat.format(now, messages.locale())));
+        visibleWhen(newCustomer, model.mayManageProperty());
+        visibleWhen(edit, model.mayManageProperty());
+        visibleWhen(addVehicle, model.mayManageProperty());
+        visibleWhen(newOrder, model.mayStartOrderProperty());
+        ordersTable.setRowFactory(view -> orderRow());
+        ordersTable.setOnKeyPressed(key -> {
+            if (key.getCode() == KeyCode.ENTER) {
+                BoardRow row = ordersTable.getSelectionModel().getSelectedItem();
+                model.openOrder(row == null ? null : row.id());
+                key.consume();
+            }
+        });
+        model.errorKeyProperty().addListener((observable, before, key) -> {
+            if (key != null) {
+                notifier.error(key);
+            }
+        });
+        model.doneKeyProperty().addListener((observable, before, key) -> {
+            if (key != null) {
+                notifier.success(key);
+            }
+        });
+        fill(null);
+        titleBook(null);
+        root.sceneProperty().addListener((observable, before, scene) -> onScreen(scene != null));
+    }
+
+    @FXML
+    void newCustomer() {
+        dialogs.showModal(CustomerDialog.class, "customerDialog.title.new", dialog -> {})
+                .saved()
+                .ifPresent(model::customerSaved);
+    }
+
+    @FXML
+    void edit() {
+        CustomerMatch customer = model.selectedProperty().get();
+        if (customer == null) {
+            return;
+        }
+        dialogs.showModal(CustomerDialog.class, "customerDialog.title.edit", dialog -> dialog.edit(customer))
+                .saved()
+                .ifPresent(model::customerSaved);
+    }
+
+    @FXML
+    void addVehicle() {
+        CustomerMatch customer = model.selectedProperty().get();
+        if (customer == null) {
+            return;
+        }
+        dialogs.showModal(VehicleDialog.class, "vehicleDialog.title", dialog -> dialog.forOwner(customer.id()))
+                .saved()
+                .ifPresent(model::vehicleAdded);
+    }
+
+    @FXML
+    void newOrder() {
+        model.startOrder();
+    }
+
+    // Watches orders only while on screen: the navigator keeps the screens behind the order card.
+    private void onScreen(boolean shown) {
+        if (shown) {
+            relay.subscribe(ordersChanged);
+            model.shown();
+        } else {
+            relay.unsubscribe(ordersChanged);
+        }
+    }
+
+    private void searchAsYouType() {
+        var pause = new PauseTransition(SEARCH_DELAY);
+        pause.setOnFinished(event -> model.search(search.getText()));
+        search.textProperty().addListener((observable, before, now) -> pause.playFromStart());
+        search.setOnAction(event -> {
+            pause.stop();
+            model.search(search.getText());
+        });
+    }
+
+    private void customerColumns() {
+        text(nameColumn, CustomerMatch::fullName);
+        // TODO(tw-66): phones are shown as stored; format them by the selected locale's conventions.
+        text(phoneColumn, customer -> orEmpty(customer.phone()), "tw-num");
+        text(vehiclesColumn, customer -> counts.format(customer.vehicles().size()), "tw-num", "tw-count");
+        text(ordersColumn, customer -> counts.format(customer.orderCount()), "tw-num", "tw-count");
+        text(lastVisitColumn, customer -> date(customer.lastVisit()), "tw-num");
+    }
+
+    private void vehicleColumns() {
+        text(vehicleNameColumn, OwnedVehicle::name);
+        text(vehicleTypeColumn, vehicle -> orEmpty(vehicle.type()));
+        text(vehicleBrandColumn, vehicle -> orEmpty(vehicle.brand()));
+        text(vehicleModelColumn, vehicle -> orEmpty(vehicle.model()));
+    }
+
+    private void orderColumns() {
+        text(orderNumberColumn, row -> row.number().toString(), "tw-num");
+        orderStatusColumn.setCellValueFactory(row -> new ReadOnlyObjectWrapper<>(row.getValue()));
+        orderStatusColumn.setCellFactory(column -> new TableCell<>() {
+            private final StatusChip chip = new StatusChip(messages);
+
+            @Override
+            protected void updateItem(BoardRow row, boolean empty) {
+                super.updateItem(row, empty);
+                chip.show(empty || row == null ? null : row.status());
+                setGraphic(empty || row == null ? null : chip);
+            }
+        });
+        text(orderAcceptedColumn, row -> date(row.acceptedAt()), "tw-num");
+        text(orderVehicleColumn, row -> orEmpty(row.subjectName()));
+        text(orderTotalColumn, row -> MoneyFormat.format(row.estimateTotal(), messages.locale()), "tw-num", "tw-money");
+    }
+
+    private TableRow<BoardRow> orderRow() {
+        var row = new TableRow<BoardRow>();
+        row.setOnMouseClicked(click -> {
+            if (click.getButton() == MouseButton.PRIMARY && click.getClickCount() == 2 && !row.isEmpty()) {
+                model.openOrder(row.getItem().id());
+            }
+        });
+        return row;
+    }
+
+    private void fill(CustomerMatch customer) {
+        noCustomer.setVisible(customer == null);
+        card.setVisible(customer != null);
+        if (customer == null) {
+            return;
+        }
+        fullName.setText(customer.fullName());
+        phone.setText(orEmpty(customer.phone()));
+        email.setText(orEmpty(customer.email()));
+        orderCount.setText(counts.format(customer.orderCount()));
+        lastVisit.setText(
+                customer.lastVisit() == null ? messages.get("customers.lastVisit.none") : date(customer.lastVisit()));
+    }
+
+    private void titleBook(OwnedVehicle vehicle) {
+        bookHeader.setText(
+                vehicle == null ? messages.get("customers.book") : messages.get("customers.book.of", vehicle.name()));
+    }
+
+    private String date(Instant at) {
+        return at == null ? "" : dates.format(at);
+    }
+
+    private static String orEmpty(String text) {
+        return text == null ? "" : text;
+    }
+
+    // The table follows the model, which keeps the same row picked after the list is read again, and the other way.
+    private static <T> void follow(TableView<T> table, ObjectProperty<T> picked) {
+        var selection = table.getSelectionModel();
+        selection.selectedItemProperty().addListener((observable, before, now) -> picked.set(now));
+        picked.addListener((observable, before, now) -> {
+            if (now == null) {
+                selection.clearSelection();
+            } else if (selection.getSelectedItem() != now) {
+                selection.select(now);
+            }
+        });
+    }
+
+    private static void visibleWhen(Button button, ObservableBooleanValue condition) {
+        button.visibleProperty().bind(condition);
+        button.managedProperty().bind(button.visibleProperty());
+    }
+
+    private static <T> void text(TableColumn<T, String> column, Function<T, String> value, String... styles) {
+        column.setCellValueFactory(row -> new ReadOnlyStringWrapper(value.apply(row.getValue())));
+        column.getStyleClass().addAll(styles);
+    }
+
+    /** One order of the service book: its header, the complaint and findings, then each job with its parts. */
+    private final class ServiceRecordCell extends ListCell<ServiceRecord> {
+
+        ServiceRecordCell() {
+            // The list's width decides the cell's, never the content's.
+            setPrefWidth(0);
+            setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+        }
+
+        @Override
+        protected void updateItem(ServiceRecord record, boolean empty) {
+            super.updateItem(record, empty);
+            setText(null);
+            setGraphic(empty || record == null ? null : content(record));
+        }
+
+        private VBox content(ServiceRecord record) {
+            var number = new Label(record.number().toString());
+            number.getStyleClass().addAll("tw-num", "tw-strong");
+            var status = new StatusChip(messages);
+            status.show(record.status());
+            var visit = new Label(
+                    record.handedOverAt() == null
+                            ? date(record.acceptedAt())
+                            : messages.get(
+                                    "customers.book.visit", date(record.acceptedAt()), date(record.handedOverAt())));
+            visit.getStyleClass().addAll("tw-num", "tw-muted");
+            var sum = new MoneyLabel(messages.locale());
+            sum.setMoney(record.total());
+            sum.getStyleClass().add("tw-strong");
+            var header = new HBox(8, number, status, visit, gap(), sum);
+            header.setAlignment(Pos.CENTER_LEFT);
+
+            var content = new VBox(4, header, wrapped(messages.get("customers.book.complaint", record.complaint())));
+            content.setPadding(new Insets(4, 0, 8, 0));
+            if (record.findings() != null) {
+                content.getChildren().add(wrapped(messages.get("customers.book.findings", record.findings())));
+            }
+            for (ServiceRecord.Job job : record.jobs()) {
+                content.getChildren().add(job(job));
+                for (OrderCard.Part part : job.parts()) {
+                    var line = new Label(messages.get(
+                            "customers.book.part",
+                            part.spareName() == null ? messages.get("orderCard.unknown") : part.spareName(),
+                            counts.format(part.quantity())));
+                    line.getStyleClass().add("tw-muted");
+                    line.setPadding(new Insets(0, 0, 0, 16));
+                    content.getChildren().add(line);
+                }
+            }
+            // As wide as the cell, so that long texts wrap instead of widening the list.
+            content.prefWidthProperty().bind(widthProperty().subtract(snappedLeftInset() + snappedRightInset()));
+            return content;
+        }
+
+        private HBox job(ServiceRecord.Job job) {
+            var service = new Label(job.service() == null ? messages.get("orderCard.unknown") : job.service());
+            if (job.status() == WorkItemStatus.CANCELLED) {
+                service.getStyleClass().add("tw-muted");
+            }
+            var status = new StatusChip(messages);
+            status.show(job.status());
+            var sum = new MoneyLabel(messages.locale());
+            sum.setMoney(job.total());
+            var line = new HBox(8, service, status, gap(), sum);
+            line.setAlignment(Pos.CENTER_LEFT);
+            return line;
+        }
+
+        private static Label wrapped(String text) {
+            var label = new Label(text);
+            label.setWrapText(true);
+            return label;
+        }
+
+        private static Region gap() {
+            var gap = new Region();
+            HBox.setHgrow(gap, Priority.ALWAYS);
+            return gap;
+        }
+    }
+}

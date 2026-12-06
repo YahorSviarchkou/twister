@@ -162,6 +162,24 @@ public abstract class OrderQueriesContract {
     }
 
     @Test
+    void customerOrSubjectNarrowsTheBoardToTheirOrders() {
+        SubjectId bike = new SubjectId(UUID.randomUUID());
+        SubjectId scooter = new SubjectId(UUID.randomUUID());
+        accepted(ANNA, bike, MONDAY, TODAY);
+        accepted(MARIA, scooter, MONDAY, TODAY);
+        RepairOrder cancelled = accepted(ANNA, scooter, MONDAY, TODAY);
+        cancelled.cancel("Changed their mind", FRONT_DESK, MONDAY.plusSeconds(60));
+        orders().save(cancelled);
+
+        assertThat(sequences(BoardFilter.ofCustomer(ANNA.id(), TODAY))).containsExactly(1, 3);
+        assertThat(sequences(BoardFilter.ofSubject(scooter, TODAY))).containsExactly(2, 3);
+        assertThat(sequences(new BoardFilter(Set.of(), null, null, null, null, TODAY, 10, 0, ANNA.id(), scooter)))
+                .containsExactly(3);
+        assertThat(sequences(BoardFilter.ofSubject(new SubjectId(UUID.randomUUID()), TODAY)))
+                .isEmpty();
+    }
+
+    @Test
     void overdueOrdersComeFirstThenByDueDateAndNumber() {
         RepairOrder lateLonger = accepted(ANNA, MONDAY, LocalDate.of(2026, 12, 5));
         RepairOrder readyAfterDue = accepted(ANNA, MONDAY, LocalDate.of(2026, 12, 3));

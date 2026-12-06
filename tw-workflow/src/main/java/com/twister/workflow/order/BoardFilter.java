@@ -1,6 +1,8 @@
 package com.twister.workflow.order;
 
+import com.twister.domain.customer.CustomerId;
 import com.twister.domain.order.OrderStatus;
+import com.twister.domain.order.SubjectId;
 import java.time.LocalDate;
 import java.util.Objects;
 import java.util.Set;
@@ -18,6 +20,8 @@ import java.util.Set;
  * @param today the workshop's calendar day, which decides which orders are overdue
  * @param limit the most rows to return
  * @param offset how many rows to skip, for the next page
+ * @param customer only the orders of this customer
+ * @param subject only the orders opened for this subject
  */
 public record BoardFilter(
         Set<OrderStatus> statuses,
@@ -27,7 +31,9 @@ public record BoardFilter(
         String phoneDigits,
         LocalDate today,
         int limit,
-        int offset) {
+        int offset,
+        CustomerId customer,
+        SubjectId subject) {
 
     public BoardFilter {
         statuses = statuses == null ? Set.of() : Set.copyOf(statuses);
@@ -40,8 +46,33 @@ public record BoardFilter(
         }
     }
 
+    /** Orders of any customer and subject. */
+    public BoardFilter(
+            Set<OrderStatus> statuses,
+            String nameWords,
+            Integer numberYear,
+            Integer numberSequence,
+            String phoneDigits,
+            LocalDate today,
+            int limit,
+            int offset) {
+        this(statuses, nameWords, numberYear, numberSequence, phoneDigits, today, limit, offset, null, null);
+    }
+
     /** Every order, the first {@code limit} of them. */
     public static BoardFilter all(LocalDate today, int limit) {
         return new BoardFilter(Set.of(), null, null, null, null, today, limit, 0);
+    }
+
+    /** Every order of the customer, in any status. */
+    public static BoardFilter ofCustomer(CustomerId customer, LocalDate today) {
+        return new BoardFilter(
+                Set.of(), null, null, null, null, today, Integer.MAX_VALUE, 0, Objects.requireNonNull(customer), null);
+    }
+
+    /** Every order opened for the subject, in any status. */
+    public static BoardFilter ofSubject(SubjectId subject, LocalDate today) {
+        return new BoardFilter(
+                Set.of(), null, null, null, null, today, Integer.MAX_VALUE, 0, null, Objects.requireNonNull(subject));
     }
 }
