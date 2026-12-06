@@ -1,6 +1,7 @@
 package com.twister.desktop.order;
 
 import com.twister.desktop.shared.Background;
+import com.twister.desktop.shared.IntakeStarter;
 import com.twister.domain.access.Permission;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderStatus;
@@ -36,7 +37,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * The orders table: the orders of the chosen status groups that match the search, a page at a time, read again
- * whenever orders change while the table is on the screen.
+ * whenever orders change while the table is on the screen; and a new order for whoever may accept one.
  */
 @Component
 @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
@@ -57,11 +58,13 @@ public class OrdersViewModel {
     private final Map<StatusGroup, BooleanProperty> groups = new EnumMap<>(StatusGroup.class);
     private final StringProperty errorKey = new SimpleStringProperty();
     private final StringProperty doneKey = new SimpleStringProperty();
+    private final BooleanProperty mayStartOrder = new SimpleBooleanProperty();
     // A strong reference of its own: the relay is told to forget exactly this object.
     private final Consumer<Set<OrderId>> onChanged = changed -> refresh();
 
     private String text = "";
     private Consumer<OrderId> opener = id -> {};
+    private IntakeStarter intake;
     private boolean started;
     // Each request takes the next number; an answer to an older one is stale and dropped.
     private long requests;
@@ -88,8 +91,12 @@ public class OrdersViewModel {
         }
     }
 
-    /** The table is on the screen: loads the first page, or what was shown before, and follows changes. */
+    /**
+     * The table is on the screen: works out whether the person may start an order, loads the first page, or what was
+     * shown before, and follows changes.
+     */
     public void shown() {
+        mayStartOrder.set(intake != null && access.allows(actor.current(), Permission.ORDER_ACCEPT));
         changes.subscribe(onChanged);
         if (started) {
             refresh();
@@ -146,6 +153,21 @@ public class OrdersViewModel {
     /** What opening an order does: the screen decides where its card appears. */
     public void setOpener(Consumer<OrderId> opener) {
         this.opener = Objects.requireNonNull(opener);
+    }
+
+    /**
+     * Where a new order starts; {@code null} while the app has no intake, which hides the button. Set it before
+     * {@link #shown()}.
+     */
+    public void setIntakeStarter(IntakeStarter intake) {
+        this.intake = intake;
+    }
+
+    /** Opens the intake of a new order, if the person may accept orders. */
+    public void startOrder() {
+        if (mayStartOrder.get()) {
+            intake.start();
+        }
     }
 
     /** Whether the signed-in person may cancel orders at all; the menu entry is offered only then. */
@@ -273,6 +295,11 @@ public class OrdersViewModel {
     /** The message key of the last problem, {@code null} if there is none. */
     public StringProperty errorKeyProperty() {
         return errorKey;
+    }
+
+    /** Whether the app has an intake and the person may accept orders; known once shown. */
+    public BooleanProperty mayStartOrderProperty() {
+        return mayStartOrder;
     }
 
     /** The message key of the last success, set again for each one. */

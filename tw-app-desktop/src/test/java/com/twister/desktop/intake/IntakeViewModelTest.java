@@ -282,6 +282,24 @@ class IntakeViewModelTest {
     }
 
     @Test
+    void theNewOrderKeysKeepAnIntakeBeingFilledIn() {
+        chooseIvanova();
+        model.complaintProperty().set("Brakes squeal");
+
+        assertThat(model.startAnother()).isFalse();
+        assertThat(model.customerProperty().get()).isNotNull();
+        assertThat(model.complaintProperty().get()).isEqualTo("Brakes squeal");
+
+        model.dueInDays(4);
+        model.accept();
+
+        assertThat(model.startAnother()).isTrue();
+        assertThat(model.acceptedProperty().get()).isNull();
+        assertThat(model.customerProperty().get()).isNull();
+        assertThat(model.complaintProperty().get()).isEmpty();
+    }
+
+    @Test
     void aBlankComplaintKeepsAcceptOff() {
         chooseIvanova();
         model.complaintProperty().set("   ");

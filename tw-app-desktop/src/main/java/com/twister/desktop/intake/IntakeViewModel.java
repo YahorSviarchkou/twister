@@ -222,6 +222,20 @@ public class IntakeViewModel {
                 });
     }
 
+    /**
+     * Asked for a new order while this intake is shown: after an accepted order clears it for the next one, as "next
+     * intake" does; an intake still being filled in stays as it is, so nothing typed is lost.
+     *
+     * @return whether the screen was cleared
+     */
+    public boolean startAnother() {
+        if (accepted.get() == null) {
+            return false;
+        }
+        newIntake();
+        return true;
+    }
+
     /** Clears the screen for the next customer. */
     public void newIntake() {
         accepted.set(null);
