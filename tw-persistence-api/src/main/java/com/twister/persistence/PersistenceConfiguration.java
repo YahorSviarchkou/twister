@@ -43,6 +43,7 @@ import com.twister.persistence.repository.reference.TransportTypeRepository;
 import com.twister.persistence.shared.StrictSqliteDialect;
 import com.twister.persistence.shared.backup.BackupConfiguration;
 import com.twister.persistence.vehicle.JpaVehicleDao;
+import com.twister.persistence.workshop.JdbcWorkshopSettings;
 import com.twister.workflow.access.UserAccounts;
 import com.twister.workflow.customer.CustomerVisits;
 import com.twister.workflow.dao.CustomerDao;
@@ -51,6 +52,7 @@ import com.twister.workflow.dao.reference.SpareDao;
 import com.twister.workflow.order.OrderQueries;
 import com.twister.workflow.order.OrderRepository;
 import com.twister.workflow.vehicle.VehicleDao;
+import com.twister.workflow.workshop.WorkshopSettings;
 import java.util.Optional;
 import javax.sql.DataSource;
 import org.hibernate.cfg.JdbcSettings;
@@ -113,6 +115,12 @@ public class PersistenceConfiguration {
     @ConditionalOnMissingBean
     public CustomerVisits customerVisits(DataSource dataSource) {
         return new JdbcCustomerVisits(dataSource);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public WorkshopSettings workshopSettings(DataSource dataSource) {
+        return new JdbcWorkshopSettings(dataSource);
     }
 
     // One reference DAO per kind, declared with its domain type: use cases and reference services inject

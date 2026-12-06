@@ -27,7 +27,8 @@ public final class SqliteTables {
             "spare_brands",
             "countries",
             "user_account_roles",
-            "user_accounts");
+            "user_accounts",
+            "workshop_settings");
 
     private SqliteTables() {}
 

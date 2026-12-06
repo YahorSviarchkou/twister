@@ -27,6 +27,7 @@ import com.twister.desktop.shared.ui.StatusChip;
 import com.twister.desktop.shell.ShellView;
 import com.twister.desktop.stock.SpareDialog;
 import com.twister.desktop.stock.SparesView;
+import com.twister.desktop.workshop.WorkshopView;
 import com.twister.domain.order.OrderStatus;
 import com.twister.domain.order.WorkItemStatus;
 import com.twister.domain.shared.Money;
@@ -153,7 +154,8 @@ class DesktopContextTest {
                 CustomersView.class,
                 CustomerDialog.class,
                 VehicleDialog.class,
-                IntakeView.class);
+                IntakeView.class,
+                WorkshopView.class);
 
         for (Class<?> screen : screens) {
             var task = new FutureTask<>(() -> views.load(screen).root());
@@ -190,6 +192,7 @@ class DesktopContextTest {
             samples.add(views.load(WorkItemDialog.class).root());
             samples.add(views.load(CustomersView.class).root());
             samples.add(views.load(IntakeView.class).root());
+            samples.add(views.load(WorkshopView.class).root());
             for (OrderStatus status : OrderStatus.values()) {
                 var chip = new StatusChip(messages);
                 chip.show(status);

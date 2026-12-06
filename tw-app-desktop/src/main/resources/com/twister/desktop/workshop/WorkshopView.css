@@ -1,0 +1,61 @@
+/*
+ * The workshop screen (the workshop section of design Settings.dc.html) over the tokens of styles/twister.css, which
+ * the scene's root defines.
+ */
+
+.tw-workshop-scroll,
+.tw-workshop-scroll > .viewport {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+
+.tw-workshop-sections {
+    -fx-spacing: 16px;
+    -fx-max-width: 960px;
+}
+
+.tw-workshop-panel {
+    -fx-spacing: 16px;
+    -fx-padding: 0 0 16px 0;
+    -fx-background-color: -tw-surface;
+    -fx-border-color: -tw-border;
+    -fx-border-radius: 4px;
+    -fx-background-radius: 4px;
+}
+
+.tw-workshop-panel > .tw-workshop-field,
+.tw-workshop-grid {
+    -fx-padding: 0 16px 0 16px;
+}
+
+.tw-workshop-panel-head {
+    -fx-alignment: CENTER_LEFT;
+    -fx-spacing: 8px;
+    -fx-padding: 12px 16px 12px 16px;
+    -fx-border-color: transparent transparent -tw-border transparent;
+}
+
+.tw-workshop-panel-icon {
+    -fx-icon-color: -tw-text-2;
+    -fx-icon-size: 16px;
+}
+
+.tw-workshop-panel-title {
+    -fx-font-family: "IBM Plex Sans SmBld";
+    -fx-font-size: 16px;
+}
+
+.tw-workshop-grid {
+    -fx-hgap: 16px;
+    -fx-vgap: 16px;
+}
+
+.tw-workshop-field {
+    -fx-spacing: 4px;
+}
+
+.tw-workshop-hint {
+    -fx-font-size: 12px;
+    -fx-text-fill: -tw-text-2;
+}

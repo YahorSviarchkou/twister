@@ -1,0 +1,169 @@
+package com.twister.desktop.workshop;
+
+import com.twister.desktop.shared.Background;
+import com.twister.domain.workshop.PaperFormat;
+import com.twister.domain.workshop.Workshop;
+import com.twister.domain.workshop.WorkshopDetails;
+import com.twister.workflow.workshop.ChangeWorkshop;
+import com.twister.workflow.workshop.ChangeWorkshopHandler;
+import com.twister.workflow.workshop.ShowWorkshop;
+import com.twister.workflow.workshop.ShowWorkshopHandler;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import javafx.beans.binding.Bindings;
+import javafx.beans.binding.StringBinding;
+import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.ReadOnlyBooleanProperty;
+import javafx.beans.property.SimpleBooleanProperty;
+import javafx.beans.property.SimpleObjectProperty;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.beans.property.StringProperty;
+import org.springframework.beans.factory.config.ConfigurableBeanFactory;
+import org.springframework.context.annotation.Scope;
+import org.springframework.stereotype.Component;
+
+/**
+ * The owner's form of the workshop's details and print settings. It opens with what is stored and saves over the
+ * version it showed, so a second owner's save in between is refused instead of lost.
+ */
+@Component
+@Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
+public class WorkshopViewModel {
+
+    // Keys of workshop rules name the field: workshop.<field>.<problem>.
+    private static final Pattern FIELD_KEY = Pattern.compile("^workshop\\.(\\w+)\\.\\w+$");
+
+    private final ShowWorkshopHandler show;
+    private final ChangeWorkshopHandler change;
+    private final Background background;
+
+    private final StringProperty name = new SimpleStringProperty("");
+    private final StringProperty address = new SimpleStringProperty("");
+    private final StringProperty phone = new SimpleStringProperty("");
+    private final StringProperty email = new SimpleStringProperty("");
+    private final StringProperty website = new SimpleStringProperty("");
+    private final StringProperty taxId = new SimpleStringProperty("");
+    private final StringProperty intakeTerms = new SimpleStringProperty("");
+    private final ObjectProperty<PaperFormat> paperFormat = new SimpleObjectProperty<>(PaperFormat.A4);
+    private final BooleanProperty loaded = new SimpleBooleanProperty();
+    private final StringProperty errorKey = new SimpleStringProperty();
+    private final StringBinding errorField = Bindings.createStringBinding(() -> fieldOf(errorKey.get()), errorKey);
+    private final StringProperty doneKey = new SimpleStringProperty();
+    private long version;
+
+    public WorkshopViewModel(ShowWorkshopHandler show, ChangeWorkshopHandler change, Background background) {
+        this.show = show;
+        this.change = change;
+        this.background = background;
+    }
+
+    /** Fills the form with the stored workshop; empty, on A4, before the owner first saved it. */
+    public void load() {
+        background.run(
+                () -> show.handle(new ShowWorkshop()), this::fill, refused -> errorKey.set(refused.messageKey()));
+    }
+
+    public void save() {
+        var command = new ChangeWorkshop(
+                name.get(),
+                address.get(),
+                phone.get(),
+                email.get(),
+                website.get(),
+                taxId.get(),
+                intakeTerms.get(),
+                paperFormat.get(),
+                version);
+        background.run(
+                () -> change.handle(command),
+                stored -> {
+                    fill(stored);
+                    doneKey.set(null);
+                    doneKey.set("workshopScreen.saved");
+                },
+                refused -> errorKey.set(refused.messageKey()));
+    }
+
+    private void fill(Workshop workshop) {
+        WorkshopDetails details = workshop.details();
+        name.set(details == null ? "" : details.name());
+        address.set(details == null ? "" : text(details.address()));
+        phone.set(details == null ? "" : text(details.phone()));
+        email.set(details == null ? "" : text(details.email()));
+        website.set(details == null ? "" : text(details.website()));
+        taxId.set(details == null ? "" : text(details.taxId()));
+        intakeTerms.set(details == null ? "" : text(details.intakeTerms()));
+        paperFormat.set(workshop.paperFormat());
+        version = workshop.version();
+        errorKey.set(null);
+        loaded.set(true);
+    }
+
+    private static String text(String value) {
+        return value == null ? "" : value;
+    }
+
+    private static String fieldOf(String key) {
+        if (key == null) {
+            return null;
+        }
+        Matcher matcher = FIELD_KEY.matcher(key);
+        return matcher.find() ? matcher.group(1) : null;
+    }
+
+    public StringProperty nameProperty() {
+        return name;
+    }
+
+    public StringProperty addressProperty() {
+        return address;
+    }
+
+    public StringProperty phoneProperty() {
+        return phone;
+    }
+
+    public StringProperty emailProperty() {
+        return email;
+    }
+
+    public StringProperty websiteProperty() {
+        return website;
+    }
+
+    public StringProperty taxIdProperty() {
+        return taxId;
+    }
+
+    public StringProperty intakeTermsProperty() {
+        return intakeTerms;
+    }
+
+    public ObjectProperty<PaperFormat> paperFormatProperty() {
+        return paperFormat;
+    }
+
+    /** Whether the stored workshop is shown, so saving cannot overwrite it with an empty form. */
+    public ReadOnlyBooleanProperty loadedProperty() {
+        return loaded;
+    }
+
+    /** The message key of the last problem, {@code null} if there is none. */
+    public StringProperty errorKeyProperty() {
+        return errorKey;
+    }
+
+    /**
+     * The field the last problem is about, as named in its key ({@code name}, {@code taxId}, {@code intakeTerms},
+     * …); {@code null} if none.
+     */
+    public StringBinding errorField() {
+        return errorField;
+    }
+
+    /** The message key of the last success, set again for each one. */
+    public StringProperty doneKeyProperty() {
+        return doneKey;
+    }
+}
