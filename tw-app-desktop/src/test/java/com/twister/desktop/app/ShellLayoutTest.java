@@ -20,6 +20,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
@@ -29,12 +30,16 @@ import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.control.Button;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Text;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.kordamp.ikonli.Ikon;
+import org.kordamp.ikonli.feather.Feather;
+import org.kordamp.ikonli.javafx.FontIcon;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
@@ -109,10 +114,7 @@ class ShellLayoutTest {
 
         assertThat(expanded.width()).isEqualTo(232);
         assertThat(expanded.itemTexts())
-                .contains(
-                        messages.get("navigation.orders"),
-                        messages.get("navigation.workshop"),
-                        messages.get("shell.menu.collapse"));
+                .contains(messages.get("navigation.orders"), messages.get("navigation.workshop"));
         assertThat(collapsed.width()).isEqualTo(56);
         assertThat(collapsed.itemTexts()).isEmpty();
         for (SidePanel panel : panels) {
@@ -120,6 +122,56 @@ class ShellLayoutTest {
             assertThat(panel.userBlockBottom()).isLessThanOrEqualTo(600);
             assertThat(panel.lastBottomItem()).isLessThanOrEqualTo(panel.userBlockTop());
         }
+    }
+
+    // The control that collapses and expands the side panel starts the top bar and keeps its place in both states;
+    // its icon, tooltip and accessible text say what a click does next. The side panel has no such control.
+    @Test
+    void theTopBarStartsWithTheMenuToggleInBothStates() throws Exception {
+        var themes = context.getBean(ThemeManager.class);
+        var views = context.getBean(ViewLoader.class);
+        var session = context.getBean(DesktopSession.class);
+        var sideMenu = context.getBean(SideMenuState.class);
+        var messages = context.getBean(FxMessages.class);
+
+        var task = new FutureTask<>(() -> {
+            themes.apply();
+            var scene = new Scene(views.load(ShellView.class).root(), 1100, 600);
+            themes.style(scene);
+            session.signIn(new Actor(UserId.newId(), "Ivan Petrov", Set.of(Role.OWNER)));
+            var expanded = menuToggle(scene, sideMenu);
+            ((Button) scene.getRoot().lookup("#menuToggle")).fire();
+            var collapsed = menuToggle(scene, sideMenu);
+            ((Button) scene.getRoot().lookup("#menuToggle")).fire();
+            return List.of(expanded, collapsed, menuToggle(scene, sideMenu));
+        });
+        Platform.runLater(task);
+        var toggles = task.get(30, TimeUnit.SECONDS);
+        var expanded = toggles.getFirst();
+        var collapsed = toggles.get(1);
+        var expandedAgain = toggles.getLast();
+
+        String shortcut = messages.get("shell.menu.shortcut");
+        String collapse = messages.get("shell.menu.tooltip", messages.get("shell.menu.collapse"), shortcut);
+        String expand = messages.get("shell.menu.tooltip", messages.get("shell.menu.expand"), shortcut);
+        for (MenuToggle toggle : toggles) {
+            assertThat(toggle.firstInTopBar()).isTrue();
+            assertThat(toggle.shown()).isTrue();
+            assertThat(toggle.x()).isEqualTo(expanded.x());
+            assertThat(toggle.topBarEdge()).isEqualTo(toggle.collapsed() ? 56 : 232);
+            assertThat(toggle.sidePanelTexts())
+                    .isNotEmpty()
+                    .doesNotContain(
+                            collapse, expand, messages.get("shell.menu.collapse"), messages.get("shell.menu.expand"));
+        }
+        assertThat(List.of(expanded.collapsed(), collapsed.collapsed(), expandedAgain.collapsed()))
+                .containsExactly(false, true, false);
+        assertThat(expanded.icon()).isEqualTo(Feather.CHEVRONS_LEFT);
+        assertThat(expanded.tooltip()).isEqualTo(collapse);
+        assertThat(expanded.accessibleText()).isEqualTo(collapse);
+        assertThat(collapsed.icon()).isEqualTo(Feather.CHEVRONS_RIGHT);
+        assertThat(collapsed.tooltip()).isEqualTo(expand);
+        assertThat(collapsed.accessibleText()).isEqualTo(expand);
     }
 
     // One "New order" for every screen: in the top bar, for those who accept orders, and no longer on the orders.
@@ -148,6 +200,21 @@ class ShellLayoutTest {
 
     private record NewOrder(Map<Role, Boolean> shown, boolean notOnTheOrders) {}
 
+    /**
+     * The menu toggle as laid out: {@code x} is its place within the top bar, {@code topBarEdge} the top bar's left
+     * edge in the scene, and {@code sidePanelTexts} the texts and accessible texts of the side panel's buttons.
+     */
+    private record MenuToggle(
+            boolean collapsed,
+            boolean firstInTopBar,
+            boolean shown,
+            double x,
+            double topBarEdge,
+            Ikon icon,
+            String tooltip,
+            String accessibleText,
+            List<String> sidePanelTexts) {}
+
     private record SidePanel(
             double width,
             List<String> itemTexts,
@@ -167,7 +234,7 @@ class ShellLayoutTest {
                 .map(node -> ((Text) node).getText())
                 .filter(text -> !text.isBlank())
                 .toList();
-        // The last entry of the bottom section, just above the collapse control.
+        // The last entry of the bottom section, just above the person.
         Node lastBottomItem = side.lookupAll(".tw-nav-section").stream()
                 .reduce((first, second) -> second)
                 .map(section -> ((VBox) section).getChildren().getLast())
@@ -181,6 +248,39 @@ class ShellLayoutTest {
                 userBounds.getMinY(),
                 userBounds.getMaxY(),
                 user.getHeight());
+    }
+
+    private static MenuToggle menuToggle(Scene scene, SideMenuState sideMenu) {
+        Parent root = scene.getRoot();
+        root.applyCss();
+        root.layout();
+        var topBar = (Parent) root.lookup(".tw-topbar");
+        var toggle = (Button) topBar.lookup("#menuToggle");
+        var side = (Parent) root.lookup(".tw-side");
+        List<String> sidePanelTexts = descendants(side)
+                .filter(Button.class::isInstance)
+                .map(Button.class::cast)
+                .flatMap(button -> Stream.of(button.getText(), button.getAccessibleText()))
+                .filter(Objects::nonNull)
+                .toList();
+        return new MenuToggle(
+                sideMenu.isCollapsed(),
+                topBar.getChildrenUnmodifiable().getFirst() == toggle,
+                shown(toggle),
+                toggle.getBoundsInParent().getMinX(),
+                topBar.localToScene(topBar.getLayoutBounds()).getMinX(),
+                ((FontIcon) toggle.getGraphic()).getIconCode(),
+                toggle.getTooltip().getText(),
+                toggle.getAccessibleText(),
+                sidePanelTexts);
+    }
+
+    private static Stream<Node> descendants(Node node) {
+        return node instanceof Parent parent
+                ? Stream.concat(
+                        Stream.of(node),
+                        parent.getChildrenUnmodifiable().stream().flatMap(ShellLayoutTest::descendants))
+                : Stream.of(node);
     }
 
     private static boolean shown(Node node) {

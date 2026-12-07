@@ -31,7 +31,6 @@ import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
@@ -44,8 +43,9 @@ import org.springframework.beans.factory.ObjectProvider;
  * person may open under the captions of their {@link NavigationSection}s (those {@linkplain Placement#BOTTOM pinned to
  * the bottom} above the person), the person with their session's actions, a top bar for global actions (a new order
  * through the {@link IntakeStarter}, if the app has one), the keys of the {@link ShellAction} beans they may use, and
- * the area of the current screen. The side panel collapses to its
- * icons ({@link SideMenuState}). While nobody is signed in, the sign-in screen covers everything (tw-docs/adr/0010).
+ * the area of the current screen. The side panel collapses to its icons ({@link SideMenuState}) through the control
+ * that starts the top bar, which stays in its place in both states. While nobody is signed in, the sign-in screen
+ * covers everything (tw-docs/adr/0010).
  */
 @FxView
 public class ShellView {
@@ -83,21 +83,6 @@ public class ShellView {
     private VBox bottomMenu;
 
     @FXML
-    private Button collapse;
-
-    @FXML
-    private FontIcon collapseIcon;
-
-    @FXML
-    private Label collapseText;
-
-    @FXML
-    private Pane collapseGap;
-
-    @FXML
-    private Label collapseHint;
-
-    @FXML
     private Button userButton;
 
     @FXML
@@ -119,6 +104,12 @@ public class ShellView {
     private Button lockButton;
 
     @FXML
+    private Button menuToggle;
+
+    @FXML
+    private FontIcon menuToggleIcon;
+
+    @FXML
     private Button newOrder;
 
     @FXML
@@ -129,6 +120,7 @@ public class ShellView {
     private final List<Node> captions = new ArrayList<>();
     private final List<Node> dividers = new ArrayList<>();
     private final Tooltip userTooltip = new Tooltip();
+    private final Tooltip menuToggleTooltip = new Tooltip();
     private List<ShellAction> actions = List.of();
 
     public ShellView(
@@ -153,10 +145,10 @@ public class ShellView {
         navigator.attach(content::setCenter);
         shell.addEventFilter(KeyEvent.KEY_PRESSED, this::shortcut);
         // Only the side panel's own look: the theme's button frame does not belong on the dark panel.
-        collapse.getStyleClass().setAll("tw-nav-item", "tw-collapse");
         userButton.getStyleClass().setAll("tw-user-button");
         lockButton.getStyleClass().setAll("tw-user-lock");
         userButton.setTooltip(userTooltip);
+        menuToggle.setTooltip(menuToggleTooltip);
         model.setPinDialog(() -> dialogs.showModal(ChangePinDialog.class, "pinDialog.title", dialog -> {}));
         workshopName.textProperty().bind(model.workshopNameProperty());
         workshopName.visibleProperty().bind(workshopName.textProperty().isNotEmpty());
@@ -322,15 +314,11 @@ public class ShellView {
         display(brandText, !collapsed);
         display(userText, !collapsed);
         display(lockButton, !collapsed);
-        display(collapseText, !collapsed);
-        display(collapseGap, !collapsed);
-        display(collapseHint, !collapsed);
         String action = messages.get(collapsed ? "shell.menu.expand" : "shell.menu.collapse");
-        collapse.setText(action);
-        collapseText.setText(action);
-        collapseIcon.setIconCode(collapsed ? Feather.CHEVRONS_RIGHT : Feather.CHEVRONS_LEFT);
-        collapse.setTooltip(
-                new Tooltip(messages.get("shell.menu.tooltip", action, messages.get("shell.menu.shortcut"))));
+        String toggle = messages.get("shell.menu.tooltip", action, messages.get("shell.menu.shortcut"));
+        menuToggle.setAccessibleText(toggle);
+        menuToggleTooltip.setText(toggle);
+        menuToggleIcon.setIconCode(collapsed ? Feather.CHEVRONS_RIGHT : Feather.CHEVRONS_LEFT);
     }
 
     private static void display(Node node, boolean shown) {

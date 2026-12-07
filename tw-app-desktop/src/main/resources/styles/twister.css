@@ -158,7 +158,8 @@
 
 /*
  * Shell: a full-height side panel, 232 wide or 56 collapsed (:collapsed), with its header as high as the top bar
- * (52) beside it. Collapsed, the shell hides the texts of the panel; the rules below only resize and centre.
+ * (52) beside it. Collapsed, the shell hides the texts of the panel; the rules below only resize and centre. The
+ * control that collapses it starts the top bar, close to the panel's edge.
  */
 .tw-shell {
     -fx-background-color: -tw-bg;
@@ -167,7 +168,7 @@
 .tw-topbar {
     -fx-alignment: CENTER_LEFT;
     -fx-spacing: 16px;
-    -fx-padding: 0 16px 0 24px;
+    -fx-padding: 0 16px 0 8px;
     -fx-min-height: 52px;
     -fx-pref-height: 52px;
     -fx-background-color: -tw-border, -tw-surface;
@@ -284,7 +285,7 @@
     -fx-background-color: -tw-nav-bg;
 }
 
-/* Pinned to the bottom: the bottom sections, the collapse control and the person, under a line. */
+/* Pinned to the bottom: the bottom sections and the person, under a line. */
 .tw-side-bottom {
     -fx-padding: 1px 0 0 0;
     -fx-background-color: -tw-nav-border, -tw-nav-bg;
@@ -296,19 +297,6 @@
     -fx-pref-height: 1px;
     -fx-max-height: 1px;
     -fx-background-color: -tw-nav-border;
-}
-
-.tw-nav-item-content {
-    -fx-alignment: CENTER_LEFT;
-    -fx-spacing: 12px;
-}
-
-.tw-collapse .label {
-    -fx-text-fill: -tw-nav-text;
-}
-
-.tw-collapse .tw-kbd {
-    -fx-text-fill: -tw-nav-muted;
 }
 
 /* The person: 48 high, a 28 avatar with initials, name and role, and the one-click lock at the right. */
