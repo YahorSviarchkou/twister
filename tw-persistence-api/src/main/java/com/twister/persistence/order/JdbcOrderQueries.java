@@ -10,6 +10,7 @@ import com.twister.domain.order.SubjectId;
 import com.twister.domain.order.WorkItemId;
 import com.twister.domain.order.WorkItemStatus;
 import com.twister.domain.shared.Money;
+import com.twister.persistence.shared.SearchFolding;
 import com.twister.persistence.shared.StoredInstants;
 import com.twister.workflow.order.Board;
 import com.twister.workflow.order.BoardFilter;
@@ -24,7 +25,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -44,7 +44,6 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>No index is added for the board: its order starts with the overdue flag, which no index can serve, and a
  * workshop's orders fit in memory.
  */
-// TODO(tw-45): SQLite's lower() and LIKE fold only ASCII letters, so a Cyrillic name is found only in the exact case.
 public class JdbcOrderQueries implements OrderQueries {
 
     private static final String ROW_COLUMNS =
@@ -138,7 +137,7 @@ public class JdbcOrderQueries implements OrderQueries {
                 String param = "word" + i;
                 conditions.add("(" + nameLike("c.surname", param) + " OR " + nameLike("c.name", param) + " OR "
                         + nameLike("c.patronymic", param) + ")");
-                params.put(param, contains(words[i].toLowerCase(Locale.ROOT)));
+                params.put(param, SearchFolding.containsPattern(words[i]));
             }
         }
         List<String> numberOrPhone = new ArrayList<>();
@@ -153,8 +152,8 @@ public class JdbcOrderQueries implements OrderQueries {
         }
         // Phones are stored as digits with a leading plus, so the digits are a plain fragment of them.
         if (filter.phoneDigits() != null) {
-            numberOrPhone.add("c.phone LIKE :phone ESCAPE '\\'");
-            params.put("phone", contains(filter.phoneDigits()));
+            numberOrPhone.add("c.phone LIKE :phone ESCAPE '" + SearchFolding.ESCAPE + "'");
+            params.put("phone", SearchFolding.containsPattern(filter.phoneDigits()));
         }
         if (!numberOrPhone.isEmpty()) {
             conditions.add("(" + String.join(" OR ", numberOrPhone) + ")");
@@ -163,12 +162,7 @@ public class JdbcOrderQueries implements OrderQueries {
     }
 
     private static String nameLike(String column, String param) {
-        return "lower(" + column + ") LIKE :" + param + " ESCAPE '\\'";
-    }
-
-    // A % or _ typed by the user is meant literally.
-    private static String contains(String text) {
-        return "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+        return SearchFolding.FUNCTION + "(" + column + ") LIKE :" + param + " ESCAPE '" + SearchFolding.ESCAPE + "'";
     }
 
     private List<OrderCard.Item> items(String orderKey) {

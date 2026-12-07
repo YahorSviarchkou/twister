@@ -87,6 +87,34 @@ class TransportSpecificationTest {
         assertThat(search(new FilterBuilder().build())).containsExactlyInAnyOrderElementsOf(expected);
     }
 
+    @Test
+    void textFiltersIgnoreCaseInAnyAlphabetAndTakeWildcardsLiterally() {
+        TransportEntity bike = transportRepository.save(TransportEntity.builder()
+                .id(UUID.randomUUID())
+                .ownerId(matching.owner())
+                .name("Велосипед Stels Ёж")
+                .model("Навигатор-Ё")
+                .build());
+        TransportEntity wildcards = transportRepository.save(TransportEntity.builder()
+                .id(UUID.randomUUID())
+                .ownerId(matching.owner())
+                .name("Велосипед_100%")
+                .build());
+
+        FilterBuilder byName = new FilterBuilder();
+        byName.name("велосипед STELS еж");
+        assertThat(search(byName.build())).containsExactly(bike.getId());
+        byName.name("ВЕЛОСИПЕД");
+        assertThat(search(byName.build())).containsExactlyInAnyOrder(bike.getId(), wildcards.getId());
+        byName.name("д_");
+        assertThat(search(byName.build())).containsExactly(wildcards.getId());
+        byName.name("%");
+        assertThat(search(byName.build())).containsExactly(wildcards.getId());
+        FilterBuilder byModel = new FilterBuilder();
+        byModel.model("НАВИГАТОР-е");
+        assertThat(search(byModel.build())).containsExactly(bike.getId());
+    }
+
     private List<UUID> search(VehicleFilter filter) {
         return transportRepository.findAll(TransportSpecification.search(filter)).stream()
                 .map(TransportEntity::getId)

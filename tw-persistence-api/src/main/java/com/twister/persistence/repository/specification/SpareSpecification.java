@@ -12,7 +12,6 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.domain.Specification;
 
-// TODO(discuss): SQLite's lower() and LIKE fold only ASCII letters; see CustomerSpecification.
 public final class SpareSpecification {
 
     public static Specification<SpareEntity> search(SpareFilter filter) {
@@ -20,16 +19,13 @@ public final class SpareSpecification {
             List<Predicate> predicates = new ArrayList<>();
 
             Optional.ofNullable(filter.name())
-                    .ifPresent(name ->
-                            predicates.add(cb.like(cb.lower(root.get("name")), "%" + name.toLowerCase() + "%")));
+                    .ifPresent(name -> predicates.add(TextSearch.contains(cb, root.get("name"), name)));
 
             Optional.ofNullable(filter.model())
-                    .ifPresent(model ->
-                            predicates.add(cb.like(cb.lower(root.get("model")), "%" + model.toLowerCase() + "%")));
+                    .ifPresent(model -> predicates.add(TextSearch.contains(cb, root.get("model"), model)));
 
             Optional.ofNullable(filter.material())
-                    .ifPresent(model ->
-                            predicates.add(cb.like(cb.lower(root.get("material")), "%" + model.toLowerCase() + "%")));
+                    .ifPresent(material -> predicates.add(TextSearch.contains(cb, root.get("material"), material)));
 
             Optional.ofNullable(filter.brandId()).ifPresent(brandId -> {
                 Join<SpareEntity, SpareBrandEntity> brandJoin = root.join("brand");

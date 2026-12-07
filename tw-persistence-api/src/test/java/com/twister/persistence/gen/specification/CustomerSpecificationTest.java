@@ -35,6 +35,35 @@ class CustomerSpecificationTest {
     }
 
     @Test
+    void cyrillicNamePartsMatchInAnyCase() {
+        save("Петрова", "Анна", "Сергеевна", null);
+        save("Сидоров", "Пётр", "Ильич", null);
+
+        assertThat(surnames(new CustomerFilter("петрова", null))).containsExactly("Петрова");
+        assertThat(surnames(new CustomerFilter("ПЕТРОВА", null))).containsExactly("Петрова");
+        assertThat(surnames(new CustomerFilter("аННа", null))).containsExactly("Петрова");
+        assertThat(surnames(new CustomerFilter("СЕРГЕЕВ", null))).containsExactly("Петрова");
+        assertThat(surnames(new CustomerFilter("ильич петр", null))).containsExactly("Сидоров");
+    }
+
+    @Test
+    void yoAndYeFindEachOther() {
+        save("Королёв", "Иван", null, null);
+        save("Королев", "Олег", null, null);
+
+        assertThat(surnames(new CustomerFilter("королев", null))).containsExactlyInAnyOrder("Королёв", "Королев");
+        assertThat(surnames(new CustomerFilter("КОРОЛЁВ", null))).containsExactlyInAnyOrder("Королёв", "Королев");
+    }
+
+    @Test
+    void latinAndCyrillicWordsMatchTogether() {
+        save("Orlova", "Мария", null, null);
+
+        assertThat(surnames(new CustomerFilter("ORLOVA мария", null))).containsExactly("Orlova");
+        assertThat(surnames(new CustomerFilter("orlova анна", null))).isEmpty();
+    }
+
+    @Test
     void phoneMatchesByDigits() {
         assertThat(surnames(new CustomerFilter(null, "29123"))).containsExactly("Smirnov");
         assertThat(surnames(new CustomerFilter(null, "29"))).containsExactlyInAnyOrder("Smirnov", "Ivanova");
@@ -44,6 +73,9 @@ class CustomerSpecificationTest {
     void wildcardsAreTakenLiterally() {
         assertThat(surnames(new CustomerFilter("v_a", null))).containsExactly("Orlov_a");
         assertThat(surnames(new CustomerFilter("%", null))).isEmpty();
+        save("Иванов_а", "Ольга", null, null);
+        save("Ивановна", "Ольга", null, null);
+        assertThat(surnames(new CustomerFilter("ов_А", null))).containsExactly("Иванов_а");
     }
 
     @Test

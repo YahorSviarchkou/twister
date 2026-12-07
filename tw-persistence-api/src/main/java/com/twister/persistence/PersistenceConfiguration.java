@@ -40,6 +40,7 @@ import com.twister.persistence.repository.reference.SpareTypeRepository;
 import com.twister.persistence.repository.reference.TransportBrandRepository;
 import com.twister.persistence.repository.reference.TransportRepository;
 import com.twister.persistence.repository.reference.TransportTypeRepository;
+import com.twister.persistence.shared.SearchFunctionDataSource;
 import com.twister.persistence.shared.StrictSqliteDialect;
 import com.twister.persistence.shared.backup.BackupConfiguration;
 import com.twister.persistence.vehicle.JpaVehicleDao;
@@ -56,6 +57,7 @@ import com.twister.workflow.workshop.WorkshopSettings;
 import java.util.Optional;
 import javax.sql.DataSource;
 import org.hibernate.cfg.JdbcSettings;
+import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.data.jpa.autoconfigure.DataJpaRepositoriesAutoConfiguration;
@@ -86,6 +88,22 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
     TransportTypeRepositoryMapperImpl.class
 })
 public class PersistenceConfiguration {
+
+    /**
+     * Wraps the data source in a {@link SearchFunctionDataSource}, so that Hibernate, JDBC and Flyway get connections
+     * with the search function. Static, so that it does not create this configuration early.
+     */
+    @Bean
+    public static BeanPostProcessor searchFunctions() {
+        return new BeanPostProcessor() {
+            @Override
+            public Object postProcessAfterInitialization(Object bean, String beanName) {
+                return bean instanceof DataSource dataSource && !(bean instanceof SearchFunctionDataSource)
+                        ? new SearchFunctionDataSource(dataSource)
+                        : bean;
+            }
+        };
+    }
 
     @Bean
     @ConditionalOnMissingBean

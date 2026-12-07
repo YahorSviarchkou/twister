@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.twister.persistence.SqliteJpaTest;
 import com.twister.persistence.entity.reference.ServiceTypeEntity;
 import com.twister.persistence.repository.reference.ServiceTypeRepository;
+import com.twister.persistence.repository.specification.ReferenceSpecification;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -33,8 +34,8 @@ class ReferenceRepositoryIntegrationTest {
     }
 
     @Test
-    void shouldFindByNameContainingIgnoreCase() {
-        List<ServiceTypeEntity> found = serviceTypeRepository.findByNameContainingIgnoreCaseOrderByName("oil");
+    void shouldFindByNameContainingIgnoringCase() {
+        List<ServiceTypeEntity> found = serviceTypeRepository.findAll(ReferenceSpecification.nameContains("oil"));
 
         assertThat(found).extracting(ServiceTypeEntity::getName).containsExactly("OIL CHANGE");
     }

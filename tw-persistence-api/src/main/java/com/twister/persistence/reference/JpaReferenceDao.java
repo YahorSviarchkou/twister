@@ -4,6 +4,7 @@ import com.twister.domain.reference.Reference;
 import com.twister.persistence.entity.reference.ReferenceEntity;
 import com.twister.persistence.mapper.RepositoryMapper;
 import com.twister.persistence.repository.reference.ReferenceRepository;
+import com.twister.persistence.repository.specification.ReferenceSpecification;
 import com.twister.workflow.dao.reference.ReferenceDao;
 import java.util.List;
 import java.util.Optional;
@@ -45,7 +46,7 @@ public class JpaReferenceDao<D extends Reference, E extends ReferenceEntity> imp
     @Override
     @Transactional(readOnly = true)
     public List<D> findByNameContaining(String part) {
-        return mapper.toDomains(repository.findByNameContainingIgnoreCaseOrderByName(part));
+        return mapper.toDomains(repository.findAll(ReferenceSpecification.<E>nameContains(part), BY_NAME));
     }
 
     @Override

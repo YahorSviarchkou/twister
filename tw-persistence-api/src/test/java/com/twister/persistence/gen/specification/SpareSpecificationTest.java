@@ -80,6 +80,26 @@ class SpareSpecificationTest {
         assertThat(search(SpareFilter.builder().build())).containsExactlyInAnyOrderElementsOf(expected);
     }
 
+    @Test
+    void textFiltersIgnoreCaseInAnyAlphabetAndTakeWildcardsLiterally() {
+        SpareEntity chain = spareRepository.save(SpareEntity.builder()
+                .name("Цепь Shimano Ёлка")
+                .model("Модель-Ё")
+                .material("Сталь")
+                .build());
+        SpareEntity wildcards = spareRepository.save(
+                SpareEntity.builder().name("Цепь_50%").material("Резина").build());
+
+        assertThat(search(SpareFilter.builder().name("цепь SHIMANO елка").build()))
+                .containsExactly(chain.getId());
+        assertThat(search(SpareFilter.builder().name("ЦЕПЬ").build()))
+                .containsExactlyInAnyOrder(chain.getId(), wildcards.getId());
+        assertThat(search(SpareFilter.builder().model("модель-е").build())).containsExactly(chain.getId());
+        assertThat(search(SpareFilter.builder().material("СТАЛЬ").build())).containsExactly(chain.getId());
+        assertThat(search(SpareFilter.builder().name("ь_").build())).containsExactly(wildcards.getId());
+        assertThat(search(SpareFilter.builder().name("%").build())).containsExactly(wildcards.getId());
+    }
+
     private List<Long> search(SpareFilter filter) {
         return spareRepository.findAll(SpareSpecification.search(filter)).stream()
                 .map(SpareEntity::getId)

@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-11-22
 - **Deciders:** project owner
+- **Amended:** 2026-12-07 by the owner, while implementing #45: app-defined SQL functions are allowed when each has a portable equivalent (see the portability rule below).
 
 ## Context
 
@@ -16,6 +17,7 @@ We will use SQLite in WAL mode as the embedded database, with the `xerial` JDBC 
 - Money is stored as integer minor units, because SQLite has no exact decimal type. UUIDs are stored as text. Every aggregate table has a `version` column for optimistic locking. Tables are `STRICT`.
 - Online backup with `VACUUM INTO` at startup, daily and on exit, keeping the newest 14 copies.
 - SQL stays portable (no SQLite-only features beyond `STRICT`), so that moving to PostgreSQL later is a migration task, not a rewrite.
+- App-defined SQL functions, registered in Java on every connection, are the one exception, for what SQLite's built-ins cannot do. Each is documented with an equivalent that a migration can create on another database. `tw_fold(text)` folds text for case-insensitive search, lowercase with `ё` read as `е`; SQLite's `lower()` folds only ASCII. Its PostgreSQL equivalent is `lower(replace(text, 'ё', 'е'))`.
 - Repository tests run against a real SQLite file in a temporary folder with the production migrations. Testcontainers stays in the build for future PostgreSQL work, but is not the default for persistence tests.
 
 ## Options considered
