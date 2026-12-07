@@ -9,7 +9,7 @@ dependencies {
     implementation(libs.mapstruct)
     implementation(libs.spring.boot.flyway) // the backup runs before the migrations
     implementation(libs.hibernate.community.dialects) // StrictSqliteDialect extends it
-    runtimeOnly(libs.sqlite.jdbc)
+    implementation(libs.sqlite.jdbc) // SearchFunctionDataSource adds a function to its connections
     compileOnly(libs.lombok)
     annotationProcessor(libs.lombok)
     annotationProcessor(libs.mapstruct.processor)
