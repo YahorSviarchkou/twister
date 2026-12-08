@@ -29,3 +29,22 @@ values; change them there and in this table together.
   `codex-run.sh` before the next call, including after switching branches.
 - The sandbox does not limit MCP connectors: that `dispatcher` only reads
   GitHub rests on its prompt.
+
+## One way to work with Codex
+
+An option, not a requirement: pick the steps that fit the task, or follow what
+the owner asks for. Small fixes and documentation usually need no Codex.
+
+1. Plan the task and split it into pieces; `dispatcher` helps when it is not
+   analysed yet, `caliper` when the plan touches business rules, persistence or
+   module boundaries.
+2. Implement: `wrench` for pieces with a clear brief, a Claude agent when the
+   work needs a run-and-fix loop, Claude itself for design decisions and
+   integration. Parallel writers get separate worktrees and separate files.
+3. Run the module `check`. A follow-up `wrench` run starts from scratch, so its
+   brief carries the error.
+4. For UI changes, `lens` with a screenshot.
+5. For code changes, one `adversary` round before the PR; repeat it only after
+   serious fixes. Claude judges the findings and takes disputed ones to the
+   owner.
+6. Commit; push and merge follow `git.md`.
