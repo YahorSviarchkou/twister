@@ -3,6 +3,7 @@ package com.twister.workflow.service.reference;
 import com.twister.domain.reference.Reference;
 import com.twister.workflow.dao.reference.ReferenceDao;
 import java.util.List;
+import java.util.Locale;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
@@ -28,7 +29,7 @@ public abstract class ReferenceService<T extends Reference> {
 
     public T getByName(String name) {
         return referenceDao
-                .findByName(name.toUpperCase())
+                .findByName(name.toUpperCase(Locale.ROOT))
                 .orElseThrow(() -> new NoSuchElementException(
                         "%s not found by name: %s".formatted(getReferenceClassName(), name)));
     }
@@ -65,6 +66,8 @@ public abstract class ReferenceService<T extends Reference> {
 
         log.info("Creating {}: {}", getReferenceClassName(), reference.getName());
 
+        // TODO(discuss): looks up the name as typed but stores it upper-cased, so the same name in another case
+        // is not caught as a duplicate.
         Optional<T> existingReference = referenceDao.findByName(reference.getName());
         if (existingReference.isPresent()) {
             throw new IllegalArgumentException(
@@ -72,7 +75,7 @@ public abstract class ReferenceService<T extends Reference> {
         }
 
         reference.setId(null);
-        reference.setName(reference.getName().toUpperCase());
+        reference.setName(reference.getName().toUpperCase(Locale.ROOT));
         T savedRefence = referenceDao.save(reference);
         log.info("{}: {}, saved with id: {}", getReferenceClassName(), savedRefence.getName(), savedRefence.getId());
         return savedRefence;

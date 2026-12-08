@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -14,6 +15,7 @@ import com.twister.domain.reference.Reference;
 import com.twister.workflow.dao.reference.ReferenceDao;
 import com.twister.workflow.service.reference.ReferenceService;
 import java.util.List;
+import java.util.Locale;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
@@ -199,6 +201,27 @@ public abstract class BaseReferenceServiceTest<T extends Reference, S extends Re
 
         verify(referenceDao, times(1)).findByName(NAME);
         verify(referenceDao, times(1)).save(creating);
+    }
+
+    @Test
+    void testCreateAndGetByNameWithTurkishDefaultLocale() {
+        Locale previous = Locale.getDefault();
+        try {
+            Locale.setDefault(Locale.forLanguageTag("tr"));
+            T creating = createDomain(null, "istanbul");
+            T saved = createDomain(ID, "ISTANBUL");
+            when(referenceDao.findByName("istanbul")).thenReturn(Optional.empty());
+            when(referenceDao.save(any())).thenReturn(saved);
+            when(referenceDao.findByName("ISTANBUL")).thenReturn(Optional.of(saved));
+
+            service.create(creating);
+            assertEquals(saved, service.getByName("istanbul"));
+
+            verify(referenceDao).save(argThat(reference -> "ISTANBUL".equals(reference.getName())));
+            verify(referenceDao).findByName("ISTANBUL");
+        } finally {
+            Locale.setDefault(previous);
+        }
     }
 
     @Test
