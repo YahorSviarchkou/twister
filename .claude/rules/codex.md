@@ -23,8 +23,10 @@ values; change them there and in this table together.
 
 - `--astra` is for substantial architectural or data integrity risk.
 - Set a 600000 ms timeout, or run in the background.
-- `wrench` cannot run Gradle: run the module `check` yourself afterwards and
-  review its diff, including any change under `.claude/`.
+- `wrench` cannot run Gradle: a Claude agent runs the module `check`
+  afterwards, fixes trivial failures (Spotless, imports, obvious slips) and
+  reports back; anything non-trivial goes back to Claude. Claude reviews the
+  final diff, including any change under `.claude/`.
 - The allow rule matches the command text, so check changes to
   `codex-run.sh` before the next call, including after switching branches.
 - The sandbox does not limit MCP connectors: that `dispatcher` only reads
@@ -35,14 +37,18 @@ values; change them there and in this table together.
 An option, not a requirement: pick the steps that fit the task, or follow what
 the owner asks for. Small fixes and documentation usually need no Codex.
 
+When Claude leads agents on a task, it asks the owner at delegation time who
+implements: Codex only, Codex with Claude agents, or Claude agents only. Once
+per task, with Claude's recommendation first.
+
 1. Plan the task and split it into pieces; `dispatcher` helps when it is not
    analysed yet, `caliper` when the plan touches business rules, persistence or
    module boundaries.
 2. Implement: `wrench` for pieces with a clear brief, a Claude agent when the
    work needs a run-and-fix loop, Claude itself for design decisions and
    integration. Parallel writers get separate worktrees and separate files.
-3. Run the module `check`. A follow-up `wrench` run starts from scratch, so its
-   brief carries the error.
+3. A Claude agent runs the module `check` and fixes what is trivial. A
+   follow-up `wrench` run starts from scratch, so its brief carries the error.
 4. For UI changes, `lens` with a screenshot.
 5. For code changes, one `adversary` round before the PR; repeat it only after
    serious fixes. Claude judges the findings and takes disputed ones to the
