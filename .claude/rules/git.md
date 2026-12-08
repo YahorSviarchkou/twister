@@ -8,6 +8,10 @@ See `tw-docs/adr/0008-github-issues-as-tracker.md` (supersedes 0007).
 - Ask first: push, pull, merge, rebase, reset, restore, checkout, stash, tag, cherry-pick, revert, clean, `commit --amend`, deleting or renaming branches.
 - Read-only commands are always fine: `status`, `diff`, `log`, `show`, `blame`, `branch` (listing).
 - Never force-push.
+- "Ask first" means the owner has to request it; one request is enough. A
+  permission prompt is a separate safeguard: `.claude/settings.json` prompts
+  for commands that can lose work, and push, pull, merge, cherry-pick and
+  revert may be allowed without a prompt in `settings.local.json`.
 - List the commits made (hash and header) in the task summary.
 
 ## Branches

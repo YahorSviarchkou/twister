@@ -10,7 +10,7 @@ Configuration and context for Claude Code. The root `CLAUDE.md` stays short; det
 | `context/*.md` | Never automatically; read on demand | Reference: modules, architecture, domain |
 | `codex/*.md` | By `codex-run.sh` | Role prompts for Codex; when to use each is in `rules/codex.md`. Codex also reads `../AGENTS.md` |
 | `scripts/codex-run.sh` | When Claude calls Codex | Fixed model and sandbox per role; the only Codex command allowed in `settings.json` |
-| `settings.json` | Always | No commit/PR attribution; git write commands need confirmation, force-push is denied |
+| `settings.json` | Always | No commit/PR attribution; git commands that can lose work prompt, force-push is denied |
 | `settings.local.json` | Always, personal, git-ignored | Local overrides |
 
 ## Status
