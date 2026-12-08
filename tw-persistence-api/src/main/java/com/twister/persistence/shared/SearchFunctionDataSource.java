@@ -1,5 +1,6 @@
 package com.twister.persistence.shared;
 
+import com.twister.workflow.shared.TextFolding;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.Collections;
@@ -54,7 +55,7 @@ public class SearchFunctionDataSource extends DelegatingDataSource {
         return connection;
     }
 
-    /** {@link SearchFolding#fold} in SQL. An instance belongs to one connection, as SQLite binds it to that one. */
+    /** {@link TextFolding#fold} in SQL. An instance belongs to one connection, as SQLite binds it to that one. */
     private static final class Fold extends Function {
 
         @Override
@@ -63,7 +64,7 @@ public class SearchFunctionDataSource extends DelegatingDataSource {
             if (text == null) {
                 result();
             } else {
-                result(SearchFolding.fold(text));
+                result(TextFolding.fold(text));
             }
         }
     }
