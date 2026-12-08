@@ -64,7 +64,7 @@ if [ "$gradle" = yes ]; then
   [ -x "$home/jdk/bin/java.exe" ] || die "no JDK 25 in $home/jdk; see rules/codex.md"
   [ -d "$home/gradle-home/wrapper/dists" ] || die "no Gradle home in $home; run codex-gradle-fill.sh"
   mkdir -p "$home/m2-empty" "$home/tmp"
-  # TODO(discuss): the sandbox can write the Gradle home that the owner's
+  # TODO(tw-125): the sandbox can write the Gradle home that the owner's
   # codex-gradle-fill.sh runs on, so a tampered cached jar would run as the
   # owner. Gradle dependency verification would make such a jar fail the build.
   roots="[\"$home/gradle-home\",\"$home/tmp\"]"
