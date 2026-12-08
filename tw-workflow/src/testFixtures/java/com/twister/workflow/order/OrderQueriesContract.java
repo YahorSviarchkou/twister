@@ -162,6 +162,26 @@ public abstract class OrderQueriesContract {
     }
 
     @Test
+    void cyrillicNamesAreFoundInAnyCaseWithYoAsYe() {
+        for (Customer customer : List.of(
+                new Customer(CustomerId.newId(), "Петрова", "Анна", "Сергеевна", null, null),
+                new Customer(CustomerId.newId(), "Королёв", "Пётр", null, null, null),
+                new Customer(CustomerId.newId(), "Королев_а", "Олег", null, null, null))) {
+            storeCustomer(customer);
+            accepted(customer, MONDAY, TODAY);
+        }
+
+        // The fake and the SQLite adapter fold search text the same way.
+        assertThat(sequences(filter(Set.of(), "петрова", null, null))).containsExactly(1);
+        assertThat(sequences(filter(Set.of(), "ПЕТРОВА анна", null, null))).containsExactly(1);
+        assertThat(sequences(filter(Set.of(), "СЕРГЕЕВНА", null, null))).containsExactly(1);
+        assertThat(sequences(filter(Set.of(), "королев", null, null))).containsExactly(2, 3);
+        assertThat(sequences(filter(Set.of(), "КОРОЛЁВ петр", null, null))).containsExactly(2);
+        assertThat(sequences(filter(Set.of(), "в_а", null, null))).containsExactly(3);
+        assertThat(sequences(filter(Set.of(), "%", null, null))).isEmpty();
+    }
+
+    @Test
     void customerOrSubjectNarrowsTheBoardToTheirOrders() {
         SubjectId bike = new SubjectId(UUID.randomUUID());
         SubjectId scooter = new SubjectId(UUID.randomUUID());

@@ -3,9 +3,9 @@ package com.twister.workflow.dao.reference;
 import com.twister.domain.reference.Reference;
 import com.twister.domain.reference.Spare;
 import com.twister.payload.SpareFilter;
+import com.twister.workflow.shared.TextFolding;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -66,7 +66,7 @@ public class InMemorySpareDao implements SpareDao {
     }
 
     private static boolean contains(String text, String part) {
-        return part == null || (text != null && text.toLowerCase(Locale.ROOT).contains(part.toLowerCase(Locale.ROOT)));
+        return part == null || (text != null && TextFolding.fold(text).contains(TextFolding.fold(part)));
     }
 
     private static boolean hasId(Reference reference, Long id) {

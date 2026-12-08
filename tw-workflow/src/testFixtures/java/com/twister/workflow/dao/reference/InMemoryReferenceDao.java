@@ -1,9 +1,10 @@
 package com.twister.workflow.dao.reference;
 
 import com.twister.domain.reference.Reference;
+import com.twister.workflow.shared.TextFolding;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
@@ -28,9 +29,9 @@ public class InMemoryReferenceDao<T extends Reference> implements ReferenceDao<T
 
     @Override
     public List<T> findByNameContaining(String part) {
-        String lower = part.toLowerCase(Locale.ROOT);
+        String folded = TextFolding.fold(Objects.requireNonNull(part));
         return byName().stream()
-                .filter(item -> item.getName().toLowerCase(Locale.ROOT).contains(lower))
+                .filter(item -> TextFolding.fold(item.getName()).contains(folded))
                 .toList();
     }
 
