@@ -23,14 +23,36 @@ values; change them there and in this table together.
 
 - `--astra` is for substantial architectural or data integrity risk.
 - Set a 600000 ms timeout, or run in the background.
-- `wrench` cannot run Gradle: a Claude agent runs the module `check`
-  afterwards, fixes trivial failures (Spotless, imports, obvious slips) and
-  reports back; anything non-trivial goes back to Claude. Claude reviews the
-  final diff, including any change under `.claude/`.
+- `wrench` runs the module `check` itself with `gradlew.bat --offline`, using
+  the sandbox Gradle setup below. When the check fails for want of a cached
+  dependency, a Claude agent runs `codex-gradle-fill.sh` and the check, fixes
+  trivial failures (Spotless, imports, obvious slips) and reports back;
+  anything non-trivial goes back to Claude. Claude reviews the final diff,
+  including any change under `.claude/`.
 - The allow rule matches the command text, so check changes to
   `codex-run.sh` before the next call, including after switching branches.
 - The sandbox does not limit MCP connectors: that `dispatcher` only reads
   GitHub rests on its prompt.
+
+## Sandbox Gradle setup
+
+`wrench` runs as a separate Windows user without network that may not list
+the owner's profile, where JDK 25 and javac fail to resolve real paths. Its
+JDK, Gradle home, mavenLocal and temp files therefore live in one folder
+outside the profile: `CODEX_SANDBOX_HOME`, by default `codex-sandbox` next to
+the main checkout (`D:\Twister\codex-sandbox` for `D:\Twister\twister`).
+`codex-run.sh` refuses to start `wrench` until it is prepared, once per
+machine:
+
+1. Copy a JDK 25 to `<home>/jdk`, so that `<home>/jdk/bin/java.exe` exists.
+2. Optional, to download less: copy `~/.gradle/wrapper/dists` and
+   `~/.gradle/caches/modules-2` to `<home>/gradle-home/wrapper/dists` and
+   `<home>/gradle-home/caches/modules-2`.
+3. Run `bash .claude/scripts/codex-gradle-fill.sh` from the repository root.
+
+Run the fill script again after dependency or plugin changes. mavenLocal
+points at the empty `<home>/m2-empty`, so artifacts the build would take from
+`~/.m2` come from the Gradle cache instead.
 
 ## One way to work with Codex
 
@@ -47,8 +69,9 @@ per task, with Claude's recommendation first.
 2. Implement: `wrench` for pieces with a clear brief, a Claude agent when the
    work needs a run-and-fix loop, Claude itself for design decisions and
    integration. Parallel writers get separate worktrees and separate files.
-3. A Claude agent runs the module `check` and fixes what is trivial. A
-   follow-up `wrench` run starts from scratch, so its brief carries the error.
+3. `wrench` runs the module `check` offline; a missing dependency goes to a
+   Claude agent as above. A follow-up `wrench` run starts from scratch, so its
+   brief carries the error.
 4. For UI changes, `lens` with a screenshot.
 5. For code changes, one `adversary` round before the PR; repeat it only after
    serious fixes. Claude judges the findings and takes disputed ones to the
