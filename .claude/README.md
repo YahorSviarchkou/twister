@@ -8,12 +8,14 @@ Configuration and context for Claude Code. The root `CLAUDE.md` stays short; det
 | `rules/*.md` without `paths` | Always | Short global rules: language, git, TODOs |
 | `rules/*.md` with `paths` frontmatter | Only when Claude works on matching files | Conventions per area: Java and comments, Gradle, tests, docs |
 | `context/*.md` | Never automatically; read on demand | Reference: modules, architecture, domain |
+| `codex/*.md` | By `codex-run.sh` | Role prompts for Codex; when to use each is in `rules/codex.md`. Codex also reads `../AGENTS.md` |
+| `scripts/codex-run.sh` | When Claude calls Codex | Fixed model and sandbox per role; the only Codex command allowed in `settings.json` |
 | `settings.json` | Always | No commit/PR attribution; git write commands need confirmation, force-push is denied |
 | `settings.local.json` | Always, personal, git-ignored | Local overrides |
 
 ## Status
 
-Agreed rules: `language.md`, `git.md`, `todo.md`, `comments.md`. Drafts to review: `java.md`, `gradle.md`, `tests.md`, `docs.md`. Still to design: hooks, slash commands (`commands/`) and subagents (`agents/`).
+Agreed rules: `language.md`, `git.md`, `todo.md`, `comments.md`, `codex.md`. Drafts to review: `java.md`, `gradle.md`, `tests.md`, `docs.md`. Still to design: hooks, slash commands (`commands/`) and subagents (`agents/`).
 
 ## Conventions
 
