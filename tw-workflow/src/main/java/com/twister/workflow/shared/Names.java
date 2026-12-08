@@ -7,10 +7,7 @@ import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
-/**
- * Names of reference data as people type and search them. Compared in Java rather than in SQL, because SQLite folds
- * the case of ASCII letters only and the names are mostly Cyrillic; the lists are short enough to load whole.
- */
+/** Cleans, compares and searches reference names in Java. */
 public final class Names {
 
     private Names() {}
@@ -20,7 +17,10 @@ public final class Names {
         return text == null || text.isBlank() ? null : text.strip();
     }
 
-    /** Whether an item other than {@code self} already has this name, ignoring case. */
+    /**
+     * Whether an item other than {@code self} already has this name, ignoring case.
+     * The letter {@code ё} is deliberately not folded here.
+     */
     public static <T> boolean taken(
             Collection<T> items, Function<T, Object> id, Function<T, String> name, String wanted, Object self) {
         String key = lower(wanted);
@@ -31,7 +31,8 @@ public final class Names {
     }
 
     /**
-     * Whether each word of the query occurs in one of the texts, ignoring case; a blank query matches everything.
+     * Whether each word of the query occurs in one of the texts, ignoring case and reading {@code ё} as {@code е}.
+     * A blank query matches everything.
      *
      * @param texts may contain {@code null}s
      */
@@ -41,10 +42,10 @@ public final class Names {
             return true;
         }
         return Arrays.stream(clean.split("\\s+"))
-                .map(Names::lower)
+                .map(TextFolding::fold)
                 .allMatch(word -> Stream.of(texts)
                         .filter(Objects::nonNull)
-                        .anyMatch(text -> lower(text).contains(word)));
+                        .anyMatch(text -> TextFolding.fold(text).contains(word)));
     }
 
     private static String lower(String text) {

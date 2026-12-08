@@ -1,16 +1,15 @@
 package com.twister.persistence.shared;
 
-import java.util.Locale;
+import com.twister.workflow.shared.TextFolding;
 
 /**
- * Folds text for searches that ignore case, the same way in Java and in SQL. SQLite's {@code lower()}, {@code upper()}
- * and {@code LIKE} fold ASCII letters only, so a Cyrillic name would be found only in its exact case: stored text goes
- * through the {@value #FUNCTION} function that {@link SearchFunctionDataSource} adds to every connection, and the
- * search term through {@link #fold} before it becomes a pattern.
+ * SQL support for searches on folded text. SQLite's built-in case handling covers only ASCII. Stored text goes
+ * through the {@value #FUNCTION} function that {@link SearchFunctionDataSource} adds to each SQLite connection,
+ * and {@link #containsPattern} folds the search term with the same {@link TextFolding#fold} method.
  */
 public final class SearchFolding {
 
-    /** The SQL function that applies {@link #fold} to a column: {@code tw_fold(c.surname) LIKE :pattern}. */
+    /** The SQL function that applies {@link TextFolding#fold} to a column: {@code tw_fold(c.surname) LIKE :pattern}. */
     public static final String FUNCTION = "tw_fold";
 
     /** The escape character of {@link #containsPattern} patterns, for {@code LIKE ... ESCAPE '\'}. */
@@ -18,18 +17,9 @@ public final class SearchFolding {
 
     private SearchFolding() {}
 
-    /**
-     * The text in lower case, with {@code ё} as {@code е}, as most people type it without the dots; {@code null} for
-     * {@code null}.
-     */
-    public static String fold(String text) {
-        // ё (U+0451) and е (U+0435) look alike; after lowercasing, Ё is covered too.
-        return text == null ? null : text.toLowerCase(Locale.ROOT).replace('ё', 'е');
-    }
-
     /** A {@code LIKE} pattern for folded text that contains the folded term; a {@code %} or {@code _} is literal. */
     public static String containsPattern(String term) {
-        String escaped = fold(term)
+        String escaped = TextFolding.fold(term)
                 .replace(String.valueOf(ESCAPE), String.valueOf(ESCAPE) + ESCAPE)
                 .replace("%", ESCAPE + "%")
                 .replace("_", ESCAPE + "_");

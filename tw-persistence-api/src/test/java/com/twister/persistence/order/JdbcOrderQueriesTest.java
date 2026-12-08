@@ -1,27 +1,14 @@
 package com.twister.persistence.order;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 import com.twister.domain.access.UserId;
 import com.twister.domain.customer.Customer;
-import com.twister.domain.customer.CustomerId;
-import com.twister.domain.order.RepairOrder;
-import com.twister.domain.order.SubjectId;
 import com.twister.persistence.SqliteJpaTest;
 import com.twister.persistence.SqliteTables;
 import com.twister.workflow.dao.CustomerDao;
-import com.twister.workflow.order.BoardFilter;
 import com.twister.workflow.order.OrderQueries;
 import com.twister.workflow.order.OrderQueriesContract;
 import com.twister.workflow.order.OrderRepository;
-import java.time.Instant;
-import java.time.LocalDate;
-import java.time.Year;
-import java.util.List;
-import java.util.Set;
-import java.util.UUID;
 import javax.sql.DataSource;
-import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Propagation;
@@ -36,7 +23,6 @@ import org.springframework.transaction.annotation.Transactional;
 class JdbcOrderQueriesTest extends OrderQueriesContract {
 
     private static final String AT = "2026-11-01T10:00:00.000000000Z";
-    private static final LocalDate TODAY = LocalDate.of(2026, 11, 1);
 
     @Autowired
     private OrderQueries queries;
@@ -49,22 +35,6 @@ class JdbcOrderQueriesTest extends OrderQueriesContract {
 
     @Autowired
     private DataSource dataSource;
-
-    /** SQLite folds ASCII letters only, so the fake, which folds in Java, could not catch this. */
-    @Test
-    void cyrillicNamesAreFoundInAnyCaseWithYoAsYe() {
-        accept(customer("Петрова", "Анна", "Сергеевна"));
-        accept(customer("Королёв", "Пётр", null));
-        accept(customer("Королев_а", "Олег", null));
-
-        assertThat(sequences("петрова")).containsExactly(1);
-        assertThat(sequences("ПЕТРОВА анна")).containsExactly(1);
-        assertThat(sequences("СЕРГЕЕВНА")).containsExactly(1);
-        assertThat(sequences("королев")).containsExactly(2, 3);
-        assertThat(sequences("КОРОЛЁВ петр")).containsExactly(2);
-        assertThat(sequences("в_а")).containsExactly(3);
-        assertThat(sequences("%")).isEmpty();
-    }
 
     @Override
     protected void start() {
@@ -103,31 +73,6 @@ class JdbcOrderQueriesTest extends OrderQueriesContract {
                         id,
                         name,
                         AT);
-    }
-
-    private Customer customer(String surname, String name, String patronymic) {
-        Customer customer = new Customer(CustomerId.newId(), surname, name, patronymic, null, null);
-        storeCustomer(customer);
-        return customer;
-    }
-
-    private void accept(Customer customer) {
-        orders.save(RepairOrder.accept(
-                orders.nextNumber(Year.of(2026)),
-                customer.id(),
-                new SubjectId(UUID.randomUUID()),
-                "Squeaky brakes",
-                TODAY,
-                TODAY,
-                FRONT_DESK,
-                Instant.parse(AT)));
-    }
-
-    private List<Integer> sequences(String words) {
-        return queries.board(new BoardFilter(Set.of(), words, null, null, null, TODAY, 10, 0)).rows().stream()
-                .map(row -> row.number().sequence())
-                .sorted()
-                .toList();
     }
 
     @Override

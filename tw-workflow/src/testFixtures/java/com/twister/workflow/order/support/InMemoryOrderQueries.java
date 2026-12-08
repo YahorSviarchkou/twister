@@ -16,12 +16,12 @@ import com.twister.workflow.order.BoardRow;
 import com.twister.workflow.order.OrderCard;
 import com.twister.workflow.order.OrderQueries;
 import com.twister.workflow.order.StatusEntry;
+import com.twister.workflow.shared.TextFolding;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -161,9 +161,10 @@ public class InMemoryOrderQueries implements OrderQueries {
             return true;
         }
         return Arrays.stream(words.strip().split("\\s+"))
+                .map(TextFolding::fold)
                 .allMatch(word -> Stream.of(row.customerSurname(), row.customerName(), row.customerPatronymic())
                         .filter(Objects::nonNull)
-                        .anyMatch(part -> lower(part).contains(lower(word))));
+                        .anyMatch(part -> TextFolding.fold(part).contains(word)));
     }
 
     private static boolean matchesNumberOrPhone(BoardRow row, BoardFilter filter) {
@@ -177,9 +178,5 @@ public class InMemoryOrderQueries implements OrderQueries {
                 && row.customerPhone() != null
                 && row.customerPhone().contains(filter.phoneDigits());
         return number || phone;
-    }
-
-    private static String lower(String text) {
-        return text.toLowerCase(Locale.ROOT);
     }
 }

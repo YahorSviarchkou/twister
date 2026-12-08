@@ -4,13 +4,13 @@ import com.twister.domain.customer.Customer;
 import com.twister.domain.customer.CustomerFilter;
 import com.twister.domain.customer.CustomerId;
 import com.twister.workflow.dao.CustomerDao;
+import com.twister.workflow.shared.TextFolding;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -107,19 +107,16 @@ public class InMemoryCustomerDao implements CustomerDao {
             return true;
         }
         return Arrays.stream(words.strip().split("\\s+"))
+                .map(TextFolding::fold)
                 .allMatch(word -> Stream.of(customer.surname(), customer.name(), customer.patronymic())
                         .filter(Objects::nonNull)
-                        .anyMatch(part -> lower(part).contains(lower(word))));
+                        .anyMatch(part -> TextFolding.fold(part).contains(word)));
     }
 
     private static boolean matchesPhone(Customer customer, String digits) {
         return digits == null
                 || digits.isBlank()
                 || (customer.phone() != null && customer.phone().contains(digits));
-    }
-
-    private static String lower(String text) {
-        return text.toLowerCase(Locale.ROOT);
     }
 
     private record Registration(Instant at, int sequence) {}
