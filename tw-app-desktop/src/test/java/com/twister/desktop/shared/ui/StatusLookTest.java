@@ -68,6 +68,10 @@ class StatusLookTest {
                                 StatusLook.of(OrderStatus.IN_PROGRESS).family(),
                         WorkItemStatus.DONE, StatusFamily.GREEN,
                         WorkItemStatus.CANCELLED,
+                                StatusLook.of(OrderStatus.CANCELLED).family(),
+                        WorkItemStatus.PROPOSED,
+                                StatusLook.of(OrderStatus.APPROVAL).family(),
+                        WorkItemStatus.DECLINED,
                                 StatusLook.of(OrderStatus.CANCELLED).family()));
         assertThat(Arrays.stream(WorkItemStatus.values())
                         .map(status -> StatusLook.of(status).icon())

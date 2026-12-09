@@ -30,7 +30,10 @@ public record StatusLook(StatusFamily family, Ikon icon, String messageKey) {
         };
     }
 
-    /** The look of a work item status, in the same families as the order statuses with the same meaning. */
+    /**
+     * The look of a work item status, in the same families as the order statuses with the same meaning: proposed extra
+     * work waits for the customer like an estimate in approval, and declined work ends like cancelled work.
+     */
     public static StatusLook of(WorkItemStatus status) {
         String key = "workItem.status." + status.name();
         return switch (status) {
@@ -39,6 +42,8 @@ public record StatusLook(StatusFamily family, Ikon icon, String messageKey) {
             case IN_PROGRESS -> new StatusLook(StatusFamily.BLUE, Feather.TOOL, key);
             case DONE -> new StatusLook(StatusFamily.GREEN, Feather.CHECK_CIRCLE, key);
             case CANCELLED -> new StatusLook(StatusFamily.RED, Feather.X_CIRCLE, key);
+            case PROPOSED -> new StatusLook(StatusFamily.AMBER, Feather.MESSAGE_CIRCLE, key);
+            case DECLINED -> new StatusLook(StatusFamily.RED, Feather.THUMBS_DOWN, key);
         };
     }
 }
