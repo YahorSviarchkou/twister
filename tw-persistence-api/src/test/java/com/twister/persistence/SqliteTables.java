@@ -15,6 +15,7 @@ public final class SqliteTables {
             "work_item_parts",
             "work_items",
             "order_status_changes",
+            "order_activities",
             "repair_orders",
             "order_number_sequences",
             "vehicles",

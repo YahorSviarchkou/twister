@@ -174,6 +174,30 @@ class MigrationTest {
     @Test
     void ordersStoredBeforeDueDatesAreDueOnTheirIntakeDay() throws SQLException {
         flyway("5").migrate();
+        storeAcceptedOrder();
+
+        flyway().migrate();
+
+        assertThat(query("SELECT due_date FROM repair_orders")).containsExactly("2026-12-05");
+    }
+
+    @Test
+    void ordersStoredBeforeActivityLoggingStartWithAnEmptyLog() throws SQLException {
+        flyway("9").migrate();
+        storeAcceptedOrder();
+        try (var connection = DriverManager.getConnection(url);
+                var statement = connection.createStatement()) {
+            statement.executeUpdate("UPDATE repair_orders SET due_date = '2026-12-12' WHERE id = 'o1'");
+        }
+
+        flyway().migrate();
+
+        assertThat(query("SELECT due_date FROM repair_orders")).containsExactly("2026-12-12");
+        assertThat(query("SELECT to_status FROM order_status_changes")).containsExactly("ACCEPTED");
+        assertThat(query("SELECT order_id FROM order_activities")).isEmpty();
+    }
+
+    private void storeAcceptedOrder() throws SQLException {
         try (var connection = DriverManager.getConnection(url);
                 var statement = connection.createStatement()) {
             statement.executeUpdate(
@@ -186,10 +210,6 @@ class MigrationTest {
             statement.executeUpdate("INSERT INTO order_status_changes (order_id, position, to_status, changed_by,"
                     + " changed_at) VALUES ('o1', 0, 'ACCEPTED', 'u1', '2026-12-05T23:30:00.000000000Z')");
         }
-
-        flyway().migrate();
-
-        assertThat(query("SELECT due_date FROM repair_orders")).containsExactly("2026-12-05");
     }
 
     @Test

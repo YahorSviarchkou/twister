@@ -14,14 +14,20 @@ BRIEF
 |---|---|---|---|
 | `dispatcher` | Issue intake, triage, a brief for an unplanned task | `gpt-6.2-sol`, high | `--astra` |
 | `caliper` | Independent review of a plan or diff (business rules, persistence, module boundaries) | `gpt-6.2-sol`, high | `--astra` |
-| `adversary` | Challenge review of a finished task before the PR: is the approach right, where does it fail | `gpt-6.2-astra`, high | none |
+| `adversary` | Challenge review of a finished task before the PR: is the approach right, where does it fail | `gpt-6.2-sol`, high | `--astra` |
 | `lens` | JavaFX layout, FXML, CSS, long translated labels | `gpt-6.1-terra`, high | screenshot path |
 | `wrench` | Implementing a task that is already planned | `gpt-6.2-sol`, high | none |
 
 `--astra` switches the model to `gpt-6.2-astra`. `codex-run.sh` sets these
 values; change them there and in this table together.
 
-- `--astra` is for substantial architectural or data integrity risk.
+- `--astra` is only for large planning (`dispatcher` composing, or `caliper`
+  validating, a big plan) and for an `adversary` round on a large feature
+  with complex or non-obvious logic: several modules at once, the order state
+  machines, money calculations, concurrency, schema migrations or JPA
+  mappings, implicit contracts between modules. Every other run, ordinary
+  diff reviews included, stays on `gpt-6.2-sol`. At 75% usage or more no run
+  uses `--astra`. When Claude uses it, the task summary says so and why.
 - Set a 600000 ms timeout, or run in the background.
 - `wrench` runs the module `check` itself with `gradlew.bat --offline`, using
   the sandbox Gradle setup below. When the check fails for want of a cached
@@ -33,6 +39,24 @@ values; change them there and in this table together.
   `codex-run.sh` before the next call, including after switching branches.
 - The sandbox does not limit MCP connectors: that `dispatcher` only reads
   GitHub rests on its prompt.
+
+## Usage limits
+
+Before starting a Codex role, run `bash .claude/scripts/codex-usage.sh` from
+the repository root. It prints the used percent of each Codex window and the
+max.
+
+- At 90% or more in any window, use Claude agents instead of Codex.
+- From 75% to 90%, keep Codex for the short roles (`dispatcher`, `caliper`,
+  `lens`, `adversary`) and give `wrench` work to Claude agents.
+- `unknown` means go ahead with Codex.
+- When a run fails on the usage limit (`codex exit` with a rate or usage
+  limit message), give the same brief to a Claude agent.
+- At 75% or more, and when a run fails on the limit, warn the owner in one
+  line: the window, the percent, when it resets and what Claude does instead.
+
+The snapshot is only as fresh as the last local Codex session; use from the
+IDE, the web or other machines is not counted, so it can understate usage.
 
 ## Sandbox Gradle setup
 
@@ -61,7 +85,8 @@ the owner asks for. Small fixes and documentation usually need no Codex.
 
 When Claude leads agents on a task, it asks the owner at delegation time who
 implements: Codex only, Codex with Claude agents, or Claude agents only. Once
-per task, with Claude's recommendation first.
+per task, with Claude's recommendation first, which follows the usage limits
+above.
 
 1. Plan the task and split it into pieces; `dispatcher` helps when it is not
    analysed yet, `caliper` when the plan touches business rules, persistence or

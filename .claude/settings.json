@@ -11,7 +11,8 @@
       "Bash(git commit:*)",
       "Bash(git switch:*)",
       "Bash(git branch:*)",
-      "Bash(bash .claude/scripts/codex-run.sh *)"
+      "Bash(bash .claude/scripts/codex-run.sh *)",
+      "Bash(bash .claude/scripts/codex-usage.sh)"
     ],
     "ask": [
       "Bash(git checkout:*)",

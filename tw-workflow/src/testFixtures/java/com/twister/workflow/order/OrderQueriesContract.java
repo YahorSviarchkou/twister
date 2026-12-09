@@ -381,6 +381,27 @@ public abstract class OrderQueriesContract {
     }
 
     @Test
+    void cardShowsDueDateMovesOldestFirstWithStaffNames() {
+        LocalDate original = TODAY.plusDays(2);
+        LocalDate first = original.plusDays(3);
+        LocalDate second = first.minusDays(1);
+        Instant firstAt = MONDAY.plusSeconds(60).plusNanos(123_456_789);
+        Instant secondAt = firstAt.plusSeconds(60);
+        RepairOrder order = accepted(ANNA, MONDAY, original);
+        order.changeDueDate(first, TODAY, FRONT_DESK, firstAt);
+        order.changeDueDate(second, TODAY, MECHANIC, secondAt);
+        orders().save(order);
+
+        OrderCard card = queries().details(order.id(), TODAY).orElseThrow();
+
+        assertThat(card.order().dueDate()).isEqualTo(second);
+        assertThat(card.dueDateMoves())
+                .containsExactly(
+                        new OrderCard.DueDateMove(original, first, FRONT_DESK, "Irina", firstAt),
+                        new OrderCard.DueDateMove(first, second, MECHANIC, "Oleg", secondAt));
+    }
+
+    @Test
     void cardOfAnOverdueOrderSaysSo() {
         RepairOrder order = accepted(MARIA, MONDAY, LocalDate.of(2026, 12, 1));
 
@@ -390,6 +411,7 @@ public abstract class OrderQueriesContract {
         assertThat(card.diagnosis()).isNull();
         assertThat(card.approval()).isNull();
         assertThat(card.items()).isEmpty();
+        assertThat(card.dueDateMoves()).isEmpty();
         assertThat(card.order().estimateTotal()).isEqualTo(Money.ZERO);
         assertThat(card.order().customerPatronymic()).isNull();
     }

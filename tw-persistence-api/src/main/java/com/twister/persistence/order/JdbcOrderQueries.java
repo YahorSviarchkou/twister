@@ -115,6 +115,7 @@ public class JdbcOrderQueries implements OrderQueries {
                                         + " WHERE h.order_id = :id ORDER BY h.position",
                                 key,
                                 OrderStatus::valueOf),
+                        dueDateMoves(key),
                         Set.of()));
     }
 
@@ -213,6 +214,20 @@ public class JdbcOrderQueries implements OrderQueries {
         return items.entrySet().stream()
                 .map(item -> item.getValue().item(new WorkItemId(UUID.fromString(item.getKey()))))
                 .toList();
+    }
+
+    private List<OrderCard.DueDateMove> dueDateMoves(String orderKey) {
+        return jdbc.sql("SELECT a.old_value, a.new_value, a.changed_by, u.display_name, a.changed_at"
+                        + " FROM order_activities a LEFT JOIN user_accounts u ON u.id = a.changed_by"
+                        + " WHERE a.order_id = ? AND a.kind = 'DUE_DATE_MOVED' ORDER BY a.position")
+                .param(orderKey)
+                .query((rows, number) -> new OrderCard.DueDateMove(
+                        LocalDate.parse(rows.getString("old_value")),
+                        LocalDate.parse(rows.getString("new_value")),
+                        new UserId(UUID.fromString(rows.getString("changed_by"))),
+                        rows.getString("display_name"),
+                        StoredInstants.parse(rows.getString("changed_at"))))
+                .list();
     }
 
     private <S> List<StatusEntry<S>> history(String sql, String key, Function<String, S> status) {

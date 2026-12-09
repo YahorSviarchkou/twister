@@ -5,8 +5,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.twister.domain.access.UserId;
 import com.twister.domain.customer.CustomerId;
+import com.twister.domain.order.Approval;
 import com.twister.domain.order.ApprovalChannel;
 import com.twister.domain.order.ApprovalPolicy;
+import com.twister.domain.order.DueDateMoved;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderNumber;
 import com.twister.domain.order.OrderStatus;
@@ -15,6 +17,7 @@ import com.twister.domain.order.RepairOrder;
 import com.twister.domain.order.SubjectId;
 import com.twister.domain.order.WorkItem;
 import com.twister.domain.order.WorkItemAction;
+import com.twister.domain.order.WorkItemStatus;
 import com.twister.domain.shared.DomainException;
 import com.twister.domain.shared.Money;
 import com.twister.workflow.shared.NotFoundException;
@@ -87,17 +90,67 @@ public abstract class OrderRepositoryContract {
     }
 
     @Test
-    void movedDueDateIsStored() {
+    void dueDateMovesAreAppendedAcrossSaves() {
         OrderRepository orders = repository();
         RepairOrder order = newOrder(orders);
+        LocalDate original = order.dueDate();
+        LocalDate first = LocalDate.of(2027, 1, 15);
+        LocalDate second = first.minusDays(1);
+        Instant movedAt = AT.plusNanos(123_456_789);
+        order.changeDueDate(first, TODAY, BY, movedAt);
         orders.save(order);
 
         RepairOrder loaded = orders.get(order.id());
-        loaded.changeDueDate(LocalDate.of(2027, 1, 15), TODAY, BY, AT);
+        assertThat(loaded.activities()).containsExactly(new DueDateMoved(original, first, BY, movedAt));
+        loaded.changeDueDate(second, TODAY, BY, movedAt.plusSeconds(60));
         orders.save(loaded);
 
         RepairOrder found = orders.get(order.id());
-        assertThat(found.dueDate()).isEqualTo(LocalDate.of(2027, 1, 15));
+        assertThat(found.dueDate()).isEqualTo(second);
+        assertThat(found.activities())
+                .containsExactly(
+                        new DueDateMoved(original, first, BY, movedAt),
+                        new DueDateMoved(first, second, BY, movedAt.plusSeconds(60)));
+        assertThat(found.snapshot()).isEqualTo(savedAs(loaded, 2));
+    }
+
+    @Test
+    void dueDateMoveAndExtraWorkApprovalAreBothKeptAcrossSaves() {
+        OrderRepository orders = repository();
+        RepairOrder order = newOrder(orders);
+        LocalDate original = order.dueDate();
+        LocalDate moved = LocalDate.of(2027, 1, 15);
+        Instant movedAt = AT.plusSeconds(240).plusNanos(123_456_789);
+        Instant proposedAt = AT.plusSeconds(300);
+        Instant approvedAt = AT.plusSeconds(360);
+        order.startDiagnosis(BY, AT);
+        order.recordDiagnosis("Worn brake pads", Money.ZERO, BY, AT);
+        order.addWorkItem(SERVICE_TYPE, new Money(3000), List.of(), BY, AT);
+        order.submitEstimate(ApprovalPolicy.ALWAYS_ASK, BY, AT.plusSeconds(60));
+        order.approveEstimate(ApprovalChannel.PHONE, "Anna Petrova", BY, AT.plusSeconds(120));
+        order.changeDueDate(moved, TODAY, BY, movedAt);
+        WorkItem extra = order.proposeExtraWork(
+                OTHER_SERVICE_TYPE,
+                new Money(500),
+                List.of(new PartLine(SPARE, 1, new Money(1250))),
+                ApprovalPolicy.ALWAYS_ASK,
+                BY,
+                proposedAt);
+        orders.save(order);
+
+        RepairOrder loaded = orders.get(order.id());
+        assertThat(loaded.activities()).containsExactly(new DueDateMoved(original, moved, BY, movedAt));
+        assertThat(loaded.item(extra.id()).status()).isEqualTo(WorkItemStatus.PROPOSED);
+        assertThat(loaded.item(extra.id()).approval()).isEmpty();
+        loaded.approveExtraWork(extra.id(), ApprovalChannel.MESSENGER, "Anna Petrova", BY, approvedAt);
+        orders.save(loaded);
+
+        RepairOrder found = orders.get(order.id());
+        assertThat(found.dueDate()).isEqualTo(moved);
+        assertThat(found.activities()).containsExactly(new DueDateMoved(original, moved, BY, movedAt));
+        assertThat(found.item(extra.id()).status()).isEqualTo(WorkItemStatus.CREATED);
+        assertThat(found.item(extra.id()).approval())
+                .contains(new Approval(ApprovalChannel.MESSENGER, "Anna Petrova", new Money(1750), BY, approvedAt));
         assertThat(found.snapshot()).isEqualTo(savedAs(loaded, 2));
     }
 
@@ -167,12 +220,16 @@ public abstract class OrderRepositoryContract {
         loadedLater.startDiagnosis(BY, AT);
         orders.save(loadedLater);
 
+        loadedEarlier.changeDueDate(TODAY.plusDays(5), TODAY, BY, AT);
         loadedEarlier.cancel("Customer took the bike back", BY, AT);
 
         assertThatThrownBy(() -> orders.save(loadedEarlier))
                 .isInstanceOf(StaleDataException.class)
                 .satisfies(e -> assertThat(((DomainException) e).messageKey()).isEqualTo("order.stale"));
-        assertThat(orders.get(order.id()).status()).isEqualTo(OrderStatus.DIAGNOSIS);
+        RepairOrder found = orders.get(order.id());
+        assertThat(found.status()).isEqualTo(OrderStatus.DIAGNOSIS);
+        assertThat(found.dueDate()).isEqualTo(order.dueDate());
+        assertThat(found.activities()).isEmpty();
     }
 
     @Test
@@ -220,6 +277,7 @@ public abstract class OrderRepositoryContract {
                 saved.approval(),
                 saved.items(),
                 saved.history(),
+                saved.activities(),
                 version);
     }
 }

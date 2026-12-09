@@ -51,6 +51,7 @@ public class InMemoryOrderRepository implements OrderRepository {
                         s.approval(),
                         s.items(),
                         s.history(),
+                        s.activities(),
                         storedVersion + 1));
     }
 

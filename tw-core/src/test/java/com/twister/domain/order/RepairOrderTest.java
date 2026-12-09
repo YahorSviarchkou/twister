@@ -638,7 +638,7 @@ class RepairOrderTest {
     class DueDate {
 
         @Test
-        void movingTheDueDateRaisesAnEventAndKeepsTheHistory() {
+        void movingTheDueDateLogsTheMoveAndRaisesAnEvent() {
             RepairOrder order = TestOrders.inProgress();
             List<StatusChange<OrderStatus>> history = order.history();
             order.pullEvents();
@@ -648,6 +648,7 @@ class RepairOrderTest {
 
             assertEquals(later, order.dueDate());
             assertEquals(history, order.history());
+            assertEquals(List.of(new DueDateMoved(DUE, later, FRONT_DESK, NOW)), order.activities());
             assertEquals(List.of(new DueDateChanged(order.id(), DUE, later, FRONT_DESK, NOW)), order.pullEvents());
         }
 
@@ -658,6 +659,8 @@ class RepairOrderTest {
 
             order.changeDueDate(DUE, TODAY, FRONT_DESK, NOW);
 
+            assertEquals(DUE, order.dueDate());
+            assertEquals(List.of(), order.activities());
             assertEquals(List.of(), order.pullEvents());
         }
 
