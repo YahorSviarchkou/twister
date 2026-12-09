@@ -18,6 +18,8 @@ import java.time.LocalDate;
  * @param estimateTotal the sum of the work items that are not cancelled, without the diagnosis fee
  * @param acceptedAt when the order was accepted
  * @param overdue whether the due date has passed and the work is not done, see {@code RepairOrder.isOverdue}
+ * @param pendingProposals how many extra work items still await the customer's decision, that is, are
+ *     {@link com.twister.domain.order.WorkItemStatus#PROPOSED proposed}
  */
 public record BoardRow(
         OrderId id,
@@ -34,7 +36,8 @@ public record BoardRow(
         Money estimateTotal,
         Instant acceptedAt,
         LocalDate dueDate,
-        boolean overdue) {
+        boolean overdue,
+        int pendingProposals) {
 
     public BoardRow withSubjectName(String name) {
         return new BoardRow(
@@ -52,6 +55,7 @@ public record BoardRow(
                 estimateTotal,
                 acceptedAt,
                 dueDate,
-                overdue);
+                overdue,
+                pendingProposals);
     }
 }

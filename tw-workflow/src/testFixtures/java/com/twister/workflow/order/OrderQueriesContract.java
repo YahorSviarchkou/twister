@@ -110,7 +110,31 @@ public abstract class OrderQueriesContract {
                         new Money(7_500),
                         MONDAY,
                         LocalDate.of(2026, 12, 12),
-                        false));
+                        false,
+                        0));
+    }
+
+    @Test
+    void boardRowCountsTheExtraWorkAwaitingTheCustomer() {
+        RepairOrder accepted = accepted(ANNA, MONDAY, TODAY);
+        estimated(accepted);
+        RepairOrder order = orders().get(accepted.id());
+        order.approveEstimate(ApprovalChannel.PHONE, "Anna Petrova", FRONT_DESK, MONDAY.plusSeconds(600));
+        order.proposeExtraWork(
+                BRAKES, new Money(300), List.of(), ApprovalPolicy.ALWAYS_ASK, MECHANIC, MONDAY.plusSeconds(660));
+        WorkItem approvedLater = order.proposeExtraWork(
+                CHAIN, new Money(400), List.of(), ApprovalPolicy.ALWAYS_ASK, MECHANIC, MONDAY.plusSeconds(660));
+        orders().save(order);
+        RepairOrder decided = orders().get(order.id());
+        decided.approveExtraWork(
+                approvedLater.id(), ApprovalChannel.PHONE, "Anna Petrova", FRONT_DESK, MONDAY.plusSeconds(720));
+        orders().save(decided);
+
+        assertThat(queries().board(BoardFilter.all(TODAY, 10)).rows())
+                .extracting(BoardRow::pendingProposals)
+                .containsExactly(1);
+        assertThat(queries().details(order.id(), TODAY).orElseThrow().order().pendingProposals())
+                .isOne();
     }
 
     @Test

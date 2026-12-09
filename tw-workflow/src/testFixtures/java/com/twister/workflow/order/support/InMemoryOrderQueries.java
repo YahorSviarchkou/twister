@@ -9,6 +9,7 @@ import com.twister.domain.order.OrderId;
 import com.twister.domain.order.PartLine;
 import com.twister.domain.order.RepairOrder;
 import com.twister.domain.order.WorkItem;
+import com.twister.domain.order.WorkItemStatus;
 import com.twister.domain.shared.StatusChange;
 import com.twister.workflow.dao.CustomerDao;
 import com.twister.workflow.order.Board;
@@ -102,7 +103,10 @@ public class InMemoryOrderQueries implements OrderQueries {
                 order.estimateTotal(),
                 order.history().getFirst().at(),
                 order.dueDate(),
-                order.isOverdue(today));
+                order.isOverdue(today),
+                (int) order.items().stream()
+                        .filter(item -> item.status() == WorkItemStatus.PROPOSED)
+                        .count());
     }
 
     private OrderCard card(RepairOrder order, LocalDate today) {
