@@ -58,7 +58,7 @@ class PermissionMatrixTest {
         }),
         PROPOSE_EXTRA_WORK(workflow -> {
             OrderId id = approved(workflow);
-            return new Prepared(id, () -> workflow.addItem(id, 600));
+            return new Prepared(id, () -> workflow.proposeExtraWork(id, 600));
         }),
         SUBMIT_ESTIMATE(workflow -> {
             OrderId id = workflow.diagnosedOrder();
@@ -77,7 +77,7 @@ class PermissionMatrixTest {
         }),
         APPROVE_EXTRA_WORK(workflow -> {
             OrderId id = approved(workflow);
-            WorkItemId item = workflow.addItem(id, 600);
+            WorkItemId item = workflow.proposeExtraWork(id, 600);
             return new Prepared(
                     id,
                     () -> workflow.approveExtraWork.handle(
@@ -85,7 +85,7 @@ class PermissionMatrixTest {
         }),
         DECLINE_EXTRA_WORK(workflow -> {
             OrderId id = approved(workflow);
-            WorkItemId item = workflow.addItem(id, 600);
+            WorkItemId item = workflow.proposeExtraWork(id, 600);
             return new Prepared(id, () -> workflow.declineExtraWork.handle(new DeclineExtraWork(id, item, "Declined")));
         }),
         CANCEL(workflow -> {

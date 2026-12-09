@@ -14,6 +14,7 @@ import com.twister.domain.order.Approval;
 import com.twister.domain.order.ApprovalChannel;
 import com.twister.domain.order.ExtraWorkProposed;
 import com.twister.domain.order.OrderId;
+import com.twister.domain.order.OrderStatus;
 import com.twister.domain.order.PartLine;
 import com.twister.domain.order.WorkItemAction;
 import com.twister.domain.order.WorkItemId;
@@ -46,6 +47,27 @@ class ExtraWorkScenarioTest {
         workflow.session.switchTo(MECHANIC);
     }
 
+    @ParameterizedTest
+    @EnumSource(
+            value = OrderStatus.class,
+            names = {"IN_PROGRESS", "WAITING_FOR_PARTS"})
+    void savingAStaleEstimateItemDuringRepairChangesNothing(OrderStatus status) {
+        if (status == WAITING_FOR_PARTS) {
+            workflow.move(id, original, WorkItemAction.WAIT_FOR_PARTS);
+        }
+        var before = workflow.stored(id).snapshot();
+        var events = workflow.events.published();
+        var stale = new AddWorkItem(id, 2, new Money(600), List.of());
+
+        assertThatThrownBy(() -> workflow.addWorkItem.handle(stale))
+                .isInstanceOfSatisfying(
+                        DomainException.class,
+                        error -> assertThat(error.messageKey()).isEqualTo("order.items.locked"));
+
+        assertThat(workflow.stored(id).snapshot()).isEqualTo(before);
+        assertThat(workflow.events.published()).isEqualTo(events);
+    }
+
     @Test
     void customerApprovesExtraWorkAndTheMechanicFinishesTheOrder() {
         workflow.move(id, original, WorkItemAction.START);
@@ -74,7 +96,7 @@ class ExtraWorkScenarioTest {
 
     @Test
     void finishingTheActiveWorkLeavesTheOrderInProgressUntilTheCustomerDeclines() {
-        WorkItemId extra = workflow.addItem(id, 1_200);
+        WorkItemId extra = workflow.proposeExtraWork(id, 1_200);
         assertThat(workflow.events.published(ExtraWorkProposed.class))
                 .containsExactly(new ExtraWorkProposed(id, extra, new Money(1_200), NOW));
         assertThat(workflow.openOrder
@@ -104,7 +126,7 @@ class ExtraWorkScenarioTest {
 
     @Test
     void withdrawingTheLastProposalMakesCompletedWorkReady() {
-        WorkItemId extra = workflow.addItem(id, 1_200);
+        WorkItemId extra = workflow.proposeExtraWork(id, 1_200);
         finish(original);
 
         workflow.move(id, extra, WorkItemAction.CANCEL);
@@ -116,7 +138,7 @@ class ExtraWorkScenarioTest {
     @Test
     void removingTheLastWaitingItemLeavesTheOrderInProgressWithAProposal() {
         workflow.move(id, original, WorkItemAction.WAIT_FOR_PARTS);
-        WorkItemId extra = workflow.addItem(id, 1_200);
+        WorkItemId extra = workflow.proposeExtraWork(id, 1_200);
         assertThat(workflow.stored(id).status()).isEqualTo(WAITING_FOR_PARTS);
 
         workflow.move(id, original, WorkItemAction.CANCEL);
@@ -130,7 +152,7 @@ class ExtraWorkScenarioTest {
     @Test
     void approvingExtraWorkWhileWaitingForPartsMovesTheOrderBackIntoProgress() {
         workflow.move(id, original, WorkItemAction.WAIT_FOR_PARTS);
-        WorkItemId extra = workflow.addItem(id, 1_200);
+        WorkItemId extra = workflow.proposeExtraWork(id, 1_200);
         workflow.session.switchTo(FRONT_DESK);
 
         workflow.approveExtraWork.handle(new ApproveExtraWork(id, extra, ApprovalChannel.PHONE, "Olga"));
@@ -161,8 +183,8 @@ class ExtraWorkScenarioTest {
 
     @Test
     void approvingOneProposalLeavesTheOtherPendingAtItsOwnPrice() {
-        WorkItemId first = workflow.addItem(id, 1_200);
-        WorkItemId second = workflow.addItem(id, 1_400);
+        WorkItemId first = workflow.proposeExtraWork(id, 1_200);
+        WorkItemId second = workflow.proposeExtraWork(id, 1_400);
         workflow.session.switchTo(FRONT_DESK);
         workflow.approveExtraWork.handle(new ApproveExtraWork(id, first, ApprovalChannel.PHONE, "Olga"));
 
@@ -188,7 +210,7 @@ class ExtraWorkScenarioTest {
             value = WorkItemAction.class,
             names = {"APPROVE", "DECLINE"})
     void genericWorkItemChangesCannotRecordACustomerDecision(WorkItemAction action) {
-        WorkItemId extra = workflow.addItem(id, 1_200);
+        WorkItemId extra = workflow.proposeExtraWork(id, 1_200);
         var before = workflow.stored(id).snapshot();
         var events = workflow.events.published();
 
@@ -202,8 +224,8 @@ class ExtraWorkScenarioTest {
     }
 
     private WorkItemId addExtraWithParts(long labour, long partPrice) {
-        return workflow.addWorkItem.handle(
-                new AddWorkItem(id, 2, new Money(labour), List.of(new PartLine(42, 2, new Money(partPrice)))));
+        return workflow.proposeExtraWork.handle(
+                new ProposeExtraWork(id, 2, new Money(labour), List.of(new PartLine(42, 2, new Money(partPrice)))));
     }
 
     private void finish(WorkItemId item) {

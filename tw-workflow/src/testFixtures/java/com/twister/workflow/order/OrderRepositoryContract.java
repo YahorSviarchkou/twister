@@ -68,15 +68,9 @@ public abstract class OrderRepositoryContract {
         order.startDiagnosis(BY, at);
         order.recordDiagnosis("Worn brake pads, loose chain", new Money(1500), BY, at);
         WorkItem brakes = order.addWorkItem(
-                SERVICE_TYPE,
-                new Money(3000),
-                List.of(new PartLine(SPARE, 2, new Money(1250))),
-                ApprovalPolicy.ALWAYS_ASK,
-                BY,
-                at);
-        WorkItem chain =
-                order.addWorkItem(OTHER_SERVICE_TYPE, new Money(2000), List.of(), ApprovalPolicy.ALWAYS_ASK, BY, at);
-        WorkItem wash = order.addWorkItem(SERVICE_TYPE, new Money(500), List.of(), ApprovalPolicy.ALWAYS_ASK, BY, at);
+                SERVICE_TYPE, new Money(3000), List.of(new PartLine(SPARE, 2, new Money(1250))), BY, at);
+        WorkItem chain = order.addWorkItem(OTHER_SERVICE_TYPE, new Money(2000), List.of(), BY, at);
+        WorkItem wash = order.addWorkItem(SERVICE_TYPE, new Money(500), List.of(), BY, at);
         orders.save(order);
 
         RepairOrder loaded = orders.get(order.id());
@@ -113,7 +107,7 @@ public abstract class OrderRepositoryContract {
         RepairOrder order = newOrder(orders);
         order.startDiagnosis(BY, AT);
         order.recordDiagnosis("Flat tyre", Money.ZERO, BY, AT);
-        order.addWorkItem(SERVICE_TYPE, new Money(800), List.of(), ApprovalPolicy.ALWAYS_ASK, BY, AT);
+        order.addWorkItem(SERVICE_TYPE, new Money(800), List.of(), BY, AT);
         order.submitEstimate(new ApprovalPolicy(new Money(1000)), BY, AT);
 
         orders.save(order);

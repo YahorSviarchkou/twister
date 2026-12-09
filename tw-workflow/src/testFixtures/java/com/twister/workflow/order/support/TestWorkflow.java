@@ -26,6 +26,8 @@ import com.twister.workflow.order.HandOverOrderHandler;
 import com.twister.workflow.order.OpenOrderHandler;
 import com.twister.workflow.order.OrderChanges;
 import com.twister.workflow.order.OrderRepository;
+import com.twister.workflow.order.ProposeExtraWork;
+import com.twister.workflow.order.ProposeExtraWorkHandler;
 import com.twister.workflow.order.RecordDiagnosis;
 import com.twister.workflow.order.RecordDiagnosisHandler;
 import com.twister.workflow.order.ShowBoardHandler;
@@ -69,6 +71,7 @@ public class TestWorkflow {
     public final AddWorkItemHandler addWorkItem;
     public final SubmitEstimateHandler submitEstimate;
     public final ApproveEstimateHandler approveEstimate;
+    public final ProposeExtraWorkHandler proposeExtraWork;
     public final ApproveExtraWorkHandler approveExtraWork;
     public final DeclineExtraWorkHandler declineExtraWork;
     public final CloseWithoutRepairHandler closeWithoutRepair;
@@ -91,9 +94,10 @@ public class TestWorkflow {
         accept = new AcceptOrderHandler(store, customers, subjects, events, session, clock, access);
         startDiagnosis = new StartDiagnosisHandler(changes);
         recordDiagnosis = new RecordDiagnosisHandler(changes);
-        addWorkItem = new AddWorkItemHandler(changes, () -> approvalPolicy);
+        addWorkItem = new AddWorkItemHandler(changes);
         submitEstimate = new SubmitEstimateHandler(changes, () -> approvalPolicy);
         approveEstimate = new ApproveEstimateHandler(changes);
+        proposeExtraWork = new ProposeExtraWorkHandler(changes, () -> approvalPolicy);
         approveExtraWork = new ApproveExtraWorkHandler(changes);
         declineExtraWork = new DeclineExtraWorkHandler(changes);
         closeWithoutRepair = new CloseWithoutRepairHandler(changes);
@@ -140,6 +144,10 @@ public class TestWorkflow {
     /** Adds a job without parts. */
     public WorkItemId addItem(OrderId id, long labour) {
         return addWorkItem.handle(new AddWorkItem(id, 1, new Money(labour), List.of()));
+    }
+
+    public WorkItemId proposeExtraWork(OrderId id, long labour) {
+        return proposeExtraWork.handle(new ProposeExtraWork(id, 1, new Money(labour), List.of()));
     }
 
     public void move(OrderId id, WorkItemId item, WorkItemAction action) {

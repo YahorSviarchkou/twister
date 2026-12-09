@@ -333,11 +333,11 @@ public abstract class OrderQueriesContract {
         Instant proposedAt = MONDAY.plusSeconds(660);
         Instant decidedAt = MONDAY.plusSeconds(720);
         order.approveEstimate(ApprovalChannel.PHONE, "Anna Petrova", FRONT_DESK, estimateApprovedAt);
-        WorkItem pending =
-                order.addWorkItem(BRAKES, new Money(300), List.of(), ApprovalPolicy.ALWAYS_ASK, MECHANIC, proposedAt);
-        WorkItem declined =
-                order.addWorkItem(BRAKES, new Money(400), List.of(), ApprovalPolicy.ALWAYS_ASK, MECHANIC, proposedAt);
-        WorkItem approved = order.addWorkItem(
+        WorkItem pending = order.proposeExtraWork(
+                BRAKES, new Money(300), List.of(), ApprovalPolicy.ALWAYS_ASK, MECHANIC, proposedAt);
+        WorkItem declined = order.proposeExtraWork(
+                BRAKES, new Money(400), List.of(), ApprovalPolicy.ALWAYS_ASK, MECHANIC, proposedAt);
+        WorkItem approved = order.proposeExtraWork(
                 BRAKES,
                 new Money(500),
                 List.of(new PartLine(PADS, 1, new Money(1_250))),
@@ -411,13 +411,10 @@ public abstract class OrderQueriesContract {
                 BRAKES,
                 new Money(3_000),
                 List.of(new PartLine(PADS, 2, new Money(1_250))),
-                ApprovalPolicy.ALWAYS_ASK,
                 MECHANIC,
                 MONDAY.plusSeconds(120));
-        WorkItem chain = order.addWorkItem(
-                CHAIN, new Money(2_000), List.of(), ApprovalPolicy.ALWAYS_ASK, MECHANIC, MONDAY.plusSeconds(180));
-        WorkItem wash = order.addWorkItem(
-                BRAKES, new Money(500), List.of(), ApprovalPolicy.ALWAYS_ASK, MECHANIC, MONDAY.plusSeconds(240));
+        WorkItem chain = order.addWorkItem(CHAIN, new Money(2_000), List.of(), MECHANIC, MONDAY.plusSeconds(180));
+        WorkItem wash = order.addWorkItem(BRAKES, new Money(500), List.of(), MECHANIC, MONDAY.plusSeconds(240));
         order.submitEstimate(ApprovalPolicy.ALWAYS_ASK, MECHANIC, MONDAY.plusSeconds(300));
         order.changeWorkItem(wash.id(), WorkItemAction.CANCEL, FRONT_DESK, MONDAY.plusSeconds(360));
         orders().save(order);
