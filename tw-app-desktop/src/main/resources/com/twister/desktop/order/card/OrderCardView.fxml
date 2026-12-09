@@ -58,8 +58,16 @@
                 <Label text="%orderCard.estimate" styleClass="tw-field-label"/>
                 <Label fx:id="estimate" styleClass="tw-num, tw-strong"/>
                 <Label fx:id="approval" styleClass="tw-muted" wrapText="true"/>
+                <!-- Only once extra work was approved on top of the estimate; a line, so the header keeps its width. -->
+                <Label fx:id="repairTotal" styleClass="tw-strong"/>
             </VBox>
         </HBox>
+        <!-- Shown on every tab: a pending proposal keeps the order from becoming ready. -->
+        <Label fx:id="pendingProposals" styleClass="tw-extra-work-pending" wrapText="true">
+            <graphic>
+                <FontIcon iconLiteral="fth-message-circle"/>
+            </graphic>
+        </Label>
     </VBox>
     <TabPane fx:id="tabs" VBox.vgrow="ALWAYS" tabClosingPolicy="UNAVAILABLE">
         <Tab fx:id="diagnosisTab" text="%orderCard.tab.diagnosis">
@@ -102,10 +110,14 @@
         </Tab>
         <Tab fx:id="itemsTab" text="%orderCard.tab.items">
             <content>
-                <VBox>
+                <VBox spacing="8">
                     <padding>
                         <Insets topRightBottomLeft="16"/>
                     </padding>
+                    <HBox fx:id="itemsToolbar" alignment="CENTER_RIGHT">
+                        <Button fx:id="proposeExtraWork" text="%orderCard.extraWork.propose" onAction="#addItem"
+                                styleClass="accent"/>
+                    </HBox>
                     <TableView fx:id="itemsTable" VBox.vgrow="ALWAYS">
                         <placeholder>
                             <Label text="%orderCard.items.empty"/>

@@ -10,6 +10,7 @@ import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderStatus;
 import com.twister.domain.order.WorkItemAction;
 import com.twister.domain.order.WorkItemId;
+import com.twister.domain.order.WorkItemStatus;
 import com.twister.domain.shared.Money;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.workflow.access.AccessPolicy;
@@ -32,6 +33,8 @@ import com.twister.workflow.order.StartDiagnosisHandler;
 import com.twister.workflow.order.SubmitEstimate;
 import com.twister.workflow.order.SubmitEstimateHandler;
 import com.twister.workflow.shared.CurrentActor;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.List;
@@ -45,6 +48,8 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
+import javafx.beans.property.ReadOnlyIntegerProperty;
+import javafx.beans.property.ReadOnlyIntegerWrapper;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.SimpleStringProperty;
@@ -59,6 +64,9 @@ import org.springframework.stereotype.Component;
  * One order on its card: the header with the actions the signed-in person may take now, the diagnosis with the
  * estimate, the work items and the history. An action is offered only when the order allows it now and the person's
  * roles allow it (tw-docs/adr/0010); the use case checks both again. After every action the card is read again.
+ *
+ * <p>During the repair the mechanic proposes extra work and the front desk records the customer's decision on it; the
+ * aggregate does not list these decisions among the item's actions, so the card offers them by itself.
  */
 @Component
 @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
@@ -72,6 +80,14 @@ public class OrderCardViewModel {
             OrderAction.APPROVE_ESTIMATE, Permission.ORDER_APPROVE_ESTIMATE,
             OrderAction.CANCEL, Permission.ORDER_CANCEL,
             OrderAction.HAND_OVER, Permission.ORDER_HAND_OVER));
+
+    /** While the work runs, extra work may be proposed and decided on. */
+    private static final Set<OrderStatus> IN_REPAIR =
+            EnumSet.of(OrderStatus.IN_PROGRESS, OrderStatus.WAITING_FOR_PARTS);
+
+    /** The item statuses that count in the total, as {@code WorkItem.isActive} says. */
+    private static final Set<WorkItemStatus> ACTIVE = EnumSet.of(
+            WorkItemStatus.CREATED, WorkItemStatus.WAITING_FOR_PARTS, WorkItemStatus.IN_PROGRESS, WorkItemStatus.DONE);
 
     private static final Set<Permission> ASKED = Stream.concat(
                     NEEDS.values().stream(), Stream.of(Permission.ORDER_ACCEPT, Permission.WORK_ITEM_CHANGE))
@@ -96,6 +112,9 @@ public class OrderCardViewModel {
     private final ReadOnlyBooleanWrapper mayDiagnose = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper mayChangeDueDate = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper mayChangeItems = new ReadOnlyBooleanWrapper();
+    private final ReadOnlyObjectWrapper<WorkItemDialogViewModel.Mode> itemMode = new ReadOnlyObjectWrapper<>();
+    private final ReadOnlyBooleanWrapper mayDecideExtraWork = new ReadOnlyBooleanWrapper();
+    private final ReadOnlyIntegerWrapper pendingProposals = new ReadOnlyIntegerWrapper();
     private final StringProperty findings = new SimpleStringProperty("");
     private final StringProperty fee = new SimpleStringProperty("");
     private final StringProperty errorKey = new SimpleStringProperty();
@@ -219,9 +238,39 @@ public class OrderCardViewModel {
         announce("orderCard.item.added");
     }
 
+    /**
+     * After the work item dialog proposed extra work: says whether it went to the customer or, below the no-call
+     * threshold, was approved at once.
+     */
+    public void extraWorkProposed(WorkItemId itemId) {
+        doneKey.set(null);
+        load(loaded -> loaded.card().items().stream()
+                .filter(item -> item.id().equals(itemId))
+                .findFirst()
+                .ifPresent(item -> doneKey.set(
+                        approvedAutomatically(item)
+                                ? "orderCard.extraWork.approvedAutomatically"
+                                : "orderCard.extraWork.sent")));
+    }
+
+    /** After the approval dialog recorded the customer's consent to extra work. */
+    public void extraWorkApproved() {
+        announce("orderCard.extraWork.approved");
+    }
+
+    /** After the decline dialog recorded that the customer refused extra work. */
+    public void extraWorkDeclined() {
+        announce("orderCard.extraWork.declined");
+    }
+
     /** What the signed-in person may do with the item now, in the order of the work. */
     public List<WorkItemAction> itemActions(OrderCard.Item item) {
         return mayChangeItems.get() ? item.actions().stream().sorted().toList() : List.of();
+    }
+
+    /** How the row of the item offers what the signed-in person may do with it now; see {@link ItemControls}. */
+    public ItemControls itemControls(OrderCard.Item item) {
+        return ItemControls.of(itemActions(item), mayDecide(item));
     }
 
     /** The customer's names as stored, surname first, without the ones they did not give. */
@@ -231,10 +280,56 @@ public class OrderCardViewModel {
                 .collect(Collectors.joining(" "));
     }
 
+    /**
+     * Whether the person may approve or decline the item for the customer now: only proposed extra work, while the
+     * order is in repair.
+     */
+    public boolean mayDecide(OrderCard.Item item) {
+        return mayDecideExtraWork.get() && item.status() == WorkItemStatus.PROPOSED;
+    }
+
     /** Whether the estimate was approved without asking the customer, as it was below the threshold. */
     public static boolean approvedAutomatically(OrderCard card) {
         return card.approval() != null && card.approval().channel() == ApprovalChannel.AUTOMATIC;
     }
+
+    /**
+     * Whether the extra work was approved without asking the customer, as it was below the threshold: by the stored
+     * approval, whatever the item went through since.
+     */
+    public static boolean approvedAutomatically(OrderCard.Item item) {
+        return item.approval() != null && item.approval().channel() == ApprovalChannel.AUTOMATIC;
+    }
+
+    /** Whether the item was proposed as extra work during the repair, rather than estimated in the diagnosis. */
+    public static boolean isExtraWork(OrderCard.Item item) {
+        return !item.history().isEmpty() && item.history().getFirst().to() == WorkItemStatus.PROPOSED;
+    }
+
+    /** The jobs of the estimate the customer was asked about, without the extra work proposed later. */
+    public static List<OrderCard.Item> estimateItems(OrderCard card) {
+        return card.items().stream().filter(item -> !isExtraWork(item)).toList();
+    }
+
+    /**
+     * The amounts of the card's header. Before the approval, the estimate as it stands. Once approved, the amount the
+     * customer approved, and when extra work was approved on top, the repair total with it.
+     */
+    public static Amounts amounts(OrderCard card) {
+        Money current = card.order().estimateTotal();
+        if (card.approval() == null) {
+            return new Amounts(current, null);
+        }
+        boolean extraWorkAdded =
+                card.items().stream().anyMatch(item -> isExtraWork(item) && ACTIVE.contains(item.status()));
+        return new Amounts(card.approval().total(), extraWorkAdded ? current : null);
+    }
+
+    /**
+     * @param estimate the estimate: as approved once it is, as it stands before
+     * @param repairTotal the current total with the approved extra work, {@code null} when there is none
+     */
+    public record Amounts(Money estimate, Money repairTotal) {}
 
     public OrderId orderId() {
         return orderId;
@@ -255,13 +350,33 @@ public class OrderCardViewModel {
         return history;
     }
 
-    /** Whether the person may record the diagnosis and add work items now. */
+    /** Whether the person may record the diagnosis now. */
     public ReadOnlyBooleanProperty mayDiagnoseProperty() {
         return mayDiagnose.getReadOnlyProperty();
     }
 
     public ReadOnlyBooleanProperty mayChangeDueDateProperty() {
         return mayChangeDueDate.getReadOnlyProperty();
+    }
+
+    /**
+     * What the add-item button adds now: a job of the estimate during the diagnosis, extra work during the repair;
+     * {@code null} when the person may add nothing.
+     */
+    public ReadOnlyObjectProperty<WorkItemDialogViewModel.Mode> itemModeProperty() {
+        return itemMode.getReadOnlyProperty();
+    }
+
+    /** The message key of the work item dialog's title. */
+    public static String itemDialogTitleKey(WorkItemDialogViewModel.Mode mode) {
+        return mode == WorkItemDialogViewModel.Mode.EXTRA_WORK
+                ? "workItemDialog.extraWork.title"
+                : "workItemDialog.title";
+    }
+
+    /** How many extra work items await the customer's decision. */
+    public ReadOnlyIntegerProperty pendingProposalsProperty() {
+        return pendingProposals.getReadOnlyProperty();
     }
 
     /** The findings as typed, filled from the stored diagnosis whenever that changes. */
@@ -291,6 +406,10 @@ public class OrderCardViewModel {
     }
 
     private void load() {
+        load(loaded -> {});
+    }
+
+    private void load(Consumer<Loaded> onDone) {
         int load = ++latestLoad;
         OrderId id = orderId;
         background.run(
@@ -299,6 +418,7 @@ public class OrderCardViewModel {
                     if (load == latestLoad) {
                         show(loaded);
                     }
+                    onDone.accept(loaded);
                 },
                 refused -> fail(refused.messageKey()));
     }
@@ -343,6 +463,17 @@ public class OrderCardViewModel {
                 && status != OrderStatus.HANDED_OVER
                 && status != OrderStatus.CANCELLED);
         mayChangeItems.set(granted.contains(Permission.WORK_ITEM_CHANGE));
+        if (!granted.contains(Permission.ORDER_DIAGNOSE)) {
+            itemMode.set(null);
+        } else if (status == OrderStatus.DIAGNOSIS) {
+            itemMode.set(WorkItemDialogViewModel.Mode.ESTIMATE);
+        } else if (IN_REPAIR.contains(status)) {
+            itemMode.set(WorkItemDialogViewModel.Mode.EXTRA_WORK);
+        } else {
+            itemMode.set(null);
+        }
+        mayDecideExtraWork.set(IN_REPAIR.contains(status) && granted.contains(Permission.ORDER_APPROVE_ESTIMATE));
+        pendingProposals.set(read.order().pendingProposals());
         actions.setAll(read.actions().stream()
                 .filter(action -> NEEDS.containsKey(action) && granted.contains(NEEDS.get(action)))
                 .sorted()
@@ -363,4 +494,37 @@ public class OrderCardViewModel {
     }
 
     private record Loaded(OrderCard card, Set<Permission> granted) {}
+
+    /**
+     * The controls of one row of the items table: at most one in sight, the rest in a menu, so that the row stays
+     * narrow in every language.
+     *
+     * @param decision whether the control in sight is the customer's decision on proposed extra work
+     * @param primary the step forward in sight, {@code null} when there is none or the decision takes its place
+     * @param more the other actions, for the menu: waiting for parts before cancelling, cancelling last
+     */
+    public record ItemControls(boolean decision, WorkItemAction primary, List<WorkItemAction> more) {
+
+        /** The steps forward in the order they are preferred in sight. */
+        private static final List<WorkItemAction> FORWARD =
+                List.of(WorkItemAction.START, WorkItemAction.PARTS_ARRIVED, WorkItemAction.FINISH);
+
+        public ItemControls {
+            more = List.copyOf(more);
+        }
+
+        /** Splits the available actions; with a decision to record, every action goes to the menu. */
+        public static ItemControls of(Collection<WorkItemAction> available, boolean decision) {
+            WorkItemAction primary = decision
+                    ? null
+                    : FORWARD.stream().filter(available::contains).findFirst().orElse(null);
+            List<WorkItemAction> more = available.stream()
+                    .filter(action -> action != primary)
+                    .distinct()
+                    .sorted(Comparator.comparing((WorkItemAction action) -> action == WorkItemAction.CANCEL)
+                            .thenComparing(Comparator.naturalOrder()))
+                    .toList();
+            return new ItemControls(decision, primary, more);
+        }
+    }
 }

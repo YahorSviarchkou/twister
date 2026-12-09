@@ -3,6 +3,7 @@ package com.twister.desktop.order.card;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.twister.desktop.shared.DirectBackground;
+import com.twister.desktop.shared.HeldBackground;
 import com.twister.domain.order.ApprovalChannel;
 import com.twister.domain.order.OrderAction;
 import com.twister.domain.order.OrderId;
@@ -12,12 +13,18 @@ import com.twister.domain.order.WorkItemId;
 import com.twister.domain.order.WorkItemStatus;
 import com.twister.domain.shared.Money;
 import com.twister.fx.javafx.i18n.FxMessages;
+import com.twister.workflow.order.ApproveEstimate;
+import com.twister.workflow.order.ApproveExtraWork;
+import com.twister.workflow.order.DeclineExtraWork;
+import com.twister.workflow.order.OpenOrder;
 import com.twister.workflow.order.OrderCard;
 import com.twister.workflow.order.StartDiagnosis;
 import com.twister.workflow.order.SubmitEstimate;
 import com.twister.workflow.order.support.SwitchableActor;
 import com.twister.workflow.order.support.TestWorkflow;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -180,8 +187,9 @@ class OrderCardViewModelTest {
         model.reload();
         assertThat(model.actions()).containsExactly(OrderAction.APPROVE_ESTIMATE, OrderAction.CANCEL);
 
-        var dialog = new ApproveEstimateDialogViewModel(workflow.approveEstimate, background);
+        var dialog = approveDialog();
         dialog.prepare(card());
+        assertThat(dialog.extraWorkProperty().get()).isNull();
         assertThat(dialog.approvedByProperty().get()).isEqualTo("Ivanova Anna Petrovna");
         assertThat(dialog.totalProperty().get()).isEqualTo(new Money(50_00));
         assertThat(dialog.channels()).doesNotContain(ApprovalChannel.AUTOMATIC);
@@ -203,7 +211,7 @@ class OrderCardViewModelTest {
         workflow.addItem(id, 50_00);
         workflow.submitEstimate.handle(new SubmitEstimate(id));
         model.open(id);
-        var dialog = new ApproveEstimateDialogViewModel(workflow.approveEstimate, background);
+        var dialog = approveDialog();
         dialog.prepare(card());
 
         dialog.approvedByProperty().set(" ");
@@ -376,6 +384,349 @@ class OrderCardViewModelTest {
 
         assertThat(model.errorKeyProperty().get()).isEqualTo("access.denied");
         assertThat(card().order().status()).isEqualTo(OrderStatus.ACCEPTED);
+    }
+
+    @Test
+    void theMechanicAddsEstimateJobsInTheDiagnosisAndProposesExtraWorkInTheRepair() {
+        OrderId fresh = workflow.newOrder();
+        OrderId diagnosed = workflow.diagnosedOrder();
+        OrderId repaired = inRepair();
+        workflow.session.switchTo(SwitchableActor.MECHANIC);
+        model.open(fresh);
+        assertThat(model.itemModeProperty().get()).isNull();
+
+        model.open(diagnosed);
+        assertThat(model.itemModeProperty().get()).isEqualTo(WorkItemDialogViewModel.Mode.ESTIMATE);
+        assertThat(OrderCardViewModel.itemDialogTitleKey(
+                        model.itemModeProperty().get()))
+                .isEqualTo("workItemDialog.title");
+
+        model.open(repaired);
+        assertThat(model.itemModeProperty().get()).isEqualTo(WorkItemDialogViewModel.Mode.EXTRA_WORK);
+        assertThat(OrderCardViewModel.itemDialogTitleKey(
+                        model.itemModeProperty().get()))
+                .isEqualTo("workItemDialog.extraWork.title");
+        assertThat(model.mayDiagnoseProperty().get()).isFalse();
+
+        // Waiting for parts is still the repair.
+        workflow.move(repaired, onlyItem().id(), WorkItemAction.WAIT_FOR_PARTS);
+        model.reload();
+        assertThat(card().order().status()).isEqualTo(OrderStatus.WAITING_FOR_PARTS);
+        assertThat(model.itemModeProperty().get()).isEqualTo(WorkItemDialogViewModel.Mode.EXTRA_WORK);
+
+        workflow.move(repaired, onlyItem().id(), WorkItemAction.PARTS_ARRIVED);
+        workflow.move(repaired, onlyItem().id(), WorkItemAction.FINISH);
+        model.reload();
+        assertThat(card().order().status()).isEqualTo(OrderStatus.READY);
+        assertThat(model.itemModeProperty().get()).isNull();
+    }
+
+    @Test
+    void theFrontDeskProposesNoWork() {
+        OrderId id = inRepair();
+        workflow.session.switchTo(SwitchableActor.FRONT_DESK);
+
+        model.open(id);
+
+        assertThat(model.itemModeProperty().get()).isNull();
+    }
+
+    @Test
+    void proposedExtraWorkWaitsForTheCustomerAndTheCardSaysSo() {
+        OrderId id = inRepair();
+        workflow.session.switchTo(SwitchableActor.MECHANIC);
+        model.open(id);
+        assertThat(model.pendingProposalsProperty().get()).isZero();
+
+        WorkItemId proposed = workflow.proposeExtraWork(id, 20_00);
+        model.extraWorkProposed(proposed);
+
+        assertThat(model.doneKeyProperty().get()).isEqualTo("orderCard.extraWork.sent");
+        assertThat(item(proposed).status()).isEqualTo(WorkItemStatus.PROPOSED);
+        assertThat(OrderCardViewModel.approvedAutomatically(item(proposed))).isFalse();
+        assertThat(model.pendingProposalsProperty().get()).isOne();
+        assertThat(card().order().pendingProposals()).isOne();
+        // The mechanic may withdraw the proposal, but only the front desk decides for the customer.
+        assertThat(model.itemActions(item(proposed))).containsExactly(WorkItemAction.CANCEL);
+        assertThat(model.mayDecide(item(proposed))).isFalse();
+    }
+
+    @Test
+    void extraWorkBelowTheThresholdIsApprovedAtOnceAndTheCardSaysSo() {
+        OrderId id = inRepair();
+        workflow.approveWithoutCallBelow(100_00);
+        workflow.session.switchTo(SwitchableActor.MECHANIC);
+        model.open(id);
+
+        WorkItemId proposed = workflow.proposeExtraWork(id, 20_00);
+        model.extraWorkProposed(proposed);
+
+        assertThat(model.doneKeyProperty().get()).isEqualTo("orderCard.extraWork.approvedAutomatically");
+        assertThat(item(proposed).status()).isEqualTo(WorkItemStatus.CREATED);
+        assertThat(OrderCardViewModel.approvedAutomatically(item(proposed))).isTrue();
+        assertThat(model.pendingProposalsProperty().get()).isZero();
+
+        // Told by the stored approval, also once the work on it started.
+        workflow.move(id, proposed, WorkItemAction.START);
+        model.reload();
+        assertThat(item(proposed).status()).isEqualTo(WorkItemStatus.IN_PROGRESS);
+        assertThat(OrderCardViewModel.approvedAutomatically(item(proposed))).isTrue();
+    }
+
+    @Test
+    void theEstimateShowsWhatTheCustomerApprovedAndApprovedExtraWorkAddsUpApart() {
+        OrderId id = workflow.diagnosedOrder();
+        WorkItemId estimated = workflow.addItem(id, 50_00);
+        model.open(id);
+        assertThat(OrderCardViewModel.amounts(card()))
+                .isEqualTo(new OrderCardViewModel.Amounts(new Money(50_00), null));
+
+        workflow.submitEstimate.handle(new SubmitEstimate(id));
+        workflow.approveEstimate.handle(new ApproveEstimate(id, ApprovalChannel.PHONE, "Ivanova"));
+        WorkItemId pending = workflow.proposeExtraWork(id, 20_00);
+        WorkItemId declined = workflow.proposeExtraWork(id, 40_00);
+        workflow.declineExtraWork.handle(new DeclineExtraWork(id, declined, null));
+        model.reload();
+
+        assertThat(OrderCardViewModel.isExtraWork(item(estimated))).isFalse();
+        assertThat(OrderCardViewModel.isExtraWork(item(pending))).isTrue();
+        assertThat(OrderCardViewModel.estimateItems(card()))
+                .extracting(OrderCard.Item::id)
+                .containsExactly(estimated);
+        // Nothing was added to the repair yet.
+        assertThat(OrderCardViewModel.amounts(card()))
+                .isEqualTo(new OrderCardViewModel.Amounts(new Money(50_00), null));
+
+        WorkItemId approved = workflow.proposeExtraWork(id, 30_00);
+        workflow.approveExtraWork.handle(new ApproveExtraWork(id, approved, ApprovalChannel.PHONE, "Ivanova"));
+        model.reload();
+
+        assertThat(item(approved).status()).isEqualTo(WorkItemStatus.CREATED);
+        assertThat(OrderCardViewModel.isExtraWork(item(approved))).isTrue();
+        assertThat(OrderCardViewModel.estimateItems(card()))
+                .extracting(OrderCard.Item::id)
+                .containsExactly(estimated);
+        assertThat(OrderCardViewModel.amounts(card()))
+                .isEqualTo(new OrderCardViewModel.Amounts(new Money(50_00), new Money(80_00)));
+    }
+
+    @Test
+    void theDecisionDialogsStoreOnceAndTellTheCardWhenDone() {
+        OrderId id = inRepair();
+        WorkItemId first = workflow.proposeExtraWork(id, 20_00);
+        WorkItemId second = workflow.proposeExtraWork(id, 30_00);
+        workflow.session.switchTo(SwitchableActor.FRONT_DESK);
+        model.open(id);
+        var held = new HeldBackground();
+        List<String> told = new ArrayList<>();
+
+        var approve = new ApproveEstimateDialogViewModel(workflow.approveEstimate, workflow.approveExtraWork, held);
+        approve.whenSaved(() -> told.add("approved"));
+        approve.prepareExtraWork(card(), item(first));
+        approve.save();
+        approve.save();
+        assertThat(held.waiting()).isOne();
+        assertThat(approve.busyProperty().get()).isTrue();
+        held.finishAll();
+        assertThat(approve.busyProperty().get()).isFalse();
+        approve.save();
+        assertThat(held.waiting()).isZero();
+
+        var decline = new DeclineExtraWorkDialogViewModel(workflow.declineExtraWork, held);
+        decline.whenSaved(() -> told.add("declined"));
+        decline.prepare(id, item(second));
+        decline.save();
+        decline.save();
+        assertThat(held.waiting()).isOne();
+        assertThat(decline.busyProperty().get()).isTrue();
+        held.finishAll();
+        assertThat(decline.busyProperty().get()).isFalse();
+
+        assertThat(told).containsExactly("approved", "declined");
+        model.reload();
+        assertThat(item(first).status()).isEqualTo(WorkItemStatus.CREATED);
+        assertThat(item(second).status()).isEqualTo(WorkItemStatus.DECLINED);
+    }
+
+    @Test
+    void onlyProposedItemsInTheRepairOfferTheCustomersDecisionToThoseWhoRecordIt() {
+        OrderId id = inRepair();
+        WorkItemId proposed = workflow.proposeExtraWork(id, 20_00);
+        WorkItemId estimated = card(id).items().getFirst().id();
+
+        workflow.session.switchTo(SwitchableActor.FRONT_DESK);
+        model.open(id);
+        assertThat(model.mayDecide(item(proposed))).isTrue();
+        assertThat(model.mayDecide(item(estimated))).isFalse();
+        assertThat(model.itemActions(item(proposed))).isEmpty();
+
+        workflow.session.switchTo(SwitchableActor.MECHANIC);
+        model.reload();
+        assertThat(model.mayDecide(item(proposed))).isFalse();
+
+        workflow.session.switchTo(SwitchableActor.OWNER);
+        model.reload();
+        assertThat(model.mayDecide(item(proposed))).isTrue();
+    }
+
+    @Test
+    void theFrontDeskRecordsThatTheCustomerApprovedExtraWork() {
+        OrderId id = inRepair();
+        WorkItemId proposed = workflow.proposeExtraWork(id, 20_00);
+        workflow.session.switchTo(SwitchableActor.FRONT_DESK);
+        model.open(id);
+        var dialog = approveDialog();
+
+        dialog.prepareExtraWork(card(), item(proposed));
+
+        assertThat(dialog.extraWorkProperty().get()).isEqualTo(item(proposed));
+        assertThat(dialog.totalProperty().get()).isEqualTo(new Money(20_00));
+        assertThat(dialog.approvedByProperty().get()).isEqualTo("Ivanova Anna Petrovna");
+
+        dialog.channelProperty().set(ApprovalChannel.MESSENGER);
+        dialog.save();
+        assertThat(dialog.savedProperty().get()).isTrue();
+        model.extraWorkApproved();
+
+        assertThat(model.doneKeyProperty().get()).isEqualTo("orderCard.extraWork.approved");
+        assertThat(item(proposed).status()).isEqualTo(WorkItemStatus.CREATED);
+        assertThat(item(proposed).approval().channel()).isEqualTo(ApprovalChannel.MESSENGER);
+        assertThat(item(proposed).approval().approvedBy()).isEqualTo("Ivanova Anna Petrovna");
+        assertThat(item(proposed).approval().recordedByName()).isEqualTo("Front desk");
+        // The estimate's own approval stays as it was.
+        assertThat(card().approval().total()).isEqualTo(new Money(50_00));
+        assertThat(model.pendingProposalsProperty().get()).isZero();
+        assertThat(model.mayDecide(item(proposed))).isFalse();
+    }
+
+    @Test
+    void approvingExtraWorkThatIsNoLongerProposedShowsWhy() {
+        OrderId id = inRepair();
+        WorkItemId proposed = workflow.proposeExtraWork(id, 20_00);
+        model.open(id);
+        var dialog = approveDialog();
+        dialog.prepareExtraWork(card(), item(proposed));
+        workflow.move(id, proposed, WorkItemAction.CANCEL);
+
+        dialog.save();
+
+        assertThat(dialog.savedProperty().get()).isFalse();
+        assertThat(dialog.errorKeyProperty().get()).isEqualTo("order.extraWork.notProposed");
+    }
+
+    @Test
+    void theFrontDeskRecordsThatTheCustomerDeclinedExtraWorkWithAnOptionalNote() {
+        OrderId id = inRepair();
+        WorkItemId silent = workflow.proposeExtraWork(id, 20_00);
+        WorkItemId explained = workflow.proposeExtraWork(id, 30_00);
+        workflow.session.switchTo(SwitchableActor.FRONT_DESK);
+        model.open(id);
+        assertThat(model.pendingProposalsProperty().get()).isEqualTo(2);
+
+        var first = new DeclineExtraWorkDialogViewModel(workflow.declineExtraWork, background);
+        first.prepare(id, item(silent));
+        assertThat(first.itemProperty().get()).isEqualTo(item(silent));
+        first.noteProperty().set("  ");
+        first.save();
+        assertThat(first.savedProperty().get()).isTrue();
+        var second = new DeclineExtraWorkDialogViewModel(workflow.declineExtraWork, background);
+        second.prepare(id, item(explained));
+        second.noteProperty().set(" Will do it next season ");
+        second.save();
+        model.extraWorkDeclined();
+
+        assertThat(model.doneKeyProperty().get()).isEqualTo("orderCard.extraWork.declined");
+        assertThat(item(silent).status()).isEqualTo(WorkItemStatus.DECLINED);
+        assertThat(item(silent).history().getLast().note()).isNull();
+        assertThat(item(explained).history().getLast().note()).isEqualTo("Will do it next season");
+        assertThat(model.pendingProposalsProperty().get()).isZero();
+    }
+
+    @Test
+    void aDeclineTheRolesDoNotAllowShowsWhy() {
+        OrderId id = inRepair();
+        WorkItemId proposed = workflow.proposeExtraWork(id, 20_00);
+        workflow.session.switchTo(SwitchableActor.MECHANIC);
+        model.open(id);
+        var dialog = new DeclineExtraWorkDialogViewModel(workflow.declineExtraWork, background);
+        dialog.prepare(id, item(proposed));
+
+        dialog.save();
+
+        assertThat(dialog.savedProperty().get()).isFalse();
+        assertThat(dialog.errorKeyProperty().get()).isEqualTo("access.denied");
+        assertThat(dialog.busyProperty().get()).isFalse();
+        assertThat(item(proposed).status()).isEqualTo(WorkItemStatus.PROPOSED);
+    }
+
+    @Test
+    void aRowShowsOneStepForwardAndKeepsTheRestInTheMenuWithCancellingLast() {
+        assertThat(OrderCardViewModel.ItemControls.of(
+                        List.of(WorkItemAction.START, WorkItemAction.WAIT_FOR_PARTS, WorkItemAction.CANCEL), false))
+                .isEqualTo(new OrderCardViewModel.ItemControls(
+                        false, WorkItemAction.START, List.of(WorkItemAction.WAIT_FOR_PARTS, WorkItemAction.CANCEL)));
+        assertThat(OrderCardViewModel.ItemControls.of(
+                        List.of(WorkItemAction.CANCEL, WorkItemAction.FINISH, WorkItemAction.WAIT_FOR_PARTS), false))
+                .isEqualTo(new OrderCardViewModel.ItemControls(
+                        false, WorkItemAction.FINISH, List.of(WorkItemAction.WAIT_FOR_PARTS, WorkItemAction.CANCEL)));
+        // Parts arrived is preferred over finishing; a waiting item can do nothing else forward.
+        assertThat(OrderCardViewModel.ItemControls.of(
+                                List.of(WorkItemAction.FINISH, WorkItemAction.PARTS_ARRIVED), false)
+                        .primary())
+                .isEqualTo(WorkItemAction.PARTS_ARRIVED);
+        assertThat(OrderCardViewModel.ItemControls.of(List.of(WorkItemAction.CANCEL), false))
+                .isEqualTo(new OrderCardViewModel.ItemControls(false, null, List.of(WorkItemAction.CANCEL)));
+        assertThat(OrderCardViewModel.ItemControls.of(List.of(), false))
+                .isEqualTo(new OrderCardViewModel.ItemControls(false, null, List.of()));
+        // The customer's decision takes the place in sight; withdrawing the proposal stays in the menu.
+        assertThat(OrderCardViewModel.ItemControls.of(List.of(WorkItemAction.CANCEL), true))
+                .isEqualTo(new OrderCardViewModel.ItemControls(true, null, List.of(WorkItemAction.CANCEL)));
+    }
+
+    @Test
+    void theRowsOfTheCardSplitWhatThePersonMayDoNow() {
+        OrderId id = inRepair();
+        WorkItemId proposed = workflow.proposeExtraWork(id, 20_00);
+        WorkItemId estimated = card(id).items().getFirst().id();
+        model.open(id);
+
+        // The owner may both record the decision and move items.
+        assertThat(model.itemControls(item(proposed)))
+                .isEqualTo(new OrderCardViewModel.ItemControls(true, null, List.of(WorkItemAction.CANCEL)));
+        assertThat(model.itemControls(item(estimated)))
+                .isEqualTo(new OrderCardViewModel.ItemControls(
+                        false, WorkItemAction.START, List.of(WorkItemAction.WAIT_FOR_PARTS, WorkItemAction.CANCEL)));
+
+        workflow.session.switchTo(SwitchableActor.FRONT_DESK);
+        model.reload();
+        assertThat(model.itemControls(item(proposed)))
+                .isEqualTo(new OrderCardViewModel.ItemControls(true, null, List.of()));
+        assertThat(model.itemControls(item(estimated)))
+                .isEqualTo(new OrderCardViewModel.ItemControls(false, null, List.of()));
+    }
+
+    private ApproveEstimateDialogViewModel approveDialog() {
+        return new ApproveEstimateDialogViewModel(workflow.approveEstimate, workflow.approveExtraWork, background);
+    }
+
+    /** An order whose estimate of one job the customer approved by phone: the work can start. */
+    private OrderId inRepair() {
+        OrderId id = workflow.diagnosedOrder();
+        workflow.addItem(id, 50_00);
+        workflow.submitEstimate.handle(new SubmitEstimate(id));
+        workflow.approveEstimate.handle(new ApproveEstimate(id, ApprovalChannel.PHONE, "Ivanova"));
+        return id;
+    }
+
+    private OrderCard card(OrderId id) {
+        return workflow.openOrder.handle(new OpenOrder(id));
+    }
+
+    private OrderCard.Item item(WorkItemId id) {
+        return card().items().stream()
+                .filter(item -> item.id().equals(id))
+                .findFirst()
+                .orElseThrow();
     }
 
     private OrderCard card() {

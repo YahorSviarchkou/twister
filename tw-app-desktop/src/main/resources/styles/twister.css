@@ -139,6 +139,21 @@
     -fx-min-height: 28px;
 }
 
+/* A small menu button matches a small button next to it. */
+.menu-button.small {
+    -fx-min-height: 28px;
+}
+
+/* On the label only: the menu the button opens inherits the font of the button. */
+.menu-button.small > .label {
+    -fx-padding: 4px 4px 4px 8px;
+    -fx-font-size: 0.8em;
+}
+
+.menu-button.small.no-arrow > .label {
+    -fx-padding: 4px 8px 4px 8px;
+}
+
 .button.large,
 .toggle-button.large {
     -fx-padding: 8px 16px 8px 16px;
@@ -646,6 +661,28 @@
 
 .tw-muted {
     -fx-text-fill: -tw-text-3;
+}
+
+/* Extra work awaiting the customer: amber like the proposed status, with an icon so it reads without colour. */
+.tw-extra-work-pending {
+    -fx-padding: 6px 10px;
+    -fx-graphic-text-gap: 6px;
+    -fx-text-fill: -tw-status-amber-fg;
+    -fx-background-color: -tw-status-amber-border, -tw-status-amber-bg;
+    -fx-background-insets: 0, 1px;
+    -fx-background-radius: 4px;
+}
+
+.tw-extra-work-pending .ikonli-font-icon,
+.tw-proposals-marker .ikonli-font-icon {
+    -fx-icon-color: -tw-status-amber-fg;
+    -fx-icon-size: 14px;
+}
+
+.tw-proposals-marker {
+    -fx-text-fill: -tw-status-amber-fg;
+    -fx-graphic-text-gap: 2px;
+    -fx-font-size: 12px;
 }
 
 .tw-overdue {

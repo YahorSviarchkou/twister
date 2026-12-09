@@ -1,14 +1,17 @@
 package com.twister.desktop.order.card;
 
 import com.twister.desktop.shared.MessageLabels;
+import com.twister.desktop.shared.ui.BusyWindow;
 import com.twister.desktop.shared.ui.MoneyFormat;
 import com.twister.desktop.shared.ui.MoneyLabel;
 import com.twister.domain.order.OrderId;
+import com.twister.domain.order.WorkItemId;
 import com.twister.domain.shared.Money;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
 import com.twister.workflow.reference.ServiceTypeRow;
 import com.twister.workflow.stock.SpareRow;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import javafx.beans.binding.Bindings;
 import javafx.collections.ListChangeListener;
@@ -27,7 +30,10 @@ import javafx.util.StringConverter;
 import org.kordamp.ikonli.feather.Feather;
 import org.kordamp.ikonli.javafx.FontIcon;
 
-/** The window to add a work item with its parts; see {@link WorkItemDialogViewModel}. */
+/**
+ * The window to add a work item with its parts, or to propose extra work during the repair; see
+ * {@link WorkItemDialogViewModel}.
+ */
 @FxView
 public class WorkItemDialog {
 
@@ -56,7 +62,16 @@ public class WorkItemDialog {
     private Label total;
 
     @FXML
+    private Label extraWorkHint;
+
+    @FXML
     private Label error;
+
+    @FXML
+    private Button saveButton;
+
+    @FXML
+    private Button cancelButton;
 
     public WorkItemDialog(WorkItemDialogViewModel model, FxMessages messages) {
         this.model = model;
@@ -86,6 +101,10 @@ public class WorkItemDialog {
                                 : money(model.totalProperty().get()),
                         model.totalProperty()));
         MessageLabels.bind(error, model.errorKeyProperty(), messages);
+        // One click stores once: the buttons and the window wait while the use case runs.
+        saveButton.disableProperty().bind(model.busyProperty());
+        cancelButton.disableProperty().bind(model.busyProperty());
+        BusyWindow.holdOpenWhile(root, model.busyProperty());
         model.savedProperty().addListener((observable, before, saved) -> {
             if (saved) {
                 close();
@@ -94,13 +113,22 @@ public class WorkItemDialog {
         model.load();
     }
 
-    public void prepare(OrderId id) {
-        model.prepare(id);
+    public void prepare(OrderId id, WorkItemDialogViewModel.Mode mode) {
+        model.prepare(id, mode);
+        boolean extraWork = mode == WorkItemDialogViewModel.Mode.EXTRA_WORK;
+        extraWorkHint.setVisible(extraWork);
+        extraWorkHint.setManaged(extraWork);
+        saveButton.setText(messages.get(extraWork ? "workItemDialog.extraWork.save" : "workItemDialog.save"));
     }
 
     /** Whether the item was added before the window closed. */
     public boolean saved() {
         return model.savedProperty().get();
+    }
+
+    /** Called with the stored item once the use case succeeded, even if the window was closed meanwhile. */
+    public void whenSaved(Consumer<WorkItemId> action) {
+        model.whenSaved(action);
     }
 
     @FXML
@@ -116,6 +144,9 @@ public class WorkItemDialog {
 
     @FXML
     void close() {
+        if (model.busyProperty().get()) {
+            return;
+        }
         root.getScene().getWindow().hide();
     }
 

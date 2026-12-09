@@ -4,10 +4,13 @@ import com.twister.desktop.shared.Background;
 import com.twister.desktop.shared.ui.MoneyFormat;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.PartLine;
+import com.twister.domain.order.WorkItemId;
 import com.twister.domain.shared.Money;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.workflow.order.AddWorkItem;
 import com.twister.workflow.order.AddWorkItemHandler;
+import com.twister.workflow.order.ProposeExtraWork;
+import com.twister.workflow.order.ProposeExtraWorkHandler;
 import com.twister.workflow.reference.ListServiceTypes;
 import com.twister.workflow.reference.ListServiceTypesHandler;
 import com.twister.workflow.reference.ServiceTypeRow;
@@ -16,7 +19,9 @@ import com.twister.workflow.stock.ListSparesHandler;
 import com.twister.workflow.stock.SpareRow;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Consumer;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
@@ -33,16 +38,26 @@ import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
 
 /**
- * Adds a job to the estimate during the diagnosis. Picking a service fills the labour from the price list and adding
- * a spare fills its unit price; staff may change both, and the item keeps them from then on.
+ * Adds a job to the estimate during the diagnosis, or proposes extra work found during the repair, as the {@link Mode}
+ * the card chose says. Picking a service fills the labour from the price list and adding a spare fills its unit price;
+ * staff may change both, and the item keeps them from then on.
  */
 @Component
 @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
 public class WorkItemDialogViewModel {
 
+    /** What the new item is: the card decides it from the order's status when it opens the dialog. */
+    public enum Mode {
+        /** A job of the estimate, during the diagnosis. */
+        ESTIMATE,
+        /** Extra work found during the repair; the customer approves it unless it is below the no-call threshold. */
+        EXTRA_WORK
+    }
+
     private final ListServiceTypesHandler services;
     private final ListSparesHandler spares;
     private final AddWorkItemHandler add;
+    private final ProposeExtraWorkHandler propose;
     private final Background background;
     private final Locale locale;
 
@@ -54,17 +69,23 @@ public class WorkItemDialogViewModel {
     private final ReadOnlyObjectWrapper<Money> total = new ReadOnlyObjectWrapper<>();
     private final StringProperty errorKey = new SimpleStringProperty();
     private final ReadOnlyBooleanWrapper saved = new ReadOnlyBooleanWrapper();
+    private final ReadOnlyBooleanWrapper busy = new ReadOnlyBooleanWrapper();
+    private Consumer<WorkItemId> onSaved = item -> {};
     private OrderId orderId;
+    private Mode mode = Mode.ESTIMATE;
+    private WorkItemId added;
 
     public WorkItemDialogViewModel(
             ListServiceTypesHandler services,
             ListSparesHandler spares,
             AddWorkItemHandler add,
+            ProposeExtraWorkHandler propose,
             Background background,
             FxMessages messages) {
         this.services = services;
         this.spares = spares;
         this.add = add;
+        this.propose = propose;
         this.background = background;
         this.locale = messages.locale();
         service.addListener((observable, before, picked) -> {
@@ -83,9 +104,10 @@ public class WorkItemDialogViewModel {
         recount();
     }
 
-    /** The order the item is added to. */
-    public void prepare(OrderId id) {
+    /** The order the item is added to, and whether it is a job of the estimate or extra work. */
+    public void prepare(OrderId id, Mode chosen) {
         orderId = id;
+        mode = chosen;
     }
 
     /** Loads the price list and the spares to pick from. */
@@ -114,7 +136,14 @@ public class WorkItemDialogViewModel {
         parts.remove(part);
     }
 
+    /**
+     * Stores the item once: while the use case runs, and after it succeeded, saving again does nothing, so one click
+     * makes one item.
+     */
     public void save() {
+        if (busy.get() || saved.get()) {
+            return;
+        }
         if (service.get() == null) {
             errorKey.set("workItemDialog.service.missing");
             return;
@@ -133,14 +162,48 @@ public class WorkItemDialogViewModel {
             return;
         }
         List<PartLine> lines = parts.stream().map(PartDraft::line).toList();
-        var command = new AddWorkItem(orderId, service.get().id(), labourPrice.get(), lines);
+        long serviceTypeId = service.get().id();
+        Money labourAmount = labourPrice.get();
+        OrderId id = orderId;
+        // No fallback from one to the other: if the order left the repair meanwhile, the refusal says so.
+        busy.set(true);
         background.run(
-                () -> add.handle(command),
-                added -> {
+                () -> mode == Mode.EXTRA_WORK
+                        ? propose.handle(new ProposeExtraWork(id, serviceTypeId, labourAmount, lines))
+                        : add.handle(new AddWorkItem(id, serviceTypeId, labourAmount, lines)),
+                item -> {
+                    added = item;
+                    busy.set(false);
                     errorKey.set(null);
                     saved.set(true);
+                    onSaved.accept(item);
                 },
-                refused -> errorKey.set(refused.messageKey()));
+                refused -> {
+                    busy.set(false);
+                    errorKey.set(refused.messageKey());
+                });
+    }
+
+    /**
+     * Called with the stored item once the use case succeeded, even if the window was closed meanwhile, so that the
+     * card reads the order again.
+     */
+    public void whenSaved(Consumer<WorkItemId> action) {
+        onSaved = Objects.requireNonNull(action, "action");
+    }
+
+    /** Whether the item is being stored now; the window keeps open and its buttons wait. */
+    public ReadOnlyBooleanProperty busyProperty() {
+        return busy.getReadOnlyProperty();
+    }
+
+    public Mode mode() {
+        return mode;
+    }
+
+    /** The item stored by {@link #save()}, {@code null} until then. */
+    public WorkItemId added() {
+        return added;
     }
 
     public ObservableList<ServiceTypeRow> serviceChoices() {

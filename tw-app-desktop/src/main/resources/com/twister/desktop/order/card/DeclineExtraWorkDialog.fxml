@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TextArea?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml" fx:id="root"
+      fx:controller="com.twister.desktop.order.card.DeclineExtraWorkDialog" spacing="8" styleClass="tw-dialog">
+    <padding>
+        <Insets topRightBottomLeft="20"/>
+    </padding>
+    <Label text="%declineDialog.extraWork" styleClass="tw-field-label"/>
+    <Label fx:id="service" styleClass="tw-strong" wrapText="true"/>
+    <Label fx:id="total" styleClass="tw-num, tw-title"/>
+    <Label text="%declineDialog.note" styleClass="tw-field-label"/>
+    <TextArea fx:id="note" prefColumnCount="32" prefRowCount="3" wrapText="true"/>
+    <Label fx:id="error" styleClass="tw-error" wrapText="true"/>
+    <HBox spacing="8" alignment="CENTER_RIGHT">
+        <Button fx:id="saveButton" text="%declineDialog.save" onAction="#save" defaultButton="true" styleClass="danger"/>
+        <Button fx:id="cancelButton" text="%javafx.dialog.cancel" onAction="#close" cancelButton="true"/>
+    </HBox>
+</VBox>

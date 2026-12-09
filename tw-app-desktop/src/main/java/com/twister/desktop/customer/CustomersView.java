@@ -527,7 +527,8 @@ public class CustomersView {
 
         private HBox job(ServiceRecord.Job job) {
             var service = new Label(job.service() == null ? messages.get("orderCard.unknown") : job.service());
-            if (job.status() == WorkItemStatus.CANCELLED) {
+            // Declined extra work was never done, like cancelled work; a proposal still waiting stays as it is.
+            if (job.status() == WorkItemStatus.CANCELLED || job.status() == WorkItemStatus.DECLINED) {
                 service.getStyleClass().add("tw-muted");
             }
             var status = new StatusChip(messages);

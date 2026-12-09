@@ -59,6 +59,9 @@ public class JdbcOrderQueries implements OrderQueries {
                     + " AND (SELECT s.to_status FROM work_item_status_changes s WHERE s.work_item_id = w.id"
                     + " ORDER BY s.position DESC LIMIT 1)"
                     + " IN ('CREATED', 'WAITING_FOR_PARTS', 'IN_PROGRESS', 'DONE')) AS estimate_total,"
+                    + " (SELECT count(*) FROM work_items w WHERE w.order_id = o.id"
+                    + " AND (SELECT s.to_status FROM work_item_status_changes s WHERE s.work_item_id = w.id"
+                    + " ORDER BY s.position DESC LIMIT 1) = 'PROPOSED') AS pending_proposals,"
                     + " (o.status NOT IN ('READY', 'HANDED_OVER', 'CANCELLED') AND o.due_date < :today) AS overdue";
     private static final String FROM = " FROM repair_orders o JOIN customers c ON c.id = o.customer_id";
 
@@ -264,7 +267,8 @@ public class JdbcOrderQueries implements OrderQueries {
                 new Money(rows.getLong("estimate_total")),
                 StoredInstants.parse(rows.getString("accepted_at")),
                 LocalDate.parse(rows.getString("due_date")),
-                rows.getBoolean("overdue"));
+                rows.getBoolean("overdue"),
+                rows.getInt("pending_proposals"));
     }
 
     private static OrderCard.Diagnosis diagnosis(ResultSet rows) throws SQLException {

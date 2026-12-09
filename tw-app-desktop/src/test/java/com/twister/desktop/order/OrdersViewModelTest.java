@@ -7,18 +7,21 @@ import com.twister.desktop.shared.Background;
 import com.twister.desktop.shared.DirectBackground;
 import com.twister.desktop.shared.HeldBackground;
 import com.twister.domain.customer.CustomerId;
+import com.twister.domain.order.ApprovalChannel;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderNumber;
 import com.twister.domain.order.OrderStatus;
 import com.twister.domain.shared.Money;
 import com.twister.workflow.order.AcceptOrder;
 import com.twister.workflow.order.AcceptedOrder;
+import com.twister.workflow.order.ApproveEstimate;
 import com.twister.workflow.order.BoardRow;
 import com.twister.workflow.order.CancelOrder;
 import com.twister.workflow.order.ChangeDueDate;
 import com.twister.workflow.order.CloseWithoutRepair;
 import com.twister.workflow.order.HandOverOrder;
 import com.twister.workflow.order.OrdersChanged;
+import com.twister.workflow.order.SubmitEstimate;
 import com.twister.workflow.order.support.SwitchableActor;
 import com.twister.workflow.order.support.TestWorkflow;
 import java.time.Duration;
@@ -255,6 +258,23 @@ class OrdersViewModelTest {
     }
 
     @Test
+    void rowsCountTheExtraWorkAwaitingTheCustomer() {
+        OrderId quiet = workflow.newOrder();
+        OrderId waiting = workflow.diagnosedOrder();
+        workflow.addItem(waiting, 50_00);
+        workflow.submitEstimate.handle(new SubmitEstimate(waiting));
+        workflow.approveEstimate.handle(new ApproveEstimate(waiting, ApprovalChannel.PHONE, "Ivanova"));
+        workflow.proposeExtraWork(waiting, 20_00);
+        workflow.proposeExtraWork(waiting, 30_00);
+
+        model.shown();
+
+        assertThat(model.rows())
+                .extracting(BoardRow::id, BoardRow::pendingProposals)
+                .containsExactlyInAnyOrder(tuple(quiet, 0), tuple(waiting, 2));
+    }
+
+    @Test
     void opensTheOrderThroughTheScreensOpener() {
         List<OrderId> opened = new ArrayList<>();
         OrderId order = workflow.newOrder();
@@ -283,7 +303,8 @@ class OrdersViewModelTest {
                 new Money(0),
                 TestWorkflow.NOW,
                 TestWorkflow.DUE,
-                false);
+                false,
+                0);
 
         assertThat(OrdersViewModel.customerName(row)).isEqualTo("Petrova Anna");
     }

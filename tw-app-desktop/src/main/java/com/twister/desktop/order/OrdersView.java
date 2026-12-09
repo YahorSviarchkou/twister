@@ -9,6 +9,7 @@ import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.navigation.Navigator;
 import com.twister.fx.javafx.view.FxView;
 import com.twister.workflow.order.BoardRow;
+import java.text.NumberFormat;
 import java.time.Clock;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
@@ -19,6 +20,7 @@ import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.collections.ListChangeListener;
 import javafx.css.PseudoClass;
 import javafx.fxml.FXML;
+import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
@@ -32,6 +34,7 @@ import javafx.scene.control.ToggleButton;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseButton;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.util.Duration;
 import org.kordamp.ikonli.feather.Feather;
@@ -50,6 +53,7 @@ public class OrdersView {
     private final Notifier notifier;
     private final FxMessages messages;
     private final DateTimeFormatter dates;
+    private final NumberFormat counts;
 
     @FXML
     private VBox root;
@@ -121,6 +125,7 @@ public class OrdersView {
         this.dates = DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT)
                 .withLocale(messages.locale())
                 .withZone(clock.getZone());
+        this.counts = NumberFormat.getIntegerInstance(messages.locale());
     }
 
     @FXML
@@ -212,16 +217,7 @@ public class OrdersView {
     private void columns() {
         text(numberColumn, row -> row.number().toString(), "tw-num");
         statusColumn.setCellValueFactory(row -> new ReadOnlyObjectWrapper<>(row.getValue()));
-        statusColumn.setCellFactory(column -> new TableCell<>() {
-            private final StatusChip chip = new StatusChip(messages);
-
-            @Override
-            protected void updateItem(BoardRow row, boolean empty) {
-                super.updateItem(row, empty);
-                chip.show(empty || row == null ? null : row.status());
-                setGraphic(empty || row == null ? null : chip);
-            }
-        });
+        statusColumn.setCellFactory(column -> statusCell());
         text(customerColumn, OrdersViewModel::customerName);
         // TODO(tw-66): phones are shown as stored (+375291234567); format them by the selected locale's
         // conventions, for example with libphonenumber.
@@ -231,6 +227,39 @@ public class OrdersView {
         dueColumn.setCellFactory(column -> dueCell());
         text(estimateColumn, row -> MoneyFormat.format(row.estimateTotal(), messages.locale()), "tw-num", "tw-money");
         text(acceptedColumn, row -> dates.format(row.acceptedAt()), "tw-num");
+    }
+
+    // The chip, and next to it a marker while extra work awaits the customer's approval.
+    private TableCell<BoardRow, BoardRow> statusCell() {
+        return new TableCell<>() {
+            private final StatusChip chip = new StatusChip(messages);
+            private final Label proposals = new Label(null, new FontIcon(Feather.MESSAGE_CIRCLE));
+            private final Tooltip proposalsTip = new Tooltip();
+            private final HBox box = new HBox(6, chip, proposals);
+
+            {
+                proposals.getStyleClass().addAll("tw-proposals-marker", "tw-num");
+                proposals.setTooltip(proposalsTip);
+                box.setAlignment(Pos.CENTER_LEFT);
+            }
+
+            @Override
+            protected void updateItem(BoardRow row, boolean empty) {
+                super.updateItem(row, empty);
+                boolean shown = !empty && row != null;
+                chip.show(shown ? row.status() : null);
+                boolean pending = shown && row.pendingProposals() > 0;
+                proposals.setVisible(pending);
+                proposals.setManaged(pending);
+                if (pending) {
+                    String count = counts.format(row.pendingProposals());
+                    proposals.setText(count);
+                    proposalsTip.setText(messages.get("orders.extraWork.pending", count));
+                    proposals.setAccessibleText(proposalsTip.getText());
+                }
+                setGraphic(shown ? box : null);
+            }
+        };
     }
 
     private TableCell<BoardRow, BoardRow> dueCell() {

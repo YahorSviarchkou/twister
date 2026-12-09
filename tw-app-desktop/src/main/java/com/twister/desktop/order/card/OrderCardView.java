@@ -5,6 +5,7 @@ import com.twister.desktop.order.OrdersChangedRelay;
 import com.twister.desktop.print.PrintPreview;
 import com.twister.desktop.shared.ui.MoneyFormat;
 import com.twister.desktop.shared.ui.StatusChip;
+import com.twister.domain.order.ApprovalChannel;
 import com.twister.domain.order.OrderAction;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderStatus;
@@ -23,21 +24,31 @@ import java.time.Clock;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import javafx.beans.binding.Bindings;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.FXCollections;
 import javafx.collections.ListChangeListener;
 import javafx.fxml.FXML;
+import javafx.geometry.Pos;
+import javafx.scene.Group;
 import javafx.scene.Node;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
+import javafx.scene.control.MenuButton;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.TableCell;
@@ -45,8 +56,13 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.scene.text.Text;
+import org.kordamp.ikonli.feather.Feather;
+import org.kordamp.ikonli.javafx.FontIcon;
 
 /**
  * The card of one order; see {@link OrderCardViewModel}. Other screens open it with {@code navigator.open(
@@ -59,6 +75,12 @@ public class OrderCardView {
     // The order's own steps open on the estimate; once the work runs, the items matter most.
     private static final EnumSet<OrderStatus> ESTIMATE_FIRST =
             EnumSet.of(OrderStatus.ACCEPTED, OrderStatus.DIAGNOSIS, OrderStatus.APPROVAL);
+    private static final double CONTROL_GAP = 6;
+    // The cell's own padding of half an em on each side, its border and a little air.
+    private static final double CELL_PADDING = 24;
+    private static final double NUMBER_WIDTH = 48;
+    // What the service and parts columns ask for; they give it up first when the table is narrow.
+    private static final double FLEXIBLE_WIDTH = 240;
 
     private final OrderCardViewModel model;
     private final OrdersChangedRelay relay;
@@ -111,6 +133,12 @@ public class OrderCardView {
     private Label approval;
 
     @FXML
+    private Label repairTotal;
+
+    @FXML
+    private Label pendingProposals;
+
+    @FXML
     private TabPane tabs;
 
     @FXML
@@ -138,6 +166,12 @@ public class OrderCardView {
     private Button addItem;
 
     @FXML
+    private HBox itemsToolbar;
+
+    @FXML
+    private Button proposeExtraWork;
+
+    @FXML
     private TableView<OrderCard.Item> estimateTable;
 
     @FXML
@@ -150,6 +184,10 @@ public class OrderCardView {
     private TableView<HistoryLine> historyTable;
 
     private final StatusChip status;
+    private final TableColumn<OrderCard.Item, OrderCard.Item> statusColumn = new TableColumn<>();
+    private final TableColumn<OrderCard.Item, OrderCard.Item> actionsColumn = new TableColumn<>();
+    private boolean itemColumnsFitted;
+    private final List<TableColumn<OrderCard.Item, String>> moneyColumns = new ArrayList<>();
     // One instance, so that the relay can tell it apart when the card leaves the screen.
     private final Consumer<Set<OrderId>> ordersChanged;
     private boolean shownBefore;
@@ -195,9 +233,26 @@ public class OrderCardView {
         fee.editableProperty().bind(model.mayDiagnoseProperty());
         saveDiagnosis.visibleProperty().bind(model.mayDiagnoseProperty());
         saveDiagnosis.managedProperty().bind(saveDiagnosis.visibleProperty());
-        addItem.visibleProperty().bind(model.mayDiagnoseProperty());
+        // Estimate jobs are added under the estimate; extra work above the items, where the repair is followed.
+        addItem.visibleProperty().bind(model.itemModeProperty().isEqualTo(WorkItemDialogViewModel.Mode.ESTIMATE));
         addItem.managedProperty().bind(addItem.visibleProperty());
+        proposeExtraWork
+                .visibleProperty()
+                .bind(model.itemModeProperty().isEqualTo(WorkItemDialogViewModel.Mode.EXTRA_WORK));
+        proposeExtraWork.managedProperty().bind(proposeExtraWork.visibleProperty());
+        itemsToolbar.visibleProperty().bind(proposeExtraWork.visibleProperty());
+        itemsToolbar.managedProperty().bind(proposeExtraWork.visibleProperty());
+        itemsTable.sceneProperty().addListener((observable, before, scene) -> fitItemColumns());
         changeDueDate.visibleProperty().bind(model.mayChangeDueDateProperty());
+        pendingProposals
+                .textProperty()
+                .bind(Bindings.createStringBinding(
+                        () -> messages.get(
+                                "orderCard.extraWork.pending",
+                                counts.format(model.pendingProposalsProperty().get())),
+                        model.pendingProposalsProperty()));
+        pendingProposals.visibleProperty().bind(model.pendingProposalsProperty().greaterThan(0));
+        pendingProposals.managedProperty().bind(pendingProposals.visibleProperty());
         changeDueDate.managedProperty().bind(changeDueDate.visibleProperty());
         model.actions().addListener((ListChangeListener<OrderAction>) change -> showActions());
         model.cardProperty().addListener((observable, before, card) -> fill(card));
@@ -237,11 +292,22 @@ public class OrderCardView {
     @FXML
     void addItem() {
         OrderId id = model.orderId();
-        var dialog =
-                dialogs.showModal(WorkItemDialog.class, "workItemDialog.title", controller -> controller.prepare(id));
-        if (dialog.saved()) {
-            model.itemAdded();
+        // Chosen now: the order may leave the repair while the dialog is open, and then the use case refuses.
+        WorkItemDialogViewModel.Mode mode = model.itemModeProperty().get();
+        if (mode == null) {
+            return;
         }
+        // The card hears of a stored item when the use case is done, not when the window closes.
+        dialogs.showModal(WorkItemDialog.class, OrderCardViewModel.itemDialogTitleKey(mode), controller -> {
+            controller.prepare(id, mode);
+            controller.whenSaved(added -> {
+                if (mode == WorkItemDialogViewModel.Mode.EXTRA_WORK) {
+                    model.extraWorkProposed(added);
+                } else {
+                    model.itemAdded();
+                }
+            });
+        });
     }
 
     @FXML
@@ -287,9 +353,16 @@ public class OrderCardView {
             dueDate.getStyleClass().add("tw-overdue");
         }
         showWhen(overdue, order.overdue());
-        estimate.setText(money(order.estimateTotal()));
-        estimateTotal.setText(money(order.estimateTotal()));
-        approval.setText(approvalText(card));
+        // The estimate shows what the customer approved; extra work approved later adds up in the repair total.
+        OrderCardViewModel.Amounts amounts = OrderCardViewModel.amounts(card);
+        estimate.setText(money(amounts.estimate()));
+        estimateTotal.setText(money(amounts.estimate()));
+        repairTotal.setText(
+                amounts.repairTotal() == null
+                        ? ""
+                        : messages.get("orderCard.repairTotal", money(amounts.repairTotal())));
+        showWhen(repairTotal, amounts.repairTotal() != null);
+        approval.setText(card.approval() == null ? "" : approvalText(card.approval()));
         showWhen(approval, card.approval() != null);
         complaint.setText(order.complaint());
         diagnosedBy.setText(
@@ -299,26 +372,33 @@ public class OrderCardView {
                                 "orderCard.diagnosis.by",
                                 nameOrUnknown(card.diagnosis().byName()),
                                 times.format(card.diagnosis().at())));
-        estimateTable.setItems(FXCollections.observableArrayList(card.items()));
+        estimateTable.setItems(FXCollections.observableArrayList(OrderCardViewModel.estimateItems(card)));
         itemsTable.setItems(FXCollections.observableArrayList(card.items()));
+        fitMoneyColumns(card);
         if (!tabChosen) {
             tabs.getSelectionModel().select(ESTIMATE_FIRST.contains(order.status()) ? diagnosisTab : itemsTab);
             tabChosen = true;
         }
     }
 
-    private String approvalText(OrderCard card) {
-        if (card.approval() == null) {
-            return "";
-        }
-        if (OrderCardViewModel.approvedAutomatically(card)) {
+    // The same words for the estimate and for an extra work item.
+    private String approvalText(OrderCard.EstimateApproval approval) {
+        if (approval.channel() == ApprovalChannel.AUTOMATIC) {
             return messages.get("orderCard.approval.automatic");
         }
         return messages.get(
                 "orderCard.approval.by",
-                card.approval().approvedBy(),
-                messages.get(
-                        "order.approvalChannel." + card.approval().channel().name()));
+                approval.approvedBy(),
+                messages.get("order.approvalChannel." + approval.channel().name()));
+    }
+
+    // An extra work item's approval, in full: how and by whom, then who recorded it and when.
+    private String itemApprovalText(OrderCard.EstimateApproval approval) {
+        return approvalText(approval) + "\n"
+                + messages.get(
+                        "orderCard.approval.recorded",
+                        nameOrUnknown(approval.recordedByName()),
+                        times.format(approval.at()));
     }
 
     // The way back out is on the left, as in the design; the main step comes last.
@@ -351,11 +431,10 @@ public class OrderCardView {
                 }
             }
             case APPROVE_ESTIMATE -> {
-                var dialog = dialogs.showModal(
-                        ApproveEstimateDialog.class, "approveDialog.title", controller -> controller.prepare(card));
-                if (dialog.saved()) {
-                    model.approved();
-                }
+                dialogs.showModal(ApproveEstimateDialog.class, "approveDialog.title", controller -> {
+                    controller.prepare(card);
+                    controller.whenSaved(model::approved);
+                });
             }
             case CANCEL -> {
                 var dialog = dialogs.showModal(
@@ -373,10 +452,28 @@ public class OrderCardView {
         }
     }
 
+    private void approveExtraWork(OrderCard.Item item) {
+        OrderCard card = model.cardProperty().get();
+        dialogs.showModal(ApproveEstimateDialog.class, "approveDialog.extraWork.title", controller -> {
+            controller.prepareExtraWork(card, item);
+            controller.whenSaved(model::extraWorkApproved);
+        });
+    }
+
+    private void declineExtraWork(OrderCard.Item item) {
+        OrderId id = model.orderId();
+        dialogs.showModal(DeclineExtraWorkDialog.class, "declineDialog.title", controller -> {
+            controller.prepare(id, item);
+            controller.whenSaved(model::extraWorkDeclined);
+        });
+    }
+
     private void changeItem(OrderCard.Item item, WorkItemAction action) {
         if (action == WorkItemAction.CANCEL && !dialogs.confirm("orderCard.item.cancel.confirm")) {
             return;
         }
+        // TODO(discuss): item actions carry no expected status, so a cancel confirmed on a stale row can cancel work
+        // the customer approved meanwhile; reject actions on a changed item status.
         model.changeItem(item.id(), action);
     }
 
@@ -385,60 +482,154 @@ public class OrderCardView {
                 .getColumns()
                 .setAll(List.of(
                         numberColumn(estimateTable),
-                        textColumn("orderCard.column.service", this::serviceName),
-                        textColumn("orderCard.column.parts", this::partsText),
+                        flexibleColumn("orderCard.column.service", this::serviceName),
+                        flexibleColumn("orderCard.column.parts", this::partsText),
                         moneyColumn("orderCard.column.labour", OrderCard.Item::labour),
                         moneyColumn("orderCard.column.total", OrderCard.Item::total)));
     }
 
     private void setUpItemsTable() {
-        TableColumn<OrderCard.Item, WorkItemStatus> statusColumn =
-                new TableColumn<>(messages.get("orderCard.column.status"));
-        statusColumn.setCellValueFactory(
-                row -> new ReadOnlyObjectWrapper<>(row.getValue().status()));
+        statusColumn.setText(messages.get("orderCard.column.status"));
+        // The cells hold the whole item; it sorts by its status.
+        statusColumn.setComparator(Comparator.comparing(OrderCard.Item::status));
+        statusColumn.setCellValueFactory(row -> new ReadOnlyObjectWrapper<>(row.getValue()));
         statusColumn.setCellFactory(column -> new TableCell<>() {
             private final StatusChip chip = new StatusChip(messages);
 
             @Override
-            protected void updateItem(WorkItemStatus value, boolean empty) {
-                super.updateItem(value, empty);
-                chip.show(empty ? null : value);
-                setGraphic(empty ? null : chip);
+            protected void updateItem(OrderCard.Item item, boolean empty) {
+                super.updateItem(item, empty);
+                boolean shown = !empty && item != null;
+                chip.show(shown ? item.status() : null);
+                // Extra work carries its own approval; the chip tells it on hover.
+                chip.setTooltip(
+                        shown && item.approval() != null ? new Tooltip(itemApprovalText(item.approval())) : null);
+                setGraphic(shown ? chip : null);
             }
         });
-        TableColumn<OrderCard.Item, OrderCard.Item> actionsColumn =
-                new TableColumn<>(messages.get("orderCard.column.actions"));
+        actionsColumn.setText(messages.get("orderCard.column.actions"));
+        actionsColumn.setSortable(false);
         actionsColumn.setCellValueFactory(row -> new ReadOnlyObjectWrapper<>(row.getValue()));
         actionsColumn.setCellFactory(column -> new TableCell<>() {
             @Override
             protected void updateItem(OrderCard.Item item, boolean empty) {
                 super.updateItem(item, empty);
-                setGraphic(empty || item == null ? null : itemButtons(item));
+                setGraphic(empty || item == null ? null : itemControls(item));
             }
         });
         itemsTable
                 .getColumns()
                 .setAll(List.of(
                         numberColumn(itemsTable),
-                        textColumn("orderCard.column.service", this::serviceName),
-                        textColumn("orderCard.column.parts", this::partsText),
+                        flexibleColumn("orderCard.column.service", this::serviceName),
+                        flexibleColumn("orderCard.column.parts", this::partsText),
                         statusColumn,
                         moneyColumn("orderCard.column.total", OrderCard.Item::total),
                         actionsColumn));
     }
 
-    private Node itemButtons(OrderCard.Item item) {
-        var buttons = new HBox(6);
-        for (WorkItemAction action : model.itemActions(item)) {
-            var button = new Button(messages.get("workItem.action." + action.name()));
-            button.getStyleClass().add("small");
-            if (action == WorkItemAction.CANCEL) {
-                button.getStyleClass().add("danger");
-            }
+    // One control in sight and the rest in a menu, as the view model splits them.
+    private Node itemControls(OrderCard.Item item) {
+        OrderCardViewModel.ItemControls controls = model.itemControls(item);
+        var box = new HBox(CONTROL_GAP);
+        box.setAlignment(Pos.CENTER_LEFT);
+        if (controls.decision()) {
+            box.getChildren().add(decisionButton(item));
+        } else if (controls.primary() != null) {
+            WorkItemAction action = controls.primary();
+            var button = primaryButton(action);
             button.setOnAction(event -> changeItem(item, action));
-            buttons.getChildren().add(button);
+            box.getChildren().add(button);
         }
-        return buttons;
+        if (!controls.more().isEmpty()) {
+            var more = moreButton();
+            for (WorkItemAction action : controls.more()) {
+                var entry = new MenuItem(messages.get("workItem.action." + action.name()));
+                if (action == WorkItemAction.CANCEL) {
+                    entry.getStyleClass().add("tw-danger-item");
+                }
+                entry.setOnAction(event -> changeItem(item, action));
+                more.getItems().add(entry);
+            }
+            box.getChildren().add(more);
+        }
+        return box;
+    }
+
+    // The customer's decision on proposed extra work; null opens nothing, as the probe for the column width uses it.
+    private MenuButton decisionButton(OrderCard.Item item) {
+        var approve = new MenuItem(messages.get("orderCard.extraWork.approve"));
+        var decline = new MenuItem(messages.get("orderCard.extraWork.decline"));
+        if (item != null) {
+            approve.setOnAction(event -> approveExtraWork(item));
+            decline.setOnAction(event -> declineExtraWork(item));
+        }
+        var decision = new MenuButton(messages.get("orderCard.extraWork.decision"), null, approve, decline);
+        decision.getStyleClass().addAll("small", "accent");
+        decision.setMinWidth(Region.USE_PREF_SIZE);
+        return decision;
+    }
+
+    private Button primaryButton(WorkItemAction action) {
+        var button = new Button(messages.get("workItem.action." + action.name()));
+        button.getStyleClass().add("small");
+        button.setMinWidth(Region.USE_PREF_SIZE);
+        return button;
+    }
+
+    private MenuButton moreButton() {
+        String label = messages.get("orderCard.item.more");
+        var more = new MenuButton(null, new FontIcon(Feather.MORE_HORIZONTAL));
+        more.getStyleClass().addAll("small", "no-arrow");
+        more.setMinWidth(Region.USE_PREF_SIZE);
+        more.setTooltip(new Tooltip(label));
+        more.setAccessibleText(label);
+        return more;
+    }
+
+    /**
+     * Makes the status and actions columns as wide as their widest content in the selected language, so that a chip
+     * or a control is never cut; the service and parts columns take what is left. Measured once the table is in a
+     * scene, with its stylesheets, on nodes of the same kind the cells show.
+     */
+    private void fitItemColumns() {
+        Scene scene = itemsTable.getScene();
+        if (scene == null || itemColumnsFitted) {
+            return;
+        }
+        itemColumnsFitted = true;
+        OrderCard card = model.cardProperty().get();
+        if (card != null) {
+            fitMoneyColumns(card);
+        }
+        List<StatusChip> chips = Arrays.stream(WorkItemStatus.values())
+                .map(value -> {
+                    var chip = new StatusChip(messages);
+                    chip.show(value);
+                    return chip;
+                })
+                .toList();
+        List<Region> primaries = new ArrayList<>();
+        primaries.add(decisionButton(null));
+        Stream.of(WorkItemAction.START, WorkItemAction.PARTS_ARRIVED, WorkItemAction.FINISH)
+                .map(this::primaryButton)
+                .forEach(primaries::add);
+        var more = moreButton();
+        var probe = new VBox();
+        probe.getChildren().addAll(chips);
+        probe.getChildren().addAll(primaries);
+        probe.getChildren().add(more);
+        styleApart(probe, scene);
+        double chip =
+                chips.stream().mapToDouble(node -> node.prefWidth(-1)).max().orElse(0);
+        double primary =
+                primaries.stream().mapToDouble(node -> node.prefWidth(-1)).max().orElse(0);
+        double status = Math.ceil(chip + CELL_PADDING);
+        double actions = Math.ceil(primary + CONTROL_GAP + more.prefWidth(-1) + CELL_PADDING);
+        statusColumn.setMinWidth(status);
+        statusColumn.setPrefWidth(status);
+        actionsColumn.setMinWidth(actions);
+        actionsColumn.setPrefWidth(actions);
     }
 
     private void setUpHistoryTable() {
@@ -497,6 +688,10 @@ public class OrderCardView {
         column.setCellValueFactory(
                 row -> new ReadOnlyStringWrapper(counts.format(table.getItems().indexOf(row.getValue()) + 1)));
         column.getStyleClass().add("tw-num");
+        // A few digits: the width goes to the service and the parts.
+        column.setMinWidth(NUMBER_WIDTH * 0.75);
+        column.setPrefWidth(NUMBER_WIDTH);
+        column.setMaxWidth(NUMBER_WIDTH * 1.5);
         return column;
     }
 
@@ -506,8 +701,67 @@ public class OrderCardView {
         return column;
     }
 
+    // Amounts are never cut, as a sum with an ellipsis reads as another sum: the money columns fit the largest one.
+    private void fitMoneyColumns(OrderCard card) {
+        Scene scene = itemsTable.getScene();
+        if (scene == null) {
+            return;
+        }
+        List<Label> amounts = Stream.concat(
+                        Stream.of(card.order().estimateTotal()),
+                        card.items().stream().flatMap(item -> Stream.of(item.labour(), item.total())))
+                .map(amount -> {
+                    var label = new Label(money(amount));
+                    label.getStyleClass().add("tw-num");
+                    return label;
+                })
+                .toList();
+        var probe = new VBox();
+        probe.getChildren().addAll(amounts);
+        styleApart(probe, scene);
+        double widest =
+                amounts.stream().mapToDouble(label -> label.prefWidth(-1)).max().orElse(0);
+        moneyColumns.forEach(column -> column.setMinWidth(Math.ceil(widest + CELL_PADDING)));
+    }
+
+    // Gives the nodes the styles of the scene without showing them, so that they can be measured.
+    private static void styleApart(Parent probe, Scene like) {
+        var apart = new Scene(new Group(probe));
+        apart.getStylesheets().setAll(like.getStylesheets());
+        probe.applyCss();
+    }
+
+    // A flexible column of text: when the column is too narrow, the whole text is in the tooltip.
+    private TableColumn<OrderCard.Item, String> flexibleColumn(String key, Function<OrderCard.Item, String> text) {
+        TableColumn<OrderCard.Item, String> column = textColumn(key, text);
+        column.setPrefWidth(FLEXIBLE_WIDTH);
+        column.setCellFactory(view -> new TableCell<>() {
+            private final Tooltip whole = new Tooltip();
+
+            @Override
+            protected void updateItem(String value, boolean empty) {
+                super.updateItem(value, empty);
+                setText(empty ? null : value);
+                whole.setText(value);
+            }
+
+            @Override
+            protected void layoutChildren() {
+                super.layoutChildren();
+                boolean cut = getText() != null
+                        && lookup(".text") instanceof Text shown
+                        && !getText().equals(shown.getText());
+                if (cut != (getTooltip() != null)) {
+                    setTooltip(cut ? whole : null);
+                }
+            }
+        });
+        return column;
+    }
+
     private TableColumn<OrderCard.Item, String> moneyColumn(String key, Function<OrderCard.Item, Money> amount) {
         TableColumn<OrderCard.Item, String> column = textColumn(key, item -> money(amount.apply(item)));
+        moneyColumns.add(column);
         column.getStyleClass().addAll("tw-num", "tw-money");
         return column;
     }
