@@ -467,6 +467,10 @@ public class OrderCardView {
     }
 
     private String changeText(HistoryLine line) {
+        OrderCard.DueDateMove move = line.dueDateMove();
+        if (move != null) {
+            return messages.get("orderCard.history.dueDateMoved", dates.format(move.from()), dates.format(move.to()));
+        }
         String to = messages.get(line.toKey());
         return line.fromKey() == null ? to : messages.get("orderCard.history.change", messages.get(line.fromKey()), to);
     }
