@@ -35,8 +35,7 @@ case $role in
     effort=high
     ;;
   adversary)
-    [ -z "$option" ] || die "adversary takes no option"
-    model=gpt-6.2-astra ;;
+    [ -z "$option" ] || die "adversary takes no option" ;;
   wrench)
     [ -z "$option" ] || die "wrench takes no option"
     sandbox=workspace-write
