@@ -3,11 +3,15 @@ package com.twister.desktop.order.card;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.twister.desktop.shared.DirectBackground;
+import com.twister.domain.order.ApprovalChannel;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.PartLine;
 import com.twister.domain.order.WorkItem;
+import com.twister.domain.order.WorkItemStatus;
 import com.twister.domain.shared.Money;
 import com.twister.fx.javafx.i18n.FxMessages;
+import com.twister.workflow.order.ApproveEstimate;
+import com.twister.workflow.order.SubmitEstimate;
 import com.twister.workflow.order.support.SwitchableActor;
 import com.twister.workflow.order.support.TestWorkflow;
 import com.twister.workflow.reference.AddServiceType;
@@ -31,6 +35,7 @@ class WorkItemDialogViewModelTest {
             priceList.list,
             stock.list,
             workflow.addWorkItem,
+            workflow.proposeExtraWork,
             new DirectBackground(),
             new FxMessages(new StaticMessageSource(), Locale.US));
     private OrderId order;
@@ -44,7 +49,7 @@ class WorkItemDialogViewModelTest {
         chain = stock.add.handle(new AddSpare("Chain X9", null, null, null, new Money(17_50), 3));
         order = workflow.diagnosedOrder();
         workflow.session.switchTo(SwitchableActor.MECHANIC);
-        model.prepare(order);
+        model.prepare(order, WorkItemDialogViewModel.Mode.ESTIMATE);
         model.load();
     }
 
@@ -72,6 +77,8 @@ class WorkItemDialogViewModelTest {
 
         assertThat(model.savedProperty().get()).isTrue();
         WorkItem item = workflow.stored(order).items().getFirst();
+        assertThat(model.added()).isEqualTo(item.id());
+        assertThat(item.status()).isEqualTo(WorkItemStatus.CREATED);
         assertThat(item.serviceTypeId()).isEqualTo(chainReplacement);
         assertThat(item.labour()).isEqualTo(new Money(12_50));
         assertThat(item.parts()).containsExactly(new PartLine(chain, 2, new Money(16_00)));
@@ -120,6 +127,60 @@ class WorkItemDialogViewModelTest {
 
         assertThat(model.savedProperty().get()).isFalse();
         assertThat(model.errorKeyProperty().get()).isEqualTo("access.denied");
+    }
+
+    @Test
+    void inTheRepairTheItemIsProposedAsExtraWork() {
+        OrderId repaired = inRepair();
+        model.prepare(repaired, WorkItemDialogViewModel.Mode.EXTRA_WORK);
+        assertThat(model.mode()).isEqualTo(WorkItemDialogViewModel.Mode.EXTRA_WORK);
+        model.serviceProperty().set(service(chainReplacement));
+        model.addPart(spare(chain));
+
+        model.save();
+
+        assertThat(model.savedProperty().get()).isTrue();
+        WorkItem item = workflow.stored(repaired).items().getLast();
+        assertThat(model.added()).isEqualTo(item.id());
+        assertThat(item.status()).isEqualTo(WorkItemStatus.PROPOSED);
+        assertThat(item.total()).isEqualTo(new Money(32_50));
+    }
+
+    @Test
+    void extraWorkIsNotAddedToTheEstimateOnceTheOrderLeftTheRepair() {
+        model.prepare(order, WorkItemDialogViewModel.Mode.EXTRA_WORK);
+        model.serviceProperty().set(service(chainReplacement));
+
+        model.save();
+
+        assertThat(model.savedProperty().get()).isFalse();
+        assertThat(model.added()).isNull();
+        assertThat(model.errorKeyProperty().get()).isEqualTo("order.extraWork.notInWork");
+        assertThat(workflow.stored(order).items()).isEmpty();
+    }
+
+    @Test
+    void anEstimateJobIsNotProposedOnceTheRepairStarted() {
+        OrderId repaired = inRepair();
+        model.prepare(repaired, WorkItemDialogViewModel.Mode.ESTIMATE);
+        model.serviceProperty().set(service(chainReplacement));
+
+        model.save();
+
+        assertThat(model.savedProperty().get()).isFalse();
+        assertThat(model.errorKeyProperty().get()).isEqualTo("order.items.locked");
+        assertThat(workflow.stored(repaired).items()).hasSize(1);
+    }
+
+    // Set up by the owner, as the mechanic may not accept orders or record the customer's approval.
+    private OrderId inRepair() {
+        workflow.session.switchTo(SwitchableActor.OWNER);
+        OrderId id = workflow.diagnosedOrder();
+        workflow.addItem(id, 50_00);
+        workflow.submitEstimate.handle(new SubmitEstimate(id));
+        workflow.approveEstimate.handle(new ApproveEstimate(id, ApprovalChannel.PHONE, "Ivanova"));
+        workflow.session.switchTo(SwitchableActor.MECHANIC);
+        return id;
     }
 
     private ServiceTypeRow service(long id) {

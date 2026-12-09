@@ -13,7 +13,8 @@
     <padding>
         <Insets topRightBottomLeft="20"/>
     </padding>
-    <Label text="%approveDialog.total" styleClass="tw-field-label"/>
+    <Label fx:id="subject" text="%approveDialog.total" styleClass="tw-field-label"/>
+    <Label fx:id="service" styleClass="tw-strong" wrapText="true" visible="false" managed="false"/>
     <Label fx:id="total" styleClass="tw-num, tw-title"/>
     <Label text="%approveDialog.channel" styleClass="tw-field-label"/>
     <ComboBox fx:id="channel" maxWidth="Infinity"/>

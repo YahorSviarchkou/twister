@@ -14,7 +14,10 @@ import javafx.scene.control.TextField;
 import javafx.scene.layout.VBox;
 import javafx.util.StringConverter;
 
-/** The window to record the customer's approval; see {@link ApproveEstimateDialogViewModel}. */
+/**
+ * The window to record the customer's approval of the estimate or of one extra work item; see
+ * {@link ApproveEstimateDialogViewModel}.
+ */
 @FxView
 public class ApproveEstimateDialog {
 
@@ -23,6 +26,12 @@ public class ApproveEstimateDialog {
 
     @FXML
     private VBox root;
+
+    @FXML
+    private Label subject;
+
+    @FXML
+    private Label service;
 
     @FXML
     private Label total;
@@ -73,6 +82,15 @@ public class ApproveEstimateDialog {
 
     public void prepare(OrderCard card) {
         model.prepare(card);
+    }
+
+    /** For one proposed extra work item instead of the estimate: shows the item's service and total. */
+    public void prepareExtraWork(OrderCard card, OrderCard.Item item) {
+        model.prepareExtraWork(card, item);
+        subject.setText(messages.get("approveDialog.extraWork"));
+        service.setText(item.serviceTypeName() == null ? messages.get("orderCard.unknown") : item.serviceTypeName());
+        service.setVisible(true);
+        service.setManaged(true);
     }
 
     /** Whether the approval was stored before the window closed. */
