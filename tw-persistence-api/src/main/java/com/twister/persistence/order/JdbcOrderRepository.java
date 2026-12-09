@@ -5,6 +5,8 @@ import com.twister.domain.customer.CustomerId;
 import com.twister.domain.order.Approval;
 import com.twister.domain.order.ApprovalChannel;
 import com.twister.domain.order.DiagnosticReport;
+import com.twister.domain.order.DueDateMoved;
+import com.twister.domain.order.OrderActivity;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderNumber;
 import com.twister.domain.order.OrderStatus;
@@ -35,15 +37,13 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * {@link OrderRepository} on the tables of {@code V5__repair_orders.sql} and {@code V6__order_due_date.sql}, with plain
- * SQL over the {@link RepairOrder.Snapshot}: the aggregate is a tree of immutable values, and the version check is one
- * conditional {@code UPDATE}. The due date is ISO text ({@code 2026-12-09}), as {@link LocalDate} prints and parses
- * it.
+ * {@link OrderRepository} using plain SQL over the {@link RepairOrder.Snapshot}. The version check is one
+ * conditional {@code UPDATE}. Due dates are ISO text ({@code 2026-12-09}), as {@link LocalDate} prints and parses them.
  *
  * <p>Every successful save raises the stored version by one, even when nothing changed, as the in-memory fake does.
- * The children of an order only grow: status histories are appended, and work items and their part lines never change
- * once added. So a save inserts the rows that are not stored yet and leaves the others; if items ever become editable
- * (tw-34), their rows must be replaced instead.
+ * The children of an order only grow: status histories and activities are appended, and work items and their part
+ * lines never change once added. So a save inserts the rows that are not stored yet and leaves the others; if items
+ * ever become editable (tw-34), their rows must be replaced instead.
  *
  * <p>Runs in the caller's transaction, which also holds the JPA writes: those adapters flush at once, so the foreign
  * keys of an order see the customer and the reference rows.
@@ -68,7 +68,7 @@ public class JdbcOrderRepository implements OrderRepository {
                 .param(key)
                 .query(JdbcOrderRepository::orderRow)
                 .optional()
-                .map(row -> RepairOrder.restore(row.snapshot(items(key), history(key))));
+                .map(row -> RepairOrder.restore(row.snapshot(items(key), history(key), activities(key))));
     }
 
     @Override
@@ -85,6 +85,7 @@ public class JdbcOrderRepository implements OrderRepository {
                         + " changed_at, note) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (order_id, position) DO NOTHING",
                 key,
                 snapshot.history());
+        insertActivities(key, snapshot.activities());
         List<WorkItem.Snapshot> items = snapshot.items();
         for (int position = 0; position < items.size(); position++) {
             insertItem(key, position, items.get(position));
@@ -211,6 +212,41 @@ public class JdbcOrderRepository implements OrderRepository {
                 .list();
     }
 
+    private void insertActivities(String orderKey, List<OrderActivity> activities) {
+        for (int position = 0; position < activities.size(); position++) {
+            switch (activities.get(position)) {
+                case DueDateMoved move ->
+                    jdbc.sql("INSERT INTO order_activities (order_id, position, kind, old_value, new_value,"
+                                    + " changed_by, changed_at) VALUES (?, ?, 'DUE_DATE_MOVED', ?, ?, ?, ?)"
+                                    + " ON CONFLICT (order_id, position) DO NOTHING")
+                            .params(
+                                    orderKey,
+                                    position,
+                                    move.from().toString(),
+                                    move.to().toString(),
+                                    text(move.by().value()),
+                                    StoredInstants.format(move.at()))
+                            .update();
+            }
+        }
+    }
+
+    private List<OrderActivity> activities(String orderKey) {
+        return jdbc.sql("SELECT kind, old_value, new_value, changed_by, changed_at FROM order_activities"
+                        + " WHERE order_id = ? ORDER BY position")
+                .param(orderKey)
+                .<OrderActivity>query((rows, number) -> switch (rows.getString("kind")) {
+                    case "DUE_DATE_MOVED" ->
+                        new DueDateMoved(
+                                LocalDate.parse(rows.getString("old_value")),
+                                LocalDate.parse(rows.getString("new_value")),
+                                new UserId(UUID.fromString(rows.getString("changed_by"))),
+                                StoredInstants.parse(rows.getString("changed_at")));
+                    default -> throw new IllegalStateException("Unknown order activity: " + rows.getString("kind"));
+                })
+                .list();
+    }
+
     private List<WorkItem.Snapshot> items(String orderKey) {
         Map<String, ItemRow> items = new LinkedHashMap<>();
         jdbc.sql("SELECT id, service_type_id, labour FROM work_items WHERE order_id = ? ORDER BY position")
@@ -306,7 +342,10 @@ public class JdbcOrderRepository implements OrderRepository {
             Approval approval,
             long version) {
 
-        RepairOrder.Snapshot snapshot(List<WorkItem.Snapshot> items, List<StatusChange<OrderStatus>> history) {
+        RepairOrder.Snapshot snapshot(
+                List<WorkItem.Snapshot> items,
+                List<StatusChange<OrderStatus>> history,
+                List<OrderActivity> activities) {
             return new RepairOrder.Snapshot(
                     id,
                     number,
@@ -318,6 +357,7 @@ public class JdbcOrderRepository implements OrderRepository {
                     approval,
                     items,
                     history,
+                    activities,
                     version);
         }
     }

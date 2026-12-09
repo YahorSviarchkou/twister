@@ -9,6 +9,7 @@ import com.twister.domain.order.WorkItemId;
 import com.twister.domain.order.WorkItemStatus;
 import com.twister.domain.shared.Money;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
@@ -20,6 +21,7 @@ import java.util.function.Function;
  * @param diagnosis {@code null} until recorded
  * @param approval {@code null} until the estimate is approved
  * @param items the work items in the order they were added, cancelled ones included
+ * @param dueDateMoves the moves in the order they were made, oldest first
  * @param actions what a user may do with the order now, by the aggregate's rules; who may do it is a separate
  *     permission check. Empty from {@link OrderQueries}
  */
@@ -29,16 +31,18 @@ public record OrderCard(
         EstimateApproval approval,
         List<Item> items,
         List<StatusEntry<OrderStatus>> history,
+        List<DueDateMove> dueDateMoves,
         Set<OrderAction> actions) {
 
     public OrderCard {
         items = List.copyOf(items);
         history = List.copyOf(history);
+        dueDateMoves = List.copyOf(dueDateMoves);
         actions = Set.copyOf(actions);
     }
 
     public OrderCard withSubjectName(String name) {
-        return new OrderCard(order.withSubjectName(name), diagnosis, approval, items, history, actions);
+        return new OrderCard(order.withSubjectName(name), diagnosis, approval, items, history, dueDateMoves, actions);
     }
 
     /** The card with the actions available on the order and on each of its items. */
@@ -51,6 +55,7 @@ public record OrderCard(
                         .map(item -> item.withActions(itemActions.apply(item.id())))
                         .toList(),
                 history,
+                dueDateMoves,
                 orderActions);
     }
 
@@ -61,6 +66,13 @@ public record OrderCard(
      * @param byName the display name of the mechanic, {@code null} if the account is unknown
      */
     public record Diagnosis(String findings, Money fee, UserId by, String byName, Instant at) {}
+
+    /**
+     * A move of the order's promised due date.
+     *
+     * @param byName the display name of the staff member, {@code null} if the account is unknown
+     */
+    public record DueDateMove(LocalDate from, LocalDate to, UserId by, String byName, Instant at) {}
 
     /**
      * The customer's consent to the estimate.

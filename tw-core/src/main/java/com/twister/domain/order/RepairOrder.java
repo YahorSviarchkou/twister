@@ -20,7 +20,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * Repair order aggregate (tw-docs/adr/0005): diagnosis, work items, estimate approval and the status history.
+ * Repair order aggregate (tw-docs/adr/0005): diagnosis, work items, estimate approval, status history and activity log.
  *
  * <p>Every status change goes through {@link OrderTransitions}, and the machine is fired before any data changes, so a
  * rejected action leaves the order untouched. The status is always the last entry of the history. The order follows
@@ -47,6 +47,7 @@ public final class RepairOrder {
     private final String complaint;
     private final List<WorkItem> items;
     private final List<StatusChange<OrderStatus>> history;
+    private final List<OrderActivity> activities;
     private final long version;
     private final List<DomainEvent> pendingEvents = new ArrayList<>();
     private DiagnosticReport diagnosis;
@@ -64,6 +65,7 @@ public final class RepairOrder {
             Approval approval,
             List<WorkItem> items,
             List<StatusChange<OrderStatus>> history,
+            List<OrderActivity> activities,
             long version) {
         this.id = Objects.requireNonNull(id, "id");
         this.number = Objects.requireNonNull(number, "number");
@@ -78,6 +80,7 @@ public final class RepairOrder {
         this.approval = approval;
         this.items = items;
         this.history = history;
+        this.activities = activities;
         this.version = version;
     }
 
@@ -111,6 +114,7 @@ public final class RepairOrder {
                 null,
                 new ArrayList<>(),
                 history,
+                new ArrayList<>(),
                 0);
         order.pendingEvents.add(new OrderAccepted(order.id, number, customerId, subjectId, dueDate, at));
         return order;
@@ -135,6 +139,7 @@ public final class RepairOrder {
                 items,
                 new ArrayList<>(StatusChange.requireChain(
                         snapshot.history(), OrderStatus.ACCEPTED, OrderTransitions.MACHINE::leadsTo)),
+                new ArrayList<>(snapshot.activities()),
                 snapshot.version());
         order.requireConsistent();
         return order;
@@ -153,6 +158,7 @@ public final class RepairOrder {
                 approval,
                 items.stream().map(WorkItem::snapshot).toList(),
                 history,
+                activities,
                 version);
     }
 
@@ -238,8 +244,8 @@ public final class RepairOrder {
     }
 
     /**
-     * Moves the day the vehicle is promised back while the order is still open. The status history holds only status
-     * changes, so the change is recorded as a {@link DueDateChanged} event; the same date changes nothing.
+     * Moves the day the vehicle is promised back while the order is still open. Logs the move and raises
+     * {@link DueDateChanged} for listeners. The same date changes nothing.
      *
      * @param today the workshop's calendar day at {@code at}
      */
@@ -252,6 +258,7 @@ public final class RepairOrder {
             return;
         }
         LocalDate previous = dueDate;
+        activities.add(new DueDateMoved(previous, newDueDate, by, at));
         dueDate = newDueDate;
         pendingEvents.add(new DueDateChanged(id, previous, newDueDate, by, at));
     }
@@ -303,6 +310,10 @@ public final class RepairOrder {
 
     public List<StatusChange<OrderStatus>> history() {
         return List.copyOf(history);
+    }
+
+    public List<OrderActivity> activities() {
+        return List.copyOf(activities);
     }
 
     public List<WorkItem> items() {
@@ -401,6 +412,22 @@ public final class RepairOrder {
         // The workshop's zone is unknown here, and no zone has a calendar day earlier than the lowest offset has.
         if (dueDate.isBefore(LocalDate.ofInstant(history.getFirst().at(), ZoneOffset.MIN))) {
             throw inconsistent("due date before the intake day");
+        }
+        requireConsistentActivities();
+    }
+
+    private void requireConsistentActivities() {
+        LocalDate lastMovedTo = null;
+        for (OrderActivity activity : activities) {
+            if (activity instanceof DueDateMoved move) {
+                if (lastMovedTo != null && !lastMovedTo.equals(move.from())) {
+                    throw inconsistent("due date moves do not form a chain");
+                }
+                lastMovedTo = move.to();
+            }
+        }
+        if (lastMovedTo != null && !lastMovedTo.equals(dueDate)) {
+            throw inconsistent("last due date move does not match the due date");
         }
     }
 
@@ -508,11 +535,13 @@ public final class RepairOrder {
             Approval approval,
             List<WorkItem.Snapshot> items,
             List<StatusChange<OrderStatus>> history,
+            List<OrderActivity> activities,
             long version) {
 
         public Snapshot {
             items = List.copyOf(items);
             history = List.copyOf(history);
+            activities = List.copyOf(activities);
         }
     }
 }

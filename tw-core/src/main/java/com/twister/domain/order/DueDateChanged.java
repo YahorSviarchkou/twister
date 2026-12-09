@@ -5,14 +5,11 @@ import java.time.Instant;
 import java.time.LocalDate;
 
 /**
- * Staff moved the day the vehicle is promised back. The order keeps only its current due date, and its history holds
- * only status changes, so this event is the record of the change.
+ * Tells listeners that staff moved the day the vehicle is promised back. The order's activity log keeps the record.
  *
  * @param from the previous due date
  * @param to the new due date
  * @param by the staff member who moved it
  */
-// TODO(tw-58): nothing stores this event yet, so who moved a due date and when is lost once it is published;
-// persist an order activity log if the workshop needs to look it up later.
 public record DueDateChanged(OrderId orderId, LocalDate from, LocalDate to, UserId by, Instant occurredAt)
         implements OrderEvent {}

@@ -8,24 +8,35 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * One status change in the history of the card: of the order or of one of its work items.
+ * An order activity or a status change of the order or one of its work items.
  *
  * @param byName the display name of the staff member, {@code null} if the account is unknown
  * @param itemNumber the position of the work item on the card, from 1; {@code 0} for the order itself
  * @param itemName the service of the work item; {@code null} for the order and for an unknown service
- * @param fromKey the message key of the status before, {@code null} for the first entry
+ * @param fromKey the message key of the previous status, {@code null} for an initial status or a due date move
+ * @param toKey the message key of the new status, {@code null} for a due date move
  * @param note free text, for example the reason of a cancellation
+ * @param dueDateMove the date change, {@code null} for a status change
  */
 public record HistoryLine(
-        Instant at, String byName, int itemNumber, String itemName, String fromKey, String toKey, String note) {
+        Instant at,
+        String byName,
+        int itemNumber,
+        String itemName,
+        String fromKey,
+        String toKey,
+        String note,
+        OrderCard.DueDateMove dueDateMove) {
 
     /**
-     * The changes of the order and of all its items, newest first. Several changes often share one moment, as the
-     * order follows its items in the same step: those keep the order of their own history, and the order's change
-     * comes after the changes of its items.
+     * The changes of the order and of all its items, newest first. At equal times, order status changes appear
+     * first, followed by item status changes and due date moves. Within each history the latest entry comes first.
      */
     static List<HistoryLine> of(OrderCard card) {
         List<HistoryLine> lines = new ArrayList<>();
+        for (OrderCard.DueDateMove move : card.dueDateMoves()) {
+            lines.add(new HistoryLine(move.at(), move.byName(), 0, null, null, null, null, move));
+        }
         List<OrderCard.Item> items = card.items();
         for (int index = 0; index < items.size(); index++) {
             OrderCard.Item item = items.get(index);
@@ -54,6 +65,7 @@ public record HistoryLine(
                 itemName,
                 entry.from() == null ? null : keyPrefix + ((Enum<?>) entry.from()).name(),
                 keyPrefix + ((Enum<?>) entry.to()).name(),
-                entry.note());
+                entry.note(),
+                null);
     }
 }
