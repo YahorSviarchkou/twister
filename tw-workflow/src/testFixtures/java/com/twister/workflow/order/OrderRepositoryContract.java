@@ -7,6 +7,7 @@ import com.twister.domain.access.UserId;
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.order.ApprovalChannel;
 import com.twister.domain.order.ApprovalPolicy;
+import com.twister.domain.order.DueDateMoved;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderNumber;
 import com.twister.domain.order.OrderStatus;
@@ -87,17 +88,27 @@ public abstract class OrderRepositoryContract {
     }
 
     @Test
-    void movedDueDateIsStored() {
+    void dueDateMovesAreAppendedAcrossSaves() {
         OrderRepository orders = repository();
         RepairOrder order = newOrder(orders);
+        LocalDate original = order.dueDate();
+        LocalDate first = LocalDate.of(2027, 1, 15);
+        LocalDate second = first.minusDays(1);
+        Instant movedAt = AT.plusNanos(123_456_789);
+        order.changeDueDate(first, TODAY, BY, movedAt);
         orders.save(order);
 
         RepairOrder loaded = orders.get(order.id());
-        loaded.changeDueDate(LocalDate.of(2027, 1, 15), TODAY, BY, AT);
+        assertThat(loaded.activities()).containsExactly(new DueDateMoved(original, first, BY, movedAt));
+        loaded.changeDueDate(second, TODAY, BY, movedAt.plusSeconds(60));
         orders.save(loaded);
 
         RepairOrder found = orders.get(order.id());
-        assertThat(found.dueDate()).isEqualTo(LocalDate.of(2027, 1, 15));
+        assertThat(found.dueDate()).isEqualTo(second);
+        assertThat(found.activities())
+                .containsExactly(
+                        new DueDateMoved(original, first, BY, movedAt),
+                        new DueDateMoved(first, second, BY, movedAt.plusSeconds(60)));
         assertThat(found.snapshot()).isEqualTo(savedAs(loaded, 2));
     }
 
@@ -167,12 +178,16 @@ public abstract class OrderRepositoryContract {
         loadedLater.startDiagnosis(BY, AT);
         orders.save(loadedLater);
 
+        loadedEarlier.changeDueDate(TODAY.plusDays(5), TODAY, BY, AT);
         loadedEarlier.cancel("Customer took the bike back", BY, AT);
 
         assertThatThrownBy(() -> orders.save(loadedEarlier))
                 .isInstanceOf(StaleDataException.class)
                 .satisfies(e -> assertThat(((DomainException) e).messageKey()).isEqualTo("order.stale"));
-        assertThat(orders.get(order.id()).status()).isEqualTo(OrderStatus.DIAGNOSIS);
+        RepairOrder found = orders.get(order.id());
+        assertThat(found.status()).isEqualTo(OrderStatus.DIAGNOSIS);
+        assertThat(found.dueDate()).isEqualTo(order.dueDate());
+        assertThat(found.activities()).isEmpty();
     }
 
     @Test
@@ -220,6 +235,7 @@ public abstract class OrderRepositoryContract {
                 saved.approval(),
                 saved.items(),
                 saved.history(),
+                saved.activities(),
                 version);
     }
 }

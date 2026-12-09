@@ -4,6 +4,7 @@ import com.twister.domain.access.UserId;
 import com.twister.domain.customer.Customer;
 import com.twister.domain.order.Approval;
 import com.twister.domain.order.DiagnosticReport;
+import com.twister.domain.order.DueDateMoved;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.PartLine;
 import com.twister.domain.order.RepairOrder;
@@ -128,6 +129,12 @@ public class InMemoryOrderQueries implements OrderQueries {
                                 approval.at()),
                 order.items().stream().map(this::item).toList(),
                 entries(order.history()),
+                order.activities().stream()
+                        .filter(DueDateMoved.class::isInstance)
+                        .map(DueDateMoved.class::cast)
+                        .map(move -> new OrderCard.DueDateMove(
+                                move.from(), move.to(), move.by(), users.get(move.by()), move.at()))
+                        .toList(),
                 Set.of());
     }
 
