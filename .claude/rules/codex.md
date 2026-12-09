@@ -14,16 +14,20 @@ BRIEF
 |---|---|---|---|
 | `dispatcher` | Issue intake, triage, a brief for an unplanned task | `gpt-6.2-sol`, high | `--astra` |
 | `caliper` | Independent review of a plan or diff (business rules, persistence, module boundaries) | `gpt-6.2-sol`, high | `--astra` |
-| `adversary` | Challenge review of a finished task before the PR: is the approach right, where does it fail | `gpt-6.2-sol`, high | none |
+| `adversary` | Challenge review of a finished task before the PR: is the approach right, where does it fail | `gpt-6.2-sol`, high | `--astra` |
 | `lens` | JavaFX layout, FXML, CSS, long translated labels | `gpt-6.1-terra`, high | screenshot path |
 | `wrench` | Implementing a task that is already planned | `gpt-6.2-sol`, high | none |
 
 `--astra` switches the model to `gpt-6.2-astra`. `codex-run.sh` sets these
 values; change them there and in this table together.
 
-- `--astra` is only for large planning: `dispatcher` composing, or `caliper`
-  validating, a big plan. Every other run, diff reviews included, stays on
-  `gpt-6.2-sol`.
+- `--astra` is only for large planning (`dispatcher` composing, or `caliper`
+  validating, a big plan) and for an `adversary` round on a large feature
+  with complex or non-obvious logic: several modules at once, the order state
+  machines, money calculations, concurrency, schema migrations or JPA
+  mappings, implicit contracts between modules. Every other run, ordinary
+  diff reviews included, stays on `gpt-6.2-sol`. At 75% usage or more no run
+  uses `--astra`. When Claude uses it, the task summary says so and why.
 - Set a 600000 ms timeout, or run in the background.
 - `wrench` runs the module `check` itself with `gradlew.bat --offline`, using
   the sandbox Gradle setup below. When the check fails for want of a cached

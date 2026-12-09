@@ -4,9 +4,9 @@
 # in front of the brief.
 #
 # Usage, brief on stdin:
-#   codex-run.sh <dispatcher|caliper> <checkout> [--astra]
+#   codex-run.sh <dispatcher|caliper|adversary> <checkout> [--astra]
 #   codex-run.sh lens <checkout> [<screenshot>]
-#   codex-run.sh <adversary|wrench> <checkout>
+#   codex-run.sh wrench <checkout>
 set -euo pipefail
 
 die() { echo "codex-run: $*" >&2; exit 2; }
@@ -24,7 +24,7 @@ effort=high
 image=()
 gradle=no
 case $role in
-  dispatcher|caliper)
+  dispatcher|caliper|adversary)
     case $option in
       '') ;;
       --astra) model=gpt-6.2-astra ;;
@@ -34,8 +34,6 @@ case $role in
     model=gpt-6.1-terra
     effort=high
     ;;
-  adversary)
-    [ -z "$option" ] || die "adversary takes no option" ;;
   wrench)
     [ -z "$option" ] || die "wrench takes no option"
     sandbox=workspace-write
