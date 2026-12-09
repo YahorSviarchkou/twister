@@ -417,13 +417,8 @@ public final class RepairOrder {
     }
 
     private void requireConsistentActivities() {
-        Instant previousAt = history.getFirst().at();
         LocalDate lastMovedTo = null;
         for (OrderActivity activity : activities) {
-            if (activity.at().isBefore(previousAt)) {
-                throw inconsistent("activity before intake or out of time order");
-            }
-            previousAt = activity.at();
             if (activity instanceof DueDateMoved move) {
                 if (lastMovedTo != null && !lastMovedTo.equals(move.from())) {
                     throw inconsistent("due date moves do not form a chain");

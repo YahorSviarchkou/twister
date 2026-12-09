@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import com.twister.domain.shared.DomainException;
 import com.twister.domain.shared.Money;
 import com.twister.domain.shared.StatusChange;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -60,6 +61,27 @@ class RepairOrderSnapshotTest {
         assertEquals(3, restored.activities().size());
         assertEquals(2, before.size());
         assertEquals(2, snapshot.activities().size());
+    }
+
+    @Test
+    void restoresDueDateMovesAfterTheClockMovesBack() {
+        RepairOrder order = TestOrders.accepted();
+        LocalDate first = DUE.plusDays(1);
+        LocalDate second = DUE.plusDays(2);
+        Instant firstMoveAt = NOW.plusSeconds(60);
+        Instant secondMoveAt = NOW.minusSeconds(60);
+        order.changeDueDate(first, TODAY, FRONT_DESK, firstMoveAt);
+        order.changeDueDate(second, TODAY, FRONT_DESK, secondMoveAt);
+        RepairOrder.Snapshot snapshot = order.snapshot();
+
+        RepairOrder restored = RepairOrder.restore(snapshot);
+
+        assertEquals(second, restored.dueDate());
+        assertEquals(
+                List.of(
+                        new DueDateMoved(DUE, first, FRONT_DESK, firstMoveAt),
+                        new DueDateMoved(first, second, FRONT_DESK, secondMoveAt)),
+                restored.activities());
     }
 
     @Test
@@ -138,26 +160,6 @@ class RepairOrderSnapshotTest {
 
     @Nested
     class InconsistentActivities {
-
-        @Test
-        void rejectsAnActivityBeforeIntake() {
-            RepairOrder.Snapshot base = TestOrders.accepted().snapshot();
-
-            assertInconsistent(withActivities(
-                    base, List.of(new DueDateMoved(DUE.minusDays(1), DUE, FRONT_DESK, NOW.minusNanos(1)))));
-        }
-
-        @Test
-        void rejectsActivitiesOutOfTimeOrder() {
-            RepairOrder.Snapshot base = TestOrders.accepted().snapshot();
-            LocalDate intermediate = DUE.minusDays(1);
-
-            assertInconsistent(withActivities(
-                    base,
-                    List.of(
-                            new DueDateMoved(DUE.minusDays(2), intermediate, FRONT_DESK, NOW.plusSeconds(2)),
-                            new DueDateMoved(intermediate, DUE, FRONT_DESK, NOW.plusSeconds(1)))));
-        }
 
         @Test
         void rejectsAGapBetweenMoves() {
