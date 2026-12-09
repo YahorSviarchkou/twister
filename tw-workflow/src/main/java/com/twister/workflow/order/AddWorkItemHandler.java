@@ -8,16 +8,19 @@ import com.twister.workflow.shared.UseCase;
 public class AddWorkItemHandler {
 
     private final OrderChanges changes;
+    private final ApprovalSettings settings;
 
-    public AddWorkItemHandler(OrderChanges changes) {
+    public AddWorkItemHandler(OrderChanges changes, ApprovalSettings settings) {
         this.changes = changes;
+        this.settings = settings;
     }
 
     public WorkItemId handle(AddWorkItem command) {
         return changes.applyAndGet(
                 Permission.ORDER_DIAGNOSE,
                 command.orderId(),
-                (order, by, at) -> order.addWorkItem(command.serviceTypeId(), command.labour(), command.parts(), by, at)
+                (order, by, at) -> order.addWorkItem(
+                                command.serviceTypeId(), command.labour(), command.parts(), settings.policy(), by, at)
                         .id());
     }
 }

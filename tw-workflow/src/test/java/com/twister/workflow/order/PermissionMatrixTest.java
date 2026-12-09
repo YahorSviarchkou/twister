@@ -56,6 +56,10 @@ class PermissionMatrixTest {
             OrderId id = workflow.diagnosedOrder();
             return new Prepared(id, () -> workflow.addItem(id, 1_000));
         }),
+        PROPOSE_EXTRA_WORK(workflow -> {
+            OrderId id = approved(workflow);
+            return new Prepared(id, () -> workflow.addItem(id, 600));
+        }),
         SUBMIT_ESTIMATE(workflow -> {
             OrderId id = workflow.diagnosedOrder();
             workflow.addItem(id, 1_000);
@@ -70,6 +74,19 @@ class PermissionMatrixTest {
             return new Prepared(
                     id,
                     () -> workflow.approveEstimate.handle(new ApproveEstimate(id, ApprovalChannel.PHONE, "Customer")));
+        }),
+        APPROVE_EXTRA_WORK(workflow -> {
+            OrderId id = approved(workflow);
+            WorkItemId item = workflow.addItem(id, 600);
+            return new Prepared(
+                    id,
+                    () -> workflow.approveExtraWork.handle(
+                            new ApproveExtraWork(id, item, ApprovalChannel.PHONE, "Customer")));
+        }),
+        DECLINE_EXTRA_WORK(workflow -> {
+            OrderId id = approved(workflow);
+            WorkItemId item = workflow.addItem(id, 600);
+            return new Prepared(id, () -> workflow.declineExtraWork.handle(new DeclineExtraWork(id, item, "Declined")));
         }),
         CANCEL(workflow -> {
             OrderId id = workflow.newOrder();
@@ -107,6 +124,12 @@ class PermissionMatrixTest {
             workflow.submitEstimate.handle(new SubmitEstimate(id));
             return id;
         }
+
+        private static OrderId approved(TestWorkflow workflow) {
+            OrderId id = estimated(workflow);
+            workflow.approveEstimate.handle(new ApproveEstimate(id, ApprovalChannel.PHONE, "Customer"));
+            return id;
+        }
     }
 
     record Prepared(OrderId order, Runnable action) {}
@@ -115,7 +138,13 @@ class PermissionMatrixTest {
         List<Arguments> rows = new ArrayList<>();
         for (UseCase useCase : UseCase.values()) {
             boolean frontDesk = switch (useCase) {
-                case ACCEPT, CHANGE_DUE_DATE, APPROVE_ESTIMATE, CANCEL, HAND_OVER -> true;
+                case ACCEPT,
+                        CHANGE_DUE_DATE,
+                        APPROVE_ESTIMATE,
+                        APPROVE_EXTRA_WORK,
+                        DECLINE_EXTRA_WORK,
+                        CANCEL,
+                        HAND_OVER -> true;
                 default -> false;
             };
             rows.add(Arguments.of(useCase, "owner", OWNER, true));

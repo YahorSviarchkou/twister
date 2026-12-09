@@ -325,6 +325,62 @@ public abstract class OrderQueriesContract {
     }
 
     @Test
+    void cardShowsAllExtraWorkAndOnlyApprovedExtrasRaiseTheTotal() {
+        RepairOrder accepted = accepted(ANNA, MONDAY, TODAY);
+        estimated(accepted);
+        RepairOrder order = orders().get(accepted.id());
+        Instant estimateApprovedAt = MONDAY.plusSeconds(600);
+        Instant proposedAt = MONDAY.plusSeconds(660);
+        Instant decidedAt = MONDAY.plusSeconds(720);
+        order.approveEstimate(ApprovalChannel.PHONE, "Anna Petrova", FRONT_DESK, estimateApprovedAt);
+        WorkItem pending =
+                order.addWorkItem(BRAKES, new Money(300), List.of(), ApprovalPolicy.ALWAYS_ASK, MECHANIC, proposedAt);
+        WorkItem declined =
+                order.addWorkItem(BRAKES, new Money(400), List.of(), ApprovalPolicy.ALWAYS_ASK, MECHANIC, proposedAt);
+        WorkItem approved = order.addWorkItem(
+                BRAKES,
+                new Money(500),
+                List.of(new PartLine(PADS, 1, new Money(1_250))),
+                ApprovalPolicy.ALWAYS_ASK,
+                MECHANIC,
+                proposedAt);
+        order.declineExtraWork(declined.id(), "Keep the existing part", FRONT_DESK, decidedAt);
+        order.approveExtraWork(approved.id(), ApprovalChannel.MESSENGER, "Anna Petrova", FRONT_DESK, decidedAt);
+        orders().save(order);
+
+        OrderCard card = queries().details(order.id(), TODAY).orElseThrow();
+
+        assertThat(card.order().estimateTotal()).isEqualTo(new Money(9_250));
+        assertThat(queries().board(BoardFilter.all(TODAY, 10)).rows())
+                .extracting(BoardRow::estimateTotal)
+                .containsExactly(new Money(9_250));
+        assertThat(card.approval())
+                .isEqualTo(new OrderCard.EstimateApproval(
+                        ApprovalChannel.PHONE,
+                        "Anna Petrova",
+                        new Money(7_500),
+                        FRONT_DESK,
+                        "Irina",
+                        estimateApprovedAt));
+        assertThat(card.items().subList(3, card.items().size()))
+                .extracting(OrderCard.Item::id, OrderCard.Item::status, OrderCard.Item::total, OrderCard.Item::approval)
+                .containsExactly(
+                        tuple(pending.id(), WorkItemStatus.PROPOSED, new Money(300), null),
+                        tuple(declined.id(), WorkItemStatus.DECLINED, new Money(400), null),
+                        tuple(
+                                approved.id(),
+                                WorkItemStatus.CREATED,
+                                new Money(1_750),
+                                new OrderCard.EstimateApproval(
+                                        ApprovalChannel.MESSENGER,
+                                        "Anna Petrova",
+                                        new Money(1_750),
+                                        FRONT_DESK,
+                                        "Irina",
+                                        decidedAt)));
+    }
+
+    @Test
     void cardOfAnOverdueOrderSaysSo() {
         RepairOrder order = accepted(MARIA, MONDAY, LocalDate.of(2026, 12, 1));
 
@@ -355,10 +411,13 @@ public abstract class OrderQueriesContract {
                 BRAKES,
                 new Money(3_000),
                 List.of(new PartLine(PADS, 2, new Money(1_250))),
+                ApprovalPolicy.ALWAYS_ASK,
                 MECHANIC,
                 MONDAY.plusSeconds(120));
-        WorkItem chain = order.addWorkItem(CHAIN, new Money(2_000), List.of(), MECHANIC, MONDAY.plusSeconds(180));
-        WorkItem wash = order.addWorkItem(BRAKES, new Money(500), List.of(), MECHANIC, MONDAY.plusSeconds(240));
+        WorkItem chain = order.addWorkItem(
+                CHAIN, new Money(2_000), List.of(), ApprovalPolicy.ALWAYS_ASK, MECHANIC, MONDAY.plusSeconds(180));
+        WorkItem wash = order.addWorkItem(
+                BRAKES, new Money(500), List.of(), ApprovalPolicy.ALWAYS_ASK, MECHANIC, MONDAY.plusSeconds(240));
         order.submitEstimate(ApprovalPolicy.ALWAYS_ASK, MECHANIC, MONDAY.plusSeconds(300));
         order.changeWorkItem(wash.id(), WorkItemAction.CANCEL, FRONT_DESK, MONDAY.plusSeconds(360));
         orders().save(order);

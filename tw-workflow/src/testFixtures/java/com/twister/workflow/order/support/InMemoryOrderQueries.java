@@ -106,7 +106,6 @@ public class InMemoryOrderQueries implements OrderQueries {
 
     private OrderCard card(RepairOrder order, LocalDate today) {
         DiagnosticReport diagnosis = order.diagnosis().orElse(null);
-        Approval approval = order.approval().orElse(null);
         return new OrderCard(
                 row(order, today),
                 diagnosis == null
@@ -117,15 +116,7 @@ public class InMemoryOrderQueries implements OrderQueries {
                                 diagnosis.diagnosedBy(),
                                 users.get(diagnosis.diagnosedBy()),
                                 diagnosis.at()),
-                approval == null
-                        ? null
-                        : new OrderCard.EstimateApproval(
-                                approval.channel(),
-                                approval.approvedBy(),
-                                approval.total(),
-                                approval.recordedBy(),
-                                users.get(approval.recordedBy()),
-                                approval.at()),
+                order.approval().map(this::approval).orElse(null),
                 order.items().stream().map(this::item).toList(),
                 entries(order.history()),
                 Set.of());
@@ -140,8 +131,19 @@ public class InMemoryOrderQueries implements OrderQueries {
                 item.labour(),
                 item.parts().stream().map(this::part).toList(),
                 item.total(),
+                item.approval().map(this::approval).orElse(null),
                 entries(item.history()),
                 Set.of());
+    }
+
+    private OrderCard.EstimateApproval approval(Approval approval) {
+        return new OrderCard.EstimateApproval(
+                approval.channel(),
+                approval.approvedBy(),
+                approval.total(),
+                approval.recordedBy(),
+                users.get(approval.recordedBy()),
+                approval.at());
     }
 
     private OrderCard.Part part(PartLine line) {
