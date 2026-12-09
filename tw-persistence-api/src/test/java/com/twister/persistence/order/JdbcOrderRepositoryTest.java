@@ -162,10 +162,10 @@ class JdbcOrderRepositoryTest extends OrderRepositoryContract {
         RepairOrder order = orders.get(savedOrder().id());
         order.startDiagnosis(BY, at);
         order.recordDiagnosis("Worn brake pads", Money.ZERO, BY, at);
-        order.addWorkItem(SERVICE_TYPE, new Money(3000), List.of(), ApprovalPolicy.ALWAYS_ASK, BY, at);
+        order.addWorkItem(SERVICE_TYPE, new Money(3000), List.of(), BY, at);
         order.submitEstimate(ApprovalPolicy.ALWAYS_ASK, BY, at.plusSeconds(60));
         order.approveEstimate(ApprovalChannel.PHONE, "Anna Petrova", BY, at.plusSeconds(120));
-        WorkItem extra = order.addWorkItem(
+        WorkItem extra = order.proposeExtraWork(
                 OTHER_SERVICE_TYPE,
                 new Money(500),
                 List.of(new PartLine(SPARE, 1, new Money(1250))),
@@ -199,7 +199,7 @@ class JdbcOrderRepositoryTest extends OrderRepositoryContract {
         Instant at = Instant.parse(AT);
         RepairOrder order = orders.get(savedOrder().id());
         order.startDiagnosis(BY, at);
-        WorkItem item = order.addWorkItem(SERVICE_TYPE, new Money(800), List.of(), ApprovalPolicy.ALWAYS_ASK, BY, at);
+        WorkItem item = order.addWorkItem(SERVICE_TYPE, new Money(800), List.of(), BY, at);
         orders.save(order);
 
         assertThatThrownBy(() -> jdbc.update(
