@@ -167,17 +167,18 @@ public final class RepairOrder {
         diagnosis = new DiagnosticReport(findings, fee, by, at);
     }
 
-    /** Adds an estimate item in diagnosis or proposes extra work during repair. Prices are fixed when added. */
-    public WorkItem addWorkItem(
+    /** Adds a job to the estimate during diagnosis. Prices are fixed on the item when it is added. */
+    public WorkItem addWorkItem(long serviceTypeId, Money labour, List<PartLine> parts, UserId by, Instant at) {
+        requireStatus(OrderStatus.DIAGNOSIS, "order.items.locked");
+        var item = WorkItem.create(serviceTypeId, labour, parts, WorkItemStatus.CREATED, by, at);
+        items.add(item);
+        return item;
+    }
+
+    /** Proposes a job during repair and approves it immediately if its total is below the policy threshold. */
+    public WorkItem proposeExtraWork(
             long serviceTypeId, Money labour, List<PartLine> parts, ApprovalPolicy policy, UserId by, Instant at) {
-        if (status() == OrderStatus.DIAGNOSIS) {
-            var item = WorkItem.create(serviceTypeId, labour, parts, WorkItemStatus.CREATED, by, at);
-            items.add(item);
-            return item;
-        }
-        if (!IN_WORK.contains(status())) {
-            throw new DomainException("order.items.locked", status());
-        }
+        requireExtraWorkInRepair();
         var item = WorkItem.create(serviceTypeId, labour, parts, WorkItemStatus.PROPOSED, by, at);
         Money total = item.total();
         var automatic = policy.autoApprove(total, by, at);
@@ -442,25 +443,12 @@ public final class RepairOrder {
     }
 
     private void requireConsistentItems() {
-        Instant repairStart = history.stream()
-                .filter(change -> change.to() == OrderStatus.IN_PROGRESS)
-                .findFirst()
-                .map(StatusChange::at)
-                .orElse(null);
-        Instant diagnosisEnd = history.stream()
-                .filter(change -> change.from() == OrderStatus.DIAGNOSIS)
-                .findFirst()
-                .map(StatusChange::at)
-                .orElse(null);
+        boolean reachedRepair = reached(OrderStatus.IN_PROGRESS);
         for (WorkItem item : items) {
             var itemHistory = item.history();
             var initial = itemHistory.getFirst();
-            if (initial.to() == WorkItemStatus.PROPOSED) {
-                if (repairStart == null || initial.at().isBefore(repairStart)) {
-                    throw inconsistent("extra work proposed before repair");
-                }
-            } else if (diagnosisEnd != null && initial.at().isAfter(diagnosisEnd)) {
-                throw inconsistent("estimate item added after diagnosis");
+            if (initial.to() == WorkItemStatus.PROPOSED && !reachedRepair) {
+                throw inconsistent("extra work on an order that never entered repair");
             }
 
             var approvalStep = itemHistory.stream()
@@ -477,6 +465,10 @@ public final class RepairOrder {
                         || !approval.recordedBy().equals(step.by())
                         || !approval.at().equals(step.at())) {
                     throw inconsistent("extra work approval details do not match the item");
+                }
+                if (approval.channel() == ApprovalChannel.AUTOMATIC
+                        && (!step.by().equals(initial.by()) || !step.at().equals(initial.at()))) {
+                    throw inconsistent("automatic approval does not match the proposal actor and time");
                 }
             }
         }
@@ -516,10 +508,14 @@ public final class RepairOrder {
         return action == WorkItemAction.APPROVE || action == WorkItemAction.DECLINE;
     }
 
-    private WorkItem requireProposedItem(WorkItemId itemId) {
+    private void requireExtraWorkInRepair() {
         if (!IN_WORK.contains(status())) {
             throw new DomainException("order.extraWork.notInWork", status());
         }
+    }
+
+    private WorkItem requireProposedItem(WorkItemId itemId) {
+        requireExtraWorkInRepair();
         WorkItem item = item(itemId);
         if (item.status() != WorkItemStatus.PROPOSED) {
             throw new DomainException("order.extraWork.notProposed", item.status());

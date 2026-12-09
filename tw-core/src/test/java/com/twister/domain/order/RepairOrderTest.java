@@ -157,14 +157,11 @@ class RepairOrderTest {
             RepairOrder order = TestOrders.diagnosed();
 
             var service = assertThrows(
-                    DomainException.class,
-                    () -> order.addWorkItem(0L, Money.ZERO, List.of(), ApprovalPolicy.ALWAYS_ASK, MECHANIC, NOW));
-            var labour = assertThrows(
-                    DomainException.class,
-                    () -> order.addWorkItem(1L, null, List.of(), ApprovalPolicy.ALWAYS_ASK, MECHANIC, NOW));
-            var parts = assertThrows(
-                    DomainException.class,
-                    () -> order.addWorkItem(1L, Money.ZERO, null, ApprovalPolicy.ALWAYS_ASK, MECHANIC, NOW));
+                    DomainException.class, () -> order.addWorkItem(0L, Money.ZERO, List.of(), MECHANIC, NOW));
+            var labour =
+                    assertThrows(DomainException.class, () -> order.addWorkItem(1L, null, List.of(), MECHANIC, NOW));
+            var parts =
+                    assertThrows(DomainException.class, () -> order.addWorkItem(1L, Money.ZERO, null, MECHANIC, NOW));
 
             assertEquals("workItem.serviceType.invalid", service.messageKey());
             assertEquals("workItem.labour.missing", labour.messageKey());
@@ -536,21 +533,28 @@ class RepairOrderTest {
     class ExtraWork {
 
         @Test
-        void addingAnEstimateItemIgnoresTheApprovalPolicy() {
-            RepairOrder order = TestOrders.diagnosed();
+        void proposalsRequireAnOrderInRepair() {
+            for (RepairOrder order :
+                    List.of(TestOrders.diagnosed(), TestOrders.awaitingApproval(), TestOrders.ready())) {
+                var before = order.snapshot();
+                order.pullEvents();
 
-            WorkItem item = order.addWorkItem(8L, new Money(600), List.of(), THRESHOLD_1000, MECHANIC, NOW);
+                var error = assertThrows(
+                        DomainException.class,
+                        () -> order.proposeExtraWork(8L, new Money(600), List.of(), THRESHOLD_1000, MECHANIC, NOW));
 
-            assertEquals(WorkItemStatus.CREATED, item.status());
-            assertEquals(1, item.history().size());
-            assertEquals(Optional.empty(), item.approval());
+                assertEquals("order.extraWork.notInWork", error.messageKey());
+                assertEquals(before, order.snapshot());
+                assertEquals(List.of(), order.pullEvents());
+            }
         }
 
         @Test
         void pendingProposalBlocksTheFinishGuardAfterTheActiveWorkIsDone() {
             RepairOrder order = TestOrders.inProgress();
             List<WorkItem> original = order.items();
-            WorkItem extra = addTuneUp(order);
+            WorkItem extra =
+                    order.proposeExtraWork(8L, new Money(600), List.of(), ApprovalPolicy.ALWAYS_ASK, MECHANIC, NOW);
             original.forEach(item -> {
                 move(order, item, WorkItemAction.START);
                 move(order, item, WorkItemAction.FINISH);
@@ -575,7 +579,8 @@ class RepairOrderTest {
             assertEquals("order.extraWork.notInWork", notInWork.messageKey());
 
             RepairOrder order = TestOrders.inProgress();
-            WorkItem extra = addTuneUp(order);
+            WorkItem extra =
+                    order.proposeExtraWork(8L, new Money(600), List.of(), ApprovalPolicy.ALWAYS_ASK, MECHANIC, NOW);
             order.declineExtraWork(extra.id(), null, FRONT_DESK, NOW);
             var before = order.snapshot();
             order.pullEvents();
@@ -591,7 +596,8 @@ class RepairOrderTest {
         @Test
         void cannotRecordAutomaticApprovalManually() {
             RepairOrder order = TestOrders.inProgress();
-            WorkItem extra = addTuneUp(order);
+            WorkItem extra =
+                    order.proposeExtraWork(8L, new Money(600), List.of(), ApprovalPolicy.ALWAYS_ASK, MECHANIC, NOW);
             var before = order.snapshot();
             order.pullEvents();
 
@@ -606,8 +612,9 @@ class RepairOrderTest {
         @Test
         void cancellingTheOrderCancelsPendingProposalsAndKeepsApprovedItemHistory() {
             RepairOrder order = TestOrders.inProgress();
-            WorkItem pending = addTuneUp(order);
-            WorkItem approved = order.addWorkItem(8L, new Money(600), List.of(), THRESHOLD_1000, MECHANIC, NOW);
+            WorkItem pending =
+                    order.proposeExtraWork(8L, new Money(600), List.of(), ApprovalPolicy.ALWAYS_ASK, MECHANIC, NOW);
+            WorkItem approved = order.proposeExtraWork(8L, new Money(600), List.of(), THRESHOLD_1000, MECHANIC, NOW);
             order.pullEvents();
 
             order.cancel("Customer collected the vehicle", FRONT_DESK, NOW);

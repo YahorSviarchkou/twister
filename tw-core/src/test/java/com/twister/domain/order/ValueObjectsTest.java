@@ -84,7 +84,6 @@ class ValueObjectsTest {
                 1L,
                 new Money(1_000),
                 List.of(new PartLine(1L, 2, new Money(250)), new PartLine(2L, 1, new Money(100))),
-                ApprovalPolicy.ALWAYS_ASK,
                 FRONT_DESK,
                 NOW);
 
