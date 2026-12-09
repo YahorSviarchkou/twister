@@ -20,7 +20,7 @@ import java.util.function.Function;
  * @param order the header, as the board shows the order
  * @param diagnosis {@code null} until recorded
  * @param approval {@code null} until the estimate is approved
- * @param items the work items in the order they were added, cancelled ones included
+ * @param items all work items in the order they were added, cancelled and declined ones included
  * @param dueDateMoves the moves in the order they were made, oldest first
  * @param actions what a user may do with the order now, by the aggregate's rules; who may do it is a separate
  *     permission check. Empty from {@link OrderQueries}
@@ -75,10 +75,10 @@ public record OrderCard(
     public record DueDateMove(LocalDate from, LocalDate to, UserId by, String byName, Instant at) {}
 
     /**
-     * The customer's consent to the estimate.
+     * The approval of the original estimate or of one extra work item.
      *
      * @param approvedBy who approved for the customer; {@code null} for an automatic approval
-     * @param total the estimate total that was approved
+     * @param total the amount approved at the time of the decision
      * @param recordedByName the display name of the staff member who recorded it, {@code null} if unknown
      */
     public record EstimateApproval(
@@ -94,6 +94,7 @@ public record OrderCard(
      *
      * @param serviceTypeName the service in the price list, {@code null} if it is unknown
      * @param total labour plus all parts
+     * @param approval the extra work approval, {@code null} when none was recorded
      * @param actions what a user may do with the item now; empty from {@link OrderQueries}
      */
     public record Item(
@@ -104,6 +105,7 @@ public record OrderCard(
             Money labour,
             List<Part> parts,
             Money total,
+            EstimateApproval approval,
             List<StatusEntry<WorkItemStatus>> history,
             Set<WorkItemAction> actions) {
 
@@ -114,7 +116,8 @@ public record OrderCard(
         }
 
         Item withActions(Set<WorkItemAction> available) {
-            return new Item(id, serviceTypeId, serviceTypeName, status, labour, parts, total, history, available);
+            return new Item(
+                    id, serviceTypeId, serviceTypeName, status, labour, parts, total, approval, history, available);
         }
     }
 

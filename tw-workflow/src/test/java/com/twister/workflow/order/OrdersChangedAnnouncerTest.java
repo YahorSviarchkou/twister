@@ -5,9 +5,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.twister.domain.access.UserId;
 import com.twister.domain.order.DueDateChanged;
 import com.twister.domain.order.EstimateReady;
+import com.twister.domain.order.ExtraWorkProposed;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderStatus;
 import com.twister.domain.order.OrderStatusChanged;
+import com.twister.domain.order.WorkItemId;
 import com.twister.domain.shared.DomainEvent;
 import com.twister.domain.shared.Money;
 import com.twister.workflow.shared.DomainEventPublisher;
@@ -60,6 +62,18 @@ class OrdersChangedAnnouncerTest {
         });
 
         assertThat(screen.heard).containsExactly(new OrdersChanged(Set.of(id)), new OrdersChanged(Set.of(other)));
+    }
+
+    @Test
+    void pendingExtraWorkRefreshesTheOrderAfterCommitWithoutAStatusChange() {
+        OrderId id = OrderId.newId();
+
+        transaction.executeWithoutResult(status -> {
+            events.publish(List.of(new ExtraWorkProposed(id, WorkItemId.newId(), new Money(800), AT)));
+            assertThat(screen.heard).isEmpty();
+        });
+
+        assertThat(screen.heard).containsExactly(new OrdersChanged(Set.of(id)));
     }
 
     @Test

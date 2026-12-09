@@ -9,7 +9,7 @@
   - a declined estimate cancels the order, with the reason recorded;
   - the order's Waiting for parts, In progress and Ready transitions are derived from its work items inside the aggregate, not fired by users;
   - an order whose items are all cancelled during repair becomes Ready;
-  - work items are added only during Diagnosis; approving extra work found later is a separate issue;
+  - work items are added only during Diagnosis; approving extra work found later is a separate issue (amended in TW-34);
   - an estimate strictly below the configured threshold is approved automatically;
   - handover does not check payment yet; that comes with a later payment issue;
   - money is stored as integer minor units without a currency for now (open question 7a is postponed).
@@ -41,3 +41,24 @@ The current vertical is personal light vehicles: workshops repair bikes, kick sc
 - Cascades 1–4 disappear. The order derives Waiting for parts, In progress and Ready from the latest status of each of its items, inside the aggregate.
 - New concepts: estimate approval (who, how, threshold), spare quantity per work item, diagnostic report.
 - Persistence: drop `repair_tasks` and its status history; move items to `order_id`.
+
+## Amendment (TW-34)
+
+`AddWorkItem` adds estimate items during Diagnosis. `ProposeExtraWork` is the
+use case for extra work discovered while an order is In progress or Waiting for
+parts. The item starts as Proposed. The customer approves or declines each proposal
+separately. The workshop's no-call threshold applies to that item's labour
+and parts total. A total strictly below the threshold is approved
+automatically. Approval moves the item to Created and records the amount,
+channel, customer approver where applicable, staff member and time separately
+from the original estimate approval. A decline moves the item to Declined.
+Staff can withdraw a proposal by cancelling the item.
+
+Pending proposals block readiness and contribute nothing to the estimate
+total. An order becomes Ready when all active items are done and all
+proposals have been resolved. The order waits for parts when it has at least
+one open item and all open items are waiting for parts. Cancelling the order
+also cancels its pending proposals.
+
+Once the last item is done and no proposal is pending, the order becomes
+Ready. Extra work found after that point cannot be proposed.

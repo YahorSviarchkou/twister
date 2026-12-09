@@ -53,7 +53,7 @@ final class OrderTransitions {
                     .guard(require(order -> !order.allOpenItemsWaiting(), "order.items.stillWaiting"))
                     .on(IN_PROGRESS, FINISH)
                     .to(READY)
-                    .guard(require(RepairOrder::allActiveItemsDone, "order.items.notDone"))
+                    .guard(require(RepairOrder::workComplete, "order.items.notDone"))
                     .on(READY, HAND_OVER)
                     .to(HANDED_OVER)
                     .onAnyOf(EnumSet.of(ACCEPTED, DIAGNOSIS, APPROVAL, IN_PROGRESS, WAITING_FOR_PARTS), CANCEL)

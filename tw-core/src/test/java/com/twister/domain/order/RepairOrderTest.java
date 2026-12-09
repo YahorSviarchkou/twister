@@ -22,6 +22,7 @@ import com.twister.domain.shared.fsm.GuardViolationException;
 import com.twister.domain.shared.fsm.IllegalTransitionException;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -139,13 +140,13 @@ class RepairOrderTest {
         }
 
         @Test
-        void diagnosisAndItemsAreLockedOutsideDiagnosis() {
+        void diagnosisIsLockedAtIntakeAndItemsAreLockedAfterRepair() {
             RepairOrder accepted = TestOrders.accepted();
-            RepairOrder inProgress = TestOrders.inProgress();
+            RepairOrder ready = TestOrders.ready();
 
             var diagnosis =
                     assertThrows(DomainException.class, () -> accepted.recordDiagnosis("x", Money.ZERO, MECHANIC, NOW));
-            var items = assertThrows(DomainException.class, () -> addTuneUp(inProgress));
+            var items = assertThrows(DomainException.class, () -> addTuneUp(ready));
 
             assertEquals("order.diagnosis.locked", diagnosis.messageKey());
             assertEquals("order.items.locked", items.messageKey());
@@ -525,6 +526,111 @@ class RepairOrderTest {
             var error = assertThrows(DomainException.class, () -> move(order, item, WorkItemAction.CANCEL));
 
             assertEquals("order.items.locked", error.messageKey());
+        }
+    }
+
+    @Nested
+    class ExtraWork {
+
+        @Test
+        void proposalsRequireAnOrderInRepair() {
+            for (RepairOrder order :
+                    List.of(TestOrders.diagnosed(), TestOrders.awaitingApproval(), TestOrders.ready())) {
+                var before = order.snapshot();
+                order.pullEvents();
+
+                var error = assertThrows(
+                        DomainException.class,
+                        () -> order.proposeExtraWork(8L, new Money(600), List.of(), THRESHOLD_1000, MECHANIC, NOW));
+
+                assertEquals("order.extraWork.notInWork", error.messageKey());
+                assertEquals(before, order.snapshot());
+                assertEquals(List.of(), order.pullEvents());
+            }
+        }
+
+        @Test
+        void pendingProposalBlocksTheFinishGuardAfterTheActiveWorkIsDone() {
+            RepairOrder order = TestOrders.inProgress();
+            List<WorkItem> original = order.items();
+            WorkItem extra =
+                    order.proposeExtraWork(8L, new Money(600), List.of(), ApprovalPolicy.ALWAYS_ASK, MECHANIC, NOW);
+            original.forEach(item -> {
+                move(order, item, WorkItemAction.START);
+                move(order, item, WorkItemAction.FINISH);
+            });
+
+            assertEquals(OrderStatus.IN_PROGRESS, order.status());
+            assertThrows(
+                    DomainException.class,
+                    () -> OrderTransitions.MACHINE.fire(order, order.status(), OrderAction.FINISH));
+            assertEquals(order.snapshot(), RepairOrder.restore(order.snapshot()).snapshot());
+
+            order.declineExtraWork(extra.id(), null, FRONT_DESK, NOW);
+            assertEquals(OrderStatus.READY, order.status());
+        }
+
+        @Test
+        void decisionsRequireAnOrderInRepairAndAnUndecidedProposal() {
+            RepairOrder awaiting = TestOrders.awaitingApproval();
+            WorkItemId estimateItem = awaiting.items().getFirst().id();
+            var notInWork = assertThrows(
+                    DomainException.class, () -> awaiting.declineExtraWork(estimateItem, null, FRONT_DESK, NOW));
+            assertEquals("order.extraWork.notInWork", notInWork.messageKey());
+
+            RepairOrder order = TestOrders.inProgress();
+            WorkItem extra =
+                    order.proposeExtraWork(8L, new Money(600), List.of(), ApprovalPolicy.ALWAYS_ASK, MECHANIC, NOW);
+            order.declineExtraWork(extra.id(), null, FRONT_DESK, NOW);
+            var before = order.snapshot();
+            order.pullEvents();
+
+            var resolved = assertThrows(
+                    DomainException.class,
+                    () -> order.approveExtraWork(extra.id(), ApprovalChannel.PHONE, "Customer", FRONT_DESK, NOW));
+            assertEquals("order.extraWork.notProposed", resolved.messageKey());
+            assertEquals(before, order.snapshot());
+            assertEquals(List.of(), order.pullEvents());
+        }
+
+        @Test
+        void cannotRecordAutomaticApprovalManually() {
+            RepairOrder order = TestOrders.inProgress();
+            WorkItem extra =
+                    order.proposeExtraWork(8L, new Money(600), List.of(), ApprovalPolicy.ALWAYS_ASK, MECHANIC, NOW);
+            var before = order.snapshot();
+            order.pullEvents();
+
+            var error = assertThrows(
+                    DomainException.class,
+                    () -> order.approveExtraWork(extra.id(), ApprovalChannel.AUTOMATIC, null, FRONT_DESK, NOW));
+            assertEquals("order.approval.channel", error.messageKey());
+            assertEquals(before, order.snapshot());
+            assertEquals(List.of(), order.pullEvents());
+        }
+
+        @Test
+        void cancellingTheOrderCancelsPendingProposalsAndKeepsApprovedItemHistory() {
+            RepairOrder order = TestOrders.inProgress();
+            WorkItem pending =
+                    order.proposeExtraWork(8L, new Money(600), List.of(), ApprovalPolicy.ALWAYS_ASK, MECHANIC, NOW);
+            WorkItem approved = order.proposeExtraWork(8L, new Money(600), List.of(), THRESHOLD_1000, MECHANIC, NOW);
+            order.pullEvents();
+
+            order.cancel("Customer collected the vehicle", FRONT_DESK, NOW);
+
+            assertEquals(WorkItemStatus.CANCELLED, pending.status());
+            assertEquals(WorkItemStatus.CANCELLED, approved.status());
+            assertEquals(Optional.of(Approval.automatic(new Money(600), MECHANIC, NOW)), approved.approval());
+            assertTrue(order.pullEvents()
+                    .contains(new WorkItemStatusChanged(
+                            order.id(),
+                            pending.id(),
+                            WorkItemStatus.PROPOSED,
+                            WorkItemStatus.CANCELLED,
+                            FRONT_DESK,
+                            NOW)));
+            assertEquals(order.snapshot(), RepairOrder.restore(order.snapshot()).snapshot());
         }
     }
 

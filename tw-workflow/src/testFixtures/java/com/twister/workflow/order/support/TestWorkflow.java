@@ -15,15 +15,19 @@ import com.twister.workflow.order.AcceptOrderHandler;
 import com.twister.workflow.order.AddWorkItem;
 import com.twister.workflow.order.AddWorkItemHandler;
 import com.twister.workflow.order.ApproveEstimateHandler;
+import com.twister.workflow.order.ApproveExtraWorkHandler;
 import com.twister.workflow.order.CancelOrderHandler;
 import com.twister.workflow.order.ChangeDueDateHandler;
 import com.twister.workflow.order.ChangeWorkItemStatus;
 import com.twister.workflow.order.ChangeWorkItemStatusHandler;
 import com.twister.workflow.order.CloseWithoutRepairHandler;
+import com.twister.workflow.order.DeclineExtraWorkHandler;
 import com.twister.workflow.order.HandOverOrderHandler;
 import com.twister.workflow.order.OpenOrderHandler;
 import com.twister.workflow.order.OrderChanges;
 import com.twister.workflow.order.OrderRepository;
+import com.twister.workflow.order.ProposeExtraWork;
+import com.twister.workflow.order.ProposeExtraWorkHandler;
 import com.twister.workflow.order.RecordDiagnosis;
 import com.twister.workflow.order.RecordDiagnosisHandler;
 import com.twister.workflow.order.ShowBoardHandler;
@@ -67,6 +71,9 @@ public class TestWorkflow {
     public final AddWorkItemHandler addWorkItem;
     public final SubmitEstimateHandler submitEstimate;
     public final ApproveEstimateHandler approveEstimate;
+    public final ProposeExtraWorkHandler proposeExtraWork;
+    public final ApproveExtraWorkHandler approveExtraWork;
+    public final DeclineExtraWorkHandler declineExtraWork;
     public final CloseWithoutRepairHandler closeWithoutRepair;
     public final CancelOrderHandler cancel;
     public final ChangeWorkItemStatusHandler changeWorkItem;
@@ -90,6 +97,9 @@ public class TestWorkflow {
         addWorkItem = new AddWorkItemHandler(changes);
         submitEstimate = new SubmitEstimateHandler(changes, () -> approvalPolicy);
         approveEstimate = new ApproveEstimateHandler(changes);
+        proposeExtraWork = new ProposeExtraWorkHandler(changes, () -> approvalPolicy);
+        approveExtraWork = new ApproveExtraWorkHandler(changes);
+        declineExtraWork = new DeclineExtraWorkHandler(changes);
         closeWithoutRepair = new CloseWithoutRepairHandler(changes);
         cancel = new CancelOrderHandler(changes);
         changeWorkItem = new ChangeWorkItemStatusHandler(changes);
@@ -103,7 +113,7 @@ public class TestWorkflow {
         }
     }
 
-    /** Estimates strictly below this amount are approved without a call. */
+    /** Estimates and extra work items strictly below this amount are approved without a call. */
     public void approveWithoutCallBelow(long minor) {
         approvalPolicy = new ApprovalPolicy(new Money(minor));
     }
@@ -134,6 +144,10 @@ public class TestWorkflow {
     /** Adds a job without parts. */
     public WorkItemId addItem(OrderId id, long labour) {
         return addWorkItem.handle(new AddWorkItem(id, 1, new Money(labour), List.of()));
+    }
+
+    public WorkItemId proposeExtraWork(OrderId id, long labour) {
+        return proposeExtraWork.handle(new ProposeExtraWork(id, 1, new Money(labour), List.of()));
     }
 
     public void move(OrderId id, WorkItemId item, WorkItemAction action) {

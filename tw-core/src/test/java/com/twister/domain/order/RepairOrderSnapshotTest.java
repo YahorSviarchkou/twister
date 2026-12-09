@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class RepairOrderSnapshotTest {
 
@@ -94,6 +95,26 @@ class RepairOrderSnapshotTest {
         });
 
         assertEquals(OrderStatus.READY, restored.status());
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = {0, 60})
+    void restoresAnEstimateItemWhenTheClockStaysStillOrMovesBackBeforeSubmission(long seconds) {
+        RepairOrder order = TestOrders.diagnosed();
+        order.addWorkItem(1L, new Money(100), List.of(), MECHANIC, NOW.plusSeconds(seconds));
+        order.submitEstimate(ApprovalPolicy.ALWAYS_ASK, FRONT_DESK, NOW);
+
+        assertEquals(order.snapshot(), RepairOrder.restore(order.snapshot()).snapshot());
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = {0, 60})
+    void restoresAProposalWhenTheClockStaysStillOrMovesBackAfterEnteringRepair(long seconds) {
+        RepairOrder order = TestOrders.inProgress();
+        order.proposeExtraWork(
+                1L, new Money(100), List.of(), ApprovalPolicy.ALWAYS_ASK, MECHANIC, NOW.minusSeconds(seconds));
+
+        assertEquals(order.snapshot(), RepairOrder.restore(order.snapshot()).snapshot());
     }
 
     static Stream<Supplier<RepairOrder>> reachableOrders() {
@@ -209,7 +230,7 @@ class RepairOrderSnapshotTest {
         }
 
         @Test
-        void itemHistoryMustStartCreated() {
+        void itemHistoryMustStartCreatedOrProposed() {
             RepairOrder.Snapshot base = TestOrders.awaitingApproval().snapshot();
 
             assertBroken(withItems(base, List.of(item(WorkItemStatus.DONE))));
@@ -230,7 +251,7 @@ class RepairOrderSnapshotTest {
             assertBroken(withItems(
                     base,
                     List.of(new WorkItem.Snapshot(
-                            first.id(), first.serviceTypeId(), first.labour(), first.parts(), List.of()))));
+                            first.id(), first.serviceTypeId(), first.labour(), first.parts(), null, List.of()))));
         }
     }
 
@@ -307,6 +328,77 @@ class RepairOrderSnapshotTest {
             RepairOrder.Snapshot base = TestOrders.ready().snapshot();
 
             assertInconsistent(withItems(base, List.of(item(WorkItemStatus.CREATED, WorkItemStatus.IN_PROGRESS))));
+        }
+
+        @Test
+        void extraWorkRequiresAnOrderThatReachedRepair() {
+            var inDiagnosis = TestOrders.diagnosed().snapshot();
+            var awaitingApproval = TestOrders.awaitingApproval().snapshot();
+            RepairOrder cancelled = TestOrders.awaitingApproval();
+            cancelled.cancel("Customer declined the estimate", FRONT_DESK, NOW);
+
+            assertInconsistent(withItems(inDiagnosis, List.of(item(WorkItemStatus.PROPOSED))));
+            assertInconsistent(
+                    withItems(awaitingApproval, List.of(item(WorkItemStatus.PROPOSED, WorkItemStatus.DECLINED))));
+            assertInconsistent(
+                    withItems(cancelled.snapshot(), List.of(item(WorkItemStatus.PROPOSED, WorkItemStatus.CANCELLED))));
+        }
+
+        @Test
+        void extraWorkApprovalMustMatchTheTransitionAndItemTotal() {
+            var inProgress = TestOrders.inProgress().snapshot();
+            var approved = item(WorkItemStatus.PROPOSED, WorkItemStatus.CREATED);
+            var recorded = new Approval(ApprovalChannel.PHONE, "Customer", approved.labour(), FRONT_DESK, NOW);
+
+            assertInconsistent(withItems(inProgress, List.of(approved)));
+            assertInconsistent(withItems(inProgress, List.of(withApproval(item(WorkItemStatus.PROPOSED), recorded))));
+            assertInconsistent(withItems(inProgress, List.of(withApproval(item(WorkItemStatus.CREATED), recorded))));
+
+            for (Approval mismatched : List.of(
+                    new Approval(ApprovalChannel.PHONE, "Customer", new Money(99), FRONT_DESK, NOW),
+                    new Approval(ApprovalChannel.PHONE, "Customer", approved.labour(), MECHANIC, NOW),
+                    new Approval(
+                            ApprovalChannel.PHONE, "Customer", approved.labour(), FRONT_DESK, NOW.plusSeconds(1)))) {
+                assertInconsistent(withItems(inProgress, List.of(withApproval(approved, mismatched))));
+            }
+
+            var valid = withItems(inProgress, List.of(withApproval(approved, recorded)));
+            assertEquals(valid, RepairOrder.restore(valid).snapshot());
+        }
+
+        @Test
+        void automaticExtraWorkApprovalMustShareTheProposalActorAndTime() {
+            var inProgress = TestOrders.inProgress().snapshot();
+            var approved = item(WorkItemStatus.PROPOSED, WorkItemStatus.CREATED);
+
+            for (var initial : List.of(
+                    StatusChange.initial(WorkItemStatus.PROPOSED, MECHANIC, NOW),
+                    StatusChange.initial(WorkItemStatus.PROPOSED, FRONT_DESK, NOW.minusSeconds(1)))) {
+                var mismatched = new WorkItem.Snapshot(
+                        approved.id(),
+                        approved.serviceTypeId(),
+                        approved.labour(),
+                        approved.parts(),
+                        Approval.automatic(approved.labour(), FRONT_DESK, NOW),
+                        List.of(initial, approved.history().getLast()));
+
+                assertInconsistent(withItems(inProgress, List.of(mismatched)));
+            }
+        }
+
+        @Test
+        void completedAndCancelledOrdersHaveNoPendingProposals() {
+            RepairOrder ready = TestOrders.ready();
+            var readySnapshot = ready.snapshot();
+            ready.handOver(FRONT_DESK, NOW);
+            RepairOrder cancelled = TestOrders.inProgress();
+            cancelled.cancel("Customer took the bike back", FRONT_DESK, NOW);
+
+            for (var snapshot : List.of(readySnapshot, ready.snapshot(), cancelled.snapshot())) {
+                var items = new ArrayList<>(snapshot.items());
+                items.add(item(WorkItemStatus.PROPOSED));
+                assertInconsistent(withItems(snapshot, items));
+            }
         }
 
         @Test
@@ -401,7 +493,12 @@ class RepairOrderSnapshotTest {
     }
 
     private static WorkItem.Snapshot item(WorkItemStatus... statuses) {
-        return new WorkItem.Snapshot(WorkItemId.newId(), 1L, new Money(100), List.of(), history(statuses));
+        return new WorkItem.Snapshot(WorkItemId.newId(), 1L, new Money(100), List.of(), null, history(statuses));
+    }
+
+    private static WorkItem.Snapshot withApproval(WorkItem.Snapshot item, Approval approval) {
+        return new WorkItem.Snapshot(
+                item.id(), item.serviceTypeId(), item.labour(), item.parts(), approval, item.history());
     }
 
     private static <S> List<StatusChange<S>> history(S[] statuses) {

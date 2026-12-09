@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -21,12 +22,14 @@ public final class WorkItem {
     private final Money labour;
     private final List<PartLine> parts;
     private final List<StatusChange<WorkItemStatus>> history;
+    private Approval approval;
 
     private WorkItem(
             WorkItemId id,
             long serviceTypeId,
             Money labour,
             List<PartLine> parts,
+            Approval approval,
             List<StatusChange<WorkItemStatus>> history) {
         if (serviceTypeId <= 0) {
             throw new DomainException("workItem.serviceType.invalid", serviceTypeId);
@@ -41,13 +44,15 @@ public final class WorkItem {
         this.serviceTypeId = serviceTypeId;
         this.labour = labour;
         this.parts = List.copyOf(parts);
+        this.approval = approval;
         this.history = history;
     }
 
-    static WorkItem create(long serviceTypeId, Money labour, List<PartLine> parts, UserId by, Instant at) {
+    static WorkItem create(
+            long serviceTypeId, Money labour, List<PartLine> parts, WorkItemStatus initial, UserId by, Instant at) {
         List<StatusChange<WorkItemStatus>> history = new ArrayList<>();
-        history.add(StatusChange.initial(WorkItemStatus.CREATED, by, at));
-        return new WorkItem(WorkItemId.newId(), serviceTypeId, labour, parts, history);
+        history.add(StatusChange.initial(initial, by, at));
+        return new WorkItem(WorkItemId.newId(), serviceTypeId, labour, parts, null, history);
     }
 
     static WorkItem restore(Snapshot snapshot) {
@@ -56,13 +61,16 @@ public final class WorkItem {
                 snapshot.serviceTypeId(),
                 snapshot.labour(),
                 snapshot.parts(),
+                snapshot.approval(),
                 new ArrayList<>(StatusChange.requireChain(
-                        snapshot.history(), WorkItemStatus.CREATED, WorkItemTransitions.MACHINE::leadsTo)));
+                        snapshot.history(),
+                        Set.of(WorkItemStatus.CREATED, WorkItemStatus.PROPOSED),
+                        WorkItemTransitions.MACHINE::leadsTo)));
     }
 
     /** Plain data for the persistence adapter. */
     public Snapshot snapshot() {
-        return new Snapshot(id, serviceTypeId, labour, parts, history);
+        return new Snapshot(id, serviceTypeId, labour, parts, approval, history);
     }
 
     public WorkItemId id() {
@@ -82,6 +90,10 @@ public final class WorkItem {
         return parts;
     }
 
+    public Optional<Approval> approval() {
+        return Optional.ofNullable(approval);
+    }
+
     public List<StatusChange<WorkItemStatus>> history() {
         return List.copyOf(history);
     }
@@ -91,9 +103,12 @@ public final class WorkItem {
         return history.getLast().to();
     }
 
-    /** Whether the item counts for the estimate and for readiness, that is, it is not cancelled. */
+    /** Whether the item is part of the agreed work and counts towards the estimate. */
     public boolean isActive() {
-        return status() != WorkItemStatus.CANCELLED;
+        return switch (status()) {
+            case CREATED, WAITING_FOR_PARTS, IN_PROGRESS, DONE -> true;
+            case PROPOSED, DECLINED, CANCELLED -> false;
+        };
     }
 
     public boolean isDone() {
@@ -113,6 +128,12 @@ public final class WorkItem {
         return WorkItemTransitions.MACHINE.available(this, status());
     }
 
+    StatusChange<WorkItemStatus> approve(Approval granted) {
+        var change = apply(WorkItemAction.APPROVE, granted.recordedBy(), granted.at(), null);
+        approval = granted;
+        return change;
+    }
+
     StatusChange<WorkItemStatus> apply(WorkItemAction action, UserId by, Instant at, String note) {
         WorkItemStatus from = status();
         WorkItemStatus to = WorkItemTransitions.MACHINE.fire(this, from, action);
@@ -121,12 +142,17 @@ public final class WorkItem {
         return change;
     }
 
-    /** Plain data for the persistence adapter; {@link RepairOrder#restore} checks it. */
+    /**
+     * Plain data for the persistence adapter.
+     *
+     * @param approval the extra work approval, {@code null} for other items or before approval
+     */
     public record Snapshot(
             WorkItemId id,
             long serviceTypeId,
             Money labour,
             List<PartLine> parts,
+            Approval approval,
             List<StatusChange<WorkItemStatus>> history) {
 
         public Snapshot {

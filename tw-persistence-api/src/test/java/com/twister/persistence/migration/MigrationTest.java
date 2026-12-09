@@ -2,7 +2,16 @@ package com.twister.persistence.migration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
+import com.twister.domain.order.OrderId;
+import com.twister.domain.order.OrderStatus;
+import com.twister.domain.order.RepairOrder;
+import com.twister.domain.order.WorkItem;
+import com.twister.domain.order.WorkItemStatus;
+import com.twister.domain.shared.Money;
+import com.twister.domain.shared.StatusChange;
+import com.twister.persistence.order.JdbcOrderRepository;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -15,10 +24,12 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
+import java.util.UUID;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 /** The production migrations on a real SQLite file, see tw-docs/adr/0009. */
 class MigrationTest {
@@ -240,6 +251,121 @@ class MigrationTest {
     }
 
     @Test
+    void extraWorkApprovalKeepsTheWorkItemsTheirHistoryAndTheirForeignKeys() throws SQLException {
+        String order = "0b3c8a52-0000-4000-8000-000000000001";
+        String brakes = "0b3c8a52-0000-4000-8000-000000000011";
+        String chain = "0b3c8a52-0000-4000-8000-000000000012";
+        String oleg = "0b3c8a52-0000-4000-8000-000000000021";
+        String irina = "0b3c8a52-0000-4000-8000-000000000022";
+        flyway("9").migrate();
+        try (var connection = DriverManager.getConnection(url);
+                var statement = connection.createStatement()) {
+            statement.executeUpdate(
+                    "INSERT INTO customers (id, surname, name, patronymic, created_at, created_by, version) VALUES"
+                            + " ('0b3c8a52-0000-4000-8000-000000000031', 'Petrova', 'Anna', NULL,"
+                            + " '2026-12-05T10:00:00.000000000Z', 'SYSTEM', 0)");
+            statement.executeUpdate("INSERT INTO user_accounts (id, display_name, pin_hash, active, version) VALUES"
+                    + " ('%s', 'Oleg', 'x', 1, 1), ('%s', 'Irina', 'x', 1, 1)".formatted(oleg, irina));
+            statement.executeUpdate("INSERT INTO service_types (id, name, created_at, created_by) VALUES"
+                    + " (1, 'BRAKES', '2026-12-05T10:00:00.000000000Z', 'SYSTEM'),"
+                    + " (2, 'CHAIN', '2026-12-05T10:00:00.000000000Z', 'SYSTEM')");
+            statement.executeUpdate("INSERT INTO spares (id, name, created_at, created_by)"
+                    + " VALUES (1, 'BRAKE PADS', '2026-12-05T10:00:00.000000000Z', 'SYSTEM')");
+            statement.executeUpdate(("INSERT INTO repair_orders (id, number_year, number_sequence, customer_id,"
+                            + " subject_id, complaint, status, diagnosis_findings, diagnosis_fee, diagnosed_by,"
+                            + " diagnosed_at, approval_channel, approved_by, approval_total, approval_recorded_by,"
+                            + " approved_at, version, due_date) VALUES ('%1$s', 2026, 1,"
+                            + " '0b3c8a52-0000-4000-8000-000000000031', '0b3c8a52-0000-4000-8000-000000000041',"
+                            + " 'Squeaky brakes', 'IN_PROGRESS', 'Worn pads', 500, '%3$s', '%4$s', 'PHONE',"
+                            + " 'Anna Petrova', 5500, '%2$s', '%6$s', 5, '2026-12-09')")
+                    .formatted(order, oleg, irina, at(1), at(2), at(4)));
+            statement.executeUpdate(("INSERT INTO order_status_changes (order_id, position, from_status, to_status,"
+                            + " changed_by, changed_at, note) VALUES"
+                            + " ('%1$s', 0, NULL, 'ACCEPTED', '%2$s', '%4$s', NULL),"
+                            + " ('%1$s', 1, 'ACCEPTED', 'DIAGNOSIS', '%3$s', '%5$s', NULL),"
+                            + " ('%1$s', 2, 'DIAGNOSIS', 'APPROVAL', '%3$s', '%6$s', NULL),"
+                            + " ('%1$s', 3, 'APPROVAL', 'IN_PROGRESS', '%2$s', '%7$s', NULL)")
+                    .formatted(order, oleg, irina, at(0), at(1), at(2), at(4)));
+            statement.executeUpdate(("INSERT INTO work_items (id, order_id, position, service_type_id, labour) VALUES"
+                            + " ('%2$s', '%1$s', 0, 1, 3000), ('%3$s', '%1$s', 1, 2, 2000)")
+                    .formatted(order, brakes, chain));
+            statement.executeUpdate(("INSERT INTO work_item_parts (work_item_id, position, spare_id, quantity,"
+                            + " unit_price) VALUES ('%s', 0, 1, 2, 1250)")
+                    .formatted(brakes));
+            statement.executeUpdate(("INSERT INTO work_item_status_changes (work_item_id, position, from_status,"
+                            + " to_status, changed_by, changed_at, note) VALUES"
+                            + " ('%1$s', 0, NULL, 'CREATED', '%4$s', '%5$s', NULL),"
+                            + " ('%2$s', 0, NULL, 'CREATED', '%4$s', '%5$s', NULL),"
+                            + " ('%2$s', 1, 'CREATED', 'CANCELLED', '%3$s', '%6$s', 'Customer keeps the old chain'),"
+                            + " ('%1$s', 1, 'CREATED', 'IN_PROGRESS', '%3$s', '%7$s', 'Started on the brakes')")
+                    .formatted(brakes, chain, oleg, irina, at(1), at(3), at(5)));
+        }
+
+        flyway().migrate();
+
+        assertThat(query("SELECT * FROM pragma_foreign_key_check")).isEmpty();
+        assertThat(query("SELECT name FROM pragma_table_list WHERE name LIKE 'work_item%' ORDER BY name"))
+                .containsExactly("work_item_parts", "work_item_status_changes", "work_items");
+        assertThat(query("SELECT name FROM pragma_index_list('work_items') WHERE origin = 'c'"))
+                .containsExactly("work_items_service_type_idx");
+        assertThat(query("SELECT id || ' ' || position || ' ' || service_type_id || ' ' || labour"
+                        + " || ' ' || coalesce(approval_channel, '-') FROM work_items ORDER BY position"))
+                .containsExactly(brakes + " 0 1 3000 -", chain + " 1 2 2000 -");
+        assertThat(query("SELECT work_item_id || ' ' || quantity || ' ' || unit_price FROM work_item_parts"))
+                .containsExactly(brakes + " 2 1250");
+        assertThat(query("SELECT work_item_id || ' ' || position || ' ' || to_status || ' ' || changed_by"
+                        + " || ' ' || coalesce(note, '-') FROM work_item_status_changes"
+                        + " ORDER BY work_item_id, position"))
+                .containsExactly(
+                        brakes + " 0 CREATED " + irina + " -",
+                        brakes + " 1 IN_PROGRESS " + oleg + " Started on the brakes",
+                        chain + " 0 CREATED " + irina + " -",
+                        chain + " 1 CANCELLED " + oleg + " Customer keeps the old chain");
+
+        RepairOrder loaded = new JdbcOrderRepository(new DriverManagerDataSource(url))
+                .find(new OrderId(UUID.fromString(order)))
+                .orElseThrow();
+        assertThat(loaded.status()).isEqualTo(OrderStatus.IN_PROGRESS);
+        assertThat(loaded.estimateTotal()).isEqualTo(new Money(5500));
+        assertThat(loaded.items())
+                .extracting(
+                        item -> item.id().value().toString(),
+                        WorkItem::status,
+                        item -> item.history().getLast().note(),
+                        item -> item.approval().isPresent())
+                .containsExactly(
+                        tuple(brakes, WorkItemStatus.IN_PROGRESS, "Started on the brakes", false),
+                        tuple(chain, WorkItemStatus.CANCELLED, "Customer keeps the old chain", false));
+        assertThat(loaded.items().getFirst().history())
+                .extracting(StatusChange::to)
+                .containsExactly(WorkItemStatus.CREATED, WorkItemStatus.IN_PROGRESS);
+
+        try (var connection = DriverManager.getConnection(url);
+                var statement = connection.createStatement()) {
+            statement.executeUpdate(("INSERT INTO work_item_status_changes (work_item_id, position, from_status,"
+                            + " to_status, changed_by, changed_at) VALUES ('%s', 2, 'IN_PROGRESS', 'DECLINED', '%s',"
+                            + " '%s')")
+                    .formatted(brakes, oleg, at(6)));
+            assertThatThrownBy(() -> statement.executeUpdate(("INSERT INTO work_item_status_changes (work_item_id,"
+                                    + " position, to_status, changed_by, changed_at) VALUES ('%s', 3, 'LOST', '%s',"
+                                    + " '%s')")
+                            .formatted(brakes, oleg, at(6))))
+                    .isInstanceOf(SQLException.class);
+            assertThatThrownBy(() -> statement.executeUpdate(("INSERT INTO work_item_status_changes (work_item_id,"
+                                    + " position, to_status, changed_by, changed_at) VALUES ('nothing', 0, 'PROPOSED',"
+                                    + " '%s', '%s')")
+                            .formatted(oleg, at(6))))
+                    .isInstanceOf(SQLException.class);
+            assertThatThrownBy(() -> statement.executeUpdate(
+                            "INSERT INTO work_item_parts (work_item_id, position, spare_id, quantity, unit_price)"
+                                    + " VALUES ('nothing', 0, 1, 1, 100)"))
+                    .isInstanceOf(SQLException.class);
+            assertThatThrownBy(() -> statement.executeUpdate("DELETE FROM work_items WHERE id = '%s'".formatted(chain)))
+                    .isInstanceOf(SQLException.class);
+        }
+    }
+
+    @Test
     void workshopSettingsAreOneRowWithANameAndAKnownPaperFormat() throws SQLException {
         flyway().migrate();
         try (var connection = DriverManager.getConnection(url);
@@ -280,6 +406,11 @@ class MigrationTest {
         return "INSERT INTO vehicles (id, owner_id, name, type_id, created_at, created_by, version)"
                 + " VALUES ('%s', '%s', '%s', %s, '2026-12-05T10:00:00.000000000Z', 'SYSTEM', 0)"
                         .formatted(id, owner, name.replace("'", "''"), type);
+    }
+
+    /** A stored time, {@code minutes} after the intake of the order. */
+    private static String at(int minutes) {
+        return "2026-12-05T10:%02d:00.000000000Z".formatted(minutes);
     }
 
     private static Properties bundle(String resource) {

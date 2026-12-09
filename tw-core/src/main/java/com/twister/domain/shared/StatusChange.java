@@ -4,6 +4,7 @@ import com.twister.domain.access.UserId;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.BiPredicate;
 
 /**
@@ -35,9 +36,14 @@ public record StatusChange<S>(S from, S to, UserId by, Instant at, String note) 
      */
     public static <S> List<StatusChange<S>> requireChain(
             List<StatusChange<S>> history, S initial, BiPredicate<? super S, ? super S> allowedStep) {
+        return requireChain(history, Set.of(initial), allowedStep);
+    }
+
+    public static <S> List<StatusChange<S>> requireChain(
+            List<StatusChange<S>> history, Set<S> initialStatuses, BiPredicate<? super S, ? super S> allowedStep) {
         if (history.isEmpty()
                 || history.getFirst().from() != null
-                || !history.getFirst().to().equals(initial)) {
+                || !initialStatuses.contains(history.getFirst().to())) {
             throw new DomainException("history.broken", 0);
         }
         for (int i = 1; i < history.size(); i++) {

@@ -6,5 +6,7 @@ public enum WorkItemStatus {
     WAITING_FOR_PARTS,
     IN_PROGRESS,
     DONE,
-    CANCELLED
+    CANCELLED,
+    PROPOSED,
+    DECLINED
 }
