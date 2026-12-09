@@ -1,6 +1,7 @@
 package com.twister.desktop.order.card;
 
 import com.twister.desktop.shared.MessageLabels;
+import com.twister.desktop.shared.ui.BusyWindow;
 import com.twister.desktop.shared.ui.MoneyFormat;
 import com.twister.domain.order.ApprovalChannel;
 import com.twister.fx.javafx.i18n.FxMessages;
@@ -8,6 +9,7 @@ import com.twister.fx.javafx.view.FxView;
 import com.twister.workflow.order.OrderCard;
 import javafx.beans.binding.Bindings;
 import javafx.fxml.FXML;
+import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
@@ -45,6 +47,12 @@ public class ApproveEstimateDialog {
     @FXML
     private Label error;
 
+    @FXML
+    private Button saveButton;
+
+    @FXML
+    private Button cancelButton;
+
     public ApproveEstimateDialog(ApproveEstimateDialogViewModel model, FxMessages messages) {
         this.model = model;
         this.messages = messages;
@@ -73,6 +81,10 @@ public class ApproveEstimateDialog {
         channel.valueProperty().bindBidirectional(model.channelProperty());
         approvedBy.textProperty().bindBidirectional(model.approvedByProperty());
         MessageLabels.bind(error, model.errorKeyProperty(), messages);
+        // One click stores once: the buttons and the window wait while the use case runs.
+        saveButton.disableProperty().bind(model.busyProperty());
+        cancelButton.disableProperty().bind(model.busyProperty());
+        BusyWindow.holdOpenWhile(root, model.busyProperty());
         model.savedProperty().addListener((observable, before, saved) -> {
             if (saved) {
                 close();
@@ -82,6 +94,11 @@ public class ApproveEstimateDialog {
 
     public void prepare(OrderCard card) {
         model.prepare(card);
+    }
+
+    /** Called once the approval is stored, even if the window was closed meanwhile. */
+    public void whenSaved(Runnable action) {
+        model.whenSaved(action);
     }
 
     /** For one proposed extra work item instead of the estimate: shows the item's service and total. */
@@ -105,6 +122,9 @@ public class ApproveEstimateDialog {
 
     @FXML
     void close() {
+        if (model.busyProperty().get()) {
+            return;
+        }
         root.getScene().getWindow().hide();
     }
 }

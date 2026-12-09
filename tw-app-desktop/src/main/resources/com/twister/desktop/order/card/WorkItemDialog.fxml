@@ -34,6 +34,6 @@
     <HBox spacing="8" alignment="CENTER_RIGHT">
         <Region HBox.hgrow="ALWAYS"/>
         <Button fx:id="saveButton" text="%workItemDialog.save" onAction="#save" defaultButton="true" styleClass="accent"/>
-        <Button text="%javafx.dialog.cancel" onAction="#close" cancelButton="true"/>
+        <Button fx:id="cancelButton" text="%javafx.dialog.cancel" onAction="#close" cancelButton="true"/>
     </HBox>
 </VBox>

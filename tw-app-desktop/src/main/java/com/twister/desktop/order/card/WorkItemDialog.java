@@ -1,6 +1,7 @@
 package com.twister.desktop.order.card;
 
 import com.twister.desktop.shared.MessageLabels;
+import com.twister.desktop.shared.ui.BusyWindow;
 import com.twister.desktop.shared.ui.MoneyFormat;
 import com.twister.desktop.shared.ui.MoneyLabel;
 import com.twister.domain.order.OrderId;
@@ -10,6 +11,7 @@ import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
 import com.twister.workflow.reference.ServiceTypeRow;
 import com.twister.workflow.stock.SpareRow;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import javafx.beans.binding.Bindings;
 import javafx.collections.ListChangeListener;
@@ -68,6 +70,9 @@ public class WorkItemDialog {
     @FXML
     private Button saveButton;
 
+    @FXML
+    private Button cancelButton;
+
     public WorkItemDialog(WorkItemDialogViewModel model, FxMessages messages) {
         this.model = model;
         this.messages = messages;
@@ -96,6 +101,10 @@ public class WorkItemDialog {
                                 : money(model.totalProperty().get()),
                         model.totalProperty()));
         MessageLabels.bind(error, model.errorKeyProperty(), messages);
+        // One click stores once: the buttons and the window wait while the use case runs.
+        saveButton.disableProperty().bind(model.busyProperty());
+        cancelButton.disableProperty().bind(model.busyProperty());
+        BusyWindow.holdOpenWhile(root, model.busyProperty());
         model.savedProperty().addListener((observable, before, saved) -> {
             if (saved) {
                 close();
@@ -117,9 +126,9 @@ public class WorkItemDialog {
         return model.savedProperty().get();
     }
 
-    /** The item stored, {@code null} if the window closed without it. */
-    public WorkItemId added() {
-        return model.added();
+    /** Called with the stored item once the use case succeeded, even if the window was closed meanwhile. */
+    public void whenSaved(Consumer<WorkItemId> action) {
+        model.whenSaved(action);
     }
 
     @FXML
@@ -135,6 +144,9 @@ public class WorkItemDialog {
 
     @FXML
     void close() {
+        if (model.busyProperty().get()) {
+            return;
+        }
         root.getScene().getWindow().hide();
     }
 

@@ -3,10 +3,12 @@ package com.twister.desktop.order.card;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.twister.desktop.shared.DirectBackground;
+import com.twister.desktop.shared.HeldBackground;
 import com.twister.domain.order.ApprovalChannel;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.PartLine;
 import com.twister.domain.order.WorkItem;
+import com.twister.domain.order.WorkItemId;
 import com.twister.domain.order.WorkItemStatus;
 import com.twister.domain.shared.Money;
 import com.twister.fx.javafx.i18n.FxMessages;
@@ -20,6 +22,7 @@ import com.twister.workflow.reference.ServiceTypeRow;
 import com.twister.workflow.stock.AddSpare;
 import com.twister.workflow.stock.SpareRow;
 import com.twister.workflow.stock.StockTestWorkflow;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import org.junit.jupiter.api.BeforeEach;
@@ -181,6 +184,68 @@ class WorkItemDialogViewModelTest {
         workflow.approveEstimate.handle(new ApproveEstimate(id, ApprovalChannel.PHONE, "Ivanova"));
         workflow.session.switchTo(SwitchableActor.MECHANIC);
         return id;
+    }
+
+    @Test
+    void oneClickStoresOneItemAndTheCardHearsOfItWhenTheUseCaseIsDone() {
+        var held = new HeldBackground();
+        var slow = new WorkItemDialogViewModel(
+                priceList.list,
+                stock.list,
+                workflow.addWorkItem,
+                workflow.proposeExtraWork,
+                held,
+                new FxMessages(new StaticMessageSource(), Locale.US));
+        List<WorkItemId> told = new ArrayList<>();
+        slow.whenSaved(told::add);
+        slow.prepare(order, WorkItemDialogViewModel.Mode.ESTIMATE);
+        slow.load();
+        held.finishAll();
+        slow.serviceProperty()
+                .set(slow.serviceChoices().stream()
+                        .filter(row -> row.id() == chainReplacement)
+                        .findFirst()
+                        .orElseThrow());
+
+        slow.save();
+        slow.save();
+
+        assertThat(held.waiting()).isOne();
+        assertThat(slow.busyProperty().get()).isTrue();
+        assertThat(told).isEmpty();
+
+        held.finishAll();
+
+        assertThat(slow.busyProperty().get()).isFalse();
+        assertThat(slow.savedProperty().get()).isTrue();
+        assertThat(told).containsExactly(slow.added());
+        assertThat(workflow.stored(order).items()).hasSize(1);
+        slow.save();
+        assertThat(held.waiting()).isZero();
+    }
+
+    @Test
+    void aRefusalLetsThePersonTryAgain() {
+        var held = new HeldBackground();
+        var slow = new WorkItemDialogViewModel(
+                priceList.list,
+                stock.list,
+                workflow.addWorkItem,
+                workflow.proposeExtraWork,
+                held,
+                new FxMessages(new StaticMessageSource(), Locale.US));
+        slow.prepare(order, WorkItemDialogViewModel.Mode.EXTRA_WORK);
+        slow.load();
+        held.finishAll();
+        slow.serviceProperty().set(slow.serviceChoices().getFirst());
+
+        slow.save();
+        held.finishAll();
+
+        assertThat(slow.busyProperty().get()).isFalse();
+        assertThat(slow.errorKeyProperty().get()).isEqualTo("order.extraWork.notInWork");
+        slow.save();
+        assertThat(held.waiting()).isOne();
     }
 
     private ServiceTypeRow service(long id) {

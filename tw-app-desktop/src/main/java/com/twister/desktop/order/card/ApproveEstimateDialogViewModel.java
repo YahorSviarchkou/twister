@@ -11,6 +11,7 @@ import com.twister.workflow.order.ApproveExtraWork;
 import com.twister.workflow.order.ApproveExtraWorkHandler;
 import com.twister.workflow.order.OrderCard;
 import java.util.Arrays;
+import java.util.Objects;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
@@ -48,6 +49,8 @@ public class ApproveEstimateDialogViewModel {
     private final ReadOnlyObjectWrapper<OrderCard.Item> extraWork = new ReadOnlyObjectWrapper<>();
     private final StringProperty errorKey = new SimpleStringProperty();
     private final ReadOnlyBooleanWrapper saved = new ReadOnlyBooleanWrapper();
+    private final ReadOnlyBooleanWrapper busy = new ReadOnlyBooleanWrapper();
+    private Runnable onSaved = () -> {};
     private OrderId orderId;
 
     public ApproveEstimateDialogViewModel(
@@ -73,7 +76,11 @@ public class ApproveEstimateDialogViewModel {
         extraWork.set(item);
     }
 
+    /** Stores the approval once: while the use case runs, and after it succeeded, saving again does nothing. */
     public void save() {
+        if (busy.get() || saved.get()) {
+            return;
+        }
         if (channel.get() == null) {
             errorKey.set("approveDialog.channel.missing");
             return;
@@ -82,6 +89,7 @@ public class ApproveEstimateDialogViewModel {
         ApprovalChannel how = channel.get();
         String who = approvedBy.get().strip();
         WorkItemId itemId = extraWork.get() == null ? null : extraWork.get().id();
+        busy.set(true);
         background.run(
                 () -> {
                     if (itemId == null) {
@@ -92,10 +100,25 @@ public class ApproveEstimateDialogViewModel {
                     return null;
                 },
                 done -> {
+                    busy.set(false);
                     errorKey.set(null);
                     saved.set(true);
+                    onSaved.run();
                 },
-                refused -> errorKey.set(refused.messageKey()));
+                refused -> {
+                    busy.set(false);
+                    errorKey.set(refused.messageKey());
+                });
+    }
+
+    /** Called once the approval is stored, even if the window was closed meanwhile. */
+    public void whenSaved(Runnable action) {
+        onSaved = Objects.requireNonNull(action, "action");
+    }
+
+    /** Whether the approval is being stored now; the window keeps open and its buttons wait. */
+    public ReadOnlyBooleanProperty busyProperty() {
+        return busy.getReadOnlyProperty();
     }
 
     public ObservableList<ApprovalChannel> channels() {

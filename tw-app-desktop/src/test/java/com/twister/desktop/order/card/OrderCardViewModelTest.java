@@ -3,6 +3,7 @@ package com.twister.desktop.order.card;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.twister.desktop.shared.DirectBackground;
+import com.twister.desktop.shared.HeldBackground;
 import com.twister.domain.order.ApprovalChannel;
 import com.twister.domain.order.OrderAction;
 import com.twister.domain.order.OrderId;
@@ -13,6 +14,8 @@ import com.twister.domain.order.WorkItemStatus;
 import com.twister.domain.shared.Money;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.workflow.order.ApproveEstimate;
+import com.twister.workflow.order.ApproveExtraWork;
+import com.twister.workflow.order.DeclineExtraWork;
 import com.twister.workflow.order.OpenOrder;
 import com.twister.workflow.order.OrderCard;
 import com.twister.workflow.order.StartDiagnosis;
@@ -20,6 +23,7 @@ import com.twister.workflow.order.SubmitEstimate;
 import com.twister.workflow.order.support.SwitchableActor;
 import com.twister.workflow.order.support.TestWorkflow;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -461,6 +465,87 @@ class OrderCardViewModelTest {
         assertThat(item(proposed).status()).isEqualTo(WorkItemStatus.CREATED);
         assertThat(OrderCardViewModel.approvedAutomatically(item(proposed))).isTrue();
         assertThat(model.pendingProposalsProperty().get()).isZero();
+
+        // Told by the stored approval, also once the work on it started.
+        workflow.move(id, proposed, WorkItemAction.START);
+        model.reload();
+        assertThat(item(proposed).status()).isEqualTo(WorkItemStatus.IN_PROGRESS);
+        assertThat(OrderCardViewModel.approvedAutomatically(item(proposed))).isTrue();
+    }
+
+    @Test
+    void theEstimateShowsWhatTheCustomerApprovedAndApprovedExtraWorkAddsUpApart() {
+        OrderId id = workflow.diagnosedOrder();
+        WorkItemId estimated = workflow.addItem(id, 50_00);
+        model.open(id);
+        assertThat(OrderCardViewModel.amounts(card()))
+                .isEqualTo(new OrderCardViewModel.Amounts(new Money(50_00), null));
+
+        workflow.submitEstimate.handle(new SubmitEstimate(id));
+        workflow.approveEstimate.handle(new ApproveEstimate(id, ApprovalChannel.PHONE, "Ivanova"));
+        WorkItemId pending = workflow.proposeExtraWork(id, 20_00);
+        WorkItemId declined = workflow.proposeExtraWork(id, 40_00);
+        workflow.declineExtraWork.handle(new DeclineExtraWork(id, declined, null));
+        model.reload();
+
+        assertThat(OrderCardViewModel.isExtraWork(item(estimated))).isFalse();
+        assertThat(OrderCardViewModel.isExtraWork(item(pending))).isTrue();
+        assertThat(OrderCardViewModel.estimateItems(card()))
+                .extracting(OrderCard.Item::id)
+                .containsExactly(estimated);
+        // Nothing was added to the repair yet.
+        assertThat(OrderCardViewModel.amounts(card()))
+                .isEqualTo(new OrderCardViewModel.Amounts(new Money(50_00), null));
+
+        WorkItemId approved = workflow.proposeExtraWork(id, 30_00);
+        workflow.approveExtraWork.handle(new ApproveExtraWork(id, approved, ApprovalChannel.PHONE, "Ivanova"));
+        model.reload();
+
+        assertThat(item(approved).status()).isEqualTo(WorkItemStatus.CREATED);
+        assertThat(OrderCardViewModel.isExtraWork(item(approved))).isTrue();
+        assertThat(OrderCardViewModel.estimateItems(card()))
+                .extracting(OrderCard.Item::id)
+                .containsExactly(estimated);
+        assertThat(OrderCardViewModel.amounts(card()))
+                .isEqualTo(new OrderCardViewModel.Amounts(new Money(50_00), new Money(80_00)));
+    }
+
+    @Test
+    void theDecisionDialogsStoreOnceAndTellTheCardWhenDone() {
+        OrderId id = inRepair();
+        WorkItemId first = workflow.proposeExtraWork(id, 20_00);
+        WorkItemId second = workflow.proposeExtraWork(id, 30_00);
+        workflow.session.switchTo(SwitchableActor.FRONT_DESK);
+        model.open(id);
+        var held = new HeldBackground();
+        List<String> told = new ArrayList<>();
+
+        var approve = new ApproveEstimateDialogViewModel(workflow.approveEstimate, workflow.approveExtraWork, held);
+        approve.whenSaved(() -> told.add("approved"));
+        approve.prepareExtraWork(card(), item(first));
+        approve.save();
+        approve.save();
+        assertThat(held.waiting()).isOne();
+        assertThat(approve.busyProperty().get()).isTrue();
+        held.finishAll();
+        assertThat(approve.busyProperty().get()).isFalse();
+        approve.save();
+        assertThat(held.waiting()).isZero();
+
+        var decline = new DeclineExtraWorkDialogViewModel(workflow.declineExtraWork, held);
+        decline.whenSaved(() -> told.add("declined"));
+        decline.prepare(id, item(second));
+        decline.save();
+        decline.save();
+        assertThat(held.waiting()).isOne();
+        assertThat(decline.busyProperty().get()).isTrue();
+        held.finishAll();
+        assertThat(decline.busyProperty().get()).isFalse();
+
+        assertThat(told).containsExactly("approved", "declined");
+        model.reload();
+        assertThat(item(first).status()).isEqualTo(WorkItemStatus.CREATED);
+        assertThat(item(second).status()).isEqualTo(WorkItemStatus.DECLINED);
     }
 
     @Test
@@ -570,6 +655,7 @@ class OrderCardViewModelTest {
 
         assertThat(dialog.savedProperty().get()).isFalse();
         assertThat(dialog.errorKeyProperty().get()).isEqualTo("access.denied");
+        assertThat(dialog.busyProperty().get()).isFalse();
         assertThat(item(proposed).status()).isEqualTo(WorkItemStatus.PROPOSED);
     }
 

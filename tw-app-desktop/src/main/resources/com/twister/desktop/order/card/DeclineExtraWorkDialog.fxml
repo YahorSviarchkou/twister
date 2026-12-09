@@ -19,7 +19,7 @@
     <TextArea fx:id="note" prefColumnCount="32" prefRowCount="3" wrapText="true"/>
     <Label fx:id="error" styleClass="tw-error" wrapText="true"/>
     <HBox spacing="8" alignment="CENTER_RIGHT">
-        <Button text="%declineDialog.save" onAction="#save" defaultButton="true" styleClass="danger"/>
-        <Button text="%javafx.dialog.cancel" onAction="#close" cancelButton="true"/>
+        <Button fx:id="saveButton" text="%declineDialog.save" onAction="#save" defaultButton="true" styleClass="danger"/>
+        <Button fx:id="cancelButton" text="%javafx.dialog.cancel" onAction="#close" cancelButton="true"/>
     </HBox>
 </VBox>

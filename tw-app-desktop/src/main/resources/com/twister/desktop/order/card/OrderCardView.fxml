@@ -58,6 +58,8 @@
                 <Label text="%orderCard.estimate" styleClass="tw-field-label"/>
                 <Label fx:id="estimate" styleClass="tw-num, tw-strong"/>
                 <Label fx:id="approval" styleClass="tw-muted" wrapText="true"/>
+                <!-- Only once extra work was approved on top of the estimate; a line, so the header keeps its width. -->
+                <Label fx:id="repairTotal" styleClass="tw-strong"/>
             </VBox>
         </HBox>
         <!-- Shown on every tab: a pending proposal keeps the order from becoming ready. -->

@@ -85,6 +85,10 @@ public class OrderCardViewModel {
     private static final Set<OrderStatus> IN_REPAIR =
             EnumSet.of(OrderStatus.IN_PROGRESS, OrderStatus.WAITING_FOR_PARTS);
 
+    /** The item statuses that count in the total, as {@code WorkItem.isActive} says. */
+    private static final Set<WorkItemStatus> ACTIVE = EnumSet.of(
+            WorkItemStatus.CREATED, WorkItemStatus.WAITING_FOR_PARTS, WorkItemStatus.IN_PROGRESS, WorkItemStatus.DONE);
+
     private static final Set<Permission> ASKED = Stream.concat(
                     NEEDS.values().stream(), Stream.of(Permission.ORDER_ACCEPT, Permission.WORK_ITEM_CHANGE))
             .collect(Collectors.toCollection(() -> EnumSet.noneOf(Permission.class)));
@@ -289,12 +293,43 @@ public class OrderCardViewModel {
         return card.approval() != null && card.approval().channel() == ApprovalChannel.AUTOMATIC;
     }
 
-    /** Whether the extra work was approved without asking the customer, as it was below the threshold. */
+    /**
+     * Whether the extra work was approved without asking the customer, as it was below the threshold: by the stored
+     * approval, whatever the item went through since.
+     */
     public static boolean approvedAutomatically(OrderCard.Item item) {
-        return item.status() == WorkItemStatus.CREATED
-                && item.approval() != null
-                && item.approval().channel() == ApprovalChannel.AUTOMATIC;
+        return item.approval() != null && item.approval().channel() == ApprovalChannel.AUTOMATIC;
     }
+
+    /** Whether the item was proposed as extra work during the repair, rather than estimated in the diagnosis. */
+    public static boolean isExtraWork(OrderCard.Item item) {
+        return !item.history().isEmpty() && item.history().getFirst().to() == WorkItemStatus.PROPOSED;
+    }
+
+    /** The jobs of the estimate the customer was asked about, without the extra work proposed later. */
+    public static List<OrderCard.Item> estimateItems(OrderCard card) {
+        return card.items().stream().filter(item -> !isExtraWork(item)).toList();
+    }
+
+    /**
+     * The amounts of the card's header. Before the approval, the estimate as it stands. Once approved, the amount the
+     * customer approved, and when extra work was approved on top, the repair total with it.
+     */
+    public static Amounts amounts(OrderCard card) {
+        Money current = card.order().estimateTotal();
+        if (card.approval() == null) {
+            return new Amounts(current, null);
+        }
+        boolean extraWorkAdded =
+                card.items().stream().anyMatch(item -> isExtraWork(item) && ACTIVE.contains(item.status()));
+        return new Amounts(card.approval().total(), extraWorkAdded ? current : null);
+    }
+
+    /**
+     * @param estimate the estimate: as approved once it is, as it stands before
+     * @param repairTotal the current total with the approved extra work, {@code null} when there is none
+     */
+    public record Amounts(Money estimate, Money repairTotal) {}
 
     public OrderId orderId() {
         return orderId;

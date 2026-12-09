@@ -19,7 +19,9 @@ import com.twister.workflow.stock.ListSparesHandler;
 import com.twister.workflow.stock.SpareRow;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Consumer;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
@@ -67,6 +69,8 @@ public class WorkItemDialogViewModel {
     private final ReadOnlyObjectWrapper<Money> total = new ReadOnlyObjectWrapper<>();
     private final StringProperty errorKey = new SimpleStringProperty();
     private final ReadOnlyBooleanWrapper saved = new ReadOnlyBooleanWrapper();
+    private final ReadOnlyBooleanWrapper busy = new ReadOnlyBooleanWrapper();
+    private Consumer<WorkItemId> onSaved = item -> {};
     private OrderId orderId;
     private Mode mode = Mode.ESTIMATE;
     private WorkItemId added;
@@ -132,7 +136,14 @@ public class WorkItemDialogViewModel {
         parts.remove(part);
     }
 
+    /**
+     * Stores the item once: while the use case runs, and after it succeeded, saving again does nothing, so one click
+     * makes one item.
+     */
     public void save() {
+        if (busy.get() || saved.get()) {
+            return;
+        }
         if (service.get() == null) {
             errorKey.set("workItemDialog.service.missing");
             return;
@@ -155,16 +166,35 @@ public class WorkItemDialogViewModel {
         Money labourAmount = labourPrice.get();
         OrderId id = orderId;
         // No fallback from one to the other: if the order left the repair meanwhile, the refusal says so.
+        busy.set(true);
         background.run(
                 () -> mode == Mode.EXTRA_WORK
                         ? propose.handle(new ProposeExtraWork(id, serviceTypeId, labourAmount, lines))
                         : add.handle(new AddWorkItem(id, serviceTypeId, labourAmount, lines)),
                 item -> {
                     added = item;
+                    busy.set(false);
                     errorKey.set(null);
                     saved.set(true);
+                    onSaved.accept(item);
                 },
-                refused -> errorKey.set(refused.messageKey()));
+                refused -> {
+                    busy.set(false);
+                    errorKey.set(refused.messageKey());
+                });
+    }
+
+    /**
+     * Called with the stored item once the use case succeeded, even if the window was closed meanwhile, so that the
+     * card reads the order again.
+     */
+    public void whenSaved(Consumer<WorkItemId> action) {
+        onSaved = Objects.requireNonNull(action, "action");
+    }
+
+    /** Whether the item is being stored now; the window keeps open and its buttons wait. */
+    public ReadOnlyBooleanProperty busyProperty() {
+        return busy.getReadOnlyProperty();
     }
 
     public Mode mode() {

@@ -25,6 +25,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
@@ -130,6 +131,9 @@ public class OrderCardView {
 
     @FXML
     private Label approval;
+
+    @FXML
+    private Label repairTotal;
 
     @FXML
     private Label pendingProposals;
@@ -293,18 +297,17 @@ public class OrderCardView {
         if (mode == null) {
             return;
         }
-        var dialog = dialogs.showModal(
-                WorkItemDialog.class,
-                OrderCardViewModel.itemDialogTitleKey(mode),
-                controller -> controller.prepare(id, mode));
-        if (!dialog.saved()) {
-            return;
-        }
-        if (mode == WorkItemDialogViewModel.Mode.EXTRA_WORK) {
-            model.extraWorkProposed(dialog.added());
-        } else {
-            model.itemAdded();
-        }
+        // The card hears of a stored item when the use case is done, not when the window closes.
+        dialogs.showModal(WorkItemDialog.class, OrderCardViewModel.itemDialogTitleKey(mode), controller -> {
+            controller.prepare(id, mode);
+            controller.whenSaved(added -> {
+                if (mode == WorkItemDialogViewModel.Mode.EXTRA_WORK) {
+                    model.extraWorkProposed(added);
+                } else {
+                    model.itemAdded();
+                }
+            });
+        });
     }
 
     @FXML
@@ -350,8 +353,15 @@ public class OrderCardView {
             dueDate.getStyleClass().add("tw-overdue");
         }
         showWhen(overdue, order.overdue());
-        estimate.setText(money(order.estimateTotal()));
-        estimateTotal.setText(money(order.estimateTotal()));
+        // The estimate shows what the customer approved; extra work approved later adds up in the repair total.
+        OrderCardViewModel.Amounts amounts = OrderCardViewModel.amounts(card);
+        estimate.setText(money(amounts.estimate()));
+        estimateTotal.setText(money(amounts.estimate()));
+        repairTotal.setText(
+                amounts.repairTotal() == null
+                        ? ""
+                        : messages.get("orderCard.repairTotal", money(amounts.repairTotal())));
+        showWhen(repairTotal, amounts.repairTotal() != null);
         approval.setText(card.approval() == null ? "" : approvalText(card.approval()));
         showWhen(approval, card.approval() != null);
         complaint.setText(order.complaint());
@@ -362,7 +372,7 @@ public class OrderCardView {
                                 "orderCard.diagnosis.by",
                                 nameOrUnknown(card.diagnosis().byName()),
                                 times.format(card.diagnosis().at())));
-        estimateTable.setItems(FXCollections.observableArrayList(card.items()));
+        estimateTable.setItems(FXCollections.observableArrayList(OrderCardViewModel.estimateItems(card)));
         itemsTable.setItems(FXCollections.observableArrayList(card.items()));
         fitMoneyColumns(card);
         if (!tabChosen) {
@@ -421,11 +431,10 @@ public class OrderCardView {
                 }
             }
             case APPROVE_ESTIMATE -> {
-                var dialog = dialogs.showModal(
-                        ApproveEstimateDialog.class, "approveDialog.title", controller -> controller.prepare(card));
-                if (dialog.saved()) {
-                    model.approved();
-                }
+                dialogs.showModal(ApproveEstimateDialog.class, "approveDialog.title", controller -> {
+                    controller.prepare(card);
+                    controller.whenSaved(model::approved);
+                });
             }
             case CANCEL -> {
                 var dialog = dialogs.showModal(
@@ -445,28 +454,26 @@ public class OrderCardView {
 
     private void approveExtraWork(OrderCard.Item item) {
         OrderCard card = model.cardProperty().get();
-        var dialog = dialogs.showModal(
-                ApproveEstimateDialog.class,
-                "approveDialog.extraWork.title",
-                controller -> controller.prepareExtraWork(card, item));
-        if (dialog.saved()) {
-            model.extraWorkApproved();
-        }
+        dialogs.showModal(ApproveEstimateDialog.class, "approveDialog.extraWork.title", controller -> {
+            controller.prepareExtraWork(card, item);
+            controller.whenSaved(model::extraWorkApproved);
+        });
     }
 
     private void declineExtraWork(OrderCard.Item item) {
         OrderId id = model.orderId();
-        var dialog = dialogs.showModal(
-                DeclineExtraWorkDialog.class, "declineDialog.title", controller -> controller.prepare(id, item));
-        if (dialog.saved()) {
-            model.extraWorkDeclined();
-        }
+        dialogs.showModal(DeclineExtraWorkDialog.class, "declineDialog.title", controller -> {
+            controller.prepare(id, item);
+            controller.whenSaved(model::extraWorkDeclined);
+        });
     }
 
     private void changeItem(OrderCard.Item item, WorkItemAction action) {
         if (action == WorkItemAction.CANCEL && !dialogs.confirm("orderCard.item.cancel.confirm")) {
             return;
         }
+        // TODO(discuss): item actions carry no expected status, so a cancel confirmed on a stale row can cancel work
+        // the customer approved meanwhile; reject actions on a changed item status.
         model.changeItem(item.id(), action);
     }
 
@@ -483,6 +490,8 @@ public class OrderCardView {
 
     private void setUpItemsTable() {
         statusColumn.setText(messages.get("orderCard.column.status"));
+        // The cells hold the whole item; it sorts by its status.
+        statusColumn.setComparator(Comparator.comparing(OrderCard.Item::status));
         statusColumn.setCellValueFactory(row -> new ReadOnlyObjectWrapper<>(row.getValue()));
         statusColumn.setCellFactory(column -> new TableCell<>() {
             private final StatusChip chip = new StatusChip(messages);
@@ -499,6 +508,7 @@ public class OrderCardView {
             }
         });
         actionsColumn.setText(messages.get("orderCard.column.actions"));
+        actionsColumn.setSortable(false);
         actionsColumn.setCellValueFactory(row -> new ReadOnlyObjectWrapper<>(row.getValue()));
         actionsColumn.setCellFactory(column -> new TableCell<>() {
             @Override
