@@ -34,6 +34,24 @@ values; change them there and in this table together.
 - The sandbox does not limit MCP connectors: that `dispatcher` only reads
   GitHub rests on its prompt.
 
+## Usage limits
+
+Before starting a Codex role, run `bash .claude/scripts/codex-usage.sh` from
+the repository root. It prints the used percent of each Codex window and the
+max.
+
+- At 90% or more in any window, use Claude agents instead of Codex.
+- From 75% to 90%, keep Codex for the short roles (`dispatcher`, `caliper`,
+  `lens`, `adversary`) and give `wrench` work to Claude agents.
+- `unknown` means go ahead with Codex.
+- When a run fails on the usage limit (`codex exit` with a rate or usage
+  limit message), give the same brief to a Claude agent.
+- At 75% or more, and when a run fails on the limit, warn the owner in one
+  line: the window, the percent, when it resets and what Claude does instead.
+
+The snapshot is only as fresh as the last local Codex session; use from the
+IDE, the web or other machines is not counted, so it can understate usage.
+
 ## Sandbox Gradle setup
 
 `wrench` runs as a separate Windows user without network that may not list
@@ -61,7 +79,8 @@ the owner asks for. Small fixes and documentation usually need no Codex.
 
 When Claude leads agents on a task, it asks the owner at delegation time who
 implements: Codex only, Codex with Claude agents, or Claude agents only. Once
-per task, with Claude's recommendation first.
+per task, with Claude's recommendation first, which follows the usage limits
+above.
 
 1. Plan the task and split it into pieces; `dispatcher` helps when it is not
    analysed yet, `caliper` when the plan touches business rules, persistence or
