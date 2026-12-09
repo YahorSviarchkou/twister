@@ -1,8 +1,10 @@
 package com.twister.domain.order;
 
+import static com.twister.domain.order.TestOrders.DUE;
 import static com.twister.domain.order.TestOrders.FRONT_DESK;
 import static com.twister.domain.order.TestOrders.MECHANIC;
 import static com.twister.domain.order.TestOrders.NOW;
+import static com.twister.domain.order.TestOrders.TODAY;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -35,6 +37,29 @@ class RepairOrderSnapshotTest {
         assertEquals(order.approval(), restored.approval());
         assertEquals(order.diagnosis(), restored.diagnosis());
         assertEquals(List.of(), restored.pullEvents());
+    }
+
+    @Test
+    void restoresDueDateMovesInOrderAndCanAppendAnother() {
+        RepairOrder order = TestOrders.accepted();
+        LocalDate first = DUE.plusDays(1);
+        LocalDate second = DUE.plusDays(2);
+        order.changeDueDate(first, TODAY, FRONT_DESK, NOW);
+        order.changeDueDate(second, TODAY, MECHANIC, NOW);
+        RepairOrder.Snapshot snapshot = order.snapshot();
+
+        RepairOrder restored = RepairOrder.restore(snapshot);
+
+        assertEquals(snapshot, restored.snapshot());
+        assertEquals(
+                List.of(new DueDateMoved(DUE, first, FRONT_DESK, NOW), new DueDateMoved(first, second, MECHANIC, NOW)),
+                restored.activities());
+        assertEquals(List.of(), restored.pullEvents());
+        List<OrderActivity> before = restored.activities();
+        restored.changeDueDate(DUE, TODAY, FRONT_DESK, NOW.plusSeconds(1));
+        assertEquals(3, restored.activities().size());
+        assertEquals(2, before.size());
+        assertEquals(2, snapshot.activities().size());
     }
 
     @Test
@@ -105,9 +130,52 @@ class RepairOrderSnapshotTest {
                 snapshot.approval(),
                 snapshot.items(),
                 snapshot.history(),
+                snapshot.activities(),
                 5);
 
         assertEquals(5L, RepairOrder.restore(stored).version());
+    }
+
+    @Nested
+    class InconsistentActivities {
+
+        @Test
+        void rejectsAnActivityBeforeIntake() {
+            RepairOrder.Snapshot base = TestOrders.accepted().snapshot();
+
+            assertInconsistent(withActivities(
+                    base, List.of(new DueDateMoved(DUE.minusDays(1), DUE, FRONT_DESK, NOW.minusNanos(1)))));
+        }
+
+        @Test
+        void rejectsActivitiesOutOfTimeOrder() {
+            RepairOrder.Snapshot base = TestOrders.accepted().snapshot();
+            LocalDate intermediate = DUE.minusDays(1);
+
+            assertInconsistent(withActivities(
+                    base,
+                    List.of(
+                            new DueDateMoved(DUE.minusDays(2), intermediate, FRONT_DESK, NOW.plusSeconds(2)),
+                            new DueDateMoved(intermediate, DUE, FRONT_DESK, NOW.plusSeconds(1)))));
+        }
+
+        @Test
+        void rejectsAGapBetweenMoves() {
+            RepairOrder.Snapshot base = TestOrders.accepted().snapshot();
+
+            assertInconsistent(withActivities(
+                    base,
+                    List.of(
+                            new DueDateMoved(DUE.minusDays(3), DUE.minusDays(2), FRONT_DESK, NOW),
+                            new DueDateMoved(DUE.minusDays(1), DUE, FRONT_DESK, NOW))));
+        }
+
+        @Test
+        void rejectsALastMoveThatDoesNotMatchTheCurrentDueDate() {
+            RepairOrder.Snapshot base = TestOrders.accepted().snapshot();
+
+            assertInconsistent(withActivities(base, List.of(new DueDateMoved(DUE, DUE.plusDays(1), FRONT_DESK, NOW))));
+        }
     }
 
     @Nested
@@ -277,6 +345,15 @@ class RepairOrderSnapshotTest {
     }
 
     private static RepairOrder.Snapshot withDueDate(RepairOrder.Snapshot base, LocalDate dueDate) {
+        return withDueDateAndActivities(base, dueDate, base.activities());
+    }
+
+    private static RepairOrder.Snapshot withActivities(RepairOrder.Snapshot base, List<OrderActivity> activities) {
+        return withDueDateAndActivities(base, base.dueDate(), activities);
+    }
+
+    private static RepairOrder.Snapshot withDueDateAndActivities(
+            RepairOrder.Snapshot base, LocalDate dueDate, List<OrderActivity> activities) {
         return new RepairOrder.Snapshot(
                 base.id(),
                 base.number(),
@@ -288,6 +365,7 @@ class RepairOrderSnapshotTest {
                 base.approval(),
                 base.items(),
                 base.history(),
+                activities,
                 base.version());
     }
 
@@ -312,6 +390,7 @@ class RepairOrderSnapshotTest {
                 approval,
                 items,
                 history,
+                base.activities(),
                 base.version());
     }
 
