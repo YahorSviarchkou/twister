@@ -24,8 +24,8 @@ import java.util.stream.Stream;
  *
  * <p>Every status change goes through {@link OrderTransitions}, and the machine is fired before any data changes, so a
  * rejected action leaves the order untouched. The status is always the last entry of the history. The order follows
- * its work items by itself: it waits for parts while every open item waits, and it is ready once every item that is
- * not cancelled is done.
+ * its work items by itself: it waits for parts while every open item waits, and it is ready once all active work is
+ * done and every proposal has been resolved.
  *
  * <p>The planned due date is a calendar day in the workshop's zone, which the domain does not know: callers pass
  * {@code today} as the workshop sees it.
@@ -167,13 +167,37 @@ public final class RepairOrder {
         diagnosis = new DiagnosticReport(findings, fee, by, at);
     }
 
-    /** Adds a job to the estimate; possible only during diagnosis. Prices are fixed on the item when it is added. */
-    public WorkItem addWorkItem(long serviceTypeId, Money labour, List<PartLine> parts, UserId by, Instant at) {
-        // TODO(tw-34): extra work found during repair cannot be added yet; it needs its own approval step.
-        requireStatus(OrderStatus.DIAGNOSIS, "order.items.locked");
-        var item = WorkItem.create(serviceTypeId, labour, parts, by, at);
+    /** Adds an estimate item in diagnosis or proposes extra work during repair. Prices are fixed when added. */
+    public WorkItem addWorkItem(
+            long serviceTypeId, Money labour, List<PartLine> parts, ApprovalPolicy policy, UserId by, Instant at) {
+        if (status() == OrderStatus.DIAGNOSIS) {
+            var item = WorkItem.create(serviceTypeId, labour, parts, WorkItemStatus.CREATED, by, at);
+            items.add(item);
+            return item;
+        }
+        if (!IN_WORK.contains(status())) {
+            throw new DomainException("order.items.locked", status());
+        }
+        var item = WorkItem.create(serviceTypeId, labour, parts, WorkItemStatus.PROPOSED, by, at);
+        Money total = item.total();
+        var automatic = policy.autoApprove(total, by, at);
         items.add(item);
+        automatic.ifPresentOrElse(
+                granted -> approveExtraWork(item, granted),
+                () -> pendingEvents.add(new ExtraWorkProposed(id, item.id(), total, at)));
         return item;
+    }
+
+    public void approveExtraWork(WorkItemId itemId, ApprovalChannel channel, String approvedBy, UserId by, Instant at) {
+        WorkItem item = requireProposedItem(itemId);
+        requireManualChannel(channel);
+        approveExtraWork(item, new Approval(channel, approvedBy, item.total(), by, at));
+    }
+
+    public void declineExtraWork(WorkItemId itemId, String note, UserId by, Instant at) {
+        WorkItem item = requireProposedItem(itemId);
+        applyToItem(item, WorkItemAction.DECLINE, by, at, note);
+        reconcileWithItems(by, at);
     }
 
     /**
@@ -196,9 +220,7 @@ public final class RepairOrder {
      * @param approvedBy who approved for the customer
      */
     public void approveEstimate(ApprovalChannel channel, String approvedBy, UserId by, Instant at) {
-        if (channel == ApprovalChannel.AUTOMATIC) {
-            throw new DomainException("order.approval.channel", channel);
-        }
+        requireManualChannel(channel);
         approve(new Approval(channel, approvedBy, estimateTotal(), by, at), by, at);
     }
 
@@ -212,6 +234,9 @@ public final class RepairOrder {
      * possible during diagnosis and approval, which is how the customer approves only part of the estimate.
      */
     public void changeWorkItem(WorkItemId itemId, WorkItemAction action, UserId by, Instant at) {
+        if (isCustomerDecision(action)) {
+            throw new DomainException("order.extraWork.useDecision");
+        }
         WorkItem item = item(itemId);
         if (!orderAllows(action)) {
             throw new DomainException(
@@ -228,7 +253,7 @@ public final class RepairOrder {
         }
         transition(OrderAction.CANCEL, by, at, reason);
         items.stream()
-                .filter(WorkItem::isOpen)
+                .filter(item -> item.isOpen() || item.status() == WorkItemStatus.PROPOSED)
                 .forEach(item -> applyToItem(item, WorkItemAction.CANCEL, by, at, reason));
     }
 
@@ -325,7 +350,7 @@ public final class RepairOrder {
         return Optional.ofNullable(approval);
     }
 
-    /** The sum of all items that are not cancelled; the diagnosis fee is not included. */
+    /** The sum of active items, excluding the diagnosis fee. */
     public Money estimateTotal() {
         return activeItems().map(WorkItem::total).reduce(Money.ZERO, Money::plus);
     }
@@ -342,6 +367,7 @@ public final class RepairOrder {
     /** The actions a user may take on one work item now. */
     public Set<WorkItemAction> availableActions(WorkItemId itemId) {
         return item(itemId).availableActions().stream()
+                .filter(action -> !isCustomerDecision(action))
                 .filter(this::orderAllows)
                 .collect(Collectors.collectingAndThen(
                         Collectors.toCollection(() -> EnumSet.noneOf(WorkItemAction.class)),
@@ -363,8 +389,8 @@ public final class RepairOrder {
         return activeItems().findAny().isPresent();
     }
 
-    boolean allActiveItemsDone() {
-        return activeItems().allMatch(WorkItem::isDone);
+    boolean workComplete() {
+        return items.stream().allMatch(item -> !item.isOpen() && item.status() != WorkItemStatus.PROPOSED);
     }
 
     /** True when there is at least one open item and every open item waits for parts. */
@@ -398,6 +424,7 @@ public final class RepairOrder {
         if (!itemsMatch(current)) {
             throw inconsistent("item statuses do not match the order status");
         }
+        requireConsistentItems();
         // The workshop's zone is unknown here, and no zone has a calendar day earlier than the lowest offset has.
         if (dueDate.isBefore(LocalDate.ofInstant(history.getFirst().at(), ZoneOffset.MIN))) {
             throw inconsistent("due date before the intake day");
@@ -408,10 +435,51 @@ public final class RepairOrder {
         return switch (current) {
             case DIAGNOSIS, APPROVAL ->
                 items.stream().allMatch(item -> item.status() == WorkItemStatus.CREATED || !item.isActive());
-            case IN_PROGRESS -> !allActiveItemsDone() && !allOpenItemsWaiting();
+            case IN_PROGRESS -> !workComplete() && !allOpenItemsWaiting();
             case WAITING_FOR_PARTS -> allOpenItemsWaiting();
-            case ACCEPTED, READY, HANDED_OVER, CANCELLED -> items.stream().noneMatch(WorkItem::isOpen);
+            case ACCEPTED, READY, HANDED_OVER, CANCELLED -> workComplete();
         };
+    }
+
+    private void requireConsistentItems() {
+        Instant repairStart = history.stream()
+                .filter(change -> change.to() == OrderStatus.IN_PROGRESS)
+                .findFirst()
+                .map(StatusChange::at)
+                .orElse(null);
+        Instant diagnosisEnd = history.stream()
+                .filter(change -> change.from() == OrderStatus.DIAGNOSIS)
+                .findFirst()
+                .map(StatusChange::at)
+                .orElse(null);
+        for (WorkItem item : items) {
+            var itemHistory = item.history();
+            var initial = itemHistory.getFirst();
+            if (initial.to() == WorkItemStatus.PROPOSED) {
+                if (repairStart == null || initial.at().isBefore(repairStart)) {
+                    throw inconsistent("extra work proposed before repair");
+                }
+            } else if (diagnosisEnd != null && initial.at().isAfter(diagnosisEnd)) {
+                throw inconsistent("estimate item added after diagnosis");
+            }
+
+            var approvalStep = itemHistory.stream()
+                    .filter(change -> change.from() == WorkItemStatus.PROPOSED && change.to() == WorkItemStatus.CREATED)
+                    .findFirst();
+            var granted = item.approval();
+            if (approvalStep.isPresent() != granted.isPresent()) {
+                throw inconsistent("extra work approval does not match the item history");
+            }
+            if (approvalStep.isPresent()) {
+                var step = approvalStep.orElseThrow();
+                var approval = granted.orElseThrow();
+                if (!approval.total().equals(item.total())
+                        || !approval.recordedBy().equals(step.by())
+                        || !approval.at().equals(step.at())) {
+                    throw inconsistent("extra work approval details do not match the item");
+                }
+            }
+        }
     }
 
     private boolean reached(OrderStatus status) {
@@ -444,6 +512,32 @@ public final class RepairOrder {
         return action == WorkItemAction.CANCEL ? ITEMS_CANCELLABLE.contains(status()) : IN_WORK.contains(status());
     }
 
+    private static boolean isCustomerDecision(WorkItemAction action) {
+        return action == WorkItemAction.APPROVE || action == WorkItemAction.DECLINE;
+    }
+
+    private WorkItem requireProposedItem(WorkItemId itemId) {
+        if (!IN_WORK.contains(status())) {
+            throw new DomainException("order.extraWork.notInWork", status());
+        }
+        WorkItem item = item(itemId);
+        if (item.status() != WorkItemStatus.PROPOSED) {
+            throw new DomainException("order.extraWork.notProposed", item.status());
+        }
+        return item;
+    }
+
+    private static void requireManualChannel(ApprovalChannel channel) {
+        if (channel == ApprovalChannel.AUTOMATIC) {
+            throw new DomainException("order.approval.channel", channel);
+        }
+    }
+
+    private void approveExtraWork(WorkItem item, Approval granted) {
+        recordItemChange(item, item.approve(granted));
+        reconcileWithItems(granted.recordedBy(), granted.at());
+    }
+
     private void requireStatus(OrderStatus required, String messageKey) {
         if (status() != required) {
             throw new DomainException(messageKey, status());
@@ -457,15 +551,14 @@ public final class RepairOrder {
     }
 
     /**
-     * Replaces the task cascades of the old workflow: the order status follows the latest status of its items. With
-     * every item cancelled during the work, nothing is left to do and the order is ready.
+     * Replaces the task cascades of the old workflow: the order status follows the latest status of its items.
      */
     private void reconcileWithItems(UserId by, Instant at) {
         OrderStatus current = status();
         if (!IN_WORK.contains(current)) {
             return;
         }
-        if (allActiveItemsDone()) {
+        if (workComplete()) {
             if (current == OrderStatus.WAITING_FOR_PARTS) {
                 transition(OrderAction.PARTS_ARRIVED, by, at, null);
             }
@@ -478,8 +571,12 @@ public final class RepairOrder {
     }
 
     private void applyToItem(WorkItem item, WorkItemAction action, UserId by, Instant at, String note) {
-        StatusChange<WorkItemStatus> change = item.apply(action, by, at, note);
-        pendingEvents.add(new WorkItemStatusChanged(id, item.id(), change.from(), change.to(), by, at));
+        recordItemChange(item, item.apply(action, by, at, note));
+    }
+
+    private void recordItemChange(WorkItem item, StatusChange<WorkItemStatus> change) {
+        pendingEvents.add(
+                new WorkItemStatusChanged(id, item.id(), change.from(), change.to(), change.by(), change.at()));
     }
 
     private void transition(OrderAction action, UserId by, Instant at, String note) {

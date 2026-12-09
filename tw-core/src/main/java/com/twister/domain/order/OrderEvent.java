@@ -9,6 +9,7 @@ public sealed interface OrderEvent extends DomainEvent
                 WorkItemStatusChanged,
                 EstimateReady,
                 EstimateApproved,
+                ExtraWorkProposed,
                 DueDateChanged {
 
     OrderId orderId();

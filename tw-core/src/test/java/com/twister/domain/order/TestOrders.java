@@ -48,12 +48,18 @@ final class TestOrders {
 
     /** Labour 1500 and two parts of 400: total 2300. */
     static WorkItem addBrakeJob(RepairOrder order) {
-        return order.addWorkItem(7L, new Money(1_500), List.of(new PartLine(42L, 2, new Money(400))), MECHANIC, NOW);
+        return order.addWorkItem(
+                7L,
+                new Money(1_500),
+                List.of(new PartLine(42L, 2, new Money(400))),
+                ApprovalPolicy.ALWAYS_ASK,
+                MECHANIC,
+                NOW);
     }
 
     /** Labour 600, no parts. */
     static WorkItem addTuneUp(RepairOrder order) {
-        return order.addWorkItem(8L, new Money(600), List.of(), MECHANIC, NOW);
+        return order.addWorkItem(8L, new Money(600), List.of(), ApprovalPolicy.ALWAYS_ASK, MECHANIC, NOW);
     }
 
     static RepairOrder awaitingApproval() {
