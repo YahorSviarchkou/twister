@@ -44,8 +44,9 @@ The current vertical is personal light vehicles: workshops repair bikes, kick sc
 
 ## Amendment (TW-34)
 
-Extra work discovered while an order is In progress or Waiting for parts starts
-as a Proposed work item. The customer approves or declines each proposal
+`AddWorkItem` adds estimate items during Diagnosis. `ProposeExtraWork` is the
+use case for extra work discovered while an order is In progress or Waiting for
+parts. The item starts as Proposed. The customer approves or declines each proposal
 separately. The workshop's no-call threshold applies to that item's labour
 and parts total. A total strictly below the threshold is approved
 automatically. Approval moves the item to Created and records the amount,
