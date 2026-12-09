@@ -1,6 +1,10 @@
 %% Work item state machine (ADR 0005, accepted). Implemented in tw-core WorkItemTransitions.
 stateDiagram-v2
-  [*] --> Created
+  [*] --> Created: added in diagnosis
+  [*] --> Proposed: extra work found during repair
+  Proposed --> Created: approve (customer / below threshold)
+  Proposed --> Declined: customer declines
+  Proposed --> Cancelled: withdraw proposal
   Created --> InProgress: start work
   Created --> WaitingForParts: part not in stock
   InProgress --> WaitingForParts: part missing during work
@@ -11,3 +15,4 @@ stateDiagram-v2
   InProgress --> Cancelled
   Done --> [*]
   Cancelled --> [*]
+  Declined --> [*]
