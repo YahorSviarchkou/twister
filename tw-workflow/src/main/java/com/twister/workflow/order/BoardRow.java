@@ -15,7 +15,8 @@ import java.time.LocalDate;
  * @param customerPatronymic {@code null} when the customer has none; the same for the phone
  * @param subjectName how the vertical names the subject, for example the vehicle's name; {@code null} from
  *     {@link OrderQueries} and for a subject the vertical does not know
- * @param estimateTotal the sum of the work items that are not cancelled, without the diagnosis fee
+ * @param estimateTotal the sum of the active work items (not proposed, declined or cancelled), without the diagnosis
+ *     fee
  * @param acceptedAt when the order was accepted
  * @param overdue whether the due date has passed and the work is not done, see {@code RepairOrder.isOverdue}
  * @param pendingProposals how many extra work items still await the customer's decision, that is, are
