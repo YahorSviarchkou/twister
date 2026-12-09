@@ -35,15 +35,16 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * {@link OrderRepository} on the tables of {@code V5__repair_orders.sql} and {@code V6__order_due_date.sql}, with plain
- * SQL over the {@link RepairOrder.Snapshot}: the aggregate is a tree of immutable values, and the version check is one
- * conditional {@code UPDATE}. The due date is ISO text ({@code 2026-12-09}), as {@link LocalDate} prints and parses
- * it.
+ * {@link OrderRepository} on the tables of {@code V5__repair_orders.sql}, {@code V6__order_due_date.sql} and
+ * {@code V11__extra_work_approval.sql}, with plain SQL over the {@link RepairOrder.Snapshot}: the aggregate is a tree of
+ * immutable values, and the version check is one conditional {@code UPDATE}. The due date is ISO text
+ * ({@code 2026-12-09}), as {@link LocalDate} prints and parses it.
  *
  * <p>Every successful save raises the stored version by one, even when nothing changed, as the in-memory fake does.
- * The children of an order only grow: status histories are appended, and work items and their part lines never change
- * once added. So a save inserts the rows that are not stored yet and leaves the others; if items ever become editable
- * (tw-34), their rows must be replaced instead.
+ * The children of an order only grow: status histories are appended, and the prices and part lines of a work item
+ * never change once added. So a save inserts the rows that are not stored yet and leaves the others, except for the
+ * approval of extra work, which the customer gives after the item was stored: a save writes it to every item row,
+ * after the version check and in the same transaction.
  *
  * <p>Runs in the caller's transaction, which also holds the JPA writes: those adapters flush at once, so the foreign
  * keys of an order see the customer and the reference rows.
@@ -157,14 +158,25 @@ public class JdbcOrderRepository implements OrderRepository {
 
     private void insertItem(String orderKey, int position, WorkItem.Snapshot item) {
         String itemKey = text(item.id().value());
-        jdbc.sql("INSERT INTO work_items (id, order_id, position, service_type_id, labour) VALUES (?, ?, ?, ?, ?)"
-                        + " ON CONFLICT (id) DO NOTHING")
+        Approval approval = item.approval();
+        // A stored item keeps its order, position and prices; only the approval of extra work may have come since.
+        jdbc.sql("INSERT INTO work_items (id, order_id, position, service_type_id, labour, approval_channel,"
+                        + " approved_by, approval_total, approval_recorded_by, approved_at)"
+                        + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET"
+                        + " approval_channel = excluded.approval_channel, approved_by = excluded.approved_by,"
+                        + " approval_total = excluded.approval_total,"
+                        + " approval_recorded_by = excluded.approval_recorded_by, approved_at = excluded.approved_at")
                 .params(
                         itemKey,
                         orderKey,
                         position,
                         item.serviceTypeId(),
-                        item.labour().minor())
+                        item.labour().minor(),
+                        approval == null ? null : approval.channel().name(),
+                        approval == null ? null : approval.approvedBy(),
+                        approval == null ? null : approval.total().minor(),
+                        approval == null ? null : text(approval.recordedBy().value()),
+                        approval == null ? null : StoredInstants.format(approval.at()))
                 .update();
         List<PartLine> parts = item.parts();
         for (int part = 0; part < parts.size(); part++) {
@@ -213,12 +225,16 @@ public class JdbcOrderRepository implements OrderRepository {
 
     private List<WorkItem.Snapshot> items(String orderKey) {
         Map<String, ItemRow> items = new LinkedHashMap<>();
-        jdbc.sql("SELECT id, service_type_id, labour FROM work_items WHERE order_id = ? ORDER BY position")
+        jdbc.sql("SELECT id, service_type_id, labour, approval_channel, approved_by, approval_total,"
+                        + " approval_recorded_by, approved_at FROM work_items WHERE order_id = ? ORDER BY position")
                 .param(orderKey)
                 .query(rows -> {
                     items.put(
                             rows.getString("id"),
-                            new ItemRow(rows.getLong("service_type_id"), new Money(rows.getLong("labour"))));
+                            new ItemRow(
+                                    rows.getLong("service_type_id"),
+                                    new Money(rows.getLong("labour")),
+                                    approval(rows)));
                 });
         jdbc.sql("SELECT p.work_item_id, p.spare_id, p.quantity, p.unit_price FROM work_item_parts p"
                         + " JOIN work_items w ON w.id = p.work_item_id WHERE w.order_id = ?"
@@ -245,6 +261,7 @@ public class JdbcOrderRepository implements OrderRepository {
                         item.getValue().serviceTypeId(),
                         item.getValue().labour(),
                         item.getValue().parts(),
+                        item.getValue().approval(),
                         item.getValue().history()))
                 .toList();
     }
@@ -261,7 +278,6 @@ public class JdbcOrderRepository implements OrderRepository {
 
     private static OrderRow orderRow(ResultSet rows, int number) throws SQLException {
         String diagnosedBy = rows.getString("diagnosed_by");
-        String channel = rows.getString("approval_channel");
         return new OrderRow(
                 new OrderId(UUID.fromString(rows.getString("id"))),
                 new OrderNumber(rows.getInt("number_year"), rows.getInt("number_sequence")),
@@ -276,15 +292,21 @@ public class JdbcOrderRepository implements OrderRepository {
                                 new Money(rows.getLong("diagnosis_fee")),
                                 new UserId(UUID.fromString(diagnosedBy)),
                                 StoredInstants.parse(rows.getString("diagnosed_at"))),
-                channel == null
-                        ? null
-                        : new Approval(
-                                ApprovalChannel.valueOf(channel),
-                                rows.getString("approved_by"),
-                                new Money(rows.getLong("approval_total")),
-                                new UserId(UUID.fromString(rows.getString("approval_recorded_by"))),
-                                StoredInstants.parse(rows.getString("approved_at"))),
+                approval(rows),
                 rows.getLong("version"));
+    }
+
+    /** The approval in the columns that {@code repair_orders} and {@code work_items} share. */
+    private static Approval approval(ResultSet rows) throws SQLException {
+        String channel = rows.getString("approval_channel");
+        return channel == null
+                ? null
+                : new Approval(
+                        ApprovalChannel.valueOf(channel),
+                        rows.getString("approved_by"),
+                        new Money(rows.getLong("approval_total")),
+                        new UserId(UUID.fromString(rows.getString("approval_recorded_by"))),
+                        StoredInstants.parse(rows.getString("approved_at")));
     }
 
     private static OrderStatus status(RepairOrder.Snapshot order) {
@@ -323,10 +345,14 @@ public class JdbcOrderRepository implements OrderRepository {
     }
 
     private record ItemRow(
-            long serviceTypeId, Money labour, List<PartLine> parts, List<StatusChange<WorkItemStatus>> history) {
+            long serviceTypeId,
+            Money labour,
+            Approval approval,
+            List<PartLine> parts,
+            List<StatusChange<WorkItemStatus>> history) {
 
-        ItemRow(long serviceTypeId, Money labour) {
-            this(serviceTypeId, labour, new ArrayList<>(), new ArrayList<>());
+        ItemRow(long serviceTypeId, Money labour, Approval approval) {
+            this(serviceTypeId, labour, approval, new ArrayList<>(), new ArrayList<>());
         }
     }
 }

@@ -35,11 +35,13 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * {@link OrderQueries} with plain SQL over the order tables of {@code V5__repair_orders.sql}, one query for a board
- * page and one for its count, joined with the customers and the names of staff, services and spares. The rules the
- * aggregate applies are repeated in SQL, and {@code OrderQueriesContract} keeps the two in step: the status is the
- * copy in {@code repair_orders}, the estimate leaves out cancelled items, and an order is overdue while its due date
- * has passed and it is not ready, handed over or cancelled. Due dates are ISO text, so they compare as text.
+ * {@link OrderQueries} with plain SQL over the order tables of {@code V5__repair_orders.sql} and
+ * {@code V11__extra_work_approval.sql}, one query for a board page and one for its count, joined with the customers
+ * and the names of staff, services and spares. The rules the aggregate applies are repeated in SQL, and
+ * {@code OrderQueriesContract} keeps the two in step: the status is the copy in {@code repair_orders}, the estimate
+ * counts only the {@linkplain com.twister.domain.order.WorkItem#isActive() active} items, and an order is overdue while
+ * its due date has passed and it is not ready, handed over or cancelled. Due dates are ISO text, so they compare as
+ * text.
  *
  * <p>No index is added for the board: its order starts with the overdue flag, which no index can serve, and a
  * workshop's orders fit in memory.
@@ -55,7 +57,8 @@ public class JdbcOrderQueries implements OrderQueries {
                     + " FROM work_item_parts p WHERE p.work_item_id = w.id)), 0)"
                     + " FROM work_items w WHERE w.order_id = o.id"
                     + " AND (SELECT s.to_status FROM work_item_status_changes s WHERE s.work_item_id = w.id"
-                    + " ORDER BY s.position DESC LIMIT 1) <> 'CANCELLED') AS estimate_total,"
+                    + " ORDER BY s.position DESC LIMIT 1)"
+                    + " IN ('CREATED', 'WAITING_FOR_PARTS', 'IN_PROGRESS', 'DONE')) AS estimate_total,"
                     + " (o.status NOT IN ('READY', 'HANDED_OVER', 'CANCELLED') AND o.due_date < :today) AS overdue";
     private static final String FROM = " FROM repair_orders o JOIN customers c ON c.id = o.customer_id";
 
@@ -167,8 +170,11 @@ public class JdbcOrderQueries implements OrderQueries {
 
     private List<OrderCard.Item> items(String orderKey) {
         Map<String, ItemRows> items = new LinkedHashMap<>();
-        jdbc.sql("SELECT w.id, w.service_type_id, s.name, w.labour FROM work_items w"
+        jdbc.sql("SELECT w.id, w.service_type_id, s.name, w.labour, w.approval_channel, w.approved_by,"
+                        + " w.approval_total, w.approval_recorded_by, w.approved_at,"
+                        + " r.display_name AS recorded_by_name FROM work_items w"
                         + " LEFT JOIN service_types s ON s.id = w.service_type_id"
+                        + " LEFT JOIN user_accounts r ON r.id = w.approval_recorded_by"
                         + " WHERE w.order_id = :id ORDER BY w.position")
                 .param("id", orderKey)
                 .query(rows -> {
@@ -177,7 +183,8 @@ public class JdbcOrderQueries implements OrderQueries {
                             new ItemRows(
                                     rows.getLong("service_type_id"),
                                     rows.getString("name"),
-                                    new Money(rows.getLong("labour"))));
+                                    new Money(rows.getLong("labour")),
+                                    approval(rows)));
                 });
         jdbc.sql("SELECT p.work_item_id, p.spare_id, s.name, p.quantity, p.unit_price FROM work_item_parts p"
                         + " JOIN work_items w ON w.id = p.work_item_id LEFT JOIN spares s ON s.id = p.spare_id"
@@ -257,6 +264,7 @@ public class JdbcOrderQueries implements OrderQueries {
                         StoredInstants.parse(rows.getString("diagnosed_at")));
     }
 
+    /** The approval in the columns that {@code repair_orders} and {@code work_items} share. */
     private static OrderCard.EstimateApproval approval(ResultSet rows) throws SQLException {
         String channel = rows.getString("approval_channel");
         return channel == null
@@ -280,11 +288,12 @@ public class JdbcOrderQueries implements OrderQueries {
             long serviceTypeId,
             String serviceTypeName,
             Money labour,
+            OrderCard.EstimateApproval approval,
             List<OrderCard.Part> parts,
             List<StatusEntry<WorkItemStatus>> history) {
 
-        ItemRows(long serviceTypeId, String serviceTypeName, Money labour) {
-            this(serviceTypeId, serviceTypeName, labour, new ArrayList<>(), new ArrayList<>());
+        ItemRows(long serviceTypeId, String serviceTypeName, Money labour, OrderCard.EstimateApproval approval) {
+            this(serviceTypeId, serviceTypeName, labour, approval, new ArrayList<>(), new ArrayList<>());
         }
 
         OrderCard.Item item(WorkItemId id) {
@@ -297,6 +306,7 @@ public class JdbcOrderQueries implements OrderQueries {
                     labour,
                     parts,
                     total,
+                    approval,
                     history,
                     Set.of());
         }
