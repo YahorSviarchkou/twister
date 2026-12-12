@@ -58,5 +58,6 @@ docs(tw-docs): record accepted architecture decisions TW-13
 - Tasks live in GitHub Issues of `YahorSviarchkou/twister`.
 - Title: short imperative English sentence, no type prefix: `Move auto-configuration imports to META-INF`.
 - Type (the issue Type field, not a label): `Feature` for new behaviour, `Bug` for incorrect behaviour, `Spike` for research or investigation whose outcome is a decision or a plan rather than shipped code, `Task` for everything else (refactoring, tests, docs, build, CI).
-- Labels: one or more `module:*`, one `phase:*`; `needs-discussion` when owner input is required, `blocked` when waiting on another issue.
+- Labels: one or more `module:*`; `needs-discussion` when owner input is required, `blocked` when waiting on another issue.
+- Milestone: the phase the issue belongs to (`Phase 1: MVP`, …, see `tw-docs/notes/2026-11-15-product-rethink.md`), exactly one per issue.
 - Body: **Context**, **Task** (checklist), **Done when**, **Links** (tw-docs paths, related issues).
