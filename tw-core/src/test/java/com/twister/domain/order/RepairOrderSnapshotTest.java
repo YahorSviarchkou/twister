@@ -29,7 +29,7 @@ class RepairOrderSnapshotTest {
     void restoredOrderHasTheSameStateAndNoEvents() {
         RepairOrder order = TestOrders.inProgress();
         WorkItem brakes = order.items().getFirst();
-        order.changeWorkItem(brakes.id(), brakes.status(), WorkItemAction.START, MECHANIC, NOW);
+        order.changeWorkItem(brakes.id(), brakes.status(), WorkItemAction.START, order.version(), MECHANIC, NOW);
 
         RepairOrder restored = RepairOrder.restore(order.snapshot());
 
@@ -46,8 +46,8 @@ class RepairOrderSnapshotTest {
         RepairOrder order = TestOrders.accepted();
         LocalDate first = DUE.plusDays(1);
         LocalDate second = DUE.plusDays(2);
-        order.changeDueDate(order.status(), first, TODAY, FRONT_DESK, NOW);
-        order.changeDueDate(order.status(), second, TODAY, MECHANIC, NOW);
+        order.changeDueDate(order.dueDate(), first, TODAY, FRONT_DESK, NOW);
+        order.changeDueDate(order.dueDate(), second, TODAY, MECHANIC, NOW);
         RepairOrder.Snapshot snapshot = order.snapshot();
 
         RepairOrder restored = RepairOrder.restore(snapshot);
@@ -58,7 +58,7 @@ class RepairOrderSnapshotTest {
                 restored.activities());
         assertEquals(List.of(), restored.pullEvents());
         List<OrderActivity> before = restored.activities();
-        restored.changeDueDate(restored.status(), DUE, TODAY, FRONT_DESK, NOW.plusSeconds(1));
+        restored.changeDueDate(restored.dueDate(), DUE, TODAY, FRONT_DESK, NOW.plusSeconds(1));
         assertEquals(3, restored.activities().size());
         assertEquals(2, before.size());
         assertEquals(2, snapshot.activities().size());
@@ -71,8 +71,8 @@ class RepairOrderSnapshotTest {
         LocalDate second = DUE.plusDays(2);
         Instant firstMoveAt = NOW.plusSeconds(60);
         Instant secondMoveAt = NOW.minusSeconds(60);
-        order.changeDueDate(order.status(), first, TODAY, FRONT_DESK, firstMoveAt);
-        order.changeDueDate(order.status(), second, TODAY, FRONT_DESK, secondMoveAt);
+        order.changeDueDate(order.dueDate(), first, TODAY, FRONT_DESK, firstMoveAt);
+        order.changeDueDate(order.dueDate(), second, TODAY, FRONT_DESK, secondMoveAt);
         RepairOrder.Snapshot snapshot = order.snapshot();
 
         RepairOrder restored = RepairOrder.restore(snapshot);
@@ -90,8 +90,8 @@ class RepairOrderSnapshotTest {
         RepairOrder restored = RepairOrder.restore(TestOrders.inProgress().snapshot());
 
         restored.items().forEach(item -> {
-            restored.changeWorkItem(item.id(), item.status(), WorkItemAction.START, MECHANIC, NOW);
-            restored.changeWorkItem(item.id(), item.status(), WorkItemAction.FINISH, MECHANIC, NOW);
+            restored.changeWorkItem(item.id(), item.status(), WorkItemAction.START, restored.version(), MECHANIC, NOW);
+            restored.changeWorkItem(item.id(), item.status(), WorkItemAction.FINISH, restored.version(), MECHANIC, NOW);
         });
 
         assertEquals(OrderStatus.READY, restored.status());
@@ -112,13 +112,7 @@ class RepairOrderSnapshotTest {
     void restoresAProposalWhenTheClockStaysStillOrMovesBackAfterEnteringRepair(long seconds) {
         RepairOrder order = TestOrders.inProgress();
         order.proposeExtraWork(
-                OrderStatus.IN_PROGRESS,
-                1L,
-                new Money(100),
-                List.of(),
-                ApprovalPolicy.ALWAYS_ASK,
-                MECHANIC,
-                NOW.minusSeconds(seconds));
+                1L, new Money(100), List.of(), ApprovalPolicy.ALWAYS_ASK, MECHANIC, NOW.minusSeconds(seconds));
 
         assertEquals(order.snapshot(), RepairOrder.restore(order.snapshot()).snapshot());
     }
@@ -144,15 +138,17 @@ class RepairOrderSnapshotTest {
                 },
                 () -> {
                     RepairOrder order = TestOrders.inDiagnosis();
-                    order.cancel(order.status(), "Customer took the bike back", FRONT_DESK, NOW);
+                    order.cancel(order.version(), "Customer took the bike back", FRONT_DESK, NOW);
                     return order;
                 },
                 () -> {
                     RepairOrder order = TestOrders.inProgress();
                     WorkItem brakes = order.items().getFirst();
-                    order.changeWorkItem(brakes.id(), brakes.status(), WorkItemAction.START, MECHANIC, NOW);
-                    order.changeWorkItem(brakes.id(), brakes.status(), WorkItemAction.FINISH, MECHANIC, NOW);
-                    order.cancel(order.status(), "Customer declined the rest", FRONT_DESK, NOW);
+                    order.changeWorkItem(
+                            brakes.id(), brakes.status(), WorkItemAction.START, order.version(), MECHANIC, NOW);
+                    order.changeWorkItem(
+                            brakes.id(), brakes.status(), WorkItemAction.FINISH, order.version(), MECHANIC, NOW);
+                    order.cancel(order.version(), "Customer declined the rest", FRONT_DESK, NOW);
                     return order;
                 });
     }
@@ -341,7 +337,7 @@ class RepairOrderSnapshotTest {
             var inDiagnosis = TestOrders.diagnosed().snapshot();
             var awaitingApproval = TestOrders.awaitingApproval().snapshot();
             RepairOrder cancelled = TestOrders.awaitingApproval();
-            cancelled.cancel(cancelled.status(), "Customer declined the estimate", FRONT_DESK, NOW);
+            cancelled.cancel(cancelled.version(), "Customer declined the estimate", FRONT_DESK, NOW);
 
             assertInconsistent(withItems(inDiagnosis, List.of(item(WorkItemStatus.PROPOSED))));
             assertInconsistent(
@@ -398,7 +394,7 @@ class RepairOrderSnapshotTest {
             var readySnapshot = ready.snapshot();
             ready.handOver(FRONT_DESK, NOW);
             RepairOrder cancelled = TestOrders.inProgress();
-            cancelled.cancel(cancelled.status(), "Customer took the bike back", FRONT_DESK, NOW);
+            cancelled.cancel(cancelled.version(), "Customer took the bike back", FRONT_DESK, NOW);
 
             for (var snapshot : List.of(readySnapshot, ready.snapshot(), cancelled.snapshot())) {
                 var items = new ArrayList<>(snapshot.items());
@@ -431,8 +427,8 @@ class RepairOrderSnapshotTest {
     private static RepairOrder waitingForParts() {
         RepairOrder order = TestOrders.inProgress();
         order.items()
-                .forEach(item ->
-                        order.changeWorkItem(item.id(), item.status(), WorkItemAction.WAIT_FOR_PARTS, MECHANIC, NOW));
+                .forEach(item -> order.changeWorkItem(
+                        item.id(), item.status(), WorkItemAction.WAIT_FOR_PARTS, order.version(), MECHANIC, NOW));
         return order;
     }
 
