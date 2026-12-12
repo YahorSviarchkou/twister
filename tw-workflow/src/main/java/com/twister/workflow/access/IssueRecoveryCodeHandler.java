@@ -39,8 +39,15 @@ public class IssueRecoveryCodeHandler {
         this.clock = clock;
     }
 
+    /**
+     * @throws NotSignedInException if someone else than the owner of the request is signed in now, before the PIN is
+     *     checked or counted
+     */
     public RecoveryCodeIssue handle(IssueRecoveryCode command) {
         Actor actor = currentActor.current();
+        if (!actor.userId().equals(command.owner())) {
+            throw new NotSignedInException();
+        }
         return attempts.serialized(actor.userId(), () -> issue(actor, command));
     }
 

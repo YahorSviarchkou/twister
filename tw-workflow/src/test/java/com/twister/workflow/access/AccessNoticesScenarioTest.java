@@ -28,7 +28,7 @@ class AccessNoticesScenarioTest {
         UserId oleg = create("Oleg", Role.OWNER);
         UserId staff = create("Staff", Role.MECHANIC);
         workflow.clock.advance(Duration.ofMinutes(1));
-        var issued = (RecoveryCodeIssue.Issued) workflow.issueCode.handle(new IssueRecoveryCode(PIN));
+        var issued = (RecoveryCodeIssue.Issued) workflow.issueCode.handle(new IssueRecoveryCode(subject, PIN));
         workflow.clock.advance(Duration.ofMinutes(1));
         workflow.recover.handle(new RecoverWithCode(subject, issued.code().value(), NEW_PIN));
         var recovery = new AccessNotice(

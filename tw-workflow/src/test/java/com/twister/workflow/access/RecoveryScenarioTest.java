@@ -63,7 +63,7 @@ class RecoveryScenarioTest {
         UserId owner = first.actor().userId();
         workflow.session.actor = first.actor();
         assertThat(workflow.signIn.handle(new SignIn(owner, NEW_PIN))).isEqualTo(new SignInResult.WrongPin());
-        assertThat(workflow.issueCode.handle(new IssueRecoveryCode(NEW_PIN)))
+        assertThat(workflow.issueCode.handle(new IssueRecoveryCode(owner, NEW_PIN)))
                 .isEqualTo(new RecoveryCodeIssue.WrongPin());
         assertThat(workflow.recover.handle(new RecoverWithCode(owner, WRONG_CODE, NEW_PIN)))
                 .isEqualTo(new RecoveryResult.WrongCode());
@@ -77,7 +77,7 @@ class RecoveryScenarioTest {
         var until = workflow.clock.instant().plus(Duration.ofMinutes(1));
         assertThat(workflow.recover.handle(new RecoverWithCode(owner, WRONG_CODE, NEW_PIN)))
                 .isEqualTo(new RecoveryResult.Locked(until));
-        assertThat(workflow.issueCode.handle(new IssueRecoveryCode(OLD_PIN)))
+        assertThat(workflow.issueCode.handle(new IssueRecoveryCode(owner, OLD_PIN)))
                 .isEqualTo(new RecoveryCodeIssue.Locked(until));
         assertThat(workflow.signIn.handle(new SignIn(owner, OLD_PIN))).isEqualTo(new SignInResult.Locked(until));
         assertThat(workflow.recover.handle(new RecoverWithCode(owner, "bad", NEW_PIN)))
@@ -149,6 +149,28 @@ class RecoveryScenarioTest {
 
         workflow.confirmCode.handle(new ConfirmRecoveryCodeSaved(owner, replacement));
         assertThat(workflow.users.get(owner).hasSavedRecoveryCode()).isTrue();
+    }
+
+    @Test
+    void aRequestOfAnotherOwnerReplacesNoCodeAndCountsNoAttempt() {
+        FirstOwner first = firstOwner();
+        UserId ivan = first.actor().userId();
+        workflow.session.actor = first.actor();
+        UserId anna = workflow.createUser.handle(new CreateUser("Anna", Set.of(Role.OWNER), OLD_PIN));
+        workflow.signedInAs(workflow.users.get(anna));
+
+        assertThatThrownBy(() -> workflow.issueCode.handle(new IssueRecoveryCode(ivan, OLD_PIN)))
+                .isInstanceOf(NotSignedInException.class);
+        assertThatThrownBy(() -> workflow.issueCode.handle(new IssueRecoveryCode(ivan, NEW_PIN)))
+                .isInstanceOf(NotSignedInException.class);
+
+        assertThat(workflow.users.get(anna).recoveryCode()).isEmpty();
+        assertThat(workflow.users.get(ivan).recoveryCode()).contains(workflow.recoveryHasher.hash(first.code()));
+        assertThat(workflow.attempts.lockedUntil(anna)).isEmpty();
+        for (int i = 0; i < 4; i++) {
+            assertThat(workflow.issueCode.handle(new IssueRecoveryCode(anna, NEW_PIN)))
+                    .isEqualTo(new RecoveryCodeIssue.WrongPin());
+        }
     }
 
     @Test
@@ -261,7 +283,9 @@ class RecoveryScenarioTest {
     }
 
     private RecoveryCode issue(Pin pin) {
-        return ((RecoveryCodeIssue.Issued) workflow.issueCode.handle(new IssueRecoveryCode(pin))).code();
+        return ((RecoveryCodeIssue.Issued) workflow.issueCode.handle(
+                        new IssueRecoveryCode(workflow.session.current().userId(), pin)))
+                .code();
     }
 
     private static void assertKey(String key, ThrowingCallable action) {
