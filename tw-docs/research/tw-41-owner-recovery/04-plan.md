@@ -1,5 +1,7 @@
 # Owner access: simplified plan after the debate (TW-41)
 
+This is the implementation plan as agreed on 2026-12-12. See [ADR 0010](../../adr/0010-users-roles-and-pin-sign-in.md) for the implemented behavior and the [database diagram](../../diagrams/db-schema.mmd) for the final schema, including the sequence-based read position in `access_notice_reads`.
+
 The debate (`01-*`, `02-*`, `03-synthesis.md`) produced a design that the owner found too heavy for the product's threat model (ADR 0010: the PIN only keeps colleagues apart; file access already means full control). This plan is the owner's simplification, agreed in discussion on 2026-12-12 and reviewed by a Claude agent and Codex `caliper` (gpt-6.2-sol, high); their findings are folded in below.
 
 ## Owner decisions

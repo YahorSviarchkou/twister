@@ -1,0 +1,1653 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Twister MVP architecture</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a technical reference the owner and agents build against
+   IDEA a service-manual page: exploded drawing of a wheel, numbered callouts, parts list
+   PICTURE the app as a bicycle wheel: hub = domain, ring = use cases, spokes = ports, rim = adapters
+   COLOUR white paper, black ink, signal orange for the application layer, blue for storage, teal for UI
+   TYPE Geist 600 for headings, Geist for text, Geist Mono for code
+   LAYOUT title and verdict across the top, wheel full width beneath; phone: verdict, stacked layers */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121416);--ink:light-dark(#111315,#eceef0);--mute:light-dark(#5c636b,#9aa3ab);--line:light-dark(#d9dde1,#2c3136);--panel:light-dark(#f3f4f6,#1a1d20);--code:light-dark(#f6f7f8,#16191c);--or:#ff4f00;--orS:light-dark(#fff0e8,#3a1d0e);--bl:light-dark(#2459c9,#6f9bff);--blS:light-dark(#e9f0ff,#16233d);--tl:light-dark(#0b7d78,#3cc7bf);--tlS:light-dark(#e2f6f4,#0f2c2a);--dm:light-dark(#111315,#eceef0);--dmS:light-dark(#ececee,#24282c);--warn:light-dark(#9a5b00,#ffb84d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+a{color:inherit;text-underline-offset:3px}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,4.4vw,50px);line-height:1.05;letter-spacing:-.02em;margin:0 0 14px;font-weight:650;text-wrap:balance}
+h2{font-size:clamp(24px,2.6vw,32px);line-height:1.1;letter-spacing:-.015em;margin:0 0 10px;font-weight:650;text-wrap:balance}
+h3{font-size:18px;margin:22px 0 8px;font-weight:600}
+p{margin:0 0 12px;max-width:74ch}
+.lead{font-size:18px;max-width:68ch}
+.mute{color:var(--mute)}
+small,.small{font-size:14px}
+nav.toc{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+nav.toc .scroll{display:flex;gap:4px;max-width:1240px;margin:0 auto;padding:8px max(5vw,16px);white-space:nowrap}
+nav.toc a{flex:none;text-decoration:none;font-size:14px;padding:8px 10px;border-radius:6px;color:var(--mute)}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--panel);color:var(--ink);outline:none}
+@media(max-width:900px){nav.toc{position:static}}
+.scroll{overflow-x:auto}
+.hero{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:28px 48px;align-items:end}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.figs div{background:var(--bg);padding:14px 16px}
+.figs b{display:block;font-size:clamp(26px,3vw,34px);line-height:1.1;font-weight:650;letter-spacing:-.02em;white-space:nowrap}
+.figs span{font-size:14px;color:var(--mute)}
+.fig{position:relative;min-height:440px;margin-top:26px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig svg text{font-family:Geist,system-ui,sans-serif;paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:12px;font-size:14px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.c-dm{color:var(--dm);background:var(--dmS)}.c-or{color:var(--or);background:var(--orS)}.c-bl{color:var(--bl);background:var(--blS)}.c-tl{color:var(--tl);background:var(--tlS)}
+.alt{background:var(--panel)}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 40px}
+.cols3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+@media(max-width:860px){.cols,.cols3{grid-template-columns:minmax(0,1fr)}}
+ul.clean{list-style:none;padding:0;margin:0}
+ul.clean li{padding:9px 0;border-bottom:1px solid var(--line)}
+ul.clean li:last-child{border-bottom:0}
+.yes::before,.no::before,.later::before{display:inline-block;width:1.4em;font-weight:700}
+.yes::before{content:"+";color:var(--tl)}.no::before{content:"–";color:var(--mute)}.later::before{content:"→";color:var(--or)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}
+th{font-weight:600;font-size:14px;color:var(--mute);border-bottom:1px solid var(--ink)}
+td code,p code,li code{font:14px "Geist Mono",ui-monospace,monospace;background:var(--code);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.tw{border:1px solid var(--line);border-radius:10px;overflow-x:auto}
+.tw table{min-width:640px}
+.tw th:first-child,.tw td:first-child{padding-left:16px}
+.verdict{font-weight:600}
+.pick{color:var(--tl);font-weight:600}.pass{color:var(--mute)}
+.note{border-left:3px solid var(--or);padding:10px 14px;background:var(--orS);border-radius:0 8px 8px 0;margin:14px 0;max-width:80ch}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0 0}
+.tabs button{font:500 15px Geist,system-ui,sans-serif;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tabs button:focus-visible,.copy:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.panel{display:none;margin-top:18px}.panel.on{display:block}
+.snip{border:1px solid var(--line);border-radius:10px;margin:0 0 18px;background:var(--code);overflow:hidden}
+.snip header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 8px 8px 14px;border-bottom:1px solid var(--line);background:var(--bg)}
+.snip header span{font:13px "Geist Mono",ui-monospace,monospace;overflow-wrap:anywhere}
+.snip .why{padding:10px 14px 0;font-size:15px;color:var(--mute);max-width:none}
+.copy{font:500 13px Geist,system-ui,sans-serif;min-height:36px;min-width:72px;padding:0 12px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;flex:none}
+pre{margin:0;padding:12px 14px 14px;overflow-x:auto;font:13.5px/1.55 "Geist Mono",ui-monospace,monospace;tab-size:4}
+.k{color:var(--bl)}.s{color:var(--tl)}.c{color:var(--mute);font-style:italic}.a{color:var(--or)}.n{color:var(--warn)}
+.flow{counter-reset:st;list-style:none;padding:0;margin:18px 0 0}
+.flow li{counter-increment:st;display:grid;grid-template-columns:2.4em 9.5em minmax(0,1fr);gap:4px 12px;padding:10px 0;border-bottom:1px solid var(--line);align-items:baseline}
+.flow li::before{content:counter(st);font-weight:650;font-size:18px}
+.flow li .chip{justify-self:start}
+@media(max-width:600px){.flow li{grid-template-columns:2em minmax(0,1fr)}.flow li>span:last-child{grid-column:2}}
+.matrix td,.matrix th{text-align:center;white-space:nowrap}
+.matrix td:first-child,.matrix th:first-child{text-align:left;white-space:normal}
+.y{color:var(--tl);font-weight:700}.o{color:var(--mute)}
+.phase{border-top:3px solid var(--ink);padding-top:12px}
+.phase.p2{border-color:var(--or)}.phase.p3{border-color:var(--line)}
+.issue{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.issue b{font-family:"Geist Mono",ui-monospace,monospace;font-weight:500;white-space:nowrap}
+footer{font-size:14px;color:var(--mute)}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;text-align:right}.stack td::before{content:attr(data-l);color:var(--mute);text-align:left}.tw table{min-width:0}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<nav class="toc" aria-label="Sections"><div class="scroll">
+<a href="#scope">Scope</a><a href="#modules">Modules</a><a href="#tech">Technology</a><a href="#starter">JavaFX starter</a><a href="#code">Code by layer</a><a href="#flow">End-to-end flow</a><a href="#patterns">Patterns</a><a href="#users">Users</a><a href="#next">Next steps</a>
+</div></nav>
+
+<header class="band">
+<div class="wrap">
+<div class="hero">
+<div>
+<h1>Twister MVP: five modules for a complete desktop app</h1>
+<p class="lead">Reference for the first working version (M3). The domain and use cases are independent of JavaFX and the database. The UI calls use cases and storage is wired at runtime. Keep the JavaFX starter and finish its bootstrap, controller factory, threading and navigation.</p>
+<p class="small mute">Proposed design, based on ADR 0004–0006 and the roadmap of 2026-11-21. The Modules section calls out a departure from ADR 0004.</p>
+</div>
+<div class="figs" role="list">
+<div role="listitem"><b>5</b><span>Gradle modules in the assembly</span></div>
+<div role="listitem"><b>0</b><span>plugins or extension points</span></div>
+<div role="listitem"><b>3</b><span>roles: owner, front desk and mechanic</span></div>
+<div role="listitem"><b>28 Mar</b><span>desktop MVP timeline</span></div>
+</div>
+</div>
+<div class="fig" id="wheel" aria-label="Architecture as a wheel: hub for domain, rim for adapters"><svg id="wheelSvg" role="img"></svg></div>
+<div class="legend">
+<span class="chip c-dm">tw-core: plain Java domain</span>
+<span class="chip c-or">tw-workflow: use cases and ports</span>
+<span class="chip c-tl">tw-app-desktop + tw-fx-javafx-starter: UI</span>
+<span class="chip c-bl">tw-persistence-api: SQLite, JPA, Flyway and backup</span>
+</div>
+<p class="small mute" style="margin-top:10px">Spokes are ports. On the left, driving adapters call use cases. On the right, use cases call storage, printing and clocks. Dependencies point inward to the hub.</p>
+</div>
+</header>
+
+<section class="band alt" id="scope">
+<div class="wrap">
+<h2>MVP scope: a workshop without paper</h2>
+<p>Phase 1: accept, repair and hand over. One PC, one database and several users taking turns. M3 scope was open when this list was drawn up.</p>
+<div class="cols3" style="margin-top:18px">
+<div><h3>Included</h3><ul class="clean">
+<li class="yes">Customers and vehicles (bikes, kick scooters and e-scooters), searchable by phone, frame number or serial number</li>
+<li class="yes">Intake with complaint, checklist, photo from a file, receipt and QR tag</li>
+<li class="yes">Diagnosis, estimate and approval with who, how and the no-call threshold</li>
+<li class="yes">Work items with service, part quantities and mechanic</li>
+<li class="yes">Order board by status and order card</li>
+<li class="yes">Invoice, partial payment (cash and manually recorded card payments) and handover</li>
+<li class="yes">Stock quantities, intake and deduction by order</li>
+<li class="yes">Reference data: service price list, parts, brands and types</li>
+<li class="yes">Users, roles, PINs and activity history</li>
+<li class="yes">Automatic backup, restore and Windows installer</li>
+</ul></div>
+<div><h3>Later phases</h3><ul class="clean">
+<li class="later">Mechanic's tablet over Wi-Fi and local server (phase 2)</li>
+<li class="later">Customer notifications through Telegram or SMS (phase 2)</li>
+<li class="later">Status by QR and approval by link (phase 2)</li>
+<li class="later">Suppliers, purchase orders and reorder points (phase 3)</li>
+<li class="later">Market-specific fiscal register and mechanic piece rates (phase 3)</li>
+<li class="later">Margin and utilization reports (phase 3)</li>
+<li class="later">Seasonal reminders and warranty (phase 4)</li>
+</ul></div>
+<div><h3>Outside MVP scope</h3><ul class="clean">
+<li class="no">Plugins, SPI, UI slots and plugin descriptors</li>
+<li class="no"><code>tw-app-web</code> and <code>tw-fx-plugin-*</code> are outside the build</li>
+<li class="no">Two-database sync, cloud deployment and multiple tenants</li>
+<li class="no">Generalized <code>Asset</code> and other repair domains</li>
+<li class="no">Generating database tables from domain annotations</li>
+<li class="no">Legacy data import until a real workshop has data to migrate</li>
+</ul></div>
+</div>
+</div>
+</section>
+
+<section class="band" id="modules">
+<div class="wrap">
+<h2>Five modules with JPA outside the UI compile classpath</h2>
+<p>Keep the module names for now. ADR 0004 names <code>tw-api</code>, <code>tw-kernel</code> and <code>tw-store-jpa</code> for a later assembly or plugin.</p>
+<div class="tw" style="margin-top:16px"><table class="stack">
+<thead><tr><th>Module</th><th>Responsibility</th><th>Depends on</th><th>Starting point and proposed changes</th></tr></thead>
+<tbody>
+<tr><td><span class="chip c-dm">tw-core</span></td><td>Aggregates, value objects, state machines and tables, events and exceptions. Packages: <code>order</code>, <code>customer</code>, <code>vehicle</code>, <code>stock</code>, <code>billing</code>, <code>access</code> and <code>shared</code>. Plain Java.</td><td>JDK</td><td>Move behavior into aggregates and the engine from <code>tw-workflow</code>. Rename <code>Transport</code> to <code>Vehicle</code> in <code>vehicle</code>.</td></tr>
+<tr><td><span class="chip c-or">tw-workflow</span></td><td>Commands, handlers, read queries and ports: repositories, <code>CurrentActor</code>, printing and backup. Transactions and permission checks live here.</td><td>tw-core, spring-context, spring-tx</td><td>Replace entity services and cascades with use-case handlers, and remove Spring Data types from DAO ports.</td></tr>
+<tr><td><span class="chip c-bl">tw-persistence-api</span></td><td>JPA, Spring Data, port adapters, MapStruct, Flyway, backup and auto-configuration.</td><td>tw-workflow, tw-core</td><td>Entities exist. Implement adapters, set up SQLite and migrations, fix imports (#6) and test with real files.</td></tr>
+<tr><td><span class="chip c-tl">tw-fx-javafx-starter</span></td><td>Reusable JavaFX and Spring infrastructure: launch, FXML, i18n, background tasks, navigation, dialogs, theme and view cache.</td><td>spring-boot, JavaFX</td><td>FXML and caching exist. Fix registration (#8) and finish bootstrap and threading.</td></tr>
+<tr><td><span class="chip c-tl">tw-app-desktop</span></td><td>App assembly: <code>main</code>, FXML, controllers, view models, user session, settings and installer.</td><td>starter and tw-workflow. tw-persistence-api is <code>runtimeOnly</code></td><td>Fix startup and add shell, v1 screens and jpackage.</td></tr>
+</tbody></table></div>
+<div class="cols" style="margin-top:22px">
+<div>
+<h3>Dependency rule</h3>
+<p>Dependencies point toward the domain, which imports only JDK types. Use cases are independent of JPA and JavaFX. Screens call use cases and queries. Storage is <code>runtimeOnly</code>, so a controller referencing a JPA class cannot compile.</p>
+<p>Gradle enforces module boundaries. ArchUnit verifies the framework-free domain and the <code>vehicle</code> package boundary from ADR 0005.</p>
+</div>
+<div>
+<h3>ADR 0004 changes deferred past MVP</h3>
+<p>A separate <code>tw-api</code> can wait. Ports live in <code>tw-workflow</code>, while <code>tw-workflow</code> uses <code>spring-context</code> and <code>spring-tx</code>. The LAN server phase can extract ports when the dependency rule has held.</p>
+<p>Extract <code>tw-shell-javafx</code> alongside <code>app-desktop-client</code>. For now, screens live in <code>tw-app-desktop</code>.</p>
+</div>
+</div>
+</div>
+</section>
+<section class="band alt" id="tech">
+<div class="wrap">
+<h2>Technology: Java 25, Spring Boot 4.2, JavaFX 27 and SQLite</h2>
+<p>Release dates were researched for the 2026-11-21 proposal. The report recommends upgrading while there is little work on the older Boot versions.</p>
+<div class="tw" style="margin-top:16px"><table class="stack">
+<thead><tr><th>Area</th><th>Choice</th><th>Version</th><th>Rationale</th><th>Alternatives</th></tr></thead>
+<tbody>
+<tr><td>Language</td><td class="pick">Java 25 LTS</td><td>25</td><td>LTS since 2025-09-16, support through 2030 in the proposal. JavaFX 27 and 28 require JDK 25. Virtual threads suit background UI tasks.</td><td class="pass">Java 21 cannot run the newer JavaFX versions.</td></tr>
+<tr><td>Framework</td><td class="pick">Spring Boot 4.2</td><td>4.2.0, GA 2026-11-19</td><td>DI, configuration, transactions, events and scheduling are already used. Boot 4 separates auto-configurations into starters, including Flyway. Registration still uses <code>AutoConfiguration.imports</code>.</td><td class="pass">Boot 3.5 is out of free support. Micronaut and Quarkus would require a rewrite with little desktop benefit.</td></tr>
+<tr><td>UI</td><td class="pick">JavaFX 27</td><td>27.0.1.1</td><td>Existing desktop code, starter, v1 design and offline use. Update JavaFX twice a year on JDK 25.</td><td class="pass">Compose Desktop changes language. Electron and Tauri require a web stack. Swing was also considered.</td></tr>
+<tr><td>Theme and controls</td><td class="pick">AtlantaFX, ControlsFX, Ikonli</td><td>3.0.0 · 11.2.7 · 12.4.0</td><td>AtlantaFX provides light and dark themes for v1 tokens. ControlsFX provides validation, notifications and search. Ikonli supplies icons. Consider GemsFX for calendars and tags.</td><td class="pass">MaterialFX: 2023 release and unfinished rewrite</td></tr>
+<tr><td>Database</td><td class="pick">SQLite (WAL)</td><td>sqlite-jdbc 3.54.1.0</td><td>One file and no installed service. Live <code>VACUUM INTO</code> backups. The desktop remains the only process opening it when it serves the LAN (ADR 0006).</td><td class="pass">H2, HSQLDB and embedded PostgreSQL</td></tr>
+<tr><td>ORM and mapping</td><td class="pick">Spring Data JPA (Hibernate 7), MapStruct</td><td>Boot 4.2 · 1.6.3</td><td>Entities and specifications already exist. Hibernate CI does not test the SQLite dialect from <code>hibernate-community-dialects</code>, so storage tests use a real SQLite file.</td><td class="pass">jOOQ supports SQLite well, with a rewrite cost.</td></tr>
+<tr><td>Migrations</td><td class="pick">Flyway</td><td>13.13.0</td><td>Supports SQLite, H2 and PostgreSQL. Boot 4 has its own starter. Use portable SQL to keep a PostgreSQL migration possible.</td><td class="pass">Liquibase 5 adopted FSL with competitive-use restrictions on 2025-09-30.</td></tr>
+<tr><td>Documents and printing</td><td class="pick">Thymeleaf + openhtmltopdf; JavaFX PrinterJob</td><td>1.1.114</td><td>HTML/CSS templates for receipts, estimates and invoices can be adapted to email and web. Print labels through <code>PrinterJob</code>, and generate QR codes with ZXing.</td><td class="pass">JasperReports is heavy for this app. OpenPDF and PDFBox are too low-level for invoice layouts.</td></tr>
+<tr><td>PIN and password hashing</td><td class="pick">spring-security-crypto (BCrypt)</td><td>from Boot 4.2</td><td>Use hashing only. See Users for the desktop permission model.</td><td class="pass">Argon2 adds Bouncy Castle.</td></tr>
+<tr><td>Logging</td><td class="pick">SLF4J + Logback</td><td>from Boot</td><td>Rolling log in the data folder, retained for 14 days. Provide an Open log folder action in settings.</td><td class="pass">—</td></tr>
+<tr><td>Build</td><td class="pick">Gradle, version catalog, build-logic</td><td>9.9.2</td><td>A convention plugin shares Spotless and JaCoCo across modules.</td><td class="pass">Maven would add migration work.</td></tr>
+<tr><td>Installer</td><td class="pick">jpackage via Badass Runtime</td><td>2.0.1</td><td>Windows MSI with shortcuts and in-place upgrades. Build a jlink runtime with JavaFX. Use a startup version check for MVP.</td><td class="pass">Conveyor adds auto-updates and a paid license for closed code. Native Spring Boot and JavaFX add risk.</td></tr>
+<tr><td>Testing</td><td class="pick">JUnit, AssertJ, ArchUnit, TestFX</td><td>6.0.3 · — · 1.5.1 · 4.0.18</td><td>Domain and use-case tests without Spring, real SQLite storage tests, ArchUnit boundary tests and one or two UI smoke tests.</td><td class="pass">A large TestFX suite would depend on an infrequently updated library.</td></tr>
+</tbody></table></div>
+
+<h3 style="margin-top:30px">Database comparison</h3>
+<p>The report proposes SQLite, portable SQL and file-backed tests to keep a later move to PostgreSQL within reach. The final decision belongs in an ADR.</p>
+<div class="tw" style="margin-top:12px"><table class="stack">
+<thead><tr><th>Option</th><th>Strengths</th><th>Trade-offs</th><th>Decision</th></tr></thead>
+<tbody>
+<tr><td><b>SQLite</b></td><td>Widely used embedded database. One file, copy or <code>VACUUM INTO</code> backup, Flyway support, no local service to administer.</td><td>One writer at a time, local machine only, community Hibernate dialect, limited <code>ALTER TABLE</code> and money stored in minor units.</td><td class="pick">MVP and phase 2</td></tr>
+<tr><td><b>H2 (file)</b></td><td>Hibernate core dialect and a server mode.</td><td>File compatibility changed between 2.1.214 and 2.2.220, requiring dump and restore.</td><td class="pass">Rejected</td></tr>
+<tr><td><b>HSQLDB</b></td><td>Stable embedded and server modes.</td><td>October 2024 release, small community and limited team experience.</td><td class="pass">Rejected</td></tr>
+<tr><td><b>Embedded PostgreSQL</b> (zonky)</td><td>Same engine as a future server.</td><td>A testing library. On Windows it may add a runtime, process, port and antivirus concerns.</td><td class="pass">Rejected</td></tr>
+<tr><td><b>Installed PostgreSQL</b></td><td>Robust path to network and cloud use.</td><td>Needs installer, service, passwords and major upgrades in workshops without an administrator.</td><td>Revisit in phase 5</td></tr>
+</tbody></table></div>
+
+<h3 style="margin-top:30px">Integrations by phase</h3>
+<div class="tw" style="margin-top:12px"><table class="stack">
+<thead><tr><th>Integration</th><th>When</th><th>How</th><th>Rationale</th></tr></thead>
+<tbody>
+<tr><td>Printers</td><td>MVP</td><td>Windows system printer: PDF for A4 and <code>PrinterJob</code> for labels</td><td>Treat the thermal label printer as a regular system printer.</td></tr>
+<tr><td>Intake photos</td><td>MVP</td><td>Copy files from disk or phone sync into the data folder</td><td>A PC camera is awkward. Tablet photos can arrive over LAN in phase 2.</td></tr>
+<tr><td>Messaging</td><td>Phase 2</td><td><code>NotificationChannel</code> adapters for Telegram (TelegramBots 10.3), WhatsApp Business and later channels. Customers join via receipt QR.</td><td>Enable channels by market and workshop settings. The kernel depends on the port.</td></tr>
+<tr><td>SMS</td><td>Phase 2, by market</td><td>Same port with an adapter for a local provider such as Twilio or SMS.ru</td><td>Fallback for customers without a messenger. Provider depends on country.</td></tr>
+<tr><td>Fiscal receipts</td><td>Phase 3, by market</td><td><code>FiscalRegister</code> adapter for each country's requirements. The Russian example uses ATOL DTO 10 driver JSON jobs at <code>localhost:16732</code>.</td><td>Enable the adapter in markets where required.</td></tr>
+</tbody></table></div>
+</div>
+</section>
+<section class="band" id="starter">
+<div class="wrap">
+<h2>JavaFX starter: retain it, fix nine issues and add bootstrap</h2>
+<div class="cols">
+<div>
+<p>The report found no maintained drop-in JavaFX and Boot 4 integration. FxWeaver last released in September 2024, and Boot 4 support was unconfirmed. mvvmFX had not updated since 2018. The documented approach starts Spring in <code>init()</code>, builds the stage in <code>start()</code> and obtains controllers from the context.</p>
+<p>The starter is independent of Twister. <code>tw-app-desktop</code> uses it first, and a LAN client or another JavaFX app can reuse it. The web shell has its own infrastructure.</p>
+</div>
+<div class="tw"><table>
+<thead><tr><th></th><th>Twister starter</th><th>FxWeaver</th></tr></thead>
+<tbody>
+<tr><td>Spring Boot 4.2</td><td class="pick">yes, maintained here</td><td class="pass">unconfirmed</td></tr>
+<tr><td>Latest release</td><td>—</td><td>2024-09</td></tr>
+<tr><td>Background tasks and navigation</td><td class="pick">in starter</td><td class="pass">absent</td></tr>
+<tr><td>MessageSource i18n</td><td class="pick">included</td><td class="pass">manual</td></tr>
+<tr><td>View cache with TTL</td><td class="pick">included</td><td class="pass">absent</td></tr>
+<tr><td>Size</td><td>about 250 lines</td><td>external dependency</td></tr>
+</tbody></table></div>
+</div>
+
+<h3>Issues in the starter at the time</h3>
+<div class="tw"><table class="stack">
+<thead><tr><th>Location</th><th>Issue</th><th>Change</th></tr></thead>
+<tbody>
+<tr><td><code>resources/META-INF</code></td><td>Missing <code>AutoConfiguration.imports</code> hides the configuration from Boot (#8).</td><td>Add an imports file listing <code>JavaFxAutoConfiguration</code>.</td></tr>
+<tr><td><code>JavaFxConfiguration</code></td><td><code>@ComponentScan</code> inside <code>@AutoConfiguration</code> picks up everything in the package, bypassing conditions and ordering.</td><td>Declare <code>@Bean</code> methods with <code>@ConditionalOnMissingBean</code>.</td></tr>
+<tr><td><code>JavaFxProperties</code></td><td>Nested <code>bundle</code> and <code>cache</code> lack <code>@DefaultValue</code>. Without configuration they are <code>null</code>, causing startup failure.</td><td>Put <code>@DefaultValue</code> on nested records.</td></tr>
+<tr><td><code>caffeineScreenProvider</code></td><td>The condition reads <code>twister.javafx.cache.enabled</code> but the field is <code>globalEnabled</code>. Enabling the cache requires both switches.</td><td>Use <code>cache.enabled</code> consistently.</td></tr>
+<tr><td><code>@FXController</code></td><td><code>@Component</code> makes controllers singletons. FXML reload overwrites <code>@FXML</code> fields and two estimate dialogs share state.</td><td>Use prototype-scoped <code>@FxView</code>.</td></tr>
+<tr><td><code>ScreenManager</code></td><td><code>setController(bean)</code> leaves nested <code>fx:include</code> outside Spring and conflicts with <code>fx:controller</code>.</td><td>Use <code>setControllerFactory(context::getBean)</code>.</td></tr>
+<tr><td><code>ScreenProvider</code></td><td>Caching only <code>Region</code> loses the controller, so the cached view cannot receive an order ID.</td><td>Cache <code>View&lt;C&gt;</code>, the node and controller together.</td></tr>
+<tr><td><code>MessageSourceResourceBundle</code></td><td><code>getKeys()</code> is empty, and missing keys throw <code>NoSuchMessageException</code> in place of <code>MissingResourceException</code>, breaking the <code>ResourceBundle</code> contract.</td><td>List bundle keys and return <code>null</code> for a missing value. Use Boot's <code>MessageSource</code> ( <code>spring.messages.*</code> ).</td></tr>
+<tr><td><code>build.gradle.kts</code></td><td><code>javafx { version = libs.versions.java }</code> conflates JavaFX with Java. Both happen to be 21 before the move to Java 25.</td><td>Use a separate <code>javafx</code> version. That name currently holds the JavaFX plugin version 0.1.0.</td></tr>
+</tbody></table></div>
+
+<div class="cols" style="margin-top:22px">
+<div>
+<h3>Keep</h3>
+<ul class="clean">
+<li class="yes">Spring-managed FXML and controller annotations</li>
+<li class="yes">i18n bridge from <code>MessageSource</code> to <code>ResourceBundle</code> for <code>%key</code> FXML references</li>
+<li class="yes">Caffeine view cache with per-view TTL</li>
+<li class="yes">Property <code>record</code> types with <code>@ConfigurationProperties</code></li>
+</ul>
+</div>
+<div>
+<h3>Add</h3>
+<ul class="clean">
+<li class="yes"><code>SpringFxApplication</code> and <code>StageReadyEvent</code> for application lifecycle</li>
+<li class="yes"><code>FxTasks</code> to run background tasks on virtual threads</li>
+<li class="yes"><code>Navigator</code>, <code>Dialogs</code> and <code>Notifier</code> for screens, modal windows and notifications</li>
+<li class="yes"><code>FxErrorHandler</code> to show a readable error and log the details</li>
+<li class="yes"><code>ThemeManager</code> for AtlantaFX, CSS tokens and light and dark themes</li>
+<li class="yes"><code>WindowState</code> to preserve window size and position</li>
+<li class="no">Leave <code>@UIColumn</code> and <code>@Editable</code> reflection-based tables in legacy</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<section class="band alt" id="code">
+<div class="wrap">
+<h2>Reference code by layer</h2>
+<p>Examples follow order intake and estimate approval. Names and signatures can change during implementation while dependency rules still apply.</p>
+<div class="tabs" role="tablist" aria-label="Layers">
+<button role="tab" id="t-domain" aria-controls="p-domain" aria-selected="true">Domain</button>
+<button role="tab" id="t-app" aria-controls="p-app" aria-selected="false">Use cases</button>
+<button role="tab" id="t-store" aria-controls="p-store" aria-selected="false">Storage</button>
+<button role="tab" id="t-starter" aria-controls="p-starter" aria-selected="false">Starter</button>
+<button role="tab" id="t-ui" aria-controls="p-ui" aria-selected="false">UI</button>
+<button role="tab" id="t-access" aria-controls="p-access" aria-selected="false">Access</button>
+<button role="tab" id="t-build" aria-controls="p-build" aria-selected="false">Build</button>
+<button role="tab" id="t-tests" aria-controls="p-tests" aria-selected="false">Tests</button>
+</div>
+
+<div class="panel on" id="p-domain" role="tabpanel" aria-labelledby="t-domain">
+<div class="snip" data-file="tw-core · domain/shared/fsm/StateMachine.java" data-lang="java"><p class="why">Move the engine from <code>tw-workflow</code> into the domain and add transition guards. The aggregate decides which actions are allowed, and the UI reads the same decision to enable controls.</p><script type="text/plain">package com.twister.domain.shared.fsm;
+
+/**
+ * Table-driven state machine. Immutable and shared; the current state lives in the aggregate.
+ *
+ * @param <S> state type
+ * @param <E> event type
+ * @param <T> aggregate the guards inspect
+ */
+public final class StateMachine<S extends Enum<S>, E extends Enum<E>, T> {
+
+    private final Map<S, Map<E, Rule<S, T>>> rules;
+
+    StateMachine(Map<S, Map<E, Rule<S, T>>> rules) {
+        this.rules = rules;
+    }
+
+    public static <S extends Enum<S>, E extends Enum<E>, T> Builder<S, E, T> builder(Class<S> states) {
+        return new Builder<>(states);
+    }
+
+    /** Returns the next state or throws if the event is not allowed now. */
+    public S fire(T target, S current, E event) {
+        Rule<S, T> rule = Optional.ofNullable(rules.get(current))
+                .map(byEvent -> byEvent.get(event))
+                .orElseThrow(() -> new IllegalTransitionException(current, event));
+        rule.guard().violation(target).ifPresent(reason -> {
+            throw new GuardViolationException(event, reason);
+        });
+        return rule.to();
+    }
+
+    /** Events that would succeed right now; drives enabled buttons in the UI. */
+    public Set<E> available(T target, S current) {
+        return rules.getOrDefault(current, Map.of()).entrySet().stream()
+                .filter(entry -> entry.getValue().guard().violation(target).isEmpty())
+                .map(Map.Entry::getKey)
+                .collect(Collectors.toUnmodifiableSet());
+    }
+
+    record Rule<S, T>(S to, Guard<T> guard) {}
+}
+
+/** A condition on the aggregate; returns an i18n key of the reason when the transition is blocked. */
+@FunctionalInterface
+public interface Guard<T> {
+    Optional<String> violation(T target);
+
+    static <T> Guard<T> always() {
+        return target -> Optional.empty();
+    }
+
+    static <T> Guard<T> require(Predicate<T> condition, String reasonKey) {
+        return target -> condition.test(target) ? Optional.empty() : Optional.of(reasonKey);
+    }
+}</script></div>
+
+<div class="snip" data-file="tw-core · domain/order/OrderTransitions.java" data-lang="java"><p class="why">Put order states and guards from ADR 0005 in one table, comparable with <code>state-order.mmd</code>.</p><script type="text/plain">package com.twister.domain.order;
+
+import static com.twister.domain.order.OrderEvent.*;
+import static com.twister.domain.order.OrderStatus.*;
+import static com.twister.domain.shared.fsm.Guard.require;
+
+final class OrderTransitions {
+
+    static final StateMachine<OrderStatus, OrderEvent, RepairOrder> MACHINE = StateMachine
+            .<OrderStatus, OrderEvent, RepairOrder>builder(OrderStatus.class)
+            .on(ACCEPTED, START_DIAGNOSIS).to(DIAGNOSIS)
+            .on(DIAGNOSIS, SUBMIT_ESTIMATE).to(APPROVAL)
+                .guard(require(RepairOrder::hasWorkItems, "order.estimate.empty"))
+            .on(DIAGNOSIS, NO_REPAIR_NEEDED).to(READY)
+            .on(APPROVAL, APPROVE_ESTIMATE).to(IN_PROGRESS)
+                .guard(require(RepairOrder::hasApproval, "order.estimate.notApproved"))
+            .on(IN_PROGRESS, WAIT_FOR_PARTS).to(WAITING_FOR_PARTS)
+            .on(WAITING_FOR_PARTS, PARTS_ARRIVED).to(IN_PROGRESS)
+            .on(IN_PROGRESS, FINISH).to(READY)
+                .guard(require(RepairOrder::allItemsDone, "order.items.notDone"))
+            .on(READY, HAND_OVER).to(HANDED_OVER)
+                .guard(require(RepairOrder::isPaid, "order.notPaid"))
+            .onAnyExcept(EnumSet.of(HANDED_OVER, CANCELLED), CANCEL).to(CANCELLED)
+            .build();
+
+    private OrderTransitions() {}
+}</script></div>
+
+<div class="snip" data-file="tw-core · domain/order/RepairOrder.java" data-lang="java"><p class="why">The aggregate has no setters. The state machine records history and accumulates events. An order knows the vehicle only through <code>SubjectId</code>, which preserves the domain boundary.</p><script type="text/plain">package com.twister.domain.order;
+
+/** Repair order aggregate: work items, estimate, payments and the status history. */
+public final class RepairOrder {
+
+    private final OrderId id;
+    private final OrderNumber number;
+    private final CustomerId customerId;
+    private final SubjectId subjectId; // the vehicle; resolved by the vehicle package
+    private final String complaint;
+    private OrderStatus status;
+    private final List<WorkItem> items;
+    private Estimate estimate;
+    private final List<StatusChange<OrderStatus>> history;
+    private final long version;
+    private final List<DomainEvent> pendingEvents = new ArrayList<>();
+
+    /** Factory for a new order at intake. */
+    public static RepairOrder accept(
+            OrderNumber number, CustomerId customer, SubjectId subject, String complaint, Actor by, Instant at) {
+        var order = new RepairOrder(OrderId.newId(), number, customer, subject, complaint,
+                OrderStatus.ACCEPTED, new ArrayList<>(), Estimate.empty(), new ArrayList<>(), 0);
+        order.history.add(StatusChange.initial(OrderStatus.ACCEPTED, by.userId(), at));
+        order.pendingEvents.add(new OrderAccepted(order.id, number, at));
+        return order;
+    }
+
+    public WorkItem addWorkItem(ServiceRef service, Money labour, List<PartLine> parts) {
+        if (status != OrderStatus.DIAGNOSIS && status != OrderStatus.IN_PROGRESS) {
+            throw new DomainException("order.items.locked", status);
+        }
+        var item = WorkItem.create(service, labour, parts);
+        items.add(item);
+        estimate = estimate.recalculate(activeItems());
+        return item;
+    }
+
+    public void approveEstimate(Approval approval, Actor by, Instant at) {
+        estimate = estimate.approve(approval);
+        fire(OrderEvent.APPROVE_ESTIMATE, by, at);
+    }
+
+    public Set<OrderEvent> availableActions() {
+        return OrderTransitions.MACHINE.available(this, status);
+    }
+
+    private void fire(OrderEvent event, Actor by, Instant at) {
+        OrderStatus from = status;
+        status = OrderTransitions.MACHINE.fire(this, status, event);
+        history.add(new StatusChange<>(from, status, by.userId(), at));
+        pendingEvents.add(new OrderStatusChanged(id, from, status, at));
+    }
+
+    boolean hasWorkItems() { return !activeItems().isEmpty(); }
+    boolean hasApproval()  { return estimate.isApproved(); }
+    boolean allItemsDone() { return activeItems().stream().allMatch(WorkItem::isDone); }
+    boolean isPaid()       { return payments().covers(estimate.total()); }
+
+    /** Events raised since the last call; the use case publishes them after saving. */
+    public List<DomainEvent> pullEvents() {
+        var events = List.copyOf(pendingEvents);
+        pendingEvents.clear();
+        return events;
+    }
+
+    /** Memento for the persistence adapter: plain data, no behaviour. */
+    public Snapshot snapshot() { /* ... */ }
+    public static RepairOrder restore(Snapshot snapshot) { /* ... */ }
+}</script></div>
+
+<div class="snip" data-file="tw-core · domain/shared/Money.java, domain/vehicle/SerialNumber.java, domain/order/ApprovalPolicy.java" data-lang="java"><p class="why">Value objects validate their constructors. SQLite lacks an exact DECIMAL type, so money uses minor units. The no-call threshold belongs to the domain rather than an <code>if</code> in the controller.</p><script type="text/plain">package com.twister.domain.shared;
+
+/** Amount in minor units (kopecks). One currency per installation. */
+public record Money(long minor) implements Comparable<Money> {
+    public static final Money ZERO = new Money(0);
+
+    public Money {
+        if (minor < 0) throw new DomainException("money.negative", minor);
+    }
+
+    public static Money of(String amount) {
+        return new Money(new BigDecimal(amount).movePointRight(2).longValueExact());
+    }
+
+    public Money plus(Money other) { return new Money(Math.addExact(minor, other.minor)); }
+    public Money times(int quantity) { return new Money(Math.multiplyExact(minor, quantity)); }
+    public boolean lessThan(Money other) { return minor < other.minor; }
+    @Override public int compareTo(Money other) { return Long.compare(minor, other.minor); }
+}
+
+package com.twister.domain.vehicle;
+
+/** Frame or serial number as stamped on the vehicle, normalised for search. */
+public record SerialNumber(String value) {
+    public SerialNumber {
+        value = value.strip().toUpperCase(Locale.ROOT).replaceAll("\\s+", "");
+        if (value.isEmpty()) throw new DomainException("vehicle.serial.empty");
+    }
+}
+
+package com.twister.domain.order;
+
+/** Estimates below the threshold are approved without calling the customer. */
+public record ApprovalPolicy(Money noCallBelow) {
+    public Optional<Approval> autoApprove(Estimate estimate) {
+        return estimate.total().lessThan(noCallBelow)
+                ? Optional.of(Approval.automatic(estimate.total()))
+                : Optional.empty();
+    }
+}</script></div>
+</div>
+
+<div class="panel" id="p-app" role="tabpanel" aria-labelledby="t-app">
+<div class="snip" data-file="tw-workflow · order/ApproveEstimate.java" data-lang="java"><p class="why">Each use case has one command and handler. Check permissions, load the aggregate, call it, save and publish events in a transaction. State policy lives in the domain.</p><script type="text/plain">package com.twister.workflow.order;
+
+public record ApproveEstimate(OrderId orderId, ApprovalChannel channel, String approvedBy) {}
+
+@UseCase
+@RequiredArgsConstructor
+public class ApproveEstimateHandler {
+
+    private final OrderRepository orders;
+    private final AccessPolicy access;
+    private final CurrentActor actor;
+    private final Clock clock;
+    private final DomainEventPublisher events;
+
+    public OrderView handle(ApproveEstimate command) {
+        access.require(Permission.ORDER_APPROVE_ESTIMATE);
+        RepairOrder order = orders.get(command.orderId());
+        var approval = new Approval(command.channel(), command.approvedBy(), order.estimateTotal());
+        order.approveEstimate(approval, actor.current(), clock.instant());
+        orders.save(order);
+        events.publish(order.pullEvents());
+        return OrderView.of(order);
+    }
+}
+
+/** Application service boundary: a Spring bean with one transaction per call. */
+@Target(ElementType.TYPE)
+@Retention(RetentionPolicy.RUNTIME)
+@Service
+@Transactional
+public @interface UseCase {}</script></div>
+
+<div class="snip" data-file="tw-workflow · order/OrderRepository.java, order/OrderQueries.java, shared/CurrentActor.java" data-lang="java"><p class="why">Ports use domain <code>Page</code> and <code>Slice</code> types. Writes use the aggregate, and lists and boards read flat projections without loading it.</p><script type="text/plain">package com.twister.workflow.order;
+
+public interface OrderRepository {
+    Optional<RepairOrder> find(OrderId id);
+
+    default RepairOrder get(OrderId id) {
+        return find(id).orElseThrow(() -> new NotFoundException("order", id));
+    }
+
+    /** Saves the aggregate; throws {@link StaleDataException} if someone saved it in between. */
+    void save(RepairOrder order);
+
+    OrderNumber nextNumber(Year year);
+}
+
+/** Read side for the board, lists and search. Returns flat views, never aggregates. */
+public interface OrderQueries {
+    List<BoardCard> board(BoardFilter filter);
+    Page<OrderSummary> search(OrderSearch search, PageRequest page);
+    OrderDetails details(OrderId id);
+}
+
+package com.twister.workflow.shared;
+
+/** Who performs the use case. Desktop: the signed-in user; LAN server later: the paired device user. */
+public interface CurrentActor {
+    Actor current();
+}
+
+public interface DomainEventPublisher {
+    void publish(List<DomainEvent> events);
+}
+
+/** Printable documents: intake receipt, vehicle tag, estimate, invoice. */
+public interface DocumentRenderer {
+    RenderedDocument render(DocumentRequest request);
+}</script></div>
+
+<div class="snip" data-file="tw-workflow · shared/SpringDomainEventPublisher.java, order/BoardRefresh.java" data-lang="java"><p class="why">Publish events through Spring and listen after commit. A rollback cannot show a status that was never saved. An aggregate rule replaces orchestrator cascades.</p><script type="text/plain">@Component
+@RequiredArgsConstructor
+class SpringDomainEventPublisher implements DomainEventPublisher {
+    private final ApplicationEventPublisher publisher;
+
+    @Override
+    public void publish(List<DomainEvent> events) {
+        events.forEach(publisher::publishEvent);
+    }
+}
+
+// tw-app-desktop: UI reacts only to committed changes
+@Component
+@RequiredArgsConstructor
+class BoardRefresh {
+    private final OrderBoardViewModel board;
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    void on(OrderStatusChanged event) {
+        Platform.runLater(() -> board.refresh(event.orderId()));
+    }
+}</script></div>
+</div>
+
+<div class="panel" id="p-store" role="tabpanel" aria-labelledby="t-store">
+<div class="snip" data-file="tw-persistence-api · order/JpaOrderRepository.java" data-lang="java"><p class="why">The port adapter uses an aggregate snapshot to map the JPA entity. Explicit version comparison prevents a stale update when fields are copied into a loaded entity.</p><script type="text/plain">package com.twister.persistence.order;
+
+@Repository
+@RequiredArgsConstructor
+class JpaOrderRepository implements OrderRepository {
+
+    private final RepairOrderJpa jpa;
+    private final OrderEntityMapper mapper;
+    private final OrderNumberSequence numbers;
+
+    @Override
+    public Optional<RepairOrder> find(OrderId id) {
+        return jpa.findById(id.value()).map(mapper::toSnapshot).map(RepairOrder::restore);
+    }
+
+    @Override
+    public void save(RepairOrder order) {
+        var snapshot = order.snapshot();
+        var entity = jpa.findById(snapshot.id()).orElseGet(RepairOrderEntity::new);
+        if (entity.getVersion() != null && entity.getVersion() != snapshot.version()) {
+            throw new StaleDataException("order", snapshot.id());
+        }
+        mapper.update(snapshot, entity);
+        jpa.save(entity);
+    }
+
+    @Override
+    public OrderNumber nextNumber(Year year) {
+        return new OrderNumber(year, numbers.next(year)); // 2026-0142
+    }
+}
+
+interface RepairOrderJpa extends JpaRepository<RepairOrderEntity, UUID>, JpaSpecificationExecutor<RepairOrderEntity> {}
+
+@Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.ERROR)
+interface OrderEntityMapper {
+    RepairOrder.Snapshot toSnapshot(RepairOrderEntity entity);
+    void update(RepairOrder.Snapshot snapshot, @MappingTarget RepairOrderEntity entity);
+}</script></div>
+
+<div class="snip" data-file="tw-persistence-api · order/RepairOrderEntity.java" data-lang="java"><p class="why">Use text UUIDs and statuses, money in minor units and <code>@Version</code> for optimistic locking. The entity can largely stay the same during a PostgreSQL move.</p><script type="text/plain">@Entity
+@Table(name = "repair_order")
+@Getter
+@Setter
+class RepairOrderEntity extends AuditableEntity {
+
+    @Id
+    @JdbcTypeCode(SqlTypes.CHAR)
+    @Column(length = 36)
+    private UUID id;
+
+    @Column(nullable = false, unique = true)
+    private String number;
+
+    @Column(name = "customer_id", nullable = false)
+    @JdbcTypeCode(SqlTypes.CHAR)
+    private UUID customerId;
+
+    @Column(name = "subject_id", nullable = false)
+    @JdbcTypeCode(SqlTypes.CHAR)
+    private UUID subjectId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private OrderStatus status;
+
+    @Column(name = "estimate_total")
+    private Long estimateTotalMinor;
+
+    @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderColumn(name = "position")
+    private List<WorkItemEntity> items = new ArrayList<>();
+
+    @Version
+    private Long version;
+}</script></div>
+
+<div class="snip" data-file="tw-persistence-api · resources/db/migration/V1__orders.sql" data-lang="sql"><p class="why">Write migrations by hand, with <code>ddl-auto: validate</code>. SQLite STRICT tables enforce column types.</p><script type="text/plain">-- V1__orders.sql
+CREATE TABLE repair_order (
+    id              TEXT    PRIMARY KEY,
+    number          TEXT    NOT NULL UNIQUE,
+    customer_id     TEXT    NOT NULL REFERENCES customer (id),
+    subject_id      TEXT    NOT NULL REFERENCES vehicle (id),
+    status          TEXT    NOT NULL,
+    complaint       TEXT,
+    estimate_total  INTEGER,                -- kopecks
+    approved_via    TEXT,
+    approved_by     TEXT,
+    created_at      TEXT    NOT NULL,       -- ISO-8601, UTC
+    created_by      TEXT    NOT NULL REFERENCES app_user (id),
+    version         INTEGER NOT NULL DEFAULT 0
+) STRICT;
+
+CREATE TABLE order_status_change (
+    id          INTEGER PRIMARY KEY,
+    order_id    TEXT    NOT NULL REFERENCES repair_order (id),
+    from_status TEXT,
+    to_status   TEXT    NOT NULL,
+    changed_by  TEXT    NOT NULL REFERENCES app_user (id),
+    changed_at  TEXT    NOT NULL
+) STRICT;
+
+CREATE INDEX order_status_idx ON repair_order (status);</script></div>
+
+<div class="snip" data-file="tw-app-desktop · resources/application.yml, tw-persistence-api · backup/SqliteBackup.java" data-lang="yaml"><p class="why">One database in the user's data folder. WAL allows reads during writes. <code>VACUUM INTO</code> takes online backups at startup, daily and on exit, retaining fourteen copies.</p><script type="text/plain">twister:
+  data-dir: ${LOCALAPPDATA}/Twister
+  backup:
+    keep: 14
+    cron: "0 0 13 * * *"
+
+spring:
+  main:
+    web-application-type: none
+  datasource:
+    url: jdbc:sqlite:${twister.data-dir}/twister.db?foreign_keys=on&journal_mode=WAL&busy_timeout=5000
+    hikari:
+      maximum-pool-size: 4
+  jpa:
+    database-platform: org.hibernate.community.dialect.SQLiteDialect
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    locations: classpath:db/migration
+
+# --- SqliteBackup.java ---
+# @Scheduled(cron = "${twister.backup.cron}")
+# void backup() {
+#     Path target = backupDir.resolve("twister-%s.db".formatted(LocalDateTime.now(clock).format(STAMP)));
+#     jdbc.execute("VACUUM INTO '" + target.toAbsolutePath() + "'");
+#     retention.keepNewest(backupDir, properties.keep());
+# }</script></div>
+</div>
+
+<div class="panel" id="p-starter" role="tabpanel" aria-labelledby="t-starter">
+<div class="snip" data-file="tw-fx-javafx-starter · SpringFxApplication.java, StageReadyEvent.java" data-lang="java"><p class="why">Start Spring from <code>init()</code> on the launcher thread and hand off the window through an event. The class with <code>main</code> should not extend <code>Application</code>, which avoids the classpath launch error about missing JavaFX runtime components.</p><script type="text/plain">package com.twister.fx.javafx;
+
+/** Starts Spring inside the JavaFX lifecycle and hands the primary stage over as an event. */
+public abstract class SpringFxApplication extends Application {
+
+    private ConfigurableApplicationContext context;
+
+    /** The {@code @SpringBootApplication} class of the assembly. */
+    protected abstract Class<?> springApplication();
+
+    @Override
+    public void init() {
+        context = new SpringApplicationBuilder(springApplication())
+                .headless(false)
+                .web(WebApplicationType.NONE)
+                .run(getParameters().getRaw().toArray(String[]::new));
+    }
+
+    @Override
+    public void start(Stage primaryStage) {
+        Thread.setDefaultUncaughtExceptionHandler(context.getBean(FxErrorHandler.class));
+        context.publishEvent(new StageReadyEvent(primaryStage));
+    }
+
+    @Override
+    public void stop() {
+        context.close();
+    }
+}
+
+public record StageReadyEvent(Stage stage) {}
+
+// tw-app-desktop
+public final class Launcher {
+    public static void main(String[] args) {
+        Application.launch(TwisterFx.class, args);
+    }
+}
+
+public class TwisterFx extends SpringFxApplication {
+    @Override
+    protected Class<?> springApplication() {
+        return TwisterDesktopApplication.class;
+    }
+}</script></div>
+
+<div class="snip" data-file="tw-fx-javafx-starter · FxView.java, ViewLoader.java" data-lang="java"><p class="why">Replace <code>@FXController</code> and <code>ScreenManager</code> with prototype controllers and an application-context controller factory. This supports <code>fx:controller</code> and nested <code>fx:include</code>. The cache keeps the node with its controller.</p><script type="text/plain">package com.twister.fx.javafx.view;
+
+/** Marks a Spring-managed FXML controller. FXML defaults to {@code <SimpleName>.fxml} next to the class. */
+@Target(ElementType.TYPE)
+@Retention(RetentionPolicy.RUNTIME)
+@Component
+@Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
+public @interface FxView {
+    String fxml() default "";
+    boolean cached() default false;
+}
+
+public record View<C>(Parent root, C controller) {}
+
+@RequiredArgsConstructor
+public class ViewLoader {
+
+    private final ApplicationContext context;
+    private final ResourceBundle bundle;
+    private final ViewCache cache;
+
+    public <C> View<C> load(Class<C> controllerType) {
+        return cache.find(controllerType).orElseGet(() -> {
+            var loader = new FXMLLoader(fxmlOf(controllerType), bundle);
+            loader.setControllerFactory(context::getBean);
+            View<C> view = new View<>(loadRoot(loader, controllerType), loader.getController());
+            cache.put(controllerType, view);
+            return view;
+        });
+    }
+
+    private static URL fxmlOf(Class<?> type) {
+        var annotation = type.getAnnotation(FxView.class);
+        if (annotation == null) {
+            throw new IllegalArgumentException(type.getSimpleName() + " is not annotated with @FxView");
+        }
+        var path = annotation.fxml().isEmpty() ? type.getSimpleName() + ".fxml" : annotation.fxml();
+        return Objects.requireNonNull(type.getResource(path), () -> "FXML not found: " + path);
+    }
+
+    private static Parent loadRoot(FXMLLoader loader, Class<?> type) {
+        try {
+            return loader.load();
+        } catch (IOException e) {
+            throw new ViewLoadException(type, e);
+        }
+    }
+}</script></div>
+
+<div class="snip" data-file="tw-fx-javafx-starter · FxTasks.java" data-lang="java"><p class="why">Run database calls on a virtual thread. One service delivers results and errors to the FX thread in place of scattered <code>Platform.runLater</code> calls.</p><script type="text/plain">package com.twister.fx.javafx.concurrent;
+
+public class FxTasks implements AutoCloseable {
+
+    private final ExecutorService background = Executors.newVirtualThreadPerTaskExecutor();
+
+    /** Runs {@code work} off the FX thread; callbacks run on the FX thread. */
+    public <T> CompletableFuture<T> run(Supplier<T> work, Consumer<T> onSuccess, Consumer<Throwable> onError) {
+        return CompletableFuture.supplyAsync(work, background).whenComplete((result, error) ->
+                Platform.runLater(() -> {
+                    if (error == null) onSuccess.accept(result);
+                    else onError.accept(unwrap(error));
+                }));
+    }
+
+    private static Throwable unwrap(Throwable error) {
+        return error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;
+    }
+
+    @Override
+    public void close() {
+        background.close();
+    }
+}</script></div>
+
+<div class="snip" data-file="tw-fx-javafx-starter · JavaFxAutoConfiguration.java + META-INF/spring/…AutoConfiguration.imports" data-lang="java"><p class="why">Declare configuration beans without <code>@ComponentScan</code>. Allow overrides through <code>@ConditionalOnMissingBean</code>. The imports file addresses #8.</p><script type="text/plain">@AutoConfiguration
+@EnableConfigurationProperties(JavaFxProperties.class)
+public class JavaFxAutoConfiguration {
+
+    @Bean
+    @ConditionalOnMissingBean
+    ResourceBundle fxResourceBundle(MessageSource messages, JavaFxProperties properties) {
+        return new MessageSourceResourceBundle(messages, properties.locale());
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    ViewCache viewCache(JavaFxProperties properties) {
+        return properties.cache().enabled() ? new CaffeineViewCache(properties.cache()) : ViewCache.none();
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    ViewLoader viewLoader(ApplicationContext context, ResourceBundle fxResourceBundle, ViewCache cache) {
+        return new ViewLoader(context, fxResourceBundle, cache);
+    }
+
+    @Bean(destroyMethod = "close")
+    @ConditionalOnMissingBean
+    FxTasks fxTasks() {
+        return new FxTasks();
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    Navigator navigator(ViewLoader views) {
+        return new StackNavigator(views);
+    }
+}
+
+@ConfigurationProperties("twister.javafx")
+public record JavaFxProperties(
+        @DefaultValue("ru_RU") Locale locale,
+        @DefaultValue Cache cache) {          // @DefaultValue on nested records: no NPE without config
+
+    public record Cache(@DefaultValue("false") boolean enabled, @DefaultValue("1h") Duration ttl) {}
+}
+
+# src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports
+com.twister.fx.javafx.JavaFxAutoConfiguration</script></div>
+</div>
+
+<div class="panel" id="p-ui" role="tabpanel" aria-labelledby="t-ui">
+<div class="snip" data-file="tw-app-desktop · order/EstimateView.fxml" data-lang="xml"><p class="why">FXML holds layout and message keys. CSS uses v1 design tokens.</p><script type="text/plain"><BorderPane xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
+            fx:controller="com.twister.desktop.order.EstimateView" styleClass="estimate">
+    <center>
+        <TableView fx:id="items" styleClass="work-items">
+            <columns>
+                <TableColumn fx:id="service" text="%estimate.column.service"/>
+                <TableColumn fx:id="parts" text="%estimate.column.parts"/>
+                <TableColumn fx:id="total" text="%estimate.column.total" styleClass="numeric"/>
+            </columns>
+        </TableView>
+    </center>
+    <bottom>
+        <HBox styleClass="action-bar">
+            <Label fx:id="sum" styleClass="estimate-sum"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <ComboBox fx:id="channel" promptText="%estimate.channel"/>
+            <TextField fx:id="approvedBy" promptText="%estimate.approvedBy"/>
+            <Button fx:id="approve" text="%estimate.approve" onAction="#onApprove" defaultButton="true"/>
+        </HBox>
+    </bottom>
+</BorderPane></script></div>
+
+<div class="snip" data-file="tw-app-desktop · order/EstimateView.java" data-lang="java"><p class="why">A small controller binds nodes to view-model properties. Test behavior in the view model.</p><script type="text/plain">package com.twister.desktop.order;
+
+@FxView
+@RequiredArgsConstructor
+public class EstimateView {
+
+    private final EstimateViewModel model;
+
+    @FXML private TableView<WorkItemRow> items;
+    @FXML private TableColumn<WorkItemRow, String> service;
+    @FXML private TableColumn<WorkItemRow, String> parts;
+    @FXML private TableColumn<WorkItemRow, Money> total;
+    @FXML private Label sum;
+    @FXML private ComboBox<ApprovalChannel> channel;
+    @FXML private TextField approvedBy;
+    @FXML private Button approve;
+
+    @FXML
+    void initialize() {
+        items.setItems(model.items());
+        service.setCellValueFactory(row -> row.getValue().serviceProperty());
+        parts.setCellValueFactory(row -> row.getValue().partsProperty());
+        total.setCellValueFactory(row -> row.getValue().totalProperty());
+        total.setCellFactory(MoneyCell.forTable());
+        sum.textProperty().bind(model.sumText());
+        channel.setItems(model.channels());
+        channel.valueProperty().bindBidirectional(model.channel());
+        approvedBy.textProperty().bindBidirectional(model.approvedBy());
+        approve.disableProperty().bind(model.canApprove().not());
+    }
+
+    @FXML
+    void onApprove() {
+        model.approve();
+    }
+}</script></div>
+
+<div class="snip" data-file="tw-app-desktop · order/EstimateViewModel.java" data-lang="java"><p class="why">Screen state and use-case calls. JUnit can test JavaFX properties without starting a window or FX thread.</p><script type="text/plain">@Component
+@Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
+@RequiredArgsConstructor
+public class EstimateViewModel {
+
+    private final ApproveEstimateHandler approveEstimate;
+    private final OrderQueries queries;
+    private final AccessPolicy access;
+    private final FxTasks tasks;
+    private final Notifier notifier;
+
+    private final ObservableList<WorkItemRow> items = FXCollections.observableArrayList();
+    private final ObjectProperty<ApprovalChannel> channel = new SimpleObjectProperty<>();
+    private final StringProperty approvedBy = new SimpleStringProperty("");
+    private final StringProperty sumText = new SimpleStringProperty("");
+    private final BooleanProperty busy = new SimpleBooleanProperty();
+    private final BooleanProperty awaitingApproval = new SimpleBooleanProperty();
+    private OrderId orderId;
+
+    public void open(OrderId id) {
+        orderId = id;
+        tasks.run(() -> queries.details(id), this::show, notifier::error);
+    }
+
+    public BooleanBinding canApprove() {
+        return awaitingApproval
+                .and(channel.isNotNull())
+                .and(approvedBy.isNotEmpty())
+                .and(busy.not())
+                .and(Bindings.createBooleanBinding(() -> access.allows(Permission.ORDER_APPROVE_ESTIMATE)));
+    }
+
+    public void approve() {
+        busy.set(true);
+        var command = new ApproveEstimate(orderId, channel.get(), approvedBy.get().strip());
+        tasks.run(() -> approveEstimate.handle(command),
+                view -> { busy.set(false); notifier.success("estimate.approved", view.number()); },
+                error -> { busy.set(false); notifier.error(error); });
+    }
+
+    private void show(OrderDetails details) {
+        items.setAll(details.items().stream().map(WorkItemRow::of).toList());
+        sumText.set(MoneyFormat.format(details.estimateTotal()));
+        awaitingApproval.set(details.availableActions().contains(OrderEvent.APPROVE_ESTIMATE));
+    }
+    // accessors for the view omitted
+}</script></div>
+
+<div class="snip" data-file="tw-app-desktop · reference/PartsScreen.java" data-lang="java"><p class="why">Reference screens use a table template (Template Method). Columns derive from UI rows, replacing legacy domain annotations such as <code>@UIColumn</code>.</p><script type="text/plain">@FxView(fxml = "/fxml/crud-table.fxml")
+public class PartsScreen extends CrudScreen<PartRow> {
+
+    public PartsScreen(PartCatalog catalog) {
+        super(catalog::search, catalog::save, catalog::archive);
+    }
+
+    @Override
+    protected List<Column<PartRow, ?>> columns() {
+        return List.of(
+                text("parts.sku", PartRow::sku),
+                text("parts.name", PartRow::name),
+                text("parts.brand", PartRow::brand),
+                money("parts.price", PartRow::price),
+                number("parts.onHand", PartRow::onHand));
+    }
+
+    @Override
+    protected Class<? extends EditDialog<PartRow>> editor() {
+        return PartDialog.class;
+    }
+}</script></div>
+</div>
+
+<div class="panel" id="p-access" role="tabpanel" aria-labelledby="t-access">
+<div class="snip" data-file="tw-core · domain/access/Role.java, Permission.java, Actor.java" data-lang="java"><p class="why">Fixed roles and enumerated permissions. Use-case checks apply the same policy to desktop and future tablet callers.</p><script type="text/plain">package com.twister.domain.access;
+
+public enum Permission {
+    ORDER_CREATE, ORDER_APPROVE_ESTIMATE, ORDER_HAND_OVER, ORDER_CANCEL,
+    WORK_ITEM_UPDATE, PAYMENT_TAKE, PAYMENT_REFUND, DISCOUNT_GIVE,
+    PRICE_EDIT, STOCK_RECEIVE, STOCK_ADJUST, REPORTS_VIEW, USERS_MANAGE, SETTINGS_EDIT
+}
+
+public enum Role {
+    OWNER(EnumSet.allOf(Permission.class)),
+    FRONT_DESK(EnumSet.of(ORDER_CREATE, ORDER_APPROVE_ESTIMATE, ORDER_HAND_OVER, ORDER_CANCEL,
+            WORK_ITEM_UPDATE, PAYMENT_TAKE, STOCK_RECEIVE)),
+    MECHANIC(EnumSet.of(WORK_ITEM_UPDATE, STOCK_RECEIVE));
+
+    private final Set<Permission> permissions;
+
+    Role(Set<Permission> permissions) {
+        this.permissions = Set.copyOf(permissions);
+    }
+
+    public boolean allows(Permission permission) {
+        return permissions.contains(permission);
+    }
+}
+
+/** The user on whose behalf a use case runs. */
+public record Actor(UserId userId, String displayName, Role role) {
+    public boolean can(Permission permission) {
+        return role.allows(permission);
+    }
+}</script></div>
+
+<div class="snip" data-file="tw-workflow · access/AccessPolicy.java, tw-app-desktop · session/DesktopSession.java" data-lang="java"><p class="why">The desktop session implements <code>CurrentActor</code>. A LAN server can get an actor from a device token through another adapter without changing the use cases.</p><script type="text/plain">@Component
+@RequiredArgsConstructor
+public class AccessPolicy {
+    private final CurrentActor actor;
+
+    public void require(Permission permission) {
+        Actor current = actor.current();
+        if (!current.can(permission)) {
+            throw new AccessDeniedException(current.userId(), permission);
+        }
+    }
+
+    public boolean allows(Permission permission) {
+        return actor.current().can(permission);
+    }
+}
+
+// tw-app-desktop
+@Component
+class DesktopSession implements CurrentActor {
+    private final AtomicReference<Actor> signedIn = new AtomicReference<>();
+
+    @Override
+    public Actor current() {
+        return Optional.ofNullable(signedIn.get()).orElseThrow(NotSignedInException::new);
+    }
+
+    void signIn(Actor actor) { signedIn.set(actor); }
+    void lock() { signedIn.set(null); }   // idle timeout or "switch user"
+}</script></div>
+
+<div class="snip" data-file="tw-workflow · access/SignInWithPinHandler.java" data-lang="java"><p class="why">Hash PINs with BCrypt from <code>spring-security-crypto</code>. The example preserves a failed attempt even when sign-in fails.</p><script type="text/plain">public record SignInWithPin(UserId userId, char[] pin) {}
+
+@UseCase
+@Transactional(noRollbackFor = BadCredentialsException.class) // keep the failed-attempt counter
+@RequiredArgsConstructor
+public class SignInWithPinHandler {
+
+    private final UserAccountRepository users;
+    private final PasswordEncoder encoder;   // PasswordEncoderFactories.createDelegatingPasswordEncoder(): BCrypt
+    private final Clock clock;
+
+    public Actor handle(SignInWithPin command) {
+        UserAccount account = users.findActive(command.userId()).orElseThrow(BadCredentialsException::new);
+        Instant now = clock.instant();
+        account.ensureNotLocked(now);                       // 5 failures -> locked for 1 minute
+        try {
+            if (!encoder.matches(CharBuffer.wrap(command.pin()), account.pinHash())) {
+                account.registerFailure(now);
+                users.save(account);
+                throw new BadCredentialsException();
+            }
+        } finally {
+            Arrays.fill(command.pin(), '\0');
+        }
+        account.registerSuccess(now);
+        users.save(account);
+        return account.toActor();
+    }
+}</script></div>
+</div>
+
+<div class="panel" id="p-build" role="tabpanel" aria-labelledby="t-build">
+<div class="snip" data-file="settings.gradle.kts" data-lang="kotlin"><p class="why">Include only five modules. Plugin and web folders wait for their phases. A convention plugin gives modules shared configuration.</p><script type="text/plain">pluginManagement {
+    includeBuild("build-logic")
+}
+
+rootProject.name = "twister"
+
+include(
+    "tw-core",
+    "tw-workflow",
+    "tw-persistence-api",
+    "tw-fx-javafx-starter",
+    "tw-app-desktop",
+)
+// Parked until their phase (ADR 0004): tw-app-web, tw-fx-plugin-api, tw-fx-plugin-excel, tw-fx-plugin-web-sync</script></div>
+
+<div class="snip" data-file="build-logic/src/main/kotlin/twister.java-conventions.gradle.kts" data-lang="kotlin"><p class="why">Put the toolchain, Spotless, JaCoCo and tests in one place. A project-language check may follow.</p><script type="text/plain">plugins {
+    `java-library`
+    jacoco
+    id("com.diffplug.spotless")
+}
+
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(JAVA_VERSION) }
+}
+
+tasks.withType<Test>().configureEach {
+    useJUnitPlatform()
+    finalizedBy(tasks.jacocoTestReport)
+}
+
+tasks.jacocoTestCoverageVerification {
+    violationRules { rule { element = "CLASS"; limit { minimum = "0.8".toBigDecimal() } } }
+}
+
+spotless {
+    java {
+        target("src/*/java/**/*.java")
+        palantirJavaFormat()
+        removeUnusedImports()
+    }
+}
+
+tasks.named("check") { dependsOn("spotlessCheck", "jacocoTestCoverageVerification") }</script></div>
+
+<div class="snip" data-file="tw-app-desktop/build.gradle.kts" data-lang="kotlin"><p class="why">Storage is <code>runtimeOnly</code>. The desktop module also builds the Windows installer.</p><script type="text/plain">plugins {
+    id("twister.java-conventions")
+    id("org.springframework.boot")
+    id("org.openjfx.javafxplugin")
+    id("org.beryx.runtime")
+}
+
+dependencies {
+    implementation(project(":tw-fx-javafx-starter"))
+    implementation(project(":tw-workflow"))
+    runtimeOnly(project(":tw-persistence-api"))   // screens cannot import JPA classes
+
+    testImplementation(libs.bundles.testing)
+    testImplementation(libs.archunit)
+    testImplementation(libs.testfx)
+}
+
+javafx {
+    version = libs.versions.javafx.get()
+    modules("javafx.controls", "javafx.fxml")
+}
+
+application {
+    mainClass = "com.twister.desktop.Launcher"
+}
+
+runtime {
+    options = listOf("--strip-debug", "--no-header-files", "--no-man-pages")
+    jpackage {
+        imageName = "Twister"
+        installerType = "msi"
+        installerOptions = listOf("--win-menu", "--win-shortcut", "--win-dir-chooser", "--win-upgrade-uuid", WIN_UPGRADE_UUID)
+    }
+}</script></div>
+</div>
+
+<div class="panel" id="p-tests" role="tabpanel" aria-labelledby="t-tests">
+<div class="snip" data-file="tw-core · test/order/RepairOrderTest.java" data-lang="java"><p class="why">Domain tests need neither Spring nor a database. A test should describe a workshop rule.</p><script type="text/plain">class RepairOrderTest {
+
+    @Test
+    void handOverIsBlockedUntilPaid() {
+        RepairOrder order = anOrder().ready().withEstimate(Money.of("2500")).unpaid().build();
+
+        assertThatThrownBy(() -> order.handOver(FRONT_DESK, NOW))
+                .isInstanceOf(GuardViolationException.class)
+                .hasFieldOrPropertyWithValue("reason", "order.notPaid");
+    }
+
+    @Test
+    void orderIsReadyWhenEveryActiveItemIsDone() {
+        RepairOrder order = anOrder().inProgress()
+                .withItem(done()).withItem(cancelled()).withItem(done())
+                .build();
+
+        order.finish(MECHANIC, NOW);
+
+        assertThat(order.status()).isEqualTo(OrderStatus.READY);
+        assertThat(order.pullEvents()).hasAtLeastOneElementOfType(OrderStatusChanged.class);
+    }
+}</script></div>
+
+<div class="snip" data-file="tw-workflow · test/order/IntakeToHandOverScenarioTest.java" data-lang="java"><p class="why">Run the full sequence against in-memory port fakes. This is the acceptance criterion for #10.</p><script type="text/plain">class IntakeToHandOverScenarioTest {
+
+    private final InMemoryOrders orders = new InMemoryOrders();
+    private final FixedClock clock = FixedClock.at("2027-04-12T10:00:00Z");
+    private final TestSession session = TestSession.signedInAs(Role.FRONT_DESK);
+    private final Workflow workflow = Workflow.wire(orders, session, clock); // handlers built by hand, no Spring
+
+    @Test
+    void vehicleGoesFromIntakeToHandOver() {
+        OrderId id = workflow.acceptVehicle(intakeOf("Ivan Petrov", "WTU123456")).orderId();
+        workflow.startDiagnosis(id);
+        workflow.addWorkItem(id, service("chain-replace"), part("KMC-X11", 1));
+        workflow.submitEstimate(id);
+        workflow.approveEstimate(new ApproveEstimate(id, ApprovalChannel.PHONE, "Ivan Petrov"));
+        session.switchTo(Role.MECHANIC);
+        workflow.completeAllItems(id);
+        session.switchTo(Role.FRONT_DESK);
+        workflow.takePayment(id, Money.of("3200"));
+        workflow.handOver(id);
+
+        assertThat(orders.get(id).status()).isEqualTo(OrderStatus.HANDED_OVER);
+    }
+}</script></div>
+
+<div class="snip" data-file="tw-persistence-api · test/order/JpaOrderRepositoryTest.java" data-lang="java"><p class="why">Run the adapter against a temporary SQLite file with production migrations. No container is needed.</p><script type="text/plain">@DataJpaTest
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@Import({JpaOrderRepository.class, OrderEntityMapperImpl.class})
+class JpaOrderRepositoryTest {
+
+    @TempDir
+    static Path dir;
+
+    @DynamicPropertySource
+    static void sqlite(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", () -> "jdbc:sqlite:" + dir.resolve("test.db") + "?foreign_keys=on");
+    }
+
+    @Autowired JpaOrderRepository repository;
+
+    @Test
+    void staleSaveIsRejected() {
+        RepairOrder order = TestOrders.accepted();
+        repository.save(order);
+        RepairOrder first = repository.get(order.id());
+        RepairOrder second = repository.get(order.id());
+        first.startDiagnosis(FRONT_DESK, NOW);
+        repository.save(first);
+
+        second.cancel(FRONT_DESK, NOW, "customer.changedMind");
+        assertThatThrownBy(() -> repository.save(second)).isInstanceOf(StaleDataException.class);
+    }
+}</script></div>
+
+<div class="snip" data-file="tw-app-desktop · test/ArchitectureTest.java" data-lang="java"><p class="why">Verify package boundaries within modules. The first two rules protect the domain and vertical boundary.</p><script type="text/plain">@AnalyzeClasses(packages = "com.twister", importOptions = ImportOption.DoNotIncludeTests.class)
+class ArchitectureTest {
+
+    @ArchTest
+    static final ArchRule domainIsPlainJava = noClasses()
+            .that().resideInAPackage("com.twister.domain..")
+            .should().dependOnClassesThat()
+            .resideInAnyPackage("org.springframework..", "jakarta.persistence..", "javafx..", "lombok..");
+
+    @ArchTest
+    static final ArchRule verticalBoundary = noClasses()   // ADR 0005
+            .that().resideInAnyPackage("..order..", "..stock..", "..billing..", "..shared.fsm..")
+            .should().dependOnClassesThat().resideInAPackage("..vehicle..");
+
+    @ArchTest
+    static final ArchRule screensUseUseCases = noClasses()
+            .that().resideInAPackage("com.twister.desktop..")
+            .should().dependOnClassesThat().resideInAnyPackage("com.twister.persistence..", "org.springframework.data..");
+
+    @ArchTest
+    static final ArchRule viewModelsAreNotSingletons = classes()
+            .that().haveSimpleNameEndingWith("ViewModel")
+            .should().beAnnotatedWith(Scope.class);
+}</script></div>
+
+<div class="snip" data-file="tw-app-desktop · test/ui/EstimateViewSmokeTest.java" data-lang="java"><p class="why">One or two TestFX smoke tests cover key screens. The proposal relies primarily on view-model tests and later on JavaFX 26+ headless for CI.</p><script type="text/plain">@ExtendWith(ApplicationExtension.class)
+class EstimateViewSmokeTest {
+
+    private final EstimateViewModel model = TestViewModels.estimateAwaitingApproval();
+
+    @Start
+    void start(Stage stage) {
+        var view = TestViews.load(EstimateView.class, model);
+        stage.setScene(new Scene(view.root(), 900, 600));
+        stage.show();
+    }
+
+    @Test
+    void approveIsDisabledUntilChannelChosen(FxRobot robot) {
+        robot.clickOn("#approvedBy").write("Ivan Petrov");
+        assertThat(robot.lookup("#approve").queryButton().isDisabled()).isTrue();
+
+        robot.clickOn("#channel").clickOn("Phone");
+        assertThat(robot.lookup("#approve").queryButton().isDisabled()).isFalse();
+    }
+}</script></div>
+</div>
+</div>
+</section>
+<section class="band" id="flow">
+<div class="wrap">
+<h2>End-to-end estimate approval in eleven steps</h2>
+<p>The front desk calls the customer, chooses Phone, enters the name and selects Approve. Each step shows its layer.</p>
+<ol class="flow">
+<li><span class="chip c-tl">FX thread</span><span><code>EstimateView.onApprove()</code> forwards the click to the view model. The UI uses <code>canApprove()</code> to enable the button.</span></li>
+<li><span class="chip c-tl">FX thread</span><span><code>EstimateViewModel.approve()</code> sets <code>busy</code>, creates <code>ApproveEstimate</code> and hands it to <code>FxTasks</code>.</span></li>
+<li><span class="chip c-tl">Virtual thread</span><span>Call <code>ApproveEstimateHandler.handle()</code>. The Spring proxy opens a transaction via <code>@UseCase</code>.</span></li>
+<li><span class="chip c-or">Use case</span><span><code>AccessPolicy.require(ORDER_APPROVE_ESTIMATE)</code> checks the actor from <code>DesktopSession</code>.</span></li>
+<li><span class="chip c-bl">Storage</span><span><code>JpaOrderRepository.get()</code> reads the entity, maps a snapshot and calls <code>RepairOrder.restore()</code>.</span></li>
+<li><span class="chip c-dm">Domain</span><span><code>order.approveEstimate()</code> records who, how and the amount and calls <code>fire(APPROVE_ESTIMATE)</code>.</span></li>
+<li><span class="chip c-dm">Domain</span><span><code>StateMachine.fire()</code> checks <code>hasApproval</code> and returns <code>IN_PROGRESS</code>. The aggregate records history and adds <code>OrderStatusChanged</code>.</span></li>
+<li><span class="chip c-bl">Storage</span><span><code>save()</code> checks the version and updates the entity. Hibernate writes <code>UPDATE … WHERE version = ?</code>.</span></li>
+<li><span class="chip c-or">Use case</span><span>Call <code>events.publish(order.pullEvents())</code> and commit. <code>@TransactionalEventListener(AFTER_COMMIT)</code> runs only after a successful commit.</span></li>
+<li><span class="chip c-tl">FX thread</span><span><code>BoardRefresh</code> redraws the card via <code>Platform.runLater</code>. In phase 2 a listener also updates tablets over WebSocket.</span></li>
+<li><span class="chip c-tl">FX thread</span><span>The <code>FxTasks</code> callback clears <code>busy</code> and reports that estimate 2026-0142 was approved. Guard failures and <code>StaleDataException</code> use localized error messages.</span></li>
+</ol>
+</div>
+</section>
+
+<section class="band alt" id="patterns">
+<div class="wrap">
+<h2>Patterns and the problems they address</h2>
+<p>Each pattern addresses a specific problem identified in the codebase analysis.</p>
+<div class="tw" style="margin-top:16px"><table class="stack">
+<thead><tr><th>Pattern</th><th>Layer and location</th><th>Rationale</th></tr></thead>
+<tbody>
+<tr><td><b>Ports and Adapters</b></td><td><span class="chip c-or">tw-workflow</span> ports, <span class="chip c-bl">persistence</span> and <span class="chip c-tl">UI</span> adapters</td><td>Switch from SQLite to PostgreSQL or add REST without changing domain code. The early code has eleven unimplemented DAO ports with Spring Data types.</td></tr>
+<tr><td><b>Aggregate</b></td><td><span class="chip c-dm">tw-core</span> <code>RepairOrder</code> + <code>WorkItem</code></td><td>Keep invariants such as readiness after all active items are complete in one place. The aggregate replaces fragile cascades.</td></tr>
+<tr><td><b>Table-driven state machine and guards</b></td><td><span class="chip c-dm">tw-core</span> <code>OrderTransitions</code></td><td>A state table can be checked against the diagram. Guards validate actions and identify available controls.</td></tr>
+<tr><td><b>Value Object</b></td><td><span class="chip c-dm">tw-core</span> <code>Money</code>, <code>SerialNumber</code>, <code>Phone</code>, <code>OrderNumber</code> and typed IDs</td><td>Normalize and validate once. Customer and order IDs have different types.</td></tr>
+<tr><td><b>Factory Method</b></td><td><span class="chip c-dm">tw-core</span> <code>RepairOrder.accept()</code> and <code>WorkItem.create()</code></td><td>Create a valid aggregate with its first history entry.</td></tr>
+<tr><td><b>Domain Events + Observer</b></td><td><span class="chip c-dm">tw-core</span> <code>pullEvents()</code> → Spring events → <code>AFTER_COMMIT</code> listeners</td><td>The board and printing subscribe to events. Later, notifications and tablets can subscribe without changing use cases.</td></tr>
+<tr><td><b>Command + Handler</b></td><td><span class="chip c-or">tw-workflow</span> <code>ApproveEstimate</code> / <code>…Handler</code></td><td>Use a small class per scenario. A tablet REST controller can call the same handler later.</td></tr>
+<tr><td><b>CQRS-lite</b></td><td><span class="chip c-or">tw-workflow</span> <code>OrderQueries</code> and <span class="chip c-bl">persistence</span> projections</td><td>Boards and search read flat rows in one query without loading aggregates or running N+1 queries.</td></tr>
+<tr><td><b>Repository + Specification</b></td><td><span class="chip c-bl">persistence</span> <code>JpaSpecificationExecutor</code></td><td>Reuse the existing filter specifications behind a port.</td></tr>
+<tr><td><b>Memento (Snapshot)</b></td><td><span class="chip c-dm">tw-core</span> <code>RepairOrder.Snapshot</code> ↔ <span class="chip c-bl">MapStruct</span></td><td>MapStruct maps records while the domain stays free of setters and JPA annotations. This gives the incomplete and cyclic mappers a clear boundary.</td></tr>
+<tr><td><b>Optimistic Lock</b></td><td><span class="chip c-bl">persistence</span> <code>@Version</code> with explicit checks</td><td>Two windows on one PC can open an order concurrently. Tablets make concurrency more common.</td></tr>
+<tr><td><b>Unit of Work</b></td><td><span class="chip c-or">tw-workflow</span> transaction per use case</td><td>One transaction per scenario replaces the orchestrator's <code>@Lazy self</code> workaround.</td></tr>
+<tr><td><b>Strategy</b></td><td><span class="chip c-dm">tw-core</span> <code>ApprovalPolicy</code> and <span class="chip c-or">port</span> <code>DocumentRenderer</code></td><td>Change the threshold or document format without modifying handlers. Both could become extension points in phase 5.</td></tr>
+<tr><td><b>MVVM (Presentation Model)</b></td><td><span class="chip c-tl">tw-app-desktop</span> view (FXML and controller) and view model</td><td>Test screen logic without a window. The controller binds properties.</td></tr>
+<tr><td><b>Template Method</b></td><td><span class="chip c-tl">tw-app-desktop</span> <code>CrudScreen&lt;R&gt;</code></td><td>Six catalogues share a screen template. The idea comes from legacy <code>DefaultTabScreen</code>, with UI row definitions instead of reflection over domain fields.</td></tr>
+<tr><td><b>Mediator (Navigator)</b></td><td><span class="chip c-tl">starter</span> <code>Navigator</code></td><td>Screens can navigate without depending on each other or storing a <code>Stage</code> reference.</td></tr>
+<tr><td><b>Cache (Flyweight-like)</b></td><td><span class="chip c-tl">starter</span> <code>ViewCache</code></td><td>Keep nodes and controllers together to avoid rebuilding heavy screens such as the board.</td></tr>
+</tbody></table></div>
+<p class="small mute" style="margin-top:12px">Defer Saga, Outbox, Event Sourcing, Plugin/SPI and BPMN. Phase 2 may need an outbox for reliable external notifications.</p>
+</div>
+</section>
+
+<section class="band" id="users">
+<div class="wrap">
+<h2>Users: three roles and local PINs, device tokens in phase 2</h2>
+<p>The early <code>User</code> model held a login, password and <code>ADMIN</code>, <code>WORKER</code> and <code>ACCOUNTANT</code> roles without permission checks. Staff take turns at the desk throughout the day. The proposal uses tiles and PINs, idle locking and permission checks in use cases.</p>
+
+<div class="tw" style="margin-top:16px"><table class="matrix">
+<thead><tr><th>Permission</th><th>Owner</th><th>Front desk</th><th>Mechanic</th></tr></thead>
+<tbody>
+<tr><td>Accept a vehicle and create its order</td><td class="y">yes</td><td class="y">yes</td><td class="o">—</td></tr>
+<tr><td>Approve an estimate or cancel an order</td><td class="y">yes</td><td class="y">yes</td><td class="o">—</td></tr>
+<tr><td>Start or finish work and add parts</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td></tr>
+<tr><td>Take payment and hand over a vehicle</td><td class="y">yes</td><td class="y">yes</td><td class="o">—</td></tr>
+<tr><td>Refunds and discounts</td><td class="y">yes</td><td class="o">—</td><td class="o">—</td></tr>
+<tr><td>Receive stock</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td></tr>
+<tr><td>Adjust quantities, prices and price list</td><td class="y">yes</td><td class="o">—</td><td class="o">—</td></tr>
+<tr><td>Reports, users, settings and backup</td><td class="y">yes</td><td class="o">—</td><td class="o">—</td></tr>
+</tbody></table></div>
+<p class="small mute" style="margin-top:8px">Rename <code>ADMIN</code> to owner and <code>WORKER</code> to mechanic. The owner takes over <code>ACCOUNTANT</code> permissions. Front desk is a new role.</p>
+
+<div class="cols3" style="margin-top:26px">
+<div class="phase"><h3 style="margin-top:0">MVP scope at the time</h3><ul class="clean">
+<li class="yes">First-run wizard for the owner, credentials and a printable recovery code</li>
+<li class="yes">User selection, four- to six-digit PIN and BCrypt hash</li>
+<li class="yes">One-minute lock after five failures, plus idle lock (ten minutes by default)</li>
+<li class="yes">Switch users in one click without closing windows</li>
+<li class="yes">Three fixed roles. Use-case permissions also govern button visibility.</li>
+<li class="yes">Attribution through <code>created_by</code>, status history, payments and stock movement</li>
+<li class="yes">Owner resets PINs and deactivates accounts while preserving history</li>
+<li class="yes">The mechanic assigned to a work item has the mechanic role</li>
+</ul></div>
+<div class="phase p2"><h3 style="margin-top:0">Phase 2: tablets and LAN</h3><ul class="clean">
+<li class="later">Pair with QR and a device token, revoke access in settings</li>
+<li class="later">Mechanic signs in on the tablet with PIN and sees their jobs</li>
+<li class="later">Spring Security for REST and WebSocket: device token to <code>Actor</code>, with a second <code>CurrentActor</code> adapter</li>
+<li class="later">Apply permissions to events so tablets receive only their own data</li>
+<li class="later">Sign-in log by device</li>
+</ul></div>
+<div class="phase p3"><h3 style="margin-top:0">Phases 3–5</h3><ul class="clean">
+<li class="later">Discount limits by role and owner-approved refunds</li>
+<li class="later">Cash register shifts per user</li>
+<li class="later">Mechanic piece rates based on completed work</li>
+<li class="later">Role and permission editor (phase 5)</li>
+<li class="later">Multiple workshops and cloud accounts (phase 5)</li>
+</ul></div>
+</div>
+<div class="note"><b>Desktop permission model.</b> Spring Security uses thread-bound contexts. The desktop uses the FX thread and virtual threads. A global context would conflict with future concurrent LAN requests. A short <code>CurrentActor</code> adapter supplies the current actor today. In phase 2, the HTTP layer can use Spring Security to supply an <code>Actor</code> through that port. MVP uses <code>spring-security-crypto</code> for hashes.</div>
+</div>
+</section>
+<section class="band alt" id="next">
+<div class="wrap">
+<h2>Proposed milestones M1–M3</h2>
+<div class="cols3" style="margin-top:14px">
+<div class="phase"><h3 style="margin-top:0">M1 · Dec 7–27</h3><p class="small mute">Green build on the new stack</p>
+<div class="issue"><b>#6 #7 #8</b><span>Auto-configuration, failing tests and starter registration</span></div>
+<div class="issue"><b>new</b><span>Java 25, Spring Boot 4.2, Gradle 9.9 and separate JavaFX version</span></div>
+<div class="issue"><b>new</b><span><code>build-logic</code>: convention plugin and ArchUnit rules</span></div>
+<div class="issue"><b>new</b><span>Starter bootstrap, <code>@FxView</code>, <code>FxTasks</code> and navigation. A placeholder window starts.</span></div>
+</div>
+<div class="phase p2"><h3 style="margin-top:0">M2 · Jan 11–31</h3><p class="small mute">Domain and storage</p>
+<div class="issue"><b>#9 #10</b><span>Two state machines, order aggregate and <code>vehicle</code> boundary</span></div>
+<div class="issue"><b>new</b><span>SQLite ADR, V1 migrations, port adapters and backup</span></div>
+<div class="issue"><b>new</b><span>Users, roles, PIN and <code>AccessPolicy</code></span></div>
+<div class="issue"><b>new</b><span>Intake-to-handover scenario test on fakes and SQLite</span></div>
+</div>
+<div class="phase p3"><h3 style="margin-top:0">M3 · Feb 1–Mar 28</h3><p class="small mute">Complete desktop app</p>
+<div class="issue"><b>new</b><span>Shell, board, card, intake and estimate based on v1 design</span></div>
+<div class="issue"><b>new</b><span>Catalogues on <code>CrudScreen</code>, stock, payment and handover</span></div>
+<div class="issue"><b>new</b><span>Documents: receipt, QR tag, estimate and invoice</span></div>
+<div class="issue"><b>new</b><span>MSI installer, version check and restore from backup</span></div>
+</div>
+</div>
+<p style="margin-top:18px">Items marked <b>new</b> were absent from GitHub at the time. Starter before screens, database ADR before adapters, and roles before permission-dependent controls.</p>
+</div>
+</section>
+
+<footer class="band">
+<div class="wrap">
+<h3 style="margin-top:0">Sources for release versions and factual claims</h3>
+<p class="small">Checked for the proposal on 2026-11-21:
+<a href="https://endoflife.date/spring-boot">Spring Boot EOL</a> ·
+<a href="https://github.com/spring-projects/spring-boot/releases">Spring Boot releases</a> ·
+<a href="https://docs.spring.io/spring-boot/4.2/reference/features/developing-auto-configuration.html">Boot 4.2: auto-configuration</a> ·
+<a href="https://spring.io/blog/2025/10/28/modularizing-spring-boot">Modularizing Spring Boot</a> ·
+<a href="https://endoflife.date/oracle-jdk">JDK LTS</a> ·
+<a href="https://gluonhq.com/products/javafx/">JavaFX releases</a> ·
+<a href="https://github.com/rgielen/javafx-weaver">FxWeaver</a> ·
+<a href="https://bell-sw.com/blog/creating-modern-desktop-apps-with-javafx-and-spring-boot/">BellSoft: JavaFX + Spring Boot</a> ·
+<a href="https://github.com/mkpaz/atlantafx">AtlantaFX</a> ·
+<a href="https://github.com/palexdev/MaterialFX">MaterialFX</a> ·
+<a href="https://github.com/beryx/badass-runtime-plugin">Badass Runtime</a> ·
+<a href="https://hydraulic.dev/pricing.html">Conveyor pricing</a> ·
+<a href="https://github.com/TestFX/TestFX">TestFX</a> ·
+<a href="https://openjfx.io/highlights/26">JavaFX 26 headless</a> ·
+<a href="https://docs.hibernate.org/orm/7.2/dialect">Hibernate dialects</a> ·
+<a href="https://www2.sqlite.org/wal.html">SQLite WAL</a> ·
+<a href="https://documentation.red-gate.com/fd/sqlite-277579331.html">Flyway SQLite</a> ·
+<a href="https://groups.google.com/g/h2-database/c/-HI2ubSAD-k">H2 file upgrade</a> ·
+<a href="https://github.com/zonkyio/embedded-postgres">embedded-postgres</a> ·
+<a href="https://www.liquibase.com/blog/liquibase-community-for-the-future-fsl">Liquibase FSL</a> ·
+<a href="https://docs.spring.io/spring-security/reference/7.0/servlet/authentication/architecture.html">Spring Security context</a> ·
+<a href="https://github.com/openhtmltopdf/openhtmltopdf">openhtmltopdf</a> ·
+<a href="https://github.com/rubenlagus/TelegramBots">TelegramBots</a> ·
+<a href="https://habr.com/en/articles/457684">ATOL web server</a></p>
+<p class="small">Twister · MVP architecture reference · 2026-11-21 · Related: ADR 0004–0006, <code>tw-docs/notes/2026-11-15-*</code> and issues #6–#10.</p>
+</div>
+</footer>
+<script>
+{
+const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const words = s => new Set(s.split(' '));
+const KW = {
+  java: words('package import public private protected final static class record interface enum extends implements return new if else throw throws try catch finally for while default void boolean long int char var this super null true false switch case instanceof abstract'),
+  kotlin: words('plugins val var fun include id dependencies implementation runtimeOnly testImplementation java tasks javafx application runtime jpackage spotless pluginManagement includeBuild rootProject listOf limit rule violationRules toolchain'),
+  sql: words('CREATE TABLE PRIMARY KEY NOT NULL UNIQUE REFERENCES DEFAULT INTEGER TEXT INDEX ON STRICT')
+};
+const RX = {
+  java: /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])')|(@[A-Za-z_]\w*)|(\b\d[\d_]*L?\b)|(\b[A-Za-z_]\w*\b)/g,
+  sql: /(--[^\n]*)|('[^'\n]*')|(@@@)|(\b\d+\b)|(\b[A-Za-z_]\w*\b)/g,
+  yaml: /(#[^\n]*)|("(?:\\.|[^"\\\n])*")|(\$\{[^}\n]*\})|(\b\d+\b)|(^[ \t]*[\w.-]+(?=:))/gm,
+  xml: /(<!--[\s\S]*?-->)|("[^"\n]*")|(<\/?[\w:.]+|\/?>)|(%[\w.]+)/g
+};
+RX.kotlin = RX.java;
+const hl = (src, lang) => {
+  const re = RX[lang] || RX.java, kw = KW[lang] || KW.java;
+  re.lastIndex = 0;
+  let out = '', i = 0, m;
+  while ((m = re.exec(src))) {
+    if (!m[0]) { re.lastIndex++; continue; }
+    out += esc(src.slice(i, m.index));
+    let cls = '';
+    if (m[1]) cls = 'c';
+    else if (m[2]) cls = 's';
+    else if (m[3]) cls = lang === 'xml' ? 'k' : 'a';
+    else if (m[4]) cls = lang === 'xml' ? 'a' : 'n';
+    else if (m[5]) cls = lang === 'yaml' ? 'k' : (kw.has(lang === 'sql' ? m[5].toUpperCase() : m[5]) ? 'k' : '');
+    out += cls ? '<span class="' + cls + '">' + esc(m[0]) + '</span>' : esc(m[0]);
+    i = re.lastIndex;
+  }
+  return out + esc(src.slice(i));
+};
+
+document.querySelectorAll('.snip').forEach((box, n) => {
+  const raw = box.querySelector('script').textContent.replace(/^\n+|\s+$/g, '');
+  const head = document.createElement('header');
+  head.innerHTML = '<span>' + esc(box.dataset.file) + '</span><button class="copy" type="button" id="copy-' + n + '">Copy</button>';
+  box.prepend(head);
+  const pre = document.createElement('pre');
+  pre.innerHTML = '<code>' + hl(raw, box.dataset.lang) + '</code>';
+  box.append(pre);
+  const btn = head.querySelector('button');
+  btn.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(raw); btn.textContent = 'Copied'; }
+    catch (e) { btn.textContent = 'Select text'; }
+    setTimeout(() => { btn.textContent = 'Copy'; }, 1600);
+  });
+});
+
+const tabs = [...document.querySelectorAll('[role=tab]')];
+const select = tab => {
+  tabs.forEach(t => {
+    const on = t === tab;
+    t.setAttribute('aria-selected', on);
+    t.tabIndex = on ? 0 : -1;
+    document.getElementById(t.getAttribute('aria-controls')).classList.toggle('on', on);
+  });
+};
+tabs.forEach((t, i) => {
+  t.addEventListener('click', () => select(t));
+  t.addEventListener('keydown', e => {
+    const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (d) { const next = tabs[(i + d + tabs.length) % tabs.length]; select(next); next.focus(); }
+  });
+});
+select(tabs[0]);
+
+const svg = document.getElementById('wheelSvg');
+const left = [
+  ['Use cases', '← screens and view models'],
+  ['Read queries', '← board, lists and search'],
+  ['CurrentActor', '→ DesktopSession, PIN'],
+  ['DocumentRenderer', '→ Thymeleaf + openhtmltopdf']
+];
+const right = [
+  ['OrderRepository', '→ JPA, SQLite'],
+  ['Customer, Vehicle, Stock', '→ JPA, SQLite'],
+  ['OrderQueries', '→ JPA projections'],
+  ['BackupStore', '→ VACUUM INTO']
+];
+const T = (x, y, s, o = {}) => '<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" font-size="' + (o.size || 14) + '" font-weight="' + (o.w || 400) + '" fill="' + (o.fill || 'var(--ink)') + '" text-anchor="' + (o.a || 'start') + '"' + (o.plain ? ' style="stroke:none"' : '') + '>' + esc(s) + '</text>';
+const wheel = (W, H) => {
+  const cx = W / 2, cy = H / 2 + 6, R = Math.min(H * 0.4, W * 0.19);
+  const rh = R * 0.3, rr = R * 0.64;
+  let g = '';
+  const spokes = (list, base, step, side) => list.forEach((p, k) => {
+    const ang = (base + k * step) * Math.PI / 180, c = Math.cos(ang), s = Math.sin(ang);
+    g += '<line x1="' + (cx + c * rh) + '" y1="' + (cy + s * rh) + '" x2="' + (cx + c * R) + '" y2="' + (cy + s * R) + '" stroke="var(--ink)" stroke-width="1.5" stroke-opacity=".55"/>';
+    g += '<circle cx="' + (cx + c * rr) + '" cy="' + (cy + s * rr) + '" r="4" fill="var(--or)"/>';
+    const lx = cx + c * (R + 18), ly = cy + s * (R + 18);
+    const a = side < 0 ? 'end' : 'start';
+    g += T(lx, ly - 2, p[0], { w: 600, a });
+    g += T(lx, ly + 15, p[1], { size: 13, fill: 'var(--mute)', a });
+  });
+  g += '<circle cx="' + cx + '" cy="' + cy + '" r="' + rr + '" fill="var(--orS)" stroke="var(--or)" stroke-width="2"/>';
+  spokes(left, 214.5, -23, -1);
+  spokes(right, -34.5, 23, 1);
+  const arc = (from, to, col) => {
+    const p = a => [cx + Math.cos(a * Math.PI / 180) * R, cy + Math.sin(a * Math.PI / 180) * R];
+    const [x1, y1] = p(from), [x2, y2] = p(to);
+    return '<path d="M' + x1 + ' ' + y1 + ' A' + R + ' ' + R + ' 0 0 1 ' + x2 + ' ' + y2 + '" fill="none" stroke="' + col + '" stroke-width="' + Math.max(10, R * 0.09) + '" stroke-linecap="butt"/>';
+  };
+  g += arc(92, 268, 'var(--tl)') + arc(-88, 88, 'var(--bl)');
+  g += '<circle cx="' + cx + '" cy="' + cy + '" r="' + rh + '" fill="var(--dm)"/>';
+  g += T(cx, cy - 2, 'tw-core', { w: 650, size: 15, a: 'middle', fill: 'var(--bg)', plain: true });
+  g += T(cx, cy + 15, 'domain', { size: 13, a: 'middle', fill: 'var(--bg)', plain: true });
+  g += T(cx, cy - rr + 22, 'tw-workflow', { w: 650, a: 'middle', fill: 'var(--or)' });
+  g += T(cx, cy + rr - 12, 'use cases · ports', { size: 13, a: 'middle', fill: 'var(--or)' });
+  g += T(cx - R * 0.55, cy - R - 16, 'tw-app-desktop + starter', { w: 650, a: 'end', fill: 'var(--tl)' });
+  g += T(cx + R * 0.55, cy - R - 16, 'tw-persistence-api', { w: 650, a: 'start', fill: 'var(--bl)' });
+  g += T(cx - R * 0.55, cy + R + 30, 'driving and UI adapters', { size: 13, a: 'end', fill: 'var(--mute)' });
+  g += T(cx + R * 0.55, cy + R + 30, 'driven adapters', { size: 13, a: 'start', fill: 'var(--mute)' });
+  return g;
+};
+const stacked = (W, H) => {
+  const rows = [
+    ['tw-app-desktop + starter', 'screens, view models, session and print', 'var(--tlS)', 'var(--tl)'],
+    ['tw-workflow', 'use cases, ports, permissions and transactions', 'var(--orS)', 'var(--or)'],
+    ['tw-core', 'aggregates, state machines and events', 'var(--dmS)', 'var(--ink)'],
+    ['tw-persistence-api', 'JPA, SQLite, Flyway and backup', 'var(--blS)', 'var(--bl)']
+  ];
+  const gap = 26, x = 8, w = W - 52, h = (H - 24 - gap * 3) / 4;
+  let g = '<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--ink)"/></marker></defs>';
+  rows.forEach((r, k) => {
+    const y = 12 + k * (h + gap);
+    g += '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="10" fill="' + r[2] + '" stroke="' + r[3] + '" stroke-width="1.5"/>';
+    g += T(x + 14, y + h / 2 - 3, r[0], { w: 650, fill: r[3] });
+    g += T(x + 14, y + h / 2 + 16, r[1], { size: 13, fill: 'var(--mute)' });
+  });
+  const mid = k => 12 + k * (h + gap);
+  g += '<line x1="' + (W / 2) + '" y1="' + (mid(0) + h) + '" x2="' + (W / 2) + '" y2="' + (mid(1) - 2) + '" stroke="var(--ink)" stroke-width="1.5" marker-end="url(#ar)"/>';
+  g += '<line x1="' + (W / 2) + '" y1="' + (mid(1) + h) + '" x2="' + (W / 2) + '" y2="' + (mid(2) - 2) + '" stroke="var(--ink)" stroke-width="1.5" marker-end="url(#ar)"/>';
+  const rx = x + w + 18;
+  g += '<path d="M' + (x + w) + ' ' + (mid(3) + h / 2) + ' H' + rx + ' V' + (mid(1) + h / 2) + ' H' + (x + w + 3) + '" fill="none" stroke="var(--ink)" stroke-width="1.5" marker-end="url(#ar)"/>';
+  return g;
+};
+const draw = () => {
+  const W = svg.clientWidth, H = svg.clientHeight;
+  if (!W || !H) return;
+  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+  svg.innerHTML = W < 640 ? stacked(W, H) : wheel(W, H);
+};
+const wheelObserver = new ResizeObserver(draw);
+wheelObserver.observe(svg);
+draw();
+}
+</script>
+</body>
+</html>

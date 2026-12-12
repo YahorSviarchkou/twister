@@ -1,0 +1,23 @@
+%% Сценарий 4: согласование сметы после диагностики.
+sequenceDiagram
+  actor Desk as Приёмщик
+  participant Tablet as Планшет механика
+  participant Shell as Оболочка JavaFX
+  participant API
+  participant Kernel as Ядро
+  participant Store as Хранилище
+  participant Bus as Шина событий
+
+  Tablet->>API: работы и запчасти после диагностики
+  API->>Kernel: добавить работы
+  Kernel->>Store: заказ на согласовании
+  Kernel->>Bus: EstimateReady
+  Bus->>Shell: уведомить приёмщика
+  Shell->>Desk: смета на 4 300 ₽
+  Desk->>Shell: клиент согласовал по телефону
+  Shell->>Kernel: записать, кто и как согласовал
+  Kernel->>Store: заказ в работе
+  Kernel->>Bus: EstimateApproved
+  Bus->>API: разослать изменения
+  API-->>Tablet: можно начинать
+  Note over Kernel: Если сумма ниже порога, ядро согласует смету автоматически.<br/>Позже: клиент согласует по ссылке из Telegram.

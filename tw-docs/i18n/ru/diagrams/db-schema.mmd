@@ -1,0 +1,174 @@
+%% Основные таблицы SQLite до V14 (ADR 0009). Таблицы STRICT, UUID как текст, деньги в минимальных единицах,
+%% отметки времени как текст в UTC. Колонки аудита (created_at, created_by, updated_at, updated_by) опущены.
+%% repair_orders.subject_id хранит идентификатор техники без внешнего ключа (ADR 0005).
+erDiagram
+  customers ||--o{ vehicles : "владеет"
+  customers ||--o{ repair_orders : "приносит"
+  repair_orders ||--|{ order_status_changes : "история"
+  repair_orders ||--o{ work_items : "содержит"
+  repair_orders ||--o{ order_activities : "записывает"
+  work_items ||--o{ work_item_parts : "использует"
+  work_items ||--|{ work_item_status_changes : "история"
+  service_types ||--o{ work_items : "цена по"
+  spares ||--o{ work_item_parts : "берётся из"
+  user_accounts ||--o{ user_account_roles : "содержит"
+  user_accounts ||--o{ order_status_changes : "изменил"
+  user_accounts ||--o{ access_events : "относится к"
+  user_accounts ||--o| access_notice_reads : "позиция чтения"
+  vehicle_types ||--o{ vehicles : "тип"
+  vehicle_brands ||--o{ vehicles : "марка"
+  spare_types ||--o{ spares : "тип"
+  spare_brands ||--o{ spares : "марка"
+  countries ||--o{ spares : "происхождение"
+  countries ||--o{ vehicles : "происхождение"
+
+  customers {
+    text id PK
+    text surname
+    text name
+    text patronymic "необязательно с V7"
+    text phone
+    text email
+    integer version
+  }
+  vehicles {
+    text id PK
+    text owner_id FK
+    text name UK
+    text model
+    integer issue_year
+    integer type_id FK
+    integer brand_id FK
+    integer country_id FK
+    integer version
+  }
+  repair_orders {
+    text id PK
+    integer number_year
+    integer number_sequence
+    text customer_id FK
+    text subject_id
+    text complaint
+    text due_date
+    text status
+    text diagnosis_findings
+    integer diagnosis_fee
+    text approval_channel
+    integer approval_total
+    integer version
+  }
+  order_number_sequences {
+    integer order_year PK
+    integer last_sequence
+  }
+  order_status_changes {
+    text order_id PK, FK
+    integer position PK
+    text from_status
+    text to_status
+    text changed_by FK
+    text changed_at
+    text note
+  }
+  work_items {
+    text id PK
+    text order_id FK
+    integer position
+    integer service_type_id FK
+    integer labour
+    text approval_channel
+    text approved_by
+    integer approval_total
+    text approval_recorded_by FK
+    text approved_at
+  }
+  work_item_parts {
+    text work_item_id PK, FK
+    integer position PK
+    integer spare_id FK
+    integer quantity
+    integer unit_price
+  }
+  work_item_status_changes {
+    text work_item_id PK, FK
+    integer position PK
+    text from_status
+    text to_status
+    text changed_by FK
+    text changed_at
+    text note
+  }
+  order_activities {
+    text order_id PK, FK
+    integer position PK
+    text kind
+    text old_value
+    text new_value
+    text changed_by FK
+    text changed_at
+  }
+  service_types {
+    integer id PK
+    text name UK
+    integer price
+  }
+  spares {
+    integer id PK
+    text name UK
+    text material
+    integer warehouse_quantity
+    integer price
+  }
+  user_accounts {
+    text id PK
+    text display_name
+    text pin_hash
+    integer active
+    integer version
+    text recovery_code_hash
+    integer recovery_code_saved
+    integer pin_set
+  }
+  user_account_roles {
+    text user_id PK, FK
+    text role PK
+  }
+  access_events {
+    text id PK
+    integer seq UK
+    text kind
+    text subject_id FK
+    text actor_id FK
+    text at
+    text mode_from
+    text mode_to
+  }
+  access_notice_reads {
+    text user_id PK, FK
+    integer seen_seq
+  }
+  access_settings {
+    integer id PK "одна строка, id = 1"
+    text sign_in_mode "PIN или NAME_PICK"
+    integer version
+  }
+  vehicle_types {
+    integer id PK
+    text name UK "коды BIKE, KICK_SCOOTER, E_SCOOTER добавлены в V8"
+  }
+  vehicle_brands {
+    integer id PK
+    text name UK "как ввёл сотрудник"
+  }
+  workshop_settings {
+    integer id PK "одна строка с id = 1 после сохранения владельцем (V9)"
+    text name
+    text address
+    text phone
+    text email
+    text website
+    text tax_id
+    text intake_terms
+    text paper_format "A4 или ROLL_80"
+    integer version
+  }

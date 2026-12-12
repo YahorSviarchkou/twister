@@ -1,0 +1,19 @@
+%% Сценарий 2: подключение планшета механика к ПК мастерской.
+sequenceDiagram
+  actor Mech as Механик
+  participant Tablet as Планшет
+  participant Shell as Оболочка JavaFX
+  participant API
+  participant Kernel as Ядро
+  participant Store as Хранилище
+
+  Mech->>Shell: добавить устройство
+  Shell->>Kernel: выдать токен устройства
+  Kernel->>Store: сохранить устройство
+  Kernel-->>Shell: токен
+  Shell-->>Mech: QR-код с адресом и токеном
+  Mech->>Tablet: сканировать QR-код
+  Tablet->>API: POST /pair
+  API->>Kernel: проверить токен
+  Kernel-->>API: устройство привязано к механику
+  API-->>Tablet: сессия и WebSocket

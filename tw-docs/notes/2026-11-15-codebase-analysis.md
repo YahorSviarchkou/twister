@@ -1,6 +1,6 @@
 # Codebase analysis, 2026-11-15
 
-A snapshot of the repository on branch `exp` (last commit `caef6bb`, 2026-03-28), made by reading every module. The interactive version with diagrams and a filterable issue list is the [project map artifact](../artifacts/2026-11-15-project-map/index.html) (in Russian).
+A historical snapshot of the repository on branch `exp` (last commit `caef6bb`, 2026-03-28), made by reading every module. See [Twister today](../overview.md) for the current state. The interactive [project map](../artifacts/2026-11-15-project-map/index.html) contains diagrams and a filterable issue list.
 
 ## Summary
 

@@ -1,0 +1,21 @@
+%% Сценарий 1: приёмка велосипеда на стойке.
+sequenceDiagram
+  actor Desk as Приёмщик
+  participant Shell as Оболочка JavaFX
+  participant Kernel as Ядро
+  participant Store as Хранилище
+  participant Bus as Шина событий
+  participant Print as Плагин печати
+  participant Printer as Принтер
+
+  Desk->>Shell: телефон клиента
+  Shell->>Kernel: найти клиента
+  Kernel->>Store: поиск по телефону
+  Store-->>Kernel: клиент и велосипеды
+  Shell->>Kernel: создать заказ (жалоба, фото, срок)
+  Kernel->>Store: сохранить, статус «Принят»
+  Kernel-->>Shell: номер заказа
+  Kernel->>Bus: OrderAccepted (после фиксации)
+  Bus->>Print: событие
+  Print->>Printer: квитанция и бирка с QR-кодом
+  Shell-->>Desk: номер заказа, печать
