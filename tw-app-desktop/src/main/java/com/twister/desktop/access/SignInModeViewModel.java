@@ -53,6 +53,7 @@ public class SignInModeViewModel {
     private final StringProperty errorKey = new SimpleStringProperty();
     private final ReadOnlyBooleanWrapper busy = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper done = new ReadOnlyBooleanWrapper();
+    private final ReadOnlyBooleanWrapper canSubmit = new ReadOnlyBooleanWrapper();
     private RecoveryCode issued;
 
     public SignInModeViewModel(
@@ -68,6 +69,7 @@ public class SignInModeViewModel {
         this.modes = modes;
         this.session = session;
         this.background = background;
+        canSubmit.bind(ready.and(busy.not()).and(warns.not().or(warningConfirmed)));
     }
 
     /** Switches to this mode; loads who the warning or the list is about. */
@@ -193,6 +195,11 @@ public class SignInModeViewModel {
 
     public ReadOnlyBooleanProperty busyProperty() {
         return busy.getReadOnlyProperty();
+    }
+
+    /** Whether the switch can be sent: loaded, not running, and the warning confirmed if there is one. */
+    public ReadOnlyBooleanProperty canSubmitProperty() {
+        return canSubmit.getReadOnlyProperty();
     }
 
     /** Becomes true once the mode is switched; the window closes then. */

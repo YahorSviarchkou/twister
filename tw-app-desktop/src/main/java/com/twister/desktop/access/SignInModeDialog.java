@@ -88,9 +88,7 @@ public class SignInModeDialog {
         // The list takes the height it needs up to a bound, then scrolls.
         scroll.prefViewportHeightProperty().bind(Bindings.min(LIST_HEIGHT, withoutPinNames.heightProperty()));
         withoutPinNames.heightProperty().addListener((observable, before, height) -> sizeToScene());
-        saveButton
-                .disableProperty()
-                .bind(model.busyProperty().or(model.readyProperty().not()));
+        saveButton.disableProperty().bind(model.canSubmitProperty().not());
         forgotLink.disableProperty().bind(model.busyProperty());
         cancelButton.disableProperty().bind(model.busyProperty());
         BusyWindow.holdOpenWhile(root, model.busyProperty());
