@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.twister.domain.shared.DomainException;
 import java.util.EnumSet;
 import java.util.HashSet;
+import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
@@ -87,7 +88,14 @@ class UserAccountTest {
         account.deactivate();
         var stored = account.snapshot();
         var loaded = new UserAccount.Snapshot(
-                stored.id(), stored.displayName(), stored.roles(), stored.pinHash(), stored.active(), 3);
+                stored.id(),
+                stored.displayName(),
+                stored.roles(),
+                stored.pinHash(),
+                stored.active(),
+                3,
+                stored.recoveryCode(),
+                stored.recoveryCodeSaved());
 
         var restored = UserAccount.restore(loaded);
 
@@ -106,6 +114,79 @@ class UserAccountTest {
 
         assertEquals(EnumSet.of(Role.FRONT_DESK), account.roles());
         assertThrows(UnsupportedOperationException.class, () -> account.roles().add(Role.OWNER));
+    }
+
+    @Test
+    void onlyAnActiveOwnerCanIssueACodeAndOnlyAnExistingCodeCanBeConfirmed() {
+        var owner = UserAccount.create(UserId.newId(), "Anna", Set.of(Role.OWNER), HASH);
+        var staff = UserAccount.create(UserId.newId(), "Oleg", Set.of(Role.MECHANIC), HASH);
+        var codeHash = new RecoveryCodeHash("{fake}2345ABCD");
+
+        assertKey("access.recovery.none", owner::confirmRecoveryCodeSaved);
+        assertKey("access.recovery.notOwner", () -> staff.issueRecoveryCode(codeHash));
+        owner.deactivate();
+        assertKey("access.recovery.notOwner", () -> owner.issueRecoveryCode(codeHash));
+    }
+
+    @Test
+    void pinChangeAndOwnerEditsKeepTheCodeAndItsConfirmation() {
+        var owner = UserAccount.create(UserId.newId(), "Anna", Set.of(Role.OWNER), HASH);
+        var codeHash = new RecoveryCodeHash("{fake}2345ABCD");
+        owner.issueRecoveryCode(codeHash);
+        assertFalse(owner.hasSavedRecoveryCode());
+        owner.confirmRecoveryCodeSaved();
+
+        owner.changePin(new PinHash("{noop}5678"));
+        owner.update("Anna K.", Set.of(Role.OWNER, Role.MECHANIC));
+
+        var restored = UserAccount.restore(owner.snapshot());
+        assertEquals(Optional.of(codeHash), restored.recoveryCode());
+        assertTrue(restored.hasSavedRecoveryCode());
+    }
+
+    @Test
+    void replacementClearsConfirmationAndDemotionOrDeactivationDropsTheCode() {
+        var owner = UserAccount.create(UserId.newId(), "Anna", Set.of(Role.OWNER), HASH);
+        var codeHash = new RecoveryCodeHash("{fake}2345ABCD");
+        var replacement = new RecoveryCodeHash("{fake}6789ABCD");
+        owner.issueRecoveryCode(codeHash);
+        owner.confirmRecoveryCodeSaved();
+
+        owner.issueRecoveryCode(replacement);
+        assertEquals(Optional.of(replacement), owner.recoveryCode());
+        assertFalse(owner.hasSavedRecoveryCode());
+
+        owner.confirmRecoveryCodeSaved();
+        owner.update("Anna", Set.of(Role.MECHANIC));
+        assertTrue(owner.recoveryCode().isEmpty());
+        assertFalse(owner.hasSavedRecoveryCode());
+
+        owner.update("Anna", Set.of(Role.OWNER));
+        owner.issueRecoveryCode(codeHash);
+        owner.confirmRecoveryCodeSaved();
+        owner.deactivate();
+        owner.reactivate();
+        assertTrue(owner.recoveryCode().isEmpty());
+        assertFalse(owner.hasSavedRecoveryCode());
+    }
+
+    @Test
+    void restoreRejectsInvalidRecoveryState() {
+        var id = UserId.newId();
+        var savedWithoutCode =
+                new UserAccount.Snapshot(id, "Anna", Set.of(Role.OWNER), HASH, true, 1, Optional.empty(), true);
+        var staffWithCode = new UserAccount.Snapshot(
+                id,
+                "Anna",
+                Set.of(Role.MECHANIC),
+                HASH,
+                true,
+                1,
+                Optional.of(new RecoveryCodeHash("{fake}2345ABCD")),
+                false);
+
+        assertKey("access.recovery.none", () -> UserAccount.restore(savedWithoutCode));
+        assertKey("access.recovery.notOwner", () -> UserAccount.restore(staffWithCode));
     }
 
     private static void assertKey(String key, Runnable action) {

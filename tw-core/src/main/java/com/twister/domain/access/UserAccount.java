@@ -3,6 +3,7 @@ package com.twister.domain.access;
 import com.twister.domain.shared.DomainException;
 import java.util.EnumSet;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -15,6 +16,8 @@ public final class UserAccount {
     private String displayName;
     private EnumSet<Role> roles;
     private PinHash pinHash;
+    private Optional<RecoveryCodeHash> recoveryCode = Optional.empty();
+    private boolean recoveryCodeSaved;
     private boolean active;
     private final long version;
 
@@ -33,17 +36,25 @@ public final class UserAccount {
     }
 
     public static UserAccount restore(Snapshot snapshot) {
-        return new UserAccount(
+        var account = new UserAccount(
                 snapshot.id(),
                 snapshot.displayName(),
                 snapshot.roles(),
                 snapshot.pinHash(),
                 snapshot.active(),
                 snapshot.version());
+        if (snapshot.recoveryCode().isPresent() && !account.roles.contains(Role.OWNER)) {
+            throw new NotActiveOwnerException();
+        }
+        account.recoveryCode = snapshot.recoveryCode();
+        if (snapshot.recoveryCodeSaved()) {
+            account.confirmRecoveryCodeSaved();
+        }
+        return account;
     }
 
     public Snapshot snapshot() {
-        return new Snapshot(id, displayName, roles, pinHash, active, version);
+        return new Snapshot(id, displayName, roles, pinHash, active, version, recoveryCode, recoveryCodeSaved);
     }
 
     /** Changes the name and the roles together, or neither if one of them is invalid. */
@@ -52,6 +63,9 @@ public final class UserAccount {
         EnumSet<Role> newRoles = validRoles(roles);
         this.displayName = name;
         this.roles = newRoles;
+        if (!newRoles.contains(Role.OWNER)) {
+            dropRecoveryCode();
+        }
     }
 
     public void changePin(PinHash pinHash) {
@@ -60,6 +74,7 @@ public final class UserAccount {
 
     public void deactivate() {
         active = false;
+        dropRecoveryCode();
     }
 
     public void reactivate() {
@@ -68,6 +83,34 @@ public final class UserAccount {
 
     public boolean isActiveOwner() {
         return active && roles.contains(Role.OWNER);
+    }
+
+    public void issueRecoveryCode(RecoveryCodeHash hash) {
+        if (!isActiveOwner()) {
+            throw new NotActiveOwnerException();
+        }
+        recoveryCode = Optional.of(hash);
+        recoveryCodeSaved = false;
+    }
+
+    public void confirmRecoveryCodeSaved() {
+        if (recoveryCode.isEmpty()) {
+            throw new DomainException("access.recovery.none");
+        }
+        recoveryCodeSaved = true;
+    }
+
+    public void dropRecoveryCode() {
+        recoveryCode = Optional.empty();
+        recoveryCodeSaved = false;
+    }
+
+    public Optional<RecoveryCodeHash> recoveryCode() {
+        return recoveryCode;
+    }
+
+    public boolean hasSavedRecoveryCode() {
+        return recoveryCodeSaved;
     }
 
     /** Who acts in the use cases once this person has signed in. */
@@ -121,10 +164,18 @@ public final class UserAccount {
      * @param version the optimistic locking version the adapter compares on save
      */
     public record Snapshot(
-            UserId id, String displayName, Set<Role> roles, PinHash pinHash, boolean active, long version) {
+            UserId id,
+            String displayName,
+            Set<Role> roles,
+            PinHash pinHash,
+            boolean active,
+            long version,
+            Optional<RecoveryCodeHash> recoveryCode,
+            boolean recoveryCodeSaved) {
 
         public Snapshot {
             roles = Set.copyOf(roles);
+            Objects.requireNonNull(recoveryCode, "recoveryCode");
         }
     }
 }
