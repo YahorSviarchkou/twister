@@ -5,7 +5,6 @@ import com.twister.persistence.shared.StoredInstants;
 import com.twister.workflow.access.AccessEvent;
 import com.twister.workflow.access.AccessEventKind;
 import com.twister.workflow.access.AccessEvents;
-import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -15,8 +14,11 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 
 public class JdbcAccessEvents implements AccessEvents {
 
+    private static final String COLUMNS = "id, seq, kind, subject_id, actor_id, at";
+
     private static final RowMapper<AccessEvent> EVENT = (row, rowNumber) -> new AccessEvent(
             UUID.fromString(row.getString("id")),
+            row.getLong("seq"),
             AccessEventKind.valueOf(row.getString("kind")),
             new UserId(UUID.fromString(row.getString("subject_id"))),
             new UserId(UUID.fromString(row.getString("actor_id"))),
@@ -28,11 +30,13 @@ public class JdbcAccessEvents implements AccessEvents {
         jdbc = JdbcClient.create(dataSource);
     }
 
+    // SQLite runs one writer at a time, so the next number is taken and stored in one statement without a race; the
+    // unique constraint would refuse a duplicate anyway.
     @Override
-    public void record(AccessEvent event) {
+    public AccessEvent record(AccessEvent event) {
         jdbc.sql("""
-                INSERT INTO access_events (id, kind, subject_id, actor_id, at)
-                VALUES (:id, :kind, :subject, :actor, :at)
+                INSERT INTO access_events (id, seq, kind, subject_id, actor_id, at)
+                SELECT :id, COALESCE(MAX(seq), 0) + 1, :kind, :subject, :actor, :at FROM access_events
                 """)
                 .param("id", event.id().toString())
                 .param("kind", event.kind().name())
@@ -40,23 +44,25 @@ public class JdbcAccessEvents implements AccessEvents {
                 .param("actor", event.actor().value().toString())
                 .param("at", StoredInstants.format(event.at()))
                 .update();
+        long seq = jdbc.sql("SELECT seq FROM access_events WHERE id = :id")
+                .param("id", event.id().toString())
+                .query(Long.class)
+                .single();
+        return event.withSeq(seq);
     }
 
     @Override
-    public List<AccessEvent> since(Instant instant) {
-        return jdbc.sql(
-                        "SELECT id, kind, subject_id, actor_id, at FROM access_events WHERE at > :after ORDER BY at, id")
-                .param("after", StoredInstants.format(instant))
+    public List<AccessEvent> after(long seq) {
+        return jdbc.sql("SELECT " + COLUMNS + " FROM access_events WHERE seq > :after ORDER BY seq")
+                .param("after", seq)
                 .query(EVENT)
                 .list();
     }
 
     @Override
     public Optional<AccessEvent> latest(UserId subject, AccessEventKind kind) {
-        return jdbc.sql("""
-                SELECT id, kind, subject_id, actor_id, at FROM access_events
-                WHERE subject_id = :subject AND kind = :kind ORDER BY at DESC, id DESC LIMIT 1
-                """)
+        return jdbc.sql("SELECT " + COLUMNS
+                        + " FROM access_events WHERE subject_id = :subject AND kind = :kind ORDER BY seq DESC LIMIT 1")
                 .param("subject", subject.value().toString())
                 .param("kind", kind.name())
                 .query(EVENT)
@@ -64,23 +70,26 @@ public class JdbcAccessEvents implements AccessEvents {
     }
 
     @Override
-    public Optional<Instant> seenUntil(UserId owner) {
-        return jdbc.sql("SELECT seen_until FROM access_notice_reads WHERE user_id = :id")
-                .param("id", owner.value().toString())
-                .query(String.class)
-                .optional()
-                .map(StoredInstants::parse);
+    public long lastSeq() {
+        return jdbc.sql("SELECT COALESCE(MAX(seq), 0) FROM access_events")
+                .query(Long.class)
+                .single();
     }
 
     @Override
-    public void markSeen(UserId owner, Instant until) {
-        jdbc.sql("""
-                INSERT INTO access_notice_reads (user_id, seen_until) VALUES (:id, :until)
-                ON CONFLICT (user_id) DO UPDATE SET seen_until = excluded.seen_until
-                WHERE access_notice_reads.seen_until < excluded.seen_until
-                """)
+    public Optional<Long> seenUpTo(UserId owner) {
+        return jdbc.sql("SELECT seen_seq FROM access_notice_reads WHERE user_id = :id")
                 .param("id", owner.value().toString())
-                .param("until", StoredInstants.format(until))
-                .update();
+                .query(Long.class)
+                .optional();
+    }
+
+    @Override
+    public void markSeen(UserId owner, long seq) {
+        jdbc.sql("""
+                INSERT INTO access_notice_reads (user_id, seen_seq) VALUES (:id, :seq)
+                ON CONFLICT (user_id) DO UPDATE SET seen_seq = excluded.seen_seq
+                WHERE access_notice_reads.seen_seq < excluded.seen_seq
+                """).param("id", owner.value().toString()).param("seq", seq).update();
     }
 }

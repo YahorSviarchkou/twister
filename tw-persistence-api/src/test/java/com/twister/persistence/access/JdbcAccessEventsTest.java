@@ -63,19 +63,20 @@ class JdbcAccessEventsTest extends AccessEventsContract {
         var owner = UserAccount.create(id, "Anna", Set.of(Role.OWNER), new PinHash("{fake}1357"));
         owner.issueRecoveryCode(new RecoveryCodeHash("{fake}2345ABCD"));
         var now = Instant.parse("2026-12-05T10:00:00Z");
-        var event = new AccessEvent(UUID.randomUUID(), AccessEventKind.RECOVERY_CODE_ISSUED, id, id, now);
+        var event = new AccessEvent(UUID.randomUUID(), 0, AccessEventKind.RECOVERY_CODE_ISSUED, id, id, now);
 
         new TransactionTemplate(transactions).executeWithoutResult(transaction -> {
             accounts.save(owner);
-            events.record(event);
-            events.markSeen(id, now);
-            assertThat(events.latest(id, event.kind())).contains(event);
-            assertThat(events.seenUntil(id)).contains(now);
+            var stored = events.record(event);
+            events.markSeen(id, stored.seq());
+            assertThat(events.latest(id, event.kind())).contains(stored);
+            assertThat(events.seenUpTo(id)).contains(stored.seq());
             transaction.setRollbackOnly();
         });
 
         assertThat(accounts.find(id)).isEmpty();
         assertThat(events.latest(id, event.kind())).isEmpty();
-        assertThat(events.seenUntil(id)).isEmpty();
+        assertThat(events.seenUpTo(id)).isEmpty();
+        assertThat(events.lastSeq()).isZero();
     }
 }
