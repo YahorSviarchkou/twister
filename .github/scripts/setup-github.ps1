@@ -17,23 +17,33 @@ if ($LASTEXITCODE -ne 0) { throw "gh is not logged in. Run 'gh auth login' first
 
 # ---------------------------------------------------------------- labels
 $labels = @(
-    @{ n = "module:tw-core";              c = "c5def5"; d = "Domain model" },
-    @{ n = "module:tw-workflow";          c = "c5def5"; d = "Services, state machines, DAO ports" },
-    @{ n = "module:tw-persistence-api";   c = "c5def5"; d = "JPA entities, repositories, mappers" },
-    @{ n = "module:tw-fx-javafx-starter"; c = "c5def5"; d = "JavaFX Spring Boot starter" },
-    @{ n = "module:tw-app-desktop";       c = "c5def5"; d = "Desktop assembly" },
-    @{ n = "module:tw-docs";              c = "c5def5"; d = "Documentation and viewer" },
-    @{ n = "module:build";                c = "c5def5"; d = "Root Gradle build, repository setup" },
-    @{ n = "module:ci";                   c = "c5def5"; d = "GitHub Actions, packaging" },
-    @{ n = "module:claude";               c = "c5def5"; d = "CLAUDE.md and .claude" },
+    @{ n = "module:tw-core";              c = "1d4ed8"; d = "Domain model" },
+    @{ n = "module:tw-workflow";          c = "7c3aed"; d = "Use cases, services, ports" },
+    @{ n = "module:tw-persistence-api";   c = "15803d"; d = "JPA entities, repositories, adapters, migrations" },
+    @{ n = "module:tw-fx-javafx-starter"; c = "0d9488"; d = "JavaFX Spring Boot starter" },
+    @{ n = "module:tw-app-desktop";       c = "0284c7"; d = "Desktop assembly" },
+    @{ n = "module:tw-docs";              c = "b45309"; d = "Documentation and viewer" },
+    @{ n = "module:build";                c = "475569"; d = "Root Gradle build, repository setup" },
+    @{ n = "module:ci";                   c = "64748b"; d = "GitHub Actions, packaging" },
+    @{ n = "module:claude";               c = "c2410c"; d = "CLAUDE.md and .claude" },
 
-    @{ n = "needs-discussion"; c = "e99695"; d = "Needs a decision from the owner" },
-    @{ n = "blocked";          c = "b60205"; d = "Waiting on another issue" }
+    @{ n = "needs-discussion"; c = "eab308"; d = "Needs a decision from the owner" },
+    @{ n = "blocked";          c = "b91c1c"; d = "Waiting on another issue" }
 )
 
 foreach ($l in $labels) {
     gh label create $l.n --repo $Repo --color $l.c --description $l.d --force | Out-Null
     Write-Host "label  $($l.n)"
+}
+
+# GitHub's default labels are not used: the issue Type field covers them (ADR 0008).
+$defaults = @("bug", "documentation", "duplicate", "enhancement", "good first issue", "help wanted", "invalid", "question", "wontfix")
+$current = gh label list --repo $Repo --limit 200 --json name --jq '.[].name'
+foreach ($d in $defaults) {
+    if ($current -contains $d) {
+        gh label delete $d --repo $Repo --yes | Out-Null
+        Write-Host "label  $d (deleted)"
+    }
 }
 
 # ------------------------------------------------------------ milestones
