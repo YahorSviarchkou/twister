@@ -73,7 +73,8 @@ class PermissionMatrixTest {
             OrderId id = estimated(workflow);
             return new Prepared(
                     id,
-                    () -> workflow.approveEstimate.handle(new ApproveEstimate(id, ApprovalChannel.PHONE, "Customer")));
+                    () -> workflow.approveEstimate.handle(
+                            new ApproveEstimate(id, workflow.stored(id).version(), ApprovalChannel.PHONE, "Customer")));
         }),
         APPROVE_EXTRA_WORK(workflow -> {
             OrderId id = approved(workflow);
@@ -90,22 +91,26 @@ class PermissionMatrixTest {
         }),
         CANCEL(workflow -> {
             OrderId id = workflow.newOrder();
-            return new Prepared(id, () -> workflow.cancel.handle(new CancelOrder(id, "Customer changed their mind")));
+            return new Prepared(id, () -> workflow.cancel(id, "Customer changed their mind"));
         }),
         CHANGE_WORK_ITEM(workflow -> {
             OrderId id = estimated(workflow);
-            workflow.approveEstimate.handle(new ApproveEstimate(id, ApprovalChannel.PHONE, "Customer"));
+            workflow.approveEstimate.handle(
+                    new ApproveEstimate(id, workflow.stored(id).version(), ApprovalChannel.PHONE, "Customer"));
             WorkItemId item = workflow.stored(id).items().getFirst().id();
             return new Prepared(id, () -> workflow.move(id, item, WorkItemAction.START));
         }),
         CHANGE_DUE_DATE(workflow -> {
             OrderId id = workflow.newOrder();
             return new Prepared(
-                    id, () -> workflow.changeDueDate.handle(new ChangeDueDate(id, TestWorkflow.DUE.plusDays(3))));
+                    id,
+                    () -> workflow.changeDueDate.handle(
+                            new ChangeDueDate(id, TestWorkflow.DUE, TestWorkflow.DUE.plusDays(3))));
         }),
         HAND_OVER(workflow -> {
             OrderId id = estimated(workflow);
-            workflow.approveEstimate.handle(new ApproveEstimate(id, ApprovalChannel.PHONE, "Customer"));
+            workflow.approveEstimate.handle(
+                    new ApproveEstimate(id, workflow.stored(id).version(), ApprovalChannel.PHONE, "Customer"));
             WorkItemId item = workflow.stored(id).items().getFirst().id();
             workflow.move(id, item, WorkItemAction.START);
             workflow.move(id, item, WorkItemAction.FINISH);
@@ -127,7 +132,8 @@ class PermissionMatrixTest {
 
         private static OrderId approved(TestWorkflow workflow) {
             OrderId id = estimated(workflow);
-            workflow.approveEstimate.handle(new ApproveEstimate(id, ApprovalChannel.PHONE, "Customer"));
+            workflow.approveEstimate.handle(
+                    new ApproveEstimate(id, workflow.stored(id).version(), ApprovalChannel.PHONE, "Customer"));
             return id;
         }
     }

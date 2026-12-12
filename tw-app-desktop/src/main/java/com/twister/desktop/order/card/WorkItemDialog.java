@@ -121,6 +121,11 @@ public class WorkItemDialog {
         saveButton.setText(messages.get(extraWork ? "workItemDialog.extraWork.save" : "workItemDialog.save"));
     }
 
+    /** The window stays open with the typed item and the message; the action refreshes what is behind it. */
+    public void whenChangedMeanwhile(Runnable action) {
+        model.whenChangedMeanwhile(action);
+    }
+
     /** Whether the item was added before the window closed. */
     public boolean saved() {
         return model.savedProperty().get();

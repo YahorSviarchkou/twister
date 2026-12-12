@@ -31,7 +31,8 @@ class RepairWorkScenarioTest {
         first = workflow.addItem(id, 1_000);
         second = workflow.addItem(id, 2_000);
         workflow.submitEstimate.handle(new SubmitEstimate(id));
-        workflow.approveEstimate.handle(new ApproveEstimate(id, ApprovalChannel.MESSENGER, "Olga"));
+        workflow.approveEstimate.handle(
+                new ApproveEstimate(id, workflow.stored(id).version(), ApprovalChannel.MESSENGER, "Olga"));
     }
 
     @Test
@@ -76,7 +77,7 @@ class RepairWorkScenarioTest {
         workflow.move(id, first, WorkItemAction.FINISH);
         workflow.move(id, second, WorkItemAction.START);
 
-        workflow.cancel.handle(new CancelOrder(id, "Customer took the bike away"));
+        workflow.cancel(id, "Customer took the bike away");
 
         assertThat(workflow.stored(id).status()).isEqualTo(CANCELLED);
         assertThat(workflow.stored(id).item(first).status()).isEqualTo(WorkItemStatus.DONE);
@@ -90,8 +91,7 @@ class RepairWorkScenarioTest {
         workflow.move(id, second, WorkItemAction.START);
         workflow.move(id, second, WorkItemAction.FINISH);
 
-        assertThatThrownBy(() -> workflow.cancel.handle(new CancelOrder(id, "Changed mind")))
-                .isInstanceOf(DomainException.class);
+        assertThatThrownBy(() -> workflow.cancel(id, "Changed mind")).isInstanceOf(DomainException.class);
         assertThatThrownBy(() -> workflow.move(id, first, WorkItemAction.CANCEL))
                 .isInstanceOf(DomainException.class)
                 .satisfies(e -> assertThat(((DomainException) e).messageKey()).isEqualTo("order.items.locked"));

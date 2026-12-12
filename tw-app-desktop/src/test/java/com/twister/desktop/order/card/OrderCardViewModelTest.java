@@ -15,6 +15,7 @@ import com.twister.domain.shared.Money;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.workflow.order.ApproveEstimate;
 import com.twister.workflow.order.ApproveExtraWork;
+import com.twister.workflow.order.ChangeDueDate;
 import com.twister.workflow.order.DeclineExtraWork;
 import com.twister.workflow.order.OpenOrder;
 import com.twister.workflow.order.OrderCard;
@@ -23,6 +24,7 @@ import com.twister.workflow.order.SubmitEstimate;
 import com.twister.workflow.order.support.SwitchableActor;
 import com.twister.workflow.order.support.TestWorkflow;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -225,7 +227,7 @@ class OrderCardViewModelTest {
     void mechanicTakesAnItemThroughTheWorkAndTheOrderFollows() {
         workflow.approveWithoutCallBelow(100_00);
         OrderId id = workflow.diagnosedOrder();
-        WorkItemId item = workflow.addItem(id, 50_00);
+        workflow.addItem(id, 50_00);
         workflow.submitEstimate.handle(new SubmitEstimate(id));
         workflow.session.switchTo(SwitchableActor.MECHANIC);
         model.open(id);
@@ -233,17 +235,19 @@ class OrderCardViewModelTest {
                 .containsExactly(WorkItemAction.START, WorkItemAction.WAIT_FOR_PARTS, WorkItemAction.CANCEL);
 
         later();
-        model.changeItem(item, WorkItemAction.START);
+        model.changeItem(onlyItem(), WorkItemAction.START, card().order().version());
         later();
-        model.changeItem(item, WorkItemAction.WAIT_FOR_PARTS);
+        model.changeItem(
+                onlyItem(), WorkItemAction.WAIT_FOR_PARTS, card().order().version());
 
         assertThat(onlyItem().status()).isEqualTo(WorkItemStatus.WAITING_FOR_PARTS);
         assertThat(card().order().status()).isEqualTo(OrderStatus.WAITING_FOR_PARTS);
 
         later();
-        model.changeItem(item, WorkItemAction.PARTS_ARRIVED);
+        model.changeItem(
+                onlyItem(), WorkItemAction.PARTS_ARRIVED, card().order().version());
         later();
-        model.changeItem(item, WorkItemAction.FINISH);
+        model.changeItem(onlyItem(), WorkItemAction.FINISH, card().order().version());
 
         assertThat(onlyItem().status()).isEqualTo(WorkItemStatus.DONE);
         assertThat(card().order().status()).isEqualTo(OrderStatus.READY);
@@ -265,14 +269,14 @@ class OrderCardViewModelTest {
     void frontDeskSeesTheItemsButMayNotMoveThem() {
         workflow.approveWithoutCallBelow(100_00);
         OrderId id = workflow.diagnosedOrder();
-        WorkItemId item = workflow.addItem(id, 50_00);
+        workflow.addItem(id, 50_00);
         workflow.submitEstimate.handle(new SubmitEstimate(id));
         workflow.session.switchTo(SwitchableActor.FRONT_DESK);
         model.open(id);
 
         assertThat(model.itemActions(onlyItem())).isEmpty();
 
-        model.changeItem(item, WorkItemAction.START);
+        model.changeItem(onlyItem(), WorkItemAction.START, card().order().version());
 
         assertThat(model.errorKeyProperty().get()).isEqualTo("access.denied");
         assertThat(onlyItem().status()).isEqualTo(WorkItemStatus.CREATED);
@@ -286,13 +290,13 @@ class OrderCardViewModelTest {
         model.open(id);
         assertThat(model.actions()).contains(OrderAction.CANCEL);
 
-        model.cancel(" ");
+        model.cancel(card().order().version(), " ");
 
         assertThat(model.errorKeyProperty().get()).isEqualTo("order.cancel.reason");
         assertThat(card().order().status()).isEqualTo(OrderStatus.DIAGNOSIS);
 
         later();
-        model.cancel("The customer will repair it himself");
+        model.cancel(card().order().version(), "The customer will repair it himself");
 
         assertThat(card().order().status()).isEqualTo(OrderStatus.CANCELLED);
         assertThat(onlyItem().status()).isEqualTo(WorkItemStatus.CANCELLED);
@@ -303,6 +307,36 @@ class OrderCardViewModelTest {
                 .first()
                 .extracting(HistoryLine::toKey, HistoryLine::note, HistoryLine::byName)
                 .containsExactly("order.status.CANCELLED", "The customer will repair it himself", "Front desk");
+    }
+
+    @Test
+    void staleOrderCancellationShowsTheMessageAndReloadsTheCard() {
+        OrderId id = workflow.newOrder();
+        model.open(id);
+        long shown = card().order().version();
+        workflow.startDiagnosis.handle(new StartDiagnosis(id));
+
+        model.cancel(shown, "Customer changed their mind");
+
+        assertThat(model.errorKeyProperty().get()).isEqualTo("order.stale");
+        assertThat(model.doneKeyProperty().get()).isNull();
+        assertThat(card().order().status()).isEqualTo(OrderStatus.DIAGNOSIS);
+        assertThat(workflow.stored(id).status()).isEqualTo(OrderStatus.DIAGNOSIS);
+    }
+
+    @Test
+    void anOrderCancellationConfirmedBeforeExtraWorkWasApprovedIsRefused() {
+        OrderId id = inRepair();
+        model.open(id);
+        long shown = card().order().version();
+        WorkItemId extra = workflow.proposeExtraWork(id, 20_00);
+        workflow.approveExtraWork.handle(new ApproveExtraWork(id, extra, ApprovalChannel.PHONE, "Ivanova"));
+
+        model.cancel(shown, "Customer took the bike back");
+
+        assertThat(model.errorKeyProperty().get()).isEqualTo("order.stale");
+        assertThat(workflow.stored(id).status()).isEqualTo(OrderStatus.IN_PROGRESS);
+        assertThat(item(extra).status()).isEqualTo(WorkItemStatus.CREATED);
     }
 
     @Test
@@ -333,7 +367,7 @@ class OrderCardViewModelTest {
         OrderId id = workflow.newOrder();
         workflow.session.switchTo(SwitchableActor.FRONT_DESK);
         model.open(id);
-        var dialog = new DueDateDialogViewModel(workflow.changeDueDate, background);
+        var dialog = new DueDateDialogViewModel(workflow.changeDueDate, workflow.openOrder, background);
         dialog.prepare(id, card().order().dueDate());
         assertThat(dialog.dueDateProperty().get()).isEqualTo(TestWorkflow.DUE);
 
@@ -351,6 +385,158 @@ class OrderCardViewModelTest {
     }
 
     @Test
+    void aDateMovedMeanwhileKeepsTheChosenOneAndTheNextTryMovesFromTheStoredOne() {
+        OrderId id = workflow.newOrder();
+        model.open(id);
+        var dialog = new DueDateDialogViewModel(workflow.changeDueDate, workflow.openOrder, background);
+        dialog.prepare(id, card().order().dueDate());
+        dialog.whenChangedMeanwhile(() -> model.changedMeanwhile(id));
+        LocalDate theirs = TestWorkflow.DUE.plusDays(2);
+        workflow.changeDueDate.handle(new ChangeDueDate(id, TestWorkflow.DUE, theirs));
+        LocalDate mine = TestWorkflow.DUE.plusDays(5);
+        dialog.dueDateProperty().set(mine);
+
+        dialog.save();
+
+        assertThat(dialog.savedProperty().get()).isFalse();
+        assertThat(dialog.errorKeyProperty().get()).isEqualTo("order.dueDate.changed");
+        assertThat(dialog.dueDateProperty().get()).isEqualTo(mine);
+        assertThat(dialog.storedDueDateProperty().get()).isEqualTo(theirs);
+        assertThat(dialog.busyProperty().get()).isFalse();
+        assertThat(workflow.stored(id).dueDate()).isEqualTo(theirs);
+        assertThat(card().order().dueDate()).isEqualTo(theirs);
+        assertThat(model.errorKeyProperty().get()).isNull();
+
+        dialog.save();
+
+        assertThat(dialog.savedProperty().get()).isTrue();
+        assertThat(workflow.stored(id).dueDate()).isEqualTo(mine);
+    }
+
+    @Test
+    void theStoredDateIsSentOnlyOnceTheDialogShowsIt() {
+        OrderId id = workflow.newOrder();
+        model.open(id);
+        var held = new HeldBackground();
+        var dialog = new DueDateDialogViewModel(workflow.changeDueDate, workflow.openOrder, held);
+        dialog.prepare(id, card().order().dueDate());
+        assertThat(dialog.storedDueDateProperty().get()).isNull();
+        LocalDate theirs = TestWorkflow.DUE.plusDays(2);
+        workflow.changeDueDate.handle(new ChangeDueDate(id, TestWorkflow.DUE, theirs));
+        LocalDate mine = TestWorkflow.DUE.plusDays(5);
+        dialog.dueDateProperty().set(mine);
+
+        dialog.save();
+        held.finishNext();
+
+        // The refusal is in, the stored date is still being read: nothing is shown and saving waits.
+        assertThat(dialog.errorKeyProperty().get()).isEqualTo("order.dueDate.changed");
+        assertThat(dialog.storedDueDateProperty().get()).isNull();
+        assertThat(dialog.busyProperty().get()).isTrue();
+        dialog.save();
+        assertThat(held.waiting()).isOne();
+
+        // Someone moves it again before the read: the dialog shows what it read and moves from that.
+        LocalDate later = TestWorkflow.DUE.plusDays(3);
+        workflow.changeDueDate.handle(new ChangeDueDate(id, theirs, later));
+        held.finishAll();
+
+        assertThat(dialog.storedDueDateProperty().get()).isEqualTo(later);
+        assertThat(dialog.dueDateProperty().get()).isEqualTo(mine);
+        dialog.save();
+        held.finishAll();
+        assertThat(dialog.savedProperty().get()).isTrue();
+        assertThat(workflow.stored(id).dueDate()).isEqualTo(mine);
+    }
+
+    @Test
+    void anApprovalOpenedBeforeAnItemWasCancelledShowsTheStoredTotalAndKeepsTheInput() {
+        OrderId id = workflow.diagnosedOrder();
+        workflow.addItem(id, 50_00);
+        WorkItemId dropped = workflow.addItem(id, 20_00);
+        workflow.submitEstimate.handle(new SubmitEstimate(id));
+        model.open(id);
+        var dialog = approveDialog();
+        List<String> refreshed = new ArrayList<>();
+        dialog.whenChangedMeanwhile(() -> {
+            refreshed.add("card");
+            model.changedMeanwhile(id);
+        });
+        dialog.prepare(card());
+        assertThat(dialog.totalProperty().get()).isEqualTo(new Money(70_00));
+        dialog.channelProperty().set(ApprovalChannel.IN_PERSON);
+        dialog.approvedByProperty().set("Pavel, her husband");
+        workflow.move(id, dropped, WorkItemAction.CANCEL);
+
+        dialog.save();
+
+        assertThat(dialog.savedProperty().get()).isFalse();
+        assertThat(dialog.busyProperty().get()).isFalse();
+        assertThat(dialog.errorKeyProperty().get()).isEqualTo("order.stale");
+        assertThat(dialog.totalProperty().get()).isEqualTo(new Money(50_00));
+        assertThat(dialog.channelProperty().get()).isEqualTo(ApprovalChannel.IN_PERSON);
+        assertThat(dialog.approvedByProperty().get()).isEqualTo("Pavel, her husband");
+        assertThat(refreshed).containsExactly("card");
+        assertThat(workflow.stored(id).approval()).isEmpty();
+        assertThat(card().order().estimateTotal()).isEqualTo(new Money(50_00));
+
+        dialog.save();
+
+        assertThat(dialog.savedProperty().get()).isTrue();
+        assertThat(workflow.stored(id).approval().orElseThrow().total()).isEqualTo(new Money(50_00));
+    }
+
+    @Test
+    void anItemMenuActsWithTheVersionOfTheCardItWasRenderedFrom() {
+        OrderId id = inRepair();
+        WorkItemId extra = workflow.proposeExtraWork(id, 20_00);
+        model.open(id);
+        var rendered = OrderCardViewModel.ShownItem.on(card(), item(extra));
+        // The customer approves it elsewhere; the card refreshes while the old menu stays open.
+        workflow.approveExtraWork.handle(new ApproveExtraWork(id, extra, ApprovalChannel.PHONE, "Ivanova"));
+        model.ordersChanged(Set.of(id));
+        assertThat(card().order().version()).isGreaterThan(rendered.version());
+
+        model.changeItem(rendered, WorkItemAction.CANCEL);
+
+        assertThat(model.errorKeyProperty().get()).isEqualTo("order.stale");
+        assertThat(item(extra).status()).isEqualTo(WorkItemStatus.CREATED);
+
+        model.changeItem(OrderCardViewModel.ShownItem.on(card(), item(extra)), WorkItemAction.CANCEL);
+
+        assertThat(item(extra).status()).isEqualTo(WorkItemStatus.CANCELLED);
+    }
+
+    @Test
+    void anItemMenuOfAnotherOrderDoesNothing() {
+        OrderId other = inRepair();
+        model.open(other);
+        var rendered = OrderCardViewModel.ShownItem.on(card(), onlyItem());
+        OrderId id = inRepair();
+        model.open(id);
+
+        model.changeItem(rendered, WorkItemAction.START);
+
+        assertThat(workflow.stored(other).items().getFirst().status()).isEqualTo(WorkItemStatus.CREATED);
+        assertThat(onlyItem().status()).isEqualTo(WorkItemStatus.CREATED);
+    }
+
+    @Test
+    void aStatusChangeDoesNotHoldUpTheDueDateDialog() {
+        OrderId id = workflow.newOrder();
+        model.open(id);
+        var dialog = new DueDateDialogViewModel(workflow.changeDueDate, workflow.openOrder, background);
+        dialog.prepare(id, card().order().dueDate());
+        workflow.startDiagnosis.handle(new StartDiagnosis(id));
+        dialog.dueDateProperty().set(TestWorkflow.DUE.plusDays(1));
+
+        dialog.save();
+
+        assertThat(dialog.savedProperty().get()).isTrue();
+        assertThat(workflow.stored(id).dueDate()).isEqualTo(TestWorkflow.DUE.plusDays(1));
+    }
+
+    @Test
     void anOverdueOrderIsMarked() {
         OrderId id = workflow.newOrder();
         workflow.clock.advance(Duration.ofDays(5));
@@ -364,7 +550,7 @@ class OrderCardViewModelTest {
     void mechanicMayNotMoveTheDueDate() {
         OrderId id = workflow.newOrder();
         workflow.session.switchTo(SwitchableActor.MECHANIC);
-        var dialog = new DueDateDialogViewModel(workflow.changeDueDate, background);
+        var dialog = new DueDateDialogViewModel(workflow.changeDueDate, workflow.openOrder, background);
         dialog.prepare(id, TestWorkflow.DUE);
 
         dialog.dueDateProperty().set(TestWorkflow.DUE.plusDays(1));
@@ -452,6 +638,42 @@ class OrderCardViewModelTest {
     }
 
     @Test
+    void staleItemCancellationShowsTheMessageAndReloadsTheCard() {
+        OrderId id = inRepair();
+        WorkItemId proposed = workflow.proposeExtraWork(id, 20_00);
+        model.open(id);
+        OrderCard.Item shown = item(proposed);
+        long version = card().order().version();
+        workflow.approveExtraWork.handle(new ApproveExtraWork(id, proposed, ApprovalChannel.PHONE, "Ivanova"));
+
+        model.changeItem(shown, WorkItemAction.CANCEL, version);
+
+        assertThat(model.errorKeyProperty().get()).isEqualTo("order.stale");
+        assertThat(model.doneKeyProperty().get()).isNull();
+        assertThat(item(proposed).status()).isEqualTo(WorkItemStatus.CREATED);
+        assertThat(model.pendingProposalsProperty().get()).isZero();
+    }
+
+    @Test
+    void anItemCancellationConfirmedDuringApprovalIsRefusedOnceTheEstimateIsApproved() {
+        OrderId id = workflow.diagnosedOrder();
+        WorkItemId brakes = workflow.addItem(id, 50_00);
+        workflow.submitEstimate.handle(new SubmitEstimate(id));
+        model.open(id);
+        assertThat(card().order().status()).isEqualTo(OrderStatus.APPROVAL);
+        OrderCard.Item shown = item(brakes);
+        long version = card().order().version();
+        workflow.approveEstimate.handle(
+                new ApproveEstimate(id, workflow.stored(id).version(), ApprovalChannel.PHONE, "Ivanova"));
+
+        model.changeItem(shown, WorkItemAction.CANCEL, version);
+
+        assertThat(model.errorKeyProperty().get()).isEqualTo("order.stale");
+        assertThat(card().order().status()).isEqualTo(OrderStatus.IN_PROGRESS);
+        assertThat(item(brakes).status()).isEqualTo(WorkItemStatus.CREATED);
+    }
+
+    @Test
     void extraWorkBelowTheThresholdIsApprovedAtOnceAndTheCardSaysSo() {
         OrderId id = inRepair();
         workflow.approveWithoutCallBelow(100_00);
@@ -482,7 +704,8 @@ class OrderCardViewModelTest {
                 .isEqualTo(new OrderCardViewModel.Amounts(new Money(50_00), null));
 
         workflow.submitEstimate.handle(new SubmitEstimate(id));
-        workflow.approveEstimate.handle(new ApproveEstimate(id, ApprovalChannel.PHONE, "Ivanova"));
+        workflow.approveEstimate.handle(
+                new ApproveEstimate(id, workflow.stored(id).version(), ApprovalChannel.PHONE, "Ivanova"));
         WorkItemId pending = workflow.proposeExtraWork(id, 20_00);
         WorkItemId declined = workflow.proposeExtraWork(id, 40_00);
         workflow.declineExtraWork.handle(new DeclineExtraWork(id, declined, null));
@@ -520,7 +743,8 @@ class OrderCardViewModelTest {
         var held = new HeldBackground();
         List<String> told = new ArrayList<>();
 
-        var approve = new ApproveEstimateDialogViewModel(workflow.approveEstimate, workflow.approveExtraWork, held);
+        var approve = new ApproveEstimateDialogViewModel(
+                workflow.approveEstimate, workflow.approveExtraWork, workflow.openOrder, held);
         approve.whenSaved(() -> told.add("approved"));
         approve.prepareExtraWork(card(), item(first));
         approve.save();
@@ -706,7 +930,8 @@ class OrderCardViewModelTest {
     }
 
     private ApproveEstimateDialogViewModel approveDialog() {
-        return new ApproveEstimateDialogViewModel(workflow.approveEstimate, workflow.approveExtraWork, background);
+        return new ApproveEstimateDialogViewModel(
+                workflow.approveEstimate, workflow.approveExtraWork, workflow.openOrder, background);
     }
 
     /** An order whose estimate of one job the customer approved by phone: the work can start. */
@@ -714,7 +939,8 @@ class OrderCardViewModelTest {
         OrderId id = workflow.diagnosedOrder();
         workflow.addItem(id, 50_00);
         workflow.submitEstimate.handle(new SubmitEstimate(id));
-        workflow.approveEstimate.handle(new ApproveEstimate(id, ApprovalChannel.PHONE, "Ivanova"));
+        workflow.approveEstimate.handle(
+                new ApproveEstimate(id, workflow.stored(id).version(), ApprovalChannel.PHONE, "Ivanova"));
         return id;
     }
 

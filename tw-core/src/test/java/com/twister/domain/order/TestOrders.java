@@ -66,15 +66,15 @@ final class TestOrders {
 
     static RepairOrder inProgress() {
         RepairOrder order = awaitingApproval();
-        order.approveEstimate(ApprovalChannel.PHONE, "Ivan Petrov", FRONT_DESK, NOW);
+        order.approveEstimate(order.version(), ApprovalChannel.PHONE, "Ivan Petrov", FRONT_DESK, NOW);
         return order;
     }
 
     static RepairOrder ready() {
         RepairOrder order = inProgress();
         for (WorkItem item : order.items()) {
-            order.changeWorkItem(item.id(), WorkItemAction.START, MECHANIC, NOW);
-            order.changeWorkItem(item.id(), WorkItemAction.FINISH, MECHANIC, NOW);
+            order.changeWorkItem(item.id(), item.status(), WorkItemAction.START, order.version(), MECHANIC, NOW);
+            order.changeWorkItem(item.id(), item.status(), WorkItemAction.FINISH, order.version(), MECHANIC, NOW);
         }
         return order;
     }

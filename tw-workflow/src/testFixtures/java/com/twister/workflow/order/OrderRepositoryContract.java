@@ -78,10 +78,23 @@ public abstract class OrderRepositoryContract {
 
         RepairOrder loaded = orders.get(order.id());
         loaded.submitEstimate(ApprovalPolicy.ALWAYS_ASK, BY, at.plusSeconds(60));
-        loaded.changeWorkItem(wash.id(), WorkItemAction.CANCEL, BY, at.plusSeconds(120));
-        loaded.approveEstimate(ApprovalChannel.PHONE, "Anna Petrova", BY, at.plusSeconds(180));
-        loaded.changeWorkItem(brakes.id(), WorkItemAction.WAIT_FOR_PARTS, BY, at.plusSeconds(240));
-        loaded.changeWorkItem(chain.id(), WorkItemAction.WAIT_FOR_PARTS, BY, at.plusSeconds(300));
+        loaded.changeWorkItem(
+                wash.id(), WorkItemStatus.CREATED, WorkItemAction.CANCEL, loaded.version(), BY, at.plusSeconds(120));
+        loaded.approveEstimate(loaded.version(), ApprovalChannel.PHONE, "Anna Petrova", BY, at.plusSeconds(180));
+        loaded.changeWorkItem(
+                brakes.id(),
+                WorkItemStatus.CREATED,
+                WorkItemAction.WAIT_FOR_PARTS,
+                loaded.version(),
+                BY,
+                at.plusSeconds(240));
+        loaded.changeWorkItem(
+                chain.id(),
+                WorkItemStatus.CREATED,
+                WorkItemAction.WAIT_FOR_PARTS,
+                loaded.version(),
+                BY,
+                at.plusSeconds(300));
         orders.save(loaded);
 
         RepairOrder found = orders.get(order.id());
@@ -97,12 +110,12 @@ public abstract class OrderRepositoryContract {
         LocalDate first = LocalDate.of(2027, 1, 15);
         LocalDate second = first.minusDays(1);
         Instant movedAt = AT.plusNanos(123_456_789);
-        order.changeDueDate(first, TODAY, BY, movedAt);
+        order.changeDueDate(order.dueDate(), first, TODAY, BY, movedAt);
         orders.save(order);
 
         RepairOrder loaded = orders.get(order.id());
         assertThat(loaded.activities()).containsExactly(new DueDateMoved(original, first, BY, movedAt));
-        loaded.changeDueDate(second, TODAY, BY, movedAt.plusSeconds(60));
+        loaded.changeDueDate(loaded.dueDate(), second, TODAY, BY, movedAt.plusSeconds(60));
         orders.save(loaded);
 
         RepairOrder found = orders.get(order.id());
@@ -127,8 +140,8 @@ public abstract class OrderRepositoryContract {
         order.recordDiagnosis("Worn brake pads", Money.ZERO, BY, AT);
         order.addWorkItem(SERVICE_TYPE, new Money(3000), List.of(), BY, AT);
         order.submitEstimate(ApprovalPolicy.ALWAYS_ASK, BY, AT.plusSeconds(60));
-        order.approveEstimate(ApprovalChannel.PHONE, "Anna Petrova", BY, AT.plusSeconds(120));
-        order.changeDueDate(moved, TODAY, BY, movedAt);
+        order.approveEstimate(order.version(), ApprovalChannel.PHONE, "Anna Petrova", BY, AT.plusSeconds(120));
+        order.changeDueDate(order.dueDate(), moved, TODAY, BY, movedAt);
         WorkItem extra = order.proposeExtraWork(
                 OTHER_SERVICE_TYPE,
                 new Money(500),
@@ -177,7 +190,7 @@ public abstract class OrderRepositoryContract {
     void cancelledOrderKeepsTheReason() {
         OrderRepository orders = repository();
         RepairOrder order = newOrder(orders);
-        order.cancel("Customer took the bike back", BY, AT);
+        order.cancel(order.version(), "Customer took the bike back", BY, AT);
 
         orders.save(order);
 
@@ -220,8 +233,8 @@ public abstract class OrderRepositoryContract {
         loadedLater.startDiagnosis(BY, AT);
         orders.save(loadedLater);
 
-        loadedEarlier.changeDueDate(TODAY.plusDays(5), TODAY, BY, AT);
-        loadedEarlier.cancel("Customer took the bike back", BY, AT);
+        loadedEarlier.changeDueDate(loadedEarlier.dueDate(), TODAY.plusDays(5), TODAY, BY, AT);
+        loadedEarlier.cancel(loadedEarlier.version(), "Customer took the bike back", BY, AT);
 
         assertThatThrownBy(() -> orders.save(loadedEarlier))
                 .isInstanceOf(StaleDataException.class)

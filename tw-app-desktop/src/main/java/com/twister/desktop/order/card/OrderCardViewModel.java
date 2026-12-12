@@ -210,17 +210,51 @@ public class OrderCardViewModel {
         act(id -> closeWithoutRepair.handle(new CloseWithoutRepair(id)), loaded -> doneKey.set("orderCard.closed"));
     }
 
-    /** Cancels the order and its open work items; the reason goes into the history. */
-    public void cancel(String reason) {
-        act(id -> cancel.handle(new CancelOrder(id, reason)), loaded -> doneKey.set("orderCard.cancelled"));
+    /**
+     * Cancels the order and its open work items; the reason goes into the history.
+     *
+     * @param expectedVersion the version of the card the user confirmed on
+     */
+    public void cancel(long expectedVersion, String reason) {
+        act(
+                id -> cancel.handle(new CancelOrder(id, expectedVersion, reason)),
+                loaded -> doneKey.set("orderCard.cancelled"));
     }
 
     public void handOver() {
         act(id -> handOver.handle(new HandOverOrder(id)), loaded -> doneKey.set("orderCard.handedOver"));
     }
 
-    public void changeItem(WorkItemId itemId, WorkItemAction action) {
-        act(id -> changeWorkItem.handle(new ChangeWorkItemStatus(id, itemId, action)), loaded -> {});
+    /**
+     * Moves the item as one rendering of the card showed it: the order, the item and the version all come from that
+     * rendering, so a menu left open across a refresh never acts on a newer card. Ignored for another order.
+     */
+    public void changeItem(ShownItem shown, WorkItemAction action) {
+        if (shown.orderId().equals(orderId)) {
+            changeItem(shown.item(), action, shown.version());
+        }
+    }
+
+    /**
+     * Moves the item as the user saw it.
+     *
+     * @param expectedVersion the version of the card the user acted on; a cancellation needs it unchanged
+     */
+    public void changeItem(OrderCard.Item item, WorkItemAction action, long expectedVersion) {
+        act(
+                id -> changeWorkItem.handle(
+                        new ChangeWorkItemStatus(id, item.id(), item.status(), action, expectedVersion)),
+                loaded -> {});
+    }
+
+    /**
+     * Reads the order again after a dialog's save was refused because the order changed meanwhile; the dialog keeps
+     * the input and shows the message itself.
+     */
+    public void changedMeanwhile(OrderId id) {
+        if (id.equals(orderId)) {
+            load();
+        }
     }
 
     /** After the approval dialog recorded the customer's consent. */
@@ -439,11 +473,14 @@ public class OrderCardViewModel {
                     }
                     onDone.accept(loaded);
                 },
-                refused -> {
-                    fail(refused.messageKey());
-                    // Someone else may have moved the order; show it as it is now.
-                    load();
-                });
+                refused -> actionRefused(id, refused.messageKey()));
+    }
+
+    private void actionRefused(OrderId id, String key) {
+        if (id.equals(orderId)) {
+            fail(key);
+            load();
+        }
     }
 
     private Loaded read(OrderId id) {
@@ -494,6 +531,19 @@ public class OrderCardViewModel {
     }
 
     private record Loaded(OrderCard card, Set<Permission> granted) {}
+
+    /**
+     * One work item as a rendering of the card showed it, with the order and its version from the same card.
+     *
+     * @param version the {@link BoardRow#version()} of that card
+     */
+    public record ShownItem(OrderId orderId, long version, OrderCard.Item item) {
+
+        /** The item as shown on {@code card}. */
+        public static ShownItem on(OrderCard card, OrderCard.Item item) {
+            return new ShownItem(card.order().id(), card.order().version(), item);
+        }
+    }
 
     /**
      * The controls of one row of the items table: at most one in sight, the rest in a menu, so that the row stays

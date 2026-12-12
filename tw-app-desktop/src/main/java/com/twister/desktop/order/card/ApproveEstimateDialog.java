@@ -96,6 +96,11 @@ public class ApproveEstimateDialog {
         model.prepare(card);
     }
 
+    /** The window stays open with the input and the stored total; the action refreshes what is behind it. */
+    public void whenChangedMeanwhile(Runnable action) {
+        model.whenChangedMeanwhile(action);
+    }
+
     /** Called once the approval is stored, even if the window was closed meanwhile. */
     public void whenSaved(Runnable action) {
         model.whenSaved(action);

@@ -16,6 +16,7 @@ public class ApproveEstimateHandler {
         changes.apply(
                 Permission.ORDER_APPROVE_ESTIMATE,
                 command.orderId(),
-                (order, by, at) -> order.approveEstimate(command.channel(), command.approvedBy(), by, at));
+                (order, by, at) -> order.approveEstimate(
+                        command.expectedVersion(), command.channel(), command.approvedBy(), by, at));
     }
 }

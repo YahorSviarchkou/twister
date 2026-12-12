@@ -17,7 +17,6 @@ import com.twister.workflow.customer.CustomerMatch;
 import com.twister.workflow.customer.CustomerMatch.OwnedVehicle;
 import com.twister.workflow.customer.UpdateCustomer;
 import com.twister.workflow.order.BoardRow;
-import com.twister.workflow.order.CancelOrder;
 import com.twister.workflow.order.RecordDiagnosis;
 import com.twister.workflow.order.StartDiagnosis;
 import com.twister.workflow.order.support.SwitchableActor;
@@ -261,7 +260,7 @@ class CustomersViewModelTest {
         OrderId bikeOrder = workflow.order(anna, bike, "Brakes squeal");
         workflow.orders.clock.advance(Duration.ofDays(1));
         OrderId scooterOrder = workflow.order(anna, scooter, "Flat tyre");
-        workflow.orders.cancel.handle(new CancelOrder(scooterOrder, "Fixed it himself"));
+        workflow.orders.cancel(scooterOrder, "Fixed it himself");
         model.shown();
 
         model.search("petrova");
@@ -296,7 +295,7 @@ class CustomersViewModelTest {
         workflow.orders.startDiagnosis.handle(new StartDiagnosis(cancelled));
         workflow.orders.recordDiagnosis.handle(new RecordDiagnosis(cancelled, "Worn cable", Money.ZERO));
         workflow.orders.addItem(cancelled, 900);
-        workflow.orders.cancel.handle(new CancelOrder(cancelled, "Too expensive"));
+        workflow.orders.cancel(cancelled, "Too expensive");
 
         pickAnna();
 

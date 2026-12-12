@@ -50,7 +50,7 @@ public class JdbcOrderQueries implements OrderQueries {
 
     private static final String ROW_COLUMNS =
             "o.id, o.number_year, o.number_sequence, o.status, o.customer_id, c.surname, c.name, c.patronymic,"
-                    + " c.phone, o.subject_id, o.complaint, o.due_date,"
+                    + " c.phone, o.subject_id, o.complaint, o.due_date, o.version,"
                     + " (SELECT a.changed_at FROM order_status_changes a"
                     + " WHERE a.order_id = o.id AND a.position = 0) AS accepted_at,"
                     + " (SELECT coalesce(sum(w.labour + (SELECT coalesce(sum(p.quantity * p.unit_price), 0)"
@@ -268,7 +268,8 @@ public class JdbcOrderQueries implements OrderQueries {
                 StoredInstants.parse(rows.getString("accepted_at")),
                 LocalDate.parse(rows.getString("due_date")),
                 rows.getBoolean("overdue"),
-                rows.getInt("pending_proposals"));
+                rows.getInt("pending_proposals"),
+                rows.getLong("version"));
     }
 
     private static OrderCard.Diagnosis diagnosis(ResultSet rows) throws SQLException {

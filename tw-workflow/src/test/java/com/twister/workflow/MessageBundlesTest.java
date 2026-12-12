@@ -18,10 +18,10 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /**
- * Every message key tw-workflow throws exists in the English bundle and in its Russian translation. Keys are read from
- * the sources: each kind passed to {@code NotFoundException} needs {@code <what>.notFound} and {@code <what>.stale}
- * (repositories throw the latter), and literal keys passed to {@code DomainException} or by its subclasses to
- * {@code super} are taken as they are.
+ * Every message key tw-workflow throws exists in the workflow or core bundle and in its Russian translation. Keys
+ * are read from the sources: each kind passed to {@code NotFoundException} needs {@code <what>.notFound} and
+ * {@code <what>.stale} (repositories throw the latter), and literal keys passed to {@code DomainException} or by its
+ * subclasses to {@code super} are taken as they are.
  */
 class MessageBundlesTest {
 
@@ -30,8 +30,10 @@ class MessageBundlesTest {
 
     @Test
     void englishBundleHasEveryKey() {
-        assertThat(bundle("i18n/workflow/messages.properties").stringPropertyNames())
-                .containsAll(expectedKeys());
+        Set<String> keys =
+                new TreeSet<>(bundle("i18n/workflow/messages.properties").stringPropertyNames());
+        keys.addAll(bundle("i18n/core/messages.properties").stringPropertyNames());
+        assertThat(keys).containsAll(expectedKeys());
     }
 
     @Test

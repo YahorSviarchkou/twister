@@ -72,7 +72,7 @@ class JdbcCustomerVisitsTest {
         orders.save(handedOver);
         RepairOrder cancelled = accepted(anna, MONDAY.plusSeconds(1_800));
         // A cancellation is no visit: the customer need not come for it.
-        cancelled.cancel("Changed their mind", BY, MONDAY.plusSeconds(7_200));
+        cancelled.cancel(cancelled.version(), "Changed their mind", BY, MONDAY.plusSeconds(7_200));
         orders.save(cancelled);
         orders.save(accepted(oleg, MONDAY));
 

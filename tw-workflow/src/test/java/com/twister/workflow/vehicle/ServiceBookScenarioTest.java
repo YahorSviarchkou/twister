@@ -21,7 +21,6 @@ import com.twister.workflow.customer.CustomerCardTestWorkflow;
 import com.twister.workflow.order.AddWorkItem;
 import com.twister.workflow.order.ApproveEstimate;
 import com.twister.workflow.order.BoardRow;
-import com.twister.workflow.order.CancelOrder;
 import com.twister.workflow.order.HandOverOrder;
 import com.twister.workflow.order.OrderCard;
 import com.twister.workflow.order.RecordDiagnosis;
@@ -71,7 +70,7 @@ class ServiceBookScenarioTest {
         workflow.orders.clock.advance(Duration.ofDays(30));
         Instant secondVisit = workflow.orders.clock.instant();
         OrderId cancelled = workflow.order(anna, bike, "Gears skip");
-        workflow.orders.cancel.handle(new CancelOrder(cancelled, "Fixed it himself"));
+        workflow.orders.cancel(cancelled, "Fixed it himself");
 
         List<ServiceRecord> book = workflow.serviceBook.handle(new ShowServiceBook(bike));
 
@@ -164,7 +163,8 @@ class ServiceBookScenarioTest {
                 new AddWorkItem(id, BRAKES, new Money(2_000), List.of(new PartLine(PADS, 2, new Money(1_250)))));
         orders.submitEstimate.handle(new SubmitEstimate(id));
         orders.session.switchTo(FRONT_DESK);
-        orders.approveEstimate.handle(new ApproveEstimate(id, ApprovalChannel.PHONE, "Anna Petrova"));
+        orders.approveEstimate.handle(
+                new ApproveEstimate(id, orders.stored(id).version(), ApprovalChannel.PHONE, "Anna Petrova"));
         orders.session.switchTo(MECHANIC);
         for (WorkItemId item : List.of(chain, brakes)) {
             orders.move(id, item, WorkItemAction.START);

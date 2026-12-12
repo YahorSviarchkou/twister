@@ -222,11 +222,15 @@ public final class RepairOrder {
     }
 
     /**
-     * Records the customer's approval of the current estimate.
+     * Records the customer's approval of the current estimate. The approval fixes the total, so it needs the order
+     * unchanged since the user saw it: an item cancelled meanwhile would make the customer approve another amount.
      *
+     * @param expectedVersion the order's {@link #version()} the user saw, else {@code order.stale}
      * @param approvedBy who approved for the customer
      */
-    public void approveEstimate(ApprovalChannel channel, String approvedBy, UserId by, Instant at) {
+    public void approveEstimate(
+            long expectedVersion, ApprovalChannel channel, String approvedBy, UserId by, Instant at) {
+        requireVersion(expectedVersion);
         requireManualChannel(channel);
         approve(new Approval(channel, approvedBy, estimateTotal(), by, at), by, at);
     }
@@ -239,12 +243,32 @@ public final class RepairOrder {
     /**
      * Moves one work item and lets the order follow. Work actions need an order in work; cancelling an item is also
      * possible during diagnosis and approval, which is how the customer approves only part of the estimate.
+     *
+     * <p>Both expectations come from what the user saw. Every action needs the item still in {@code expectedStatus};
+     * a cancellation cannot be undone, so it also needs the whole order unchanged since then: the estimate may have
+     * been approved meanwhile with the item still created.
+     *
+     * @param expectedStatus the item's status the user saw, else {@code order.workItem.stale}
+     * @param expectedVersion the order's {@link #version()} the user saw; checked only for
+     *     {@link WorkItemAction#CANCEL}, else {@code order.stale}
      */
-    public void changeWorkItem(WorkItemId itemId, WorkItemAction action, UserId by, Instant at) {
+    public void changeWorkItem(
+            WorkItemId itemId,
+            WorkItemStatus expectedStatus,
+            WorkItemAction action,
+            long expectedVersion,
+            UserId by,
+            Instant at) {
+        if (action == WorkItemAction.CANCEL) {
+            requireVersion(expectedVersion);
+        }
+        WorkItem item = item(itemId);
+        if (item.status() != expectedStatus) {
+            throw new DomainException("order.workItem.stale");
+        }
         if (isCustomerDecision(action)) {
             throw new DomainException("order.extraWork.useDecision");
         }
-        WorkItem item = item(itemId);
         if (!orderAllows(action)) {
             throw new DomainException(
                     action == WorkItemAction.CANCEL ? "order.items.locked" : "order.items.notInWork", status());
@@ -253,8 +277,14 @@ public final class RepairOrder {
         reconcileWithItems(by, at);
     }
 
-    /** Cancels the order and every item that is not done yet. */
-    public void cancel(String reason, UserId by, Instant at) {
+    /**
+     * Cancels the order and every item that is not done yet. A cancellation cannot be undone, so it needs the order
+     * unchanged since the user saw it: its status alone may stay the same while extra work is approved.
+     *
+     * @param expectedVersion the order's {@link #version()} the user saw, else {@code order.stale}
+     */
+    public void cancel(long expectedVersion, String reason, UserId by, Instant at) {
+        requireVersion(expectedVersion);
         if (reason == null || reason.isBlank()) {
             throw new DomainException("order.cancel.reason");
         }
@@ -273,11 +303,16 @@ public final class RepairOrder {
      * Moves the day the vehicle is promised back while the order is still open. Logs the move and raises
      * {@link DueDateChanged} for listeners. The same date changes nothing.
      *
+     * @param expectedDueDate the due date the user saw; if someone moved it meanwhile, the move is refused with
+     *     {@code order.dueDate.changed} rather than overwriting theirs
      * @param today the workshop's calendar day at {@code at}
      */
-    public void changeDueDate(LocalDate newDueDate, LocalDate today, UserId by, Instant at) {
+    public void changeDueDate(LocalDate expectedDueDate, LocalDate newDueDate, LocalDate today, UserId by, Instant at) {
         if (FINAL.contains(status())) {
             throw new DomainException("order.dueDate.locked", status());
+        }
+        if (!dueDate.equals(expectedDueDate)) {
+            throw new DomainException("order.dueDate.changed");
         }
         requireNotPast(newDueDate, today);
         if (newDueDate.equals(dueDate)) {
@@ -559,6 +594,12 @@ public final class RepairOrder {
     private void approveExtraWork(WorkItem item, Approval granted) {
         recordItemChange(item, item.approve(granted));
         reconcileWithItems(granted.recordedBy(), granted.at());
+    }
+
+    private void requireVersion(long expectedVersion) {
+        if (version != expectedVersion) {
+            throw new DomainException("order.stale");
+        }
     }
 
     private void requireStatus(OrderStatus required, String messageKey) {

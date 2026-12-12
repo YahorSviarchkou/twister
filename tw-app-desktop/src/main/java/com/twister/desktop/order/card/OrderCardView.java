@@ -185,13 +185,16 @@ public class OrderCardView {
 
     private final StatusChip status;
     private final TableColumn<OrderCard.Item, OrderCard.Item> statusColumn = new TableColumn<>();
-    private final TableColumn<OrderCard.Item, OrderCard.Item> actionsColumn = new TableColumn<>();
+    private final TableColumn<OrderCard.Item, OrderCardViewModel.ShownItem> actionsColumn = new TableColumn<>();
     private boolean itemColumnsFitted;
     private final List<TableColumn<OrderCard.Item, String>> moneyColumns = new ArrayList<>();
     // One instance, so that the relay can tell it apart when the card leaves the screen.
     private final Consumer<Set<OrderId>> ordersChanged;
     private boolean shownBefore;
     private boolean tabChosen;
+
+    // The card the items table shows now.
+    private OrderCard shownCard;
 
     public OrderCardView(
             OrderCardViewModel model,
@@ -291,15 +294,15 @@ public class OrderCardView {
 
     @FXML
     void addItem() {
-        OrderId id = model.orderId();
-        // Chosen now: the order may leave the repair while the dialog is open, and then the use case refuses.
         WorkItemDialogViewModel.Mode mode = model.itemModeProperty().get();
         if (mode == null) {
             return;
         }
+        OrderId id = model.orderId();
         // The card hears of a stored item when the use case is done, not when the window closes.
         dialogs.showModal(WorkItemDialog.class, OrderCardViewModel.itemDialogTitleKey(mode), controller -> {
             controller.prepare(id, mode);
+            controller.whenChangedMeanwhile(() -> model.changedMeanwhile(id));
             controller.whenSaved(added -> {
                 if (mode == WorkItemDialogViewModel.Mode.EXTRA_WORK) {
                     model.extraWorkProposed(added);
@@ -313,10 +316,10 @@ public class OrderCardView {
     @FXML
     void changeDueDate() {
         BoardRow order = model.cardProperty().get().order();
-        var dialog = dialogs.showModal(
-                DueDateDialog.class,
-                "dueDateDialog.title",
-                controller -> controller.prepare(order.id(), order.dueDate()));
+        var dialog = dialogs.showModal(DueDateDialog.class, "dueDateDialog.title", controller -> {
+            controller.prepare(order.id(), order.dueDate());
+            controller.whenChangedMeanwhile(() -> model.changedMeanwhile(order.id()));
+        });
         if (dialog.saved()) {
             model.dueDateChanged();
         }
@@ -373,6 +376,8 @@ public class OrderCardView {
                                 nameOrUnknown(card.diagnosis().byName()),
                                 times.format(card.diagnosis().at())));
         estimateTable.setItems(FXCollections.observableArrayList(OrderCardViewModel.estimateItems(card)));
+        // Set together with the rows: the item controls take the order and its version from this card.
+        shownCard = card;
         itemsTable.setItems(FXCollections.observableArrayList(card.items()));
         fitMoneyColumns(card);
         if (!tabChosen) {
@@ -433,6 +438,8 @@ public class OrderCardView {
             case APPROVE_ESTIMATE -> {
                 dialogs.showModal(ApproveEstimateDialog.class, "approveDialog.title", controller -> {
                     controller.prepare(card);
+                    controller.whenChangedMeanwhile(
+                            () -> model.changedMeanwhile(card.order().id()));
                     controller.whenSaved(model::approved);
                 });
             }
@@ -441,7 +448,7 @@ public class OrderCardView {
                         CancelOrderDialog.class,
                         "cancelDialog.title",
                         controller -> controller.forOrder(card.order().number()));
-                dialog.reason().ifPresent(model::cancel);
+                dialog.reason().ifPresent(reason -> model.cancel(card.order().version(), reason));
             }
             case HAND_OVER -> {
                 if (dialogs.confirm("orderCard.handOver.confirm")) {
@@ -468,13 +475,11 @@ public class OrderCardView {
         });
     }
 
-    private void changeItem(OrderCard.Item item, WorkItemAction action) {
+    private void changeItem(OrderCardViewModel.ShownItem shown, WorkItemAction action) {
         if (action == WorkItemAction.CANCEL && !dialogs.confirm("orderCard.item.cancel.confirm")) {
             return;
         }
-        // TODO(discuss): item actions carry no expected status, so a cancel confirmed on a stale row can cancel work
-        // the customer approved meanwhile; reject actions on a changed item status.
-        model.changeItem(item.id(), action);
+        model.changeItem(shown, action);
     }
 
     private void setUpEstimateTable() {
@@ -509,12 +514,14 @@ public class OrderCardView {
         });
         actionsColumn.setText(messages.get("orderCard.column.actions"));
         actionsColumn.setSortable(false);
-        actionsColumn.setCellValueFactory(row -> new ReadOnlyObjectWrapper<>(row.getValue()));
+        // The cell holds the item with its card's version, so a refresh that only moves the version renders it anew.
+        actionsColumn.setCellValueFactory(
+                row -> new ReadOnlyObjectWrapper<>(OrderCardViewModel.ShownItem.on(shownCard, row.getValue())));
         actionsColumn.setCellFactory(column -> new TableCell<>() {
             @Override
-            protected void updateItem(OrderCard.Item item, boolean empty) {
-                super.updateItem(item, empty);
-                setGraphic(empty || item == null ? null : itemControls(item));
+            protected void updateItem(OrderCardViewModel.ShownItem shown, boolean empty) {
+                super.updateItem(shown, empty);
+                setGraphic(empty || shown == null ? null : itemControls(shown));
             }
         });
         itemsTable
@@ -529,7 +536,8 @@ public class OrderCardView {
     }
 
     // One control in sight and the rest in a menu, as the view model splits them.
-    private Node itemControls(OrderCard.Item item) {
+    private Node itemControls(OrderCardViewModel.ShownItem shown) {
+        OrderCard.Item item = shown.item();
         OrderCardViewModel.ItemControls controls = model.itemControls(item);
         var box = new HBox(CONTROL_GAP);
         box.setAlignment(Pos.CENTER_LEFT);
@@ -538,7 +546,7 @@ public class OrderCardView {
         } else if (controls.primary() != null) {
             WorkItemAction action = controls.primary();
             var button = primaryButton(action);
-            button.setOnAction(event -> changeItem(item, action));
+            button.setOnAction(event -> changeItem(shown, action));
             box.getChildren().add(button);
         }
         if (!controls.more().isEmpty()) {
@@ -548,7 +556,7 @@ public class OrderCardView {
                 if (action == WorkItemAction.CANCEL) {
                     entry.getStyleClass().add("tw-danger-item");
                 }
-                entry.setOnAction(event -> changeItem(item, action));
+                entry.setOnAction(event -> changeItem(shown, action));
                 more.getItems().add(entry);
             }
             box.getChildren().add(more);

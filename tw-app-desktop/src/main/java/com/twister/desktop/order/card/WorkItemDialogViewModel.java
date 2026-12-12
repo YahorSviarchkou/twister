@@ -71,6 +71,7 @@ public class WorkItemDialogViewModel {
     private final ReadOnlyBooleanWrapper saved = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper busy = new ReadOnlyBooleanWrapper();
     private Consumer<WorkItemId> onSaved = item -> {};
+    private Runnable onChangedMeanwhile = () -> {};
     private OrderId orderId;
     private Mode mode = Mode.ESTIMATE;
     private WorkItemId added;
@@ -166,9 +167,10 @@ public class WorkItemDialogViewModel {
         Money labourAmount = labourPrice.get();
         OrderId id = orderId;
         // No fallback from one to the other: if the order left the repair meanwhile, the refusal says so.
+        Mode chosen = mode;
         busy.set(true);
         background.run(
-                () -> mode == Mode.EXTRA_WORK
+                () -> chosen == Mode.EXTRA_WORK
                         ? propose.handle(new ProposeExtraWork(id, serviceTypeId, labourAmount, lines))
                         : add.handle(new AddWorkItem(id, serviceTypeId, labourAmount, lines)),
                 item -> {
@@ -181,6 +183,10 @@ public class WorkItemDialogViewModel {
                 refused -> {
                     busy.set(false);
                     errorKey.set(refused.messageKey());
+                    // The typed item stays for another try; the card behind shows the order as it is now.
+                    if ("order.stale".equals(refused.messageKey())) {
+                        onChangedMeanwhile.run();
+                    }
                 });
     }
 
@@ -190,6 +196,11 @@ public class WorkItemDialogViewModel {
      */
     public void whenSaved(Consumer<WorkItemId> action) {
         onSaved = Objects.requireNonNull(action, "action");
+    }
+
+    /** Called when a save was refused because someone else saved the order first. */
+    public void whenChangedMeanwhile(Runnable action) {
+        onChangedMeanwhile = Objects.requireNonNull(action, "action");
     }
 
     /** Whether the item is being stored now; the window keeps open and its buttons wait. */

@@ -43,7 +43,8 @@ class ExtraWorkScenarioTest {
         original = workflow.addItem(id, 3_000);
         workflow.submitEstimate.handle(new SubmitEstimate(id));
         workflow.session.switchTo(FRONT_DESK);
-        workflow.approveEstimate.handle(new ApproveEstimate(id, ApprovalChannel.PHONE, "Olga"));
+        workflow.approveEstimate.handle(
+                new ApproveEstimate(id, workflow.stored(id).version(), ApprovalChannel.PHONE, "Olga"));
         workflow.session.switchTo(MECHANIC);
     }
 
@@ -64,6 +65,68 @@ class ExtraWorkScenarioTest {
                         DomainException.class,
                         error -> assertThat(error.messageKey()).isEqualTo("order.items.locked"));
 
+        assertThat(workflow.stored(id).snapshot()).isEqualTo(before);
+        assertThat(workflow.events.published()).isEqualTo(events);
+    }
+
+    @Test
+    void staleItemCancellationDoesNotStoreChangesOrPublishEvents() {
+        WorkItemId extra = workflow.proposeExtraWork(id, 1_200);
+        var command = new ChangeWorkItemStatus(
+                id,
+                extra,
+                WorkItemStatus.PROPOSED,
+                WorkItemAction.CANCEL,
+                workflow.stored(id).version());
+        workflow.session.switchTo(FRONT_DESK);
+        workflow.approveExtraWork.handle(new ApproveExtraWork(id, extra, ApprovalChannel.PHONE, "Olga"));
+        workflow.session.switchTo(MECHANIC);
+        var before = workflow.stored(id).snapshot();
+        var events = workflow.events.published();
+
+        assertThatThrownBy(() -> workflow.changeWorkItem.handle(command))
+                .isInstanceOfSatisfying(
+                        DomainException.class,
+                        error -> assertThat(error.messageKey()).isEqualTo("order.stale"));
+        assertThat(workflow.stored(id).snapshot()).isEqualTo(before);
+        assertThat(workflow.events.published()).isEqualTo(events);
+    }
+
+    @Test
+    void staleWorkActionDoesNotStoreChangesOrPublishEvents() {
+        var command = new ChangeWorkItemStatus(
+                id,
+                original,
+                WorkItemStatus.CREATED,
+                WorkItemAction.START,
+                workflow.stored(id).version());
+        workflow.move(id, original, WorkItemAction.START);
+        var before = workflow.stored(id).snapshot();
+        var events = workflow.events.published();
+
+        assertThatThrownBy(() -> workflow.changeWorkItem.handle(command))
+                .isInstanceOfSatisfying(
+                        DomainException.class,
+                        error -> assertThat(error.messageKey()).isEqualTo("order.workItem.stale"));
+        assertThat(workflow.stored(id).snapshot()).isEqualTo(before);
+        assertThat(workflow.events.published()).isEqualTo(events);
+    }
+
+    @Test
+    void orderCancellationConfirmedBeforeExtraWorkWasApprovedIsRejected() {
+        // The front desk opened the cancellation while the order was in progress, as it still is.
+        var command = new CancelOrder(id, workflow.stored(id).version(), "Customer took the bike back");
+        WorkItemId extra = workflow.proposeExtraWork(id, 1_200);
+        workflow.session.switchTo(FRONT_DESK);
+        workflow.approveExtraWork.handle(new ApproveExtraWork(id, extra, ApprovalChannel.PHONE, "Olga"));
+        assertThat(workflow.stored(id).status()).isEqualTo(IN_PROGRESS);
+        var before = workflow.stored(id).snapshot();
+        var events = workflow.events.published();
+
+        assertThatThrownBy(() -> workflow.cancel.handle(command))
+                .isInstanceOfSatisfying(
+                        DomainException.class,
+                        error -> assertThat(error.messageKey()).isEqualTo("order.stale"));
         assertThat(workflow.stored(id).snapshot()).isEqualTo(before);
         assertThat(workflow.events.published()).isEqualTo(events);
     }

@@ -9,7 +9,6 @@ import com.twister.domain.customer.CustomerId;
 import com.twister.domain.shared.Money;
 import com.twister.domain.vehicle.VehicleId;
 import com.twister.workflow.customer.CustomerMatch.OwnedVehicle;
-import com.twister.workflow.order.CancelOrder;
 import com.twister.workflow.order.CloseWithoutRepair;
 import com.twister.workflow.order.HandOverOrder;
 import com.twister.workflow.order.RecordDiagnosis;
@@ -42,7 +41,7 @@ class CustomerCardScenarioTest {
         workflow.order(anna, bike, "Brakes squeal");
         workflow.orders.clock.advance(Duration.ofDays(3));
         var second = workflow.order(anna, bike, "Gears skip");
-        workflow.orders.cancel.handle(new CancelOrder(second, "Changed their mind"));
+        workflow.orders.cancel(second, "Changed their mind");
 
         CustomerMatch changed = workflow.show.handle(new ShowCustomer(anna));
 

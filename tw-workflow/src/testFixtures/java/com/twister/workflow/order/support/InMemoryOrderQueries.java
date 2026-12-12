@@ -106,7 +106,8 @@ public class InMemoryOrderQueries implements OrderQueries {
                 order.isOverdue(today),
                 (int) order.items().stream()
                         .filter(item -> item.status() == WorkItemStatus.PROPOSED)
-                        .count());
+                        .count(),
+                order.version());
     }
 
     private OrderCard card(RepairOrder order, LocalDate today) {
