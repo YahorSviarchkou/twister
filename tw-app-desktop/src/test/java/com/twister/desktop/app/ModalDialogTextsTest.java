@@ -5,11 +5,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.twister.desktop.TwisterDesktopApplication;
 import com.twister.desktop.access.DesktopSession;
 import com.twister.desktop.access.SignInModeDialog;
+import com.twister.desktop.print.PrintPreviewDialog;
 import com.twister.domain.access.Pin;
 import com.twister.domain.access.Role;
 import com.twister.domain.access.SignInMode;
 import com.twister.fx.javafx.dialog.Dialogs;
 import com.twister.fx.javafx.theme.ThemeManager;
+import com.twister.fx.javafx.view.ViewLoader;
 import com.twister.workflow.access.CreateUser;
 import com.twister.workflow.access.CreateUserHandler;
 import com.twister.workflow.access.SetUpFirstOwner;
@@ -27,10 +29,12 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import javafx.application.Platform;
+import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Labeled;
+import javafx.scene.layout.Region;
 import javafx.scene.text.Text;
 import javafx.stage.Stage;
 import javafx.stage.Window;
@@ -92,6 +96,51 @@ abstract class ModalDialogTextsTest {
                 .filter(scene -> scene.getRoot().lookup("#warning").isVisible())
                 .filter(scene -> cutOff(scene).isEmpty() && outside(scene).isEmpty()));
         assertThat(call(() -> visibleWrapped(shown.getRoot()).size())).isGreaterThanOrEqualTo(3);
+    }
+
+    // Review of issue 150: with every warning on, the options ran under the print button on a low window.
+    @Test
+    void thePrintOptionsStayAboveTheActionsOnALowWindow() throws Exception {
+        var views = context.getBean(ViewLoader.class);
+        var themes = context.getBean(ThemeManager.class);
+
+        record Fit(double height, double optionsBottom, double actionsTop, double actionsBottom) {}
+        List<Fit> fits = call(() -> {
+            themes.apply();
+            var root = (Region) views.load(PrintPreviewDialog.class).root();
+            var scene = new Scene(root, 1040, 760);
+            themes.style(scene);
+            // The options are in a scroll pane: its skin puts them into the tree.
+            root.applyCss();
+            for (String warning : List.of("#noPrinters", "#rollMissing", "#workshopMissing")) {
+                Node node = root.lookup(warning);
+                node.visibleProperty().unbind();
+                node.setVisible(true);
+            }
+            root.applyCss();
+            root.layout();
+            List<Fit> measured = new ArrayList<>();
+            // The minimum the window keeps (see ContentFit), a work area 720 high, and the size it opens at.
+            for (double height : List.of(root.minHeight(1040), 690.0, 760.0)) {
+                root.resize(1040, height);
+                root.layout();
+                root.layout();
+                Bounds options = scene(root.lookup(".tw-print-options-pane"));
+                Bounds actions = scene(root.lookup(".tw-print-actions"));
+                measured.add(new Fit(height, options.getMaxY(), actions.getMinY(), actions.getMaxY()));
+            }
+            scene.setRoot(new Region());
+            return measured;
+        });
+
+        for (Fit fit : fits) {
+            assertThat(fit.optionsBottom()).as("options at %s", fit.height()).isLessThanOrEqualTo(fit.actionsTop());
+            assertThat(fit.actionsBottom()).as("actions at %s", fit.height()).isLessThanOrEqualTo(fit.height() + 0.5);
+        }
+    }
+
+    private static Bounds scene(Node node) {
+        return node.localToScene(node.getBoundsInLocal());
     }
 
     private static Optional<Stage> dialogWindow() {
