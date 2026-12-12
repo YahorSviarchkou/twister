@@ -176,7 +176,8 @@ public class SignInModeDialog {
 
     private static void bindShown(Node node, BooleanExpression shown) {
         node.visibleProperty().bind(shown);
-        node.managedProperty().bind(shown);
+        // From visible, before the listener below: sizeToScene() must already see the node in the layout.
+        node.managedProperty().bind(node.visibleProperty());
         node.visibleProperty().addListener((observable, before, now) -> {
             if (node.getScene() != null && node.getScene().getWindow() != null) {
                 node.getScene().getWindow().sizeToScene();

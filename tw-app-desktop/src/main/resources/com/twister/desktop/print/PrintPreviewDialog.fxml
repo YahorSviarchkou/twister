@@ -19,20 +19,23 @@
             <VBox styleClass="tw-print-option">
                 <Label text="%print.printer" styleClass="tw-field-label"/>
                 <ComboBox fx:id="printer" maxWidth="Infinity"/>
-                <Label fx:id="noPrinters" text="%print.printer.none" styleClass="tw-print-warning" wrapText="true"/>
+                <Label fx:id="noPrinters" text="%print.printer.none" styleClass="tw-print-warning" wrapText="true"
+                       minHeight="-Infinity"/>
             </VBox>
             <VBox styleClass="tw-print-option">
                 <Label text="%print.paper" styleClass="tw-field-label"/>
                 <RadioButton fx:id="a4" text="%workshop.paperFormat.A4"/>
                 <RadioButton fx:id="roll" text="%workshop.paperFormat.ROLL_80"/>
-                <Label text="%print.paper.hint" styleClass="tw-muted" wrapText="true"/>
-                <Label fx:id="rollMissing" text="%print.roll.missing" styleClass="tw-print-warning" wrapText="true"/>
+                <Label text="%print.paper.hint" styleClass="tw-muted" wrapText="true" minHeight="-Infinity"/>
+                <Label fx:id="rollMissing" text="%print.roll.missing" styleClass="tw-print-warning" wrapText="true"
+                       minHeight="-Infinity"/>
             </VBox>
             <VBox fx:id="workshopMissing" styleClass="tw-print-option">
-                <Label text="%print.workshop.missing" styleClass="tw-print-warning" wrapText="true"/>
+                <Label text="%print.workshop.missing" styleClass="tw-print-warning" wrapText="true"
+                       minHeight="-Infinity"/>
                 <Hyperlink fx:id="openWorkshop" text="%print.workshop.fillIn" onAction="#openWorkshop"/>
             </VBox>
-            <Label fx:id="error" styleClass="tw-error" wrapText="true"/>
+            <Label fx:id="error" styleClass="tw-error" wrapText="true" minHeight="-Infinity"/>
         </VBox>
     </left>
     <center>

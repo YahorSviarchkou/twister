@@ -14,13 +14,14 @@
         <Insets topRightBottomLeft="20"/>
     </padding>
     <Label fx:id="subject" text="%approveDialog.total" styleClass="tw-field-label"/>
-    <Label fx:id="service" styleClass="tw-strong" wrapText="true" visible="false" managed="false"/>
+    <Label fx:id="service" styleClass="tw-strong" wrapText="true" minHeight="-Infinity" visible="false"
+           managed="false"/>
     <Label fx:id="total" styleClass="tw-num, tw-title"/>
     <Label text="%approveDialog.channel" styleClass="tw-field-label"/>
     <ComboBox fx:id="channel" maxWidth="Infinity"/>
     <Label text="%approveDialog.approvedBy" styleClass="tw-field-label"/>
     <TextField fx:id="approvedBy" prefColumnCount="28"/>
-    <Label fx:id="error" styleClass="tw-error" wrapText="true"/>
+    <Label fx:id="error" styleClass="tw-error" wrapText="true" minHeight="-Infinity"/>
     <HBox spacing="8" alignment="CENTER_RIGHT">
         <Button fx:id="saveButton" text="%approveDialog.save" onAction="#save" defaultButton="true" styleClass="accent"/>
         <Button fx:id="cancelButton" text="%javafx.dialog.cancel" onAction="#close" cancelButton="true"/>
