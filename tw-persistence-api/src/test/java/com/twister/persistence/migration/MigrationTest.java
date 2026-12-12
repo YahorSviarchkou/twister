@@ -14,6 +14,7 @@ import com.twister.domain.order.WorkItem;
 import com.twister.domain.order.WorkItemStatus;
 import com.twister.domain.shared.Money;
 import com.twister.domain.shared.StatusChange;
+import com.twister.persistence.SqliteTestDatabase;
 import com.twister.persistence.access.JdbcAccessEvents;
 import com.twister.persistence.access.JdbcAccessSettings;
 import com.twister.persistence.order.JdbcOrderRepository;
@@ -52,8 +53,7 @@ class MigrationTest {
     void createDataFolder() throws IOException {
         // Like a Windows profile folder: a space and a letter outside ASCII.
         var dataFolder = Files.createDirectory(temporaryFolder.resolve("René Workshop"));
-        // The settings of the desktop app: some statements, like a change of journal_mode, fail with them in place.
-        url = "jdbc:sqlite:" + dataFolder.resolve("twister.db") + "?foreign_keys=on&journal_mode=WAL&busy_timeout=5000";
+        url = SqliteTestDatabase.url(dataFolder.resolve("twister.db"));
     }
 
     @Test

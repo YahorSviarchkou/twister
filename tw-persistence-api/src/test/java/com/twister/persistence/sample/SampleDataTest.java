@@ -13,6 +13,7 @@ import com.twister.domain.reference.ServiceType;
 import com.twister.domain.vehicle.Vehicle;
 import com.twister.domain.vehicle.VehicleId;
 import com.twister.payload.SpareFilter;
+import com.twister.persistence.SqliteTestDatabase;
 import com.twister.workflow.access.BCryptPinHasher;
 import com.twister.workflow.access.UserAccounts;
 import com.twister.workflow.customer.CustomerVisits;
@@ -296,7 +297,7 @@ class SampleDataTest {
         private static final Path FILE = createFolder().resolve("twister.db");
 
         static String url() {
-            return "jdbc:sqlite:" + FILE + "?foreign_keys=on&journal_mode=WAL&busy_timeout=5000";
+            return SqliteTestDatabase.url(FILE);
         }
 
         @Override
