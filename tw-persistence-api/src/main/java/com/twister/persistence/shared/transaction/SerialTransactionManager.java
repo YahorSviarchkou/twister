@@ -20,6 +20,16 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * <p>Read-only transactions skip the lock: in WAL mode readers neither block the writer nor wait for it. A transaction
  * that joins an outer one, or begins while this thread already holds the lock, does not take it again. The lock only
  * covers this process: another program on the same file still meets {@code busy_timeout}.
+ *
+ * <p>What the lock relies on, with no caller today that breaks it:
+ *
+ * <ul>
+ *   <li>one transaction manager per database file, so that every transaction on it passes this lock;
+ *   <li>no {@code REQUIRES_NEW} or {@code NOT_SUPPORTED} code that writes while a read-write transaction of the same
+ *       thread is suspended: it would wait for the suspended one's SQLite write lock until {@code busy_timeout};
+ *   <li>completion callbacks, such as {@code AFTER_COMMIT} listeners, run while the lock is still held, so they must
+ *       not wait for a write on another thread.
+ * </ul>
  */
 public class SerialTransactionManager implements PlatformTransactionManager {
 
@@ -54,6 +64,11 @@ public class SerialTransactionManager implements PlatformTransactionManager {
         }
     }
 
+    /** Whether a read-write transaction is waiting for the lock; for tests and diagnostics. */
+    public boolean hasWaitingTransactions() {
+        return lock.hasQueuedThreads();
+    }
+
     @Override
     public void commit(TransactionStatus status) throws TransactionException {
         try {
@@ -72,8 +87,9 @@ public class SerialTransactionManager implements PlatformTransactionManager {
         }
     }
 
-    // Joining a read-only transaction this thread began without the lock stays unlocked: taking the lock in the middle
-    // would not protect what that transaction has already read.
+    // A transaction that joins one this thread began without the lock stays unlocked: taking the lock in the middle
+    // would not protect what was already read. A read-write one cannot join a read-only one: the configuration turns
+    // on validateExistingTransaction.
     private boolean needsLock(TransactionDefinition definition) {
         boolean begins = switch (definition.getPropagationBehavior()) {
             case TransactionDefinition.PROPAGATION_REQUIRES_NEW -> true;
