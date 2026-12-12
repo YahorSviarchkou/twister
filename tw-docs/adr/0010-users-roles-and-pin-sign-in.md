@@ -10,6 +10,7 @@
 - **Amended:** 2026-12-06 while implementing #73: ChangeWorkshop joins the matrix with `WORKSHOP_MANAGE` (owner only); ShowWorkshop needs no permission, only a signed-in person, as documents of every role print the workshop's details.
 - **Amended:** 2026-12-12 while implementing #41: an owner who forgets the PIN recovers with a recovery code (see "Recovery code" below and `tw-docs/research/tw-41-owner-recovery/`).
 - **Amended:** 2026-12-12 while implementing #139: the owner can switch the workshop to name-pick sign-in without PINs (see "Sign-in mode" below).
+- **Amended:** 2026-12-12 for #154: the recovery code window has a "Copy" button and shows the code in a selectable read-only field, so the owner can keep it in a password manager; closing the window clears the clipboard if it still holds exactly the code. The owner accepts that other programs can read the clipboard and that Windows clipboard history (Win+V) and cloud clipboard sync keep a copy the app cannot remove. This supersedes the earlier "no copy button" reasoning (the clipboard is shared and Windows keeps its history).
 
 ## Context
 
@@ -53,6 +54,7 @@ We will have staff accounts with fixed roles, sign-in by PIN and a role-based pe
 - **No Spring Security** in the desktop: it is built for web requests and filters. Only `spring-security-crypto` is used, for the hashing.
 - **Recovery code** (since #41): every owner has one code of 8 symbols from `23456789ABCDEFGHJKMNPQRSTVWXYZ` (no look-alikes), shown as `XXXX-XXXX`, about 39 bits. It is shown once, when it is issued, and the owner confirms they wrote it down; the database keeps only a `{bcrypt}` hash. Input ignores case, spaces and hyphens and reads letters typed in the Russian or Ukrainian layout as the Latin letters on the same keys.
   - It is issued at first run, from the shell after re-entering the PIN (the old code dies at once), after each recovery, and offered at sign-in to an owner without a confirmed code.
+  - The window lets the owner copy the code (since #154) and advises a password manager or paper, away from this PC's unprotected files.
   - "Forgot PIN?" under the PIN field, while an owner is picked, takes the code and a new PIN, signs the owner in and issues a new code: a code works once. It resets only that owner's PIN and changes no roles or accounts. Wrong codes count together with wrong PINs against the one-minute lock; a malformed code is not counted.
   - Deactivating an owner, removing the owner role, or another owner resetting their PIN deletes the code; changing one's own PIN keeps it. An owner cannot reset their own PIN in Staff.
   - Recoveries and owner PIN resets are recorded in `access_events`, numbered in the order they are stored. Every other owner sees them once at their next sign-in, read by that number rather than by time, as the PC clock may go back; an owner's tile says for seven days that the PIN was changed with the recovery code.
