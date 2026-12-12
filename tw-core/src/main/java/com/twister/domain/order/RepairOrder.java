@@ -183,7 +183,14 @@ public final class RepairOrder {
 
     /** Proposes a job during repair and approves it immediately if its total is below the policy threshold. */
     public WorkItem proposeExtraWork(
-            long serviceTypeId, Money labour, List<PartLine> parts, ApprovalPolicy policy, UserId by, Instant at) {
+            OrderStatus expectedStatus,
+            long serviceTypeId,
+            Money labour,
+            List<PartLine> parts,
+            ApprovalPolicy policy,
+            UserId by,
+            Instant at) {
+        requireExpectedStatus(expectedStatus);
         requireExtraWorkInRepair();
         var item = WorkItem.create(serviceTypeId, labour, parts, WorkItemStatus.PROPOSED, by, at);
         Money total = item.total();
@@ -240,11 +247,15 @@ public final class RepairOrder {
      * Moves one work item and lets the order follow. Work actions need an order in work; cancelling an item is also
      * possible during diagnosis and approval, which is how the customer approves only part of the estimate.
      */
-    public void changeWorkItem(WorkItemId itemId, WorkItemAction action, UserId by, Instant at) {
+    public void changeWorkItem(
+            WorkItemId itemId, WorkItemStatus expectedStatus, WorkItemAction action, UserId by, Instant at) {
+        WorkItem item = item(itemId);
+        if (item.status() != expectedStatus) {
+            throw new DomainException("order.workItem.stale");
+        }
         if (isCustomerDecision(action)) {
             throw new DomainException("order.extraWork.useDecision");
         }
-        WorkItem item = item(itemId);
         if (!orderAllows(action)) {
             throw new DomainException(
                     action == WorkItemAction.CANCEL ? "order.items.locked" : "order.items.notInWork", status());
@@ -254,7 +265,8 @@ public final class RepairOrder {
     }
 
     /** Cancels the order and every item that is not done yet. */
-    public void cancel(String reason, UserId by, Instant at) {
+    public void cancel(OrderStatus expectedStatus, String reason, UserId by, Instant at) {
+        requireExpectedStatus(expectedStatus);
         if (reason == null || reason.isBlank()) {
             throw new DomainException("order.cancel.reason");
         }
@@ -275,7 +287,9 @@ public final class RepairOrder {
      *
      * @param today the workshop's calendar day at {@code at}
      */
-    public void changeDueDate(LocalDate newDueDate, LocalDate today, UserId by, Instant at) {
+    public void changeDueDate(
+            OrderStatus expectedStatus, LocalDate newDueDate, LocalDate today, UserId by, Instant at) {
+        requireExpectedStatus(expectedStatus);
         if (FINAL.contains(status())) {
             throw new DomainException("order.dueDate.locked", status());
         }
@@ -559,6 +573,12 @@ public final class RepairOrder {
     private void approveExtraWork(WorkItem item, Approval granted) {
         recordItemChange(item, item.approve(granted));
         reconcileWithItems(granted.recordedBy(), granted.at());
+    }
+
+    private void requireExpectedStatus(OrderStatus expectedStatus) {
+        if (status() != expectedStatus) {
+            throw new DomainException("order.stale");
+        }
     }
 
     private void requireStatus(OrderStatus required, String messageKey) {

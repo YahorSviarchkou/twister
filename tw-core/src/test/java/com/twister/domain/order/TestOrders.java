@@ -73,8 +73,8 @@ final class TestOrders {
     static RepairOrder ready() {
         RepairOrder order = inProgress();
         for (WorkItem item : order.items()) {
-            order.changeWorkItem(item.id(), WorkItemAction.START, MECHANIC, NOW);
-            order.changeWorkItem(item.id(), WorkItemAction.FINISH, MECHANIC, NOW);
+            order.changeWorkItem(item.id(), item.status(), WorkItemAction.START, MECHANIC, NOW);
+            order.changeWorkItem(item.id(), item.status(), WorkItemAction.FINISH, MECHANIC, NOW);
         }
         return order;
     }
