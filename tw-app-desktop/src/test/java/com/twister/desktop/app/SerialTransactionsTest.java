@@ -42,7 +42,10 @@ import org.springframework.transaction.support.TransactionTemplate;
  */
 @SpringBootTest(
         classes = {TwisterDesktopApplication.class, SerialTransactionsTest.Writers.class},
-        properties = {"twister.data-dir=" + SerialTransactionsTest.DATA_DIR, "twister.transactions.lock-timeout=1s"})
+        properties = {
+            "twister.data-dir=${user.dir}/" + SerialTransactionsTest.DATA_DIR,
+            "twister.transactions.lock-timeout=1s"
+        })
 class SerialTransactionsTest {
 
     static final String DATA_DIR = "build/test-data/serial-transactions";
