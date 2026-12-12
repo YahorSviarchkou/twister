@@ -42,7 +42,7 @@ public class NewRecoveryCodeDialog {
         pin.setTextFormatter(new TextFormatter<String>(change ->
                 change.getControlNewText().matches("\\d{0," + SignInViewModel.MAX_DIGITS + "}") ? change : null));
         pin.textProperty().bindBidirectional(model.pinProperty());
-        MessageLabels.bind(error, model.errorKeyProperty(), messages);
+        MessageLabels.bindCollapsing(error, model.errorKeyProperty(), messages);
         saveButton.disableProperty().bind(model.busyProperty());
         cancelButton.disableProperty().bind(model.busyProperty());
         BusyWindow.holdOpenWhile(root, model.busyProperty());

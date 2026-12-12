@@ -8,8 +8,10 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
 import java.util.List;
+import javafx.beans.binding.Bindings;
 import javafx.fxml.FXML;
 import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.VBox;
 import lombok.RequiredArgsConstructor;
 
@@ -18,13 +20,29 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class AccessNoticesDialog {
 
+    private static final double LIST_HEIGHT = 320;
+
     private final FxMessages messages;
 
     @FXML
     private VBox root;
 
     @FXML
+    private ScrollPane scroll;
+
+    @FXML
     private VBox notices;
+
+    @FXML
+    void initialize() {
+        // The list takes the height it needs up to a bound, then scrolls; the window follows.
+        scroll.prefViewportHeightProperty().bind(Bindings.min(LIST_HEIGHT, notices.heightProperty()));
+        notices.heightProperty().addListener((observable, before, height) -> {
+            if (root.getScene() != null && root.getScene().getWindow() != null) {
+                root.getScene().getWindow().sizeToScene();
+            }
+        });
+    }
 
     private boolean acknowledged;
 

@@ -63,7 +63,7 @@ public class RecoveryDialog {
         code.textProperty().bindBidirectional(model.codeProperty());
         next.textProperty().bindBidirectional(model.nextProperty());
         repeat.textProperty().bindBidirectional(model.repeatProperty());
-        MessageLabels.bind(error, model.errorKeyProperty(), messages);
+        MessageLabels.bindCollapsing(error, model.errorKeyProperty(), messages);
         saveButton.disableProperty().bind(model.busyProperty());
         cancelButton.disableProperty().bind(model.busyProperty());
         BusyWindow.holdOpenWhile(root, model.busyProperty());

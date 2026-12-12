@@ -15,4 +15,19 @@ public final class MessageLabels {
         label.textProperty()
                 .bind(Bindings.createStringBinding(() -> key.get() == null ? "" : messages.get(key.get()), key));
     }
+
+    /**
+     * Like {@link #bind}, but the label takes no room while there is no message, and the dialog's window grows to fit
+     * one when it appears.
+     */
+    public static void bindCollapsing(Label label, ObservableStringValue key, FxMessages messages) {
+        bind(label, key, messages);
+        label.visibleProperty().bind(label.textProperty().isNotEmpty());
+        label.managedProperty().bind(label.visibleProperty());
+        label.visibleProperty().addListener((observable, before, shown) -> {
+            if (label.getScene() != null && label.getScene().getWindow() != null) {
+                label.getScene().getWindow().sizeToScene();
+            }
+        });
+    }
 }

@@ -44,7 +44,7 @@ public class RecoveryCodeDialog {
     @FXML
     void initialize() {
         code.textProperty().bind(model.codeProperty());
-        MessageLabels.bind(error, model.errorKeyProperty(), messages);
+        MessageLabels.bindCollapsing(error, model.errorKeyProperty(), messages);
         confirmButton.disableProperty().bind(model.busyProperty());
         BusyWindow.holdOpenWhile(root, model.busyProperty());
         model.confirmedProperty().addListener((observable, before, confirmed) -> {

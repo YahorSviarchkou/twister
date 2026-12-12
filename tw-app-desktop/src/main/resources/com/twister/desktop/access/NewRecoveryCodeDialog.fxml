@@ -8,14 +8,16 @@
 <?import javafx.scene.layout.VBox?>
 
 <VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml" fx:id="root"
-      fx:controller="com.twister.desktop.access.NewRecoveryCodeDialog" spacing="8" styleClass="tw-dialog"
+      fx:controller="com.twister.desktop.access.NewRecoveryCodeDialog" spacing="12" styleClass="tw-dialog"
       prefWidth="400">
     <padding>
         <Insets topRightBottomLeft="20"/>
     </padding>
     <Label text="%newRecoveryCode.intro" wrapText="true"/>
-    <Label text="%pinDialog.current" styleClass="tw-field-label"/>
-    <PasswordField fx:id="pin" prefColumnCount="8"/>
+    <VBox spacing="4">
+        <Label text="%pinDialog.current" styleClass="tw-field-label"/>
+        <PasswordField fx:id="pin" prefColumnCount="8"/>
+    </VBox>
     <Label fx:id="error" styleClass="tw-error" wrapText="true"/>
     <HBox spacing="8" alignment="CENTER_RIGHT">
         <Button fx:id="saveButton" text="%newRecoveryCode.submit" onAction="#save" defaultButton="true"

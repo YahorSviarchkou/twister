@@ -497,15 +497,9 @@
     -fx-font-size: 18px;
 }
 
-/* A person on the sign-in screen: the tile with an owner's recovery link and note under it. */
-.tw-user-tile {
-    -fx-alignment: TOP_CENTER;
-    -fx-spacing: 2px;
-}
-
-.tw-user-tile-note {
-    -fx-font-size: 12px;
-    -fx-fill: -tw-text-3;
+/* Recovery under the PIN field: wraps a long translation instead of widening the column. */
+.tw-sign-in-recovery {
+    -fx-max-width: 28em;
 }
 
 .tw-muted {
