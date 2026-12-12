@@ -139,7 +139,7 @@ class SqliteBackupTest {
     }
 
     private static List<String> query(Path file, String sql) throws SQLException {
-        try (var connection = DriverManager.getConnection("jdbc:sqlite:" + file + "?transaction_mode=IMMEDIATE");
+        try (var connection = DriverManager.getConnection("jdbc:sqlite:" + file);
                 var statement = connection.createStatement();
                 var rows = statement.executeQuery(sql)) {
             var values = new ArrayList<String>();
