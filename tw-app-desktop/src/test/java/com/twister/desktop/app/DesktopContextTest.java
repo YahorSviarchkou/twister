@@ -110,7 +110,7 @@ import org.springframework.core.ResolvableType;
  */
 @SpringBootTest(
         classes = TwisterDesktopApplication.class,
-        properties = "twister.data-dir=" + DesktopContextTest.DATA_DIR)
+        properties = "twister.data-dir=${user.dir}/" + DesktopContextTest.DATA_DIR)
 class DesktopContextTest {
 
     static final String DATA_DIR = "build/test-data/desktop-context";

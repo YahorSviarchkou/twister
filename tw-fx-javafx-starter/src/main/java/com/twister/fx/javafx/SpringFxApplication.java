@@ -53,7 +53,7 @@ public abstract class SpringFxApplication extends Application {
                     .run(getParameters().getRaw().toArray(String[]::new));
         } catch (RuntimeException e) {
             splash.close();
-            refusal = refusal(e);
+            refusal = StartRefusedException.find(e);
             if (refusal == null) {
                 throw e;
             }
@@ -94,20 +94,10 @@ public abstract class SpringFxApplication extends Application {
     }
 
     private void showRefusal() {
-        log.info("The application refused to start: {}", refusal.getMessage());
         var alert = new Alert(Alert.AlertType.ERROR, refusal.getMessage(), ButtonType.OK);
         alert.setTitle(refusal.title());
         alert.setHeaderText(null);
         alert.showAndWait();
         Platform.exit();
-    }
-
-    private static StartRefusedException refusal(Throwable failure) {
-        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
-            if (cause instanceof StartRefusedException refused) {
-                return refused;
-            }
-        }
-        return null;
     }
 }

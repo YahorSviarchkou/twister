@@ -51,7 +51,9 @@ import org.springframework.test.annotation.DirtiesContext;
  * screen over. Styled in a scene here and moved into the scene of {@link DesktopContextTest}'s stylesheet check, it
  * made JavaFX resolve looked-up colours before its new parents had their styles, about once in twenty runs.
  */
-@SpringBootTest(classes = TwisterDesktopApplication.class, properties = "twister.data-dir=" + ShellLayoutTest.DATA_DIR)
+@SpringBootTest(
+        classes = TwisterDesktopApplication.class,
+        properties = "twister.data-dir=${user.dir}/" + ShellLayoutTest.DATA_DIR)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class ShellLayoutTest {
 
