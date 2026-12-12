@@ -10,6 +10,7 @@
 - **Amended:** 2026-12-06 while implementing #73: ChangeWorkshop joins the matrix with `WORKSHOP_MANAGE` (owner only); ShowWorkshop needs no permission, only a signed-in person, as documents of every role print the workshop's details.
 - **Amended:** 2026-12-12 while implementing #41: an owner who forgets the PIN recovers with a recovery code (see "Recovery code" below and `tw-docs/research/tw-41-owner-recovery/`).
 - **Amended:** 2026-12-12 while implementing #139: the owner can switch the workshop to name-pick sign-in without PINs (see "Sign-in mode" below).
+- **Amended:** 2026-12-13 while implementing #143: a person without a PIN can set their first PIN from the shell, in either sign-in mode (see "Sign-in mode" below).
 
 ## Context
 
@@ -45,6 +46,7 @@ We will have staff accounts with fixed roles, sign-in by PIN and a role-based pe
   - The use case itself refuses to switch PIN off without the confirmed warning while other active people exist, and a name-pick session ends when PIN mode is switched on, whoever started it.
   - In PIN mode an account without a PIN cannot be reactivated or change roles until an owner gives it a PIN with Reset PIN.
   - An owner always has a PIN, in both modes (creation, promotion to owner and reactivation of an owner require one). Other people may have no PIN in `NAME_PICK`; when PIN mode returns, they set their PIN at their first sign-in, and the switch lists who has none, because whoever signs in first sets it.
+  - A signed-in person without a PIN can also set their first PIN from the shell ("Set PIN" in the person menu), in either mode; it acts only on the signed-in person, and someone who has a PIN changes it with the current one. In `NAME_PICK` this means whoever picks a name can set that person's first PIN without notice, and the person then no longer appears among those without a PIN when the owner turns PIN sign-in back on. An owner's Reset PIN is the remedy.
   - The shell's "Sign out" (Ctrl+L) works in both modes; the idle lock works only in `PIN` mode.
   - A future LAN or web client always requires a PIN.
 - **Idle lock:** after 10 minutes without input the app locks and shows the sign-in screen (`twister.access.idle-lock`, `0` turns it off).
