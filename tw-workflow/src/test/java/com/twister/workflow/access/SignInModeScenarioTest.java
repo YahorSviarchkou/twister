@@ -194,6 +194,20 @@ class SignInModeScenarioTest {
     }
 
     @Test
+    void someoneDeactivatedWhileSignedInByNameCannotSetAFirstPin() {
+        workflow.signedInAs(workflow.users.get(owner));
+        switchMode(NAME_PICK);
+        UserId boris = workflow.createUser.handle(new CreateUser("Boris", Set.of(Role.MECHANIC), null));
+        var picked = workflow.signInByName.handle(new SignInByName(boris)).signedIn();
+        workflow.deactivate.handle(new DeactivateUser(boris));
+        workflow.session.actor = picked.actor();
+
+        assertThatThrownBy(() -> workflow.setMissingOwnPin.handle(new SetMissingOwnPin(STAFF_PIN)))
+                .isInstanceOf(NotFoundException.class);
+        assertThat(workflow.users.get(boris).hasPin()).isFalse();
+    }
+
+    @Test
     void someoneWhoHasAPinChangesItWithTheCurrentOneInsteadOfSettingIt() {
         workflow.signedInAs(workflow.users.get(owner));
 
