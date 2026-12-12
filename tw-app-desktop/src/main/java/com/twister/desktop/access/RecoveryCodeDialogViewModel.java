@@ -17,7 +17,7 @@ import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
 
 /**
- * A new recovery code, shown once (tw-docs/adr/0010). The owner confirms they wrote it down; closing the window
+ * A new recovery code, shown once (tw-docs/adr/0010). The owner confirms they saved it; closing the window
  * otherwise leaves it unconfirmed, and the next sign-in offers a new one. The code can be copied, for a password
  * manager; closing the window takes it off the clipboard if it is still there (see {@link #forget()}).
  */
@@ -84,7 +84,7 @@ public class RecoveryCodeDialogViewModel {
         copied.set(false);
     }
 
-    /** Records that the owner wrote the code down; the window closes then. */
+    /** Records that the owner saved the code; the window closes then. */
     public void confirm() {
         if (busy.get() || confirmed.get() || shown == null) {
             return;

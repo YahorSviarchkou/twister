@@ -9,10 +9,12 @@ import com.twister.fx.javafx.view.FxView;
 import javafx.animation.PauseTransition;
 import javafx.beans.binding.Bindings;
 import javafx.fxml.FXML;
+import javafx.geometry.Insets;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.VBox;
+import javafx.scene.text.Text;
 import javafx.util.Duration;
 import lombok.RequiredArgsConstructor;
 
@@ -51,11 +53,12 @@ public class RecoveryCodeDialog {
     @FXML
     void initialize() {
         code.textProperty().bind(model.codeProperty());
+        String copy = messages.get("recoveryCode.copy");
+        String copied = messages.get("recoveryCode.copied");
         copyButton
                 .textProperty()
-                .bind(Bindings.when(model.copiedProperty())
-                        .then(messages.get("recoveryCode.copied"))
-                        .otherwise(messages.get("recoveryCode.copy")));
+                .bind(Bindings.when(model.copiedProperty()).then(copied).otherwise(copy));
+        holdWidthOfWidest(copyButton, copy, copied);
         copiedNotice = new PauseTransition(COPIED_NOTICE);
         copiedNotice.setOnFinished(finished -> model.hideCopied());
         // As before the code became a field: it would take the first focus and open fully selected.
@@ -89,6 +92,34 @@ public class RecoveryCodeDialog {
     @FXML
     void confirm() {
         model.confirm();
+    }
+
+    /**
+     * Keeps the button as wide as the widest of its texts, so the code beside it does not move when the text changes.
+     * Measured with the font and padding the button has from CSS, which may change after this runs.
+     */
+    private static void holdWidthOfWidest(Button button, String... texts) {
+        button.minWidthProperty()
+                .bind(Bindings.createDoubleBinding(
+                        () -> {
+                            double widest = 0;
+                            for (String text : texts) {
+                                var measured = new Text(text);
+                                measured.setFont(button.getFont());
+                                widest = Math.max(
+                                        widest, measured.getLayoutBounds().getWidth());
+                            }
+                            Insets padding = button.getInsets();
+                            Insets labelPadding = button.getLabelPadding();
+                            return Math.ceil(widest
+                                    + padding.getLeft()
+                                    + padding.getRight()
+                                    + labelPadding.getLeft()
+                                    + labelPadding.getRight());
+                        },
+                        button.fontProperty(),
+                        button.insetsProperty(),
+                        button.labelPaddingProperty()));
     }
 
     private void close() {
