@@ -27,7 +27,7 @@ class FirstRunViewModelTest {
 
         assertThat(session.current().displayName()).isEqualTo("Ivan");
         assertThat(session.current().roles()).containsExactly(Role.OWNER);
-        assertThat(workflow.choices.handle(new SignInChoices())).hasSize(1);
+        assertThat(workflow.choices.handle(new SignInChoices()).people()).hasSize(1);
         assertThat(model.errorKeyProperty().get()).isNull();
         assertThat(model.busyProperty().get()).isFalse();
         assertThat(model.pinProperty().get()).isEmpty();

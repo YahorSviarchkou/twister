@@ -14,17 +14,20 @@ import org.springframework.stereotype.Component;
 
 /**
  * Locks the app after {@code twister.access.idle-lock} without keyboard or mouse input in any of its windows, so the
- * next person at the PC cannot act under the name of the last one (tw-docs/adr/0010).
+ * next person at the PC cannot act under the name of the last one (tw-docs/adr/0010). Only in PIN mode: without a PIN
+ * the next person could pick any name anyway.
  */
 @Component
 class IdleLock {
 
     private final DesktopSession session;
+    private final SignInModeState modes;
     private final java.time.Duration idle;
     private PauseTransition timer;
 
-    IdleLock(DesktopSession session, AccessProperties properties) {
+    IdleLock(DesktopSession session, SignInModeState modes, AccessProperties properties) {
         this.session = session;
+        this.modes = modes;
         this.idle = properties.idleLock();
     }
 
@@ -44,10 +47,23 @@ class IdleLock {
             }
         });
         timer.playFromStart();
+        // Back in PIN mode the wait starts again; without a PIN there is nothing to wait for.
+        modes.modeProperty().addListener((observable, before, now) -> {
+            if (modes.locksWhenIdle()) {
+                timer.playFromStart();
+            } else {
+                timer.stop();
+            }
+        });
+    }
+
+    /** Whether the time without input locks the app now: someone is signed in and the mode asks for it. */
+    boolean due() {
+        return session.signedIn().isPresent() && modes.locksWhenIdle();
     }
 
     private void lock() {
-        if (session.signedIn().isEmpty()) {
+        if (!due()) {
             return;
         }
         // Dialogs left open would show the last person's data over the sign-in screen.

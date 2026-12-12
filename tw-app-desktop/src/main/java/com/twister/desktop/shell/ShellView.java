@@ -21,7 +21,7 @@ import com.twister.fx.javafx.view.FxView;
 import com.twister.fx.javafx.view.View;
 import com.twister.fx.javafx.view.ViewLoader;
 import com.twister.workflow.access.AccessNotice;
-import com.twister.workflow.access.UserTile;
+import com.twister.workflow.access.SignInChoices;
 import java.text.ListFormat;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -206,8 +206,8 @@ public class ShellView {
     }
 
     @FXML
-    void switchUser() {
-        model.switchUser();
+    void signOut() {
+        model.signOut();
     }
 
     @FXML
@@ -280,15 +280,15 @@ public class ShellView {
         model.loadSignInChoices(this::showSignIn);
     }
 
-    private void showSignIn(List<UserTile> people) {
+    private void showSignIn(SignInChoices.Result choices) {
         if (session.signedIn().isPresent()) {
             return; // someone signed in while the list was loading
         }
-        if (people.isEmpty()) {
+        if (choices.people().isEmpty()) {
             overlay.getChildren().setAll(views.load(FirstRunView.class).root());
         } else {
             var view = views.load(SignInView.class);
-            view.controller().show(people);
+            view.controller().show(choices);
             overlay.getChildren().setAll(view.root());
         }
     }

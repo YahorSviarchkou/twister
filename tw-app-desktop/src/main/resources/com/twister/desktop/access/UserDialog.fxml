@@ -18,7 +18,7 @@
     <Label text="%userDialog.roles" styleClass="tw-field-label"/>
     <VBox fx:id="roles" spacing="4"/>
     <VBox fx:id="pinFields" spacing="8">
-        <Label text="%userDialog.pin" styleClass="tw-field-label"/>
+        <Label fx:id="pinLabel" styleClass="tw-field-label"/>
         <PasswordField fx:id="pin" prefColumnCount="8"/>
         <Label text="%userDialog.pinRepeat" styleClass="tw-field-label"/>
         <PasswordField fx:id="pinRepeat" prefColumnCount="8"/>

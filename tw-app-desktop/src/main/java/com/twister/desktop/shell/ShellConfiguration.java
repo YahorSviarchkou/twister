@@ -24,7 +24,7 @@ class ShellConfiguration {
     }
 
     @Bean
-    ShellAction switchUserShellAction(DesktopSession session) {
+    ShellAction signOutShellAction(DesktopSession session) {
         return new ShellAction(new KeyCodeCombination(KeyCode.L, KeyCombination.SHORTCUT_DOWN), null, session::lock);
     }
 }

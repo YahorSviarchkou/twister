@@ -255,13 +255,15 @@ class RecoveryScenarioTest {
         var latest = workflow.clock.instant();
 
         workflow.clock.advance(Duration.ofDays(7));
-        assertThat(workflow.choices.handle(new SignInChoices())).singleElement().satisfies(tile -> {
-            assertThat(tile.owner()).isTrue();
-            assertThat(tile.recoveredAt()).contains(latest);
-        });
+        assertThat(workflow.choices.handle(new SignInChoices()).people())
+                .singleElement()
+                .satisfies(tile -> {
+                    assertThat(tile.owner()).isTrue();
+                    assertThat(tile.recoveredAt()).contains(latest);
+                });
 
         workflow.clock.advance(Duration.ofNanos(1));
-        assertThat(workflow.choices.handle(new SignInChoices()))
+        assertThat(workflow.choices.handle(new SignInChoices()).people())
                 .singleElement()
                 .satisfies(tile -> assertThat(tile.recoveredAt()).isEmpty());
     }

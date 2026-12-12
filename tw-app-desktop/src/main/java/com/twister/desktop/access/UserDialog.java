@@ -34,6 +34,9 @@ public class UserDialog {
     private VBox pinFields;
 
     @FXML
+    private Label pinLabel;
+
+    @FXML
     private PasswordField pin;
 
     @FXML
@@ -50,6 +53,9 @@ public class UserDialog {
             box.selectedProperty().bindBidirectional(model.roleProperty(role));
             roles.getChildren().add(box);
         }
+        pinLabel.textProperty()
+                .bind(model.pinOptional()
+                        .map(optional -> messages.get(optional ? "userDialog.pin.optional" : "userDialog.pin")));
         pin.textProperty().bindBidirectional(model.pinProperty());
         pinRepeat.textProperty().bindBidirectional(model.pinRepeatProperty());
         MessageLabels.bind(error, model.errorKeyProperty(), messages);

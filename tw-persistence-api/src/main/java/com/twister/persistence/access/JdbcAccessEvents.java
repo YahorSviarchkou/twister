@@ -1,5 +1,6 @@
 package com.twister.persistence.access;
 
+import com.twister.domain.access.SignInMode;
 import com.twister.domain.access.UserId;
 import com.twister.persistence.shared.StoredInstants;
 import com.twister.workflow.access.AccessEvent;
@@ -14,15 +15,23 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 
 public class JdbcAccessEvents implements AccessEvents {
 
-    private static final String COLUMNS = "id, seq, kind, subject_id, actor_id, at";
+    private static final String COLUMNS = "id, seq, kind, subject_id, actor_id, at, mode_from, mode_to";
 
-    private static final RowMapper<AccessEvent> EVENT = (row, rowNumber) -> new AccessEvent(
-            UUID.fromString(row.getString("id")),
-            row.getLong("seq"),
-            AccessEventKind.valueOf(row.getString("kind")),
-            new UserId(UUID.fromString(row.getString("subject_id"))),
-            new UserId(UUID.fromString(row.getString("actor_id"))),
-            StoredInstants.parse(row.getString("at")));
+    private static final RowMapper<AccessEvent> EVENT = (row, rowNumber) -> {
+        String modeFrom = row.getString("mode_from");
+        Optional<AccessEvent.ModeChange> modeChange = modeFrom == null
+                ? Optional.empty()
+                : Optional.of(new AccessEvent.ModeChange(
+                        SignInMode.valueOf(modeFrom), SignInMode.valueOf(row.getString("mode_to"))));
+        return new AccessEvent(
+                UUID.fromString(row.getString("id")),
+                row.getLong("seq"),
+                AccessEventKind.valueOf(row.getString("kind")),
+                new UserId(UUID.fromString(row.getString("subject_id"))),
+                new UserId(UUID.fromString(row.getString("actor_id"))),
+                StoredInstants.parse(row.getString("at")),
+                modeChange);
+    };
 
     private final JdbcClient jdbc;
 
@@ -35,14 +44,21 @@ public class JdbcAccessEvents implements AccessEvents {
     @Override
     public AccessEvent record(AccessEvent event) {
         jdbc.sql("""
-                INSERT INTO access_events (id, seq, kind, subject_id, actor_id, at)
-                SELECT :id, COALESCE(MAX(seq), 0) + 1, :kind, :subject, :actor, :at FROM access_events
+                INSERT INTO access_events (id, seq, kind, subject_id, actor_id, at, mode_from, mode_to)
+                SELECT :id, COALESCE(MAX(seq), 0) + 1, :kind, :subject, :actor, :at, :modeFrom, :modeTo
+                FROM access_events
                 """)
                 .param("id", event.id().toString())
                 .param("kind", event.kind().name())
                 .param("subject", event.subject().value().toString())
                 .param("actor", event.actor().value().toString())
                 .param("at", StoredInstants.format(event.at()))
+                .param(
+                        "modeFrom",
+                        event.modeChange().map(change -> change.from().name()).orElse(null))
+                .param(
+                        "modeTo",
+                        event.modeChange().map(change -> change.to().name()).orElse(null))
                 .update();
         long seq = jdbc.sql("SELECT seq FROM access_events WHERE id = :id")
                 .param("id", event.id().toString())
