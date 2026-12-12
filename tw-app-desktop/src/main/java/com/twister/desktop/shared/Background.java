@@ -15,4 +15,16 @@ public interface Background {
      *     unexpected-error dialog
      */
     <T> void run(Supplier<? extends T> work, Consumer<? super T> onDone, Consumer<? super DomainException> onRefused);
+
+    /**
+     * Like {@link #run(Supplier, Consumer, Consumer)}, and {@code onFailed} runs after any other failure, so a screen
+     * that waits for the work can let the person try again or leave.
+     */
+    default <T> void run(
+            Supplier<? extends T> work,
+            Consumer<? super T> onDone,
+            Consumer<? super DomainException> onRefused,
+            Runnable onFailed) {
+        run(work, onDone, onRefused);
+    }
 }

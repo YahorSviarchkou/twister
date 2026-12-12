@@ -2,6 +2,7 @@ package com.twister.desktop.access;
 
 import com.twister.desktop.shared.Background;
 import com.twister.domain.access.RecoveryCode;
+import com.twister.domain.access.UserId;
 import com.twister.workflow.access.ConfirmRecoveryCodeSaved;
 import com.twister.workflow.access.ConfirmRecoveryCodeSavedHandler;
 import javafx.beans.property.ReadOnlyBooleanProperty;
@@ -29,13 +30,17 @@ public class RecoveryCodeDialogViewModel {
     private final StringProperty errorKey = new SimpleStringProperty();
     private final ReadOnlyBooleanWrapper busy = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper confirmed = new ReadOnlyBooleanWrapper();
+    private UserId owner;
+    private RecoveryCode shown;
 
     public RecoveryCodeDialogViewModel(ConfirmRecoveryCodeSavedHandler confirm, Background background) {
         this.confirm = confirm;
         this.background = background;
     }
 
-    public void show(RecoveryCode recoveryCode) {
+    public void show(UserId codeOwner, RecoveryCode recoveryCode) {
+        owner = codeOwner;
+        shown = recoveryCode;
         code.set(recoveryCode.formatted());
     }
 
@@ -45,9 +50,10 @@ public class RecoveryCodeDialogViewModel {
             return;
         }
         busy.set(true);
+        var command = new ConfirmRecoveryCodeSaved(owner, shown);
         background.run(
                 () -> {
-                    confirm.handle(new ConfirmRecoveryCodeSaved());
+                    confirm.handle(command);
                     return null;
                 },
                 done -> {
@@ -58,7 +64,8 @@ public class RecoveryCodeDialogViewModel {
                 refused -> {
                     busy.set(false);
                     errorKey.set(refused.messageKey());
-                });
+                },
+                () -> busy.set(false));
     }
 
     /** The code as {@code XXXX-XXXX}. */

@@ -70,7 +70,7 @@ public class UsersView {
             }
         });
         edit.disableProperty().bind(model.nothingSelected());
-        resetPin.disableProperty().bind(model.nothingSelected());
+        resetPin.disableProperty().bind(model.mayResetSelectedPin().not());
         deactivate.disableProperty().bind(model.selectedIsActive().not());
         reactivate.disableProperty().bind(model.nothingSelected().or(model.selectedIsActive()));
         model.errorKeyProperty().addListener((observable, before, key) -> {

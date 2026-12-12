@@ -3,6 +3,8 @@ package com.twister.desktop.access;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.twister.desktop.shared.DirectBackground;
+import com.twister.desktop.shared.FailingBackground;
+import com.twister.desktop.shared.HeldBackground;
 import com.twister.domain.access.Pin;
 import com.twister.workflow.access.AccessTestWorkflow;
 import com.twister.workflow.access.FirstOwner;
@@ -46,6 +48,39 @@ class RecoveryDialogViewModelTest {
         assertThat(prompts.showsCodeFirst(session.current())).isTrue();
         assertThat(workflow.signIn.handle(new SignIn(owner.actor().userId(), new Pin("2468"))))
                 .isInstanceOf(SignInResult.SignedIn.class);
+    }
+
+    @Test
+    void anUnexpectedFailureLetsTheOwnerTryAgainOrClose() {
+        var failing = new RecoveryDialogViewModel(workflow.recover, session, prompts, new FailingBackground());
+        failing.prepare(owner.actor().userId());
+        failing.codeProperty().set(owner.code().formatted());
+        failing.nextProperty().set("2468");
+        failing.repeatProperty().set("2468");
+
+        failing.submit();
+
+        assertThat(failing.busyProperty().get()).isFalse();
+        assertThat(session.signedIn()).isEmpty();
+    }
+
+    @Test
+    void aRecoveryFinishedAfterSomeoneElseSignedInDoesNotSignTheOwnerIn() {
+        var held = new HeldBackground();
+        var slow = new RecoveryDialogViewModel(workflow.recover, session, prompts, held);
+        slow.prepare(owner.actor().userId());
+        slow.codeProperty().set(owner.code().formatted());
+        slow.nextProperty().set("2468");
+        slow.repeatProperty().set("2468");
+        slow.submit();
+        var oleg = workflow.person("Oleg", "1111", com.twister.domain.access.Role.MECHANIC);
+
+        session.signIn(oleg.toActor());
+        held.finishAll();
+
+        assertThat(session.current().userId()).isEqualTo(oleg.id());
+        assertThat(prompts.showsCodeFirst(owner.actor())).isFalse();
+        assertThat(slow.recoveredProperty().get()).isTrue();
     }
 
     @Test

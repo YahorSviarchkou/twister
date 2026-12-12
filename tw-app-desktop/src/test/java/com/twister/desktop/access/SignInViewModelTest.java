@@ -3,9 +3,11 @@ package com.twister.desktop.access;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.twister.desktop.shared.DirectBackground;
+import com.twister.desktop.shared.HeldBackground;
 import com.twister.domain.access.RecoveryCode;
 import com.twister.domain.access.Role;
 import com.twister.domain.access.UserAccount;
+import com.twister.domain.access.UserId;
 import com.twister.workflow.access.AccessNotice;
 import com.twister.workflow.access.AccessTestWorkflow;
 import com.twister.workflow.access.SignInChoices;
@@ -49,11 +51,28 @@ class SignInViewModelTest {
         model.submit();
         var windows = new OfferAccepted();
 
-        prompts.run(session.current(), windows, () -> {});
+        prompts.run(session.current(), session.generation(), windows, () -> {});
 
         assertThat(windows.offered).isTrue();
         assertThat(windows.code).isNotNull();
         assertThat(workflow.users.get(ivan.id()).recoveryCode()).isPresent();
+    }
+
+    @Test
+    void aLateSignInIsDroppedOnceSomeoneElseSignedIn() {
+        var held = new HeldBackground();
+        var slow = new SignInViewModel(workflow.signIn, session, prompts, held);
+        UserAccount anna = workflow.person("Anna", "2468", Role.FRONT_DESK);
+        UserAccount oleg = workflow.person("Oleg", "1111", Role.MECHANIC);
+        slow.show(List.of(new UserTile(anna.id(), "Anna", false, Optional.empty())));
+        slow.pinProperty().set("2468");
+        slow.submit();
+
+        session.signIn(oleg.toActor());
+        held.finishAll();
+
+        assertThat(session.current().userId()).isEqualTo(oleg.id());
+        assertThat(slow.busyProperty().get()).isFalse();
     }
 
     @Test
@@ -153,7 +172,7 @@ class SignInViewModelTest {
         RecoveryCode code;
 
         @Override
-        public void code(RecoveryCode shown) {
+        public void code(UserId owner, RecoveryCode shown) {
             code = shown;
         }
 

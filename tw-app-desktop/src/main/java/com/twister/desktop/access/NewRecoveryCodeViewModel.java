@@ -21,6 +21,7 @@ import org.springframework.stereotype.Component;
 public class NewRecoveryCodeViewModel {
 
     private final IssueRecoveryCodeHandler issue;
+    private final DesktopSession session;
     private final Background background;
 
     private final StringProperty pin = new SimpleStringProperty("");
@@ -29,8 +30,9 @@ public class NewRecoveryCodeViewModel {
     private final ReadOnlyBooleanWrapper done = new ReadOnlyBooleanWrapper();
     private RecoveryCode issued;
 
-    public NewRecoveryCodeViewModel(IssueRecoveryCodeHandler issue, Background background) {
+    public NewRecoveryCodeViewModel(IssueRecoveryCodeHandler issue, DesktopSession session, Background background) {
         this.issue = issue;
+        this.session = session;
         this.background = background;
     }
 
@@ -46,19 +48,27 @@ public class NewRecoveryCodeViewModel {
             return;
         }
         busy.set(true);
-        background.run(() -> issue.handle(new IssueRecoveryCode(typed)), this::finished, refused -> {
-            busy.set(false);
-            pin.set("");
-            errorKey.set(refused.messageKey());
-        });
+        long generation = session.generation();
+        background.run(
+                () -> issue.handle(new IssueRecoveryCode(typed)),
+                result -> finished(result, generation),
+                refused -> {
+                    busy.set(false);
+                    pin.set("");
+                    errorKey.set(refused.messageKey());
+                },
+                () -> busy.set(false));
     }
 
-    private void finished(RecoveryCodeIssue result) {
+    private void finished(RecoveryCodeIssue result, long generation) {
         busy.set(false);
         pin.set("");
         switch (result) {
             case RecoveryCodeIssue.Issued(var code) -> {
                 errorKey.set(null);
+                if (!session.isCurrent(generation)) {
+                    return; // signed out meanwhile: the code is for nobody at the PC now
+                }
                 issued = code;
                 done.set(true);
             }

@@ -14,8 +14,8 @@ class UsersViewModelTest {
 
     private final DesktopSession session = new DesktopSession(Runnable::run);
     private final AccessTestWorkflow workflow = new AccessTestWorkflow(session);
-    private final UsersViewModel model =
-            new UsersViewModel(workflow.listUsers, workflow.deactivate, workflow.reactivate, new DirectBackground());
+    private final UsersViewModel model = new UsersViewModel(
+            workflow.listUsers, workflow.deactivate, workflow.reactivate, session, new DirectBackground());
     private UserAccount owner;
     private UserAccount anna;
 
@@ -24,6 +24,17 @@ class UsersViewModelTest {
         owner = workflow.person("Ivan", "1357", Role.OWNER);
         anna = workflow.person("Anna", "2468", Role.FRONT_DESK);
         session.signIn(owner.toActor());
+    }
+
+    @Test
+    void theManagerResetsThePinsOfOthersOnly() {
+        model.load();
+        assertThat(model.mayResetSelectedPin().get()).isFalse();
+
+        model.selectedProperty().set(model.users().getFirst());
+        assertThat(model.mayResetSelectedPin().get()).as("Anna").isTrue();
+        model.selectedProperty().set(model.users().getLast());
+        assertThat(model.mayResetSelectedPin().get()).as("oneself").isFalse();
     }
 
     @Test

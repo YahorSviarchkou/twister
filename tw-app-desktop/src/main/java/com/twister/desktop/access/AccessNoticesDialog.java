@@ -23,6 +23,7 @@ public class AccessNoticesDialog {
     private static final double LIST_HEIGHT = 320;
 
     private final FxMessages messages;
+    private final DesktopSession session;
 
     @FXML
     private VBox root;
@@ -40,6 +41,12 @@ public class AccessNoticesDialog {
         notices.heightProperty().addListener((observable, before, height) -> {
             if (root.getScene() != null && root.getScene().getWindow() != null) {
                 root.getScene().getWindow().sizeToScene();
+            }
+        });
+        // The notices are for the owner who was signed in when they were shown.
+        session.generationProperty().addListener((observable, before, now) -> {
+            if (root.getScene() != null && root.getScene().getWindow() != null) {
+                root.getScene().getWindow().hide();
             }
         });
     }

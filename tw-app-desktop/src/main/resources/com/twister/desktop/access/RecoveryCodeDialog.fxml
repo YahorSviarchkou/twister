@@ -5,7 +5,6 @@
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
-<?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <!-- The code is Latin letters and digits in every language (tw-docs/adr/0010), so it is not a message. -->
 <VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml" fx:id="root"
@@ -19,11 +18,6 @@
     <Label text="%recoveryCode.note" wrapText="true"/>
     <Label fx:id="error" styleClass="tw-error" wrapText="true"/>
     <HBox spacing="8" alignment="CENTER_RIGHT">
-        <Button fx:id="copyButton" text="%recoveryCode.copy" onAction="#copy">
-            <graphic>
-                <FontIcon iconLiteral="fth-copy"/>
-            </graphic>
-        </Button>
         <Button fx:id="confirmButton" text="%recoveryCode.confirm" onAction="#confirm" defaultButton="true"
                 styleClass="accent"/>
     </HBox>

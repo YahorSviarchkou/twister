@@ -13,6 +13,7 @@ import com.twister.desktop.shared.IntakeStarter;
 import com.twister.desktop.shell.NavigationSection.Placement;
 import com.twister.domain.access.Actor;
 import com.twister.domain.access.RecoveryCode;
+import com.twister.domain.access.UserId;
 import com.twister.fx.javafx.dialog.Dialogs;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.navigation.Navigator;
@@ -166,10 +167,15 @@ public class ShellView {
         userButton.setTooltip(userTooltip);
         menuToggle.setTooltip(menuToggleTooltip);
         model.setPinDialog(() -> dialogs.showModal(ChangePinDialog.class, "pinDialog.title", dialog -> {}));
-        model.setRecoveryCodeDialog(
-                () -> dialogs.showModal(NewRecoveryCodeDialog.class, "newRecoveryCode.title", dialog -> {})
-                        .issued()
-                        .ifPresent(promptWindows::code));
+        model.setRecoveryCodeDialog(() -> {
+            long generation = session.generation();
+            var owner = session.current().userId();
+            dialogs.showModal(NewRecoveryCodeDialog.class, "newRecoveryCode.title", dialog -> {})
+                    .issued()
+                    // Not after a lock while the dialog was open: the code is only for its owner.
+                    .filter(code -> session.isCurrent(generation))
+                    .ifPresent(code -> promptWindows.code(owner, code));
+        });
         workshopName.textProperty().bind(model.workshopNameProperty());
         workshopName.visibleProperty().bind(workshopName.textProperty().isNotEmpty());
         workshopName.managedProperty().bind(workshopName.visibleProperty());
@@ -220,12 +226,13 @@ public class ShellView {
             lock();
             return;
         }
+        long generation = session.generationProperty().get();
         if (prompts.showsCodeFirst(actor)) {
             // The first owner and an owner who just recovered write their new code down before the app opens.
-            Platform.runLater(() -> prompts.run(actor, promptWindows, () -> enter(actor)));
+            Platform.runLater(() -> prompts.run(actor, generation, promptWindows, () -> enter(actor)));
         } else {
             enter(actor);
-            Platform.runLater(() -> prompts.run(actor, promptWindows, () -> {}));
+            Platform.runLater(() -> prompts.run(actor, generation, promptWindows, () -> {}));
         }
     }
 
@@ -372,8 +379,8 @@ public class ShellView {
     private final class PromptWindows implements SignInPrompts.Windows {
 
         @Override
-        public void code(RecoveryCode code) {
-            dialogs.showModal(RecoveryCodeDialog.class, "recoveryCode.title", dialog -> dialog.show(code));
+        public void code(UserId owner, RecoveryCode code) {
+            dialogs.showModal(RecoveryCodeDialog.class, "recoveryCode.title", dialog -> dialog.show(owner, code));
         }
 
         @Override

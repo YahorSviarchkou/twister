@@ -3,27 +3,25 @@ package com.twister.desktop.access;
 import com.twister.desktop.shared.MessageLabels;
 import com.twister.desktop.shared.ui.BusyWindow;
 import com.twister.domain.access.RecoveryCode;
+import com.twister.domain.access.UserId;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
-import javafx.animation.PauseTransition;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
-import javafx.scene.input.Clipboard;
-import javafx.scene.input.ClipboardContent;
 import javafx.scene.layout.VBox;
-import javafx.util.Duration;
 import lombok.RequiredArgsConstructor;
 
-/** The window with a new recovery code; see {@link RecoveryCodeDialogViewModel}. */
+/**
+ * The window with a new recovery code; see {@link RecoveryCodeDialogViewModel}. No copy button: the clipboard is
+ * shared and Windows keeps its history, and eight symbols are quick to write down.
+ */
 @FxView
 @RequiredArgsConstructor
 public class RecoveryCodeDialog {
 
-    // Long enough to paste it into a password manager, short enough not to leave it there for the day.
-    private static final Duration CLIPBOARD_KEPT = Duration.seconds(60);
-
     private final RecoveryCodeDialogViewModel model;
+    private final DesktopSession session;
     private final FxMessages messages;
 
     @FXML
@@ -36,9 +34,6 @@ public class RecoveryCodeDialog {
     private Label error;
 
     @FXML
-    private Button copyButton;
-
-    @FXML
     private Button confirmButton;
 
     @FXML
@@ -49,35 +44,25 @@ public class RecoveryCodeDialog {
         BusyWindow.holdOpenWhile(root, model.busyProperty());
         model.confirmedProperty().addListener((observable, before, confirmed) -> {
             if (confirmed) {
-                root.getScene().getWindow().hide();
+                close();
             }
         });
+        // The code belongs to the person who was signed in when it was shown.
+        session.generationProperty().addListener((observable, before, now) -> close());
     }
 
-    public void show(RecoveryCode recoveryCode) {
-        model.show(recoveryCode);
-    }
-
-    @FXML
-    void copy() {
-        String text = model.codeProperty().get();
-        var clipboard = Clipboard.getSystemClipboard();
-        var content = new ClipboardContent();
-        content.putString(text);
-        clipboard.setContent(content);
-        // Runs on after the window closes: a running animation is kept by the toolkit.
-        var clear = new PauseTransition(CLIPBOARD_KEPT);
-        clear.setOnFinished(finished -> {
-            if (text.equals(clipboard.getString())) {
-                clipboard.clear();
-            }
-        });
-        clear.play();
-        copyButton.setText(messages.get("recoveryCode.copied"));
+    public void show(UserId owner, RecoveryCode recoveryCode) {
+        model.show(owner, recoveryCode);
     }
 
     @FXML
     void confirm() {
         model.confirm();
+    }
+
+    private void close() {
+        if (root.getScene() != null && root.getScene().getWindow() != null) {
+            root.getScene().getWindow().hide();
+        }
     }
 }

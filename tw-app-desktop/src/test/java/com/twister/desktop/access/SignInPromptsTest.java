@@ -3,6 +3,7 @@ package com.twister.desktop.access;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.twister.desktop.shared.DirectBackground;
+import com.twister.desktop.shared.HeldBackground;
 import com.twister.domain.access.Actor;
 import com.twister.domain.access.Pin;
 import com.twister.domain.access.RecoveryCode;
@@ -39,7 +40,7 @@ class SignInPromptsTest {
         session.signIn(first.actor());
 
         assertThat(prompts.showsCodeFirst(first.actor())).isTrue();
-        prompts.run(first.actor(), windows, () -> windows.shown.add("enter"));
+        prompts.run(first.actor(), session.generation(), windows, () -> windows.shown.add("enter"));
 
         assertThat(windows.shown).containsExactly("code " + first.code().formatted(), "enter");
         assertThat(prompts.showsCodeFirst(first.actor())).isFalse();
@@ -52,9 +53,40 @@ class SignInPromptsTest {
         session.signIn(first.actor());
         windows.onCode = session::lock;
 
-        prompts.run(first.actor(), windows, () -> windows.shown.add("enter"));
+        prompts.run(first.actor(), session.generation(), windows, () -> windows.shown.add("enter"));
 
         assertThat(windows.shown).containsExactly("code " + first.code().formatted());
+    }
+
+    @Test
+    void aCodeIsNotShownOnceTheSessionOfItsSignInHasPassed() {
+        FirstOwner first = workflow.setUpFirstOwner.handle(new SetUpFirstOwner("Ivan", PIN));
+        prompts.showCode(first.actor().userId(), first.code());
+        session.signIn(first.actor());
+        long generation = session.generation();
+        session.lock();
+        session.signIn(first.actor());
+
+        prompts.run(first.actor(), generation, windows, () -> windows.shown.add("enter"));
+
+        assertThat(windows.shown).isEmpty();
+    }
+
+    @Test
+    void aLateNewCodeIsNotShownAfterALock() {
+        var held = new HeldBackground();
+        var slowPrompts = new SignInPrompts(
+                workflow.issueCode, workflow.pendingNotices, workflow.acknowledgeNotices, session, held);
+        FirstOwner first = workflow.setUpFirstOwner.handle(new SetUpFirstOwner("Ivan", PIN));
+        slowPrompts.offerCode(first.actor().userId(), PIN);
+        session.signIn(first.actor());
+        windows.acceptOffer = true;
+        slowPrompts.run(first.actor(), session.generation(), windows, () -> {});
+
+        session.lock();
+        held.finishAll();
+
+        assertThat(windows.shown).containsExactly("offer");
     }
 
     @Test
@@ -65,7 +97,7 @@ class SignInPromptsTest {
         prompts.showCode(anna, first.code());
 
         assertThat(prompts.showsCodeFirst(first.actor())).isFalse();
-        prompts.run(first.actor(), windows, () -> windows.shown.add("enter"));
+        prompts.run(first.actor(), session.generation(), windows, () -> windows.shown.add("enter"));
 
         assertThat(windows.shown).containsExactly("enter");
     }
@@ -77,7 +109,7 @@ class SignInPromptsTest {
         session.signIn(first.actor());
         windows.acceptOffer = true;
 
-        prompts.run(first.actor(), windows, () -> windows.shown.add("enter"));
+        prompts.run(first.actor(), session.generation(), windows, () -> windows.shown.add("enter"));
 
         assertThat(windows.shown).hasSize(3).startsWith("enter", "offer");
         assertThat(windows.shown.get(2))
@@ -99,8 +131,8 @@ class SignInPromptsTest {
         prompts.offerCode(first.actor().userId(), PIN);
         session.signIn(first.actor());
 
-        prompts.run(first.actor(), windows, () -> {});
-        prompts.run(first.actor(), windows, () -> {});
+        prompts.run(first.actor(), session.generation(), windows, () -> {});
+        prompts.run(first.actor(), session.generation(), windows, () -> {});
 
         assertThat(windows.shown).containsExactly("offer");
     }
@@ -117,11 +149,15 @@ class SignInPromptsTest {
         session.signIn(annaSignedIn);
         windows.acknowledge = true;
 
-        prompts.run(annaSignedIn, windows, () -> {});
+        prompts.run(annaSignedIn, session.generation(), windows, () -> {});
 
         assertThat(windows.notices)
                 .containsExactly(new AccessNotice(
-                        AccessEventKind.RECOVERED_WITH_CODE, "Ivan", "Ivan", workflow.clock.instant()));
+                        workflow.accessEvents.lastSeq(),
+                        AccessEventKind.RECOVERED_WITH_CODE,
+                        "Ivan",
+                        "Ivan",
+                        workflow.clock.instant()));
         assertThat(workflow.pendingNotices.handle(new PendingAccessNotices())).isEmpty();
     }
 
@@ -136,7 +172,7 @@ class SignInPromptsTest {
         Actor annaSignedIn = workflow.users.get(anna).toActor();
         session.signIn(annaSignedIn);
 
-        prompts.run(annaSignedIn, windows, () -> {});
+        prompts.run(annaSignedIn, session.generation(), windows, () -> {});
 
         assertThat(windows.notices).hasSize(1);
         assertThat(workflow.pendingNotices.handle(new PendingAccessNotices())).hasSize(1);
@@ -151,7 +187,7 @@ class SignInPromptsTest {
         session.signIn(olegSignedIn);
         prompts.offerCode(oleg, PIN);
 
-        prompts.run(olegSignedIn, windows, () -> windows.shown.add("enter"));
+        prompts.run(olegSignedIn, session.generation(), windows, () -> windows.shown.add("enter"));
 
         assertThat(windows.shown).containsExactly("enter");
     }
@@ -165,7 +201,7 @@ class SignInPromptsTest {
         Runnable onCode = () -> {};
 
         @Override
-        public void code(RecoveryCode code) {
+        public void code(UserId owner, RecoveryCode code) {
             shown.add("code " + code.formatted());
             onCode.run();
         }

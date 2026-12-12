@@ -56,6 +56,7 @@ public class FirstRunViewModel {
             return;
         }
         busy.set(true);
+        long generation = session.generation();
         background.run(
                 () -> setUp.handle(command),
                 owner -> {
@@ -63,13 +64,17 @@ public class FirstRunViewModel {
                     errorKey.set(null);
                     pin.set("");
                     pinRepeat.set("");
+                    if (!session.isCurrent(generation)) {
+                        return; // the code stays unconfirmed, so the owner is offered a new one at sign-in
+                    }
                     prompts.showCode(owner.actor().userId(), owner.code());
                     session.signIn(owner.actor());
                 },
                 refused -> {
                     busy.set(false);
                     errorKey.set(refused.messageKey());
-                });
+                },
+                () -> busy.set(false));
     }
 
     public StringProperty nameProperty() {

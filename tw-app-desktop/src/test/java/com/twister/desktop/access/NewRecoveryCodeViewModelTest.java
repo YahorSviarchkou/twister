@@ -3,6 +3,8 @@ package com.twister.desktop.access;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.twister.desktop.shared.DirectBackground;
+import com.twister.desktop.shared.FailingBackground;
+import com.twister.desktop.shared.HeldBackground;
 import com.twister.domain.access.Pin;
 import com.twister.workflow.access.AccessTestWorkflow;
 import com.twister.workflow.access.FirstOwner;
@@ -17,7 +19,7 @@ class NewRecoveryCodeViewModelTest {
     private final DesktopSession session = new DesktopSession(Runnable::run);
     private final AccessTestWorkflow workflow = new AccessTestWorkflow(session);
     private final NewRecoveryCodeViewModel model =
-            new NewRecoveryCodeViewModel(workflow.issueCode, new DirectBackground());
+            new NewRecoveryCodeViewModel(workflow.issueCode, session, new DirectBackground());
     private FirstOwner owner;
 
     @BeforeEach
@@ -38,6 +40,32 @@ class NewRecoveryCodeViewModelTest {
         assertThat(workflow.recover.handle(
                         new RecoverWithCode(owner.actor().userId(), owner.code().value(), new Pin("2468"))))
                 .isInstanceOf(RecoveryResult.WrongCode.class);
+    }
+
+    @Test
+    void aCodeIssuedAfterALockIsNotKept() {
+        var held = new HeldBackground();
+        var slow = new NewRecoveryCodeViewModel(workflow.issueCode, session, held);
+        slow.pinProperty().set("1357");
+        slow.submit();
+
+        session.lock();
+        session.signIn(owner.actor());
+        held.finishAll();
+
+        assertThat(slow.issued()).isNull();
+        assertThat(slow.issuedProperty().get()).isFalse();
+        assertThat(slow.busyProperty().get()).isFalse();
+    }
+
+    @Test
+    void anUnexpectedFailureLetsTheOwnerTryAgain() {
+        var failing = new NewRecoveryCodeViewModel(workflow.issueCode, session, new FailingBackground());
+        failing.pinProperty().set("1357");
+
+        failing.submit();
+
+        assertThat(failing.busyProperty().get()).isFalse();
     }
 
     @Test

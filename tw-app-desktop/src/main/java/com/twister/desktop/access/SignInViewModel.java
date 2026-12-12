@@ -81,18 +81,23 @@ public class SignInViewModel {
             return;
         }
         busy.set(true);
+        long generation = session.generation();
         background.run(
                 () -> signIn.handle(new SignIn(person.userId(), typed)),
-                result -> signedIn(result, typed),
-                this::refused);
+                result -> signedIn(result, typed, generation),
+                this::refused,
+                () -> busy.set(false));
     }
 
-    private void signedIn(SignInResult result, Pin typed) {
+    private void signedIn(SignInResult result, Pin typed, long generation) {
         busy.set(false);
         pin.set("");
         switch (result) {
             case SignInResult.SignedIn signedIn -> {
                 errorKey.set(null);
+                if (!session.isCurrent(generation)) {
+                    return; // someone else signed in meanwhile
+                }
                 if (signedIn.recoveryCodeMissing()) {
                     prompts.offerCode(signedIn.actor().userId(), typed);
                 }

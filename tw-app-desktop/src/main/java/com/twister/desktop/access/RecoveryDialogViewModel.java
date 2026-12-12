@@ -79,20 +79,30 @@ public class RecoveryDialogViewModel {
             return;
         }
         busy.set(true);
-        background.run(() -> recover.handle(command), this::finished, refused -> {
-            busy.set(false);
-            errorKey.set(refused.messageKey());
-        });
+        long generation = session.generation();
+        background.run(
+                () -> recover.handle(command),
+                result -> finished(result, generation),
+                refused -> {
+                    busy.set(false);
+                    errorKey.set(refused.messageKey());
+                },
+                () -> busy.set(false));
     }
 
-    private void finished(RecoveryResult result) {
+    private void finished(RecoveryResult result, long generation) {
         busy.set(false);
         switch (result) {
             case RecoveryResult.Recovered(var actor, var newCode) -> {
                 errorKey.set(null);
                 clear();
-                prompts.showCode(actor.userId(), newCode);
                 recovered.set(true);
+                // Someone signed in meanwhile: the new code is not shown to them; the owner, still without a saved
+                // code, is offered one at their next sign-in.
+                if (!session.isCurrent(generation)) {
+                    return;
+                }
+                prompts.showCode(actor.userId(), newCode);
                 session.signIn(actor);
             }
             case RecoveryResult.WrongCode() -> errorKey.set("recovery.code.wrong");

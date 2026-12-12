@@ -14,8 +14,6 @@ import com.twister.workflow.access.IssueRecoveryCodeHandler;
 import com.twister.workflow.access.PendingAccessNotices;
 import com.twister.workflow.access.PendingAccessNoticesHandler;
 import com.twister.workflow.access.RecoveryCodeIssue;
-import java.time.Instant;
-import java.util.Comparator;
 import java.util.List;
 import org.springframework.stereotype.Component;
 
@@ -23,7 +21,7 @@ import org.springframework.stereotype.Component;
  * What an owner sees right after signing in, in this order: a new recovery code to write down (after the first run or
  * a recovery) or the offer of one when they have no saved code, then what other owners did to access since they last
  * looked (tw-docs/adr/0010). A sign-in screen leaves its part here just before it signs the person in; the shell runs
- * it then.
+ * it then. Every step belongs to the session generation of that sign-in and is dropped once it has passed.
  */
 @Component
 public class SignInPrompts {
@@ -52,7 +50,7 @@ public class SignInPrompts {
     /** The windows the prompts open. Each returns once the person closed it. */
     public interface Windows {
 
-        void code(RecoveryCode code);
+        void code(UserId owner, RecoveryCode code);
 
         /** @return true if the owner wants a recovery code now, false for later */
         boolean offerCode();
@@ -84,17 +82,21 @@ public class SignInPrompts {
     /**
      * Runs the prompts of the person who just signed in.
      *
+     * @param generation the session generation of that sign-in
      * @param enter opens the app; called once, after the new code if there is one, else first, and not at all if
-     *     someone locked the app meanwhile
+     *     the session changed meanwhile
      */
-    public void run(Actor actor, Windows windows, Runnable enter) {
+    public void run(Actor actor, long generation, Windows windows, Runnable enter) {
         Pending due = pending != null && pending.owner().equals(actor.userId()) ? pending : null;
         pending = null;
+        if (!current(actor, generation)) {
+            return;
+        }
         if (due != null && due.code() != null) {
-            windows.code(due.code());
-            if (signedIn(actor)) {
+            windows.code(actor.userId(), due.code());
+            if (current(actor, generation)) {
                 enter.run();
-                notices(actor, windows);
+                notices(actor, generation, windows);
             }
             return;
         }
@@ -103,61 +105,66 @@ public class SignInPrompts {
             return;
         }
         if (due != null && due.pin() != null && windows.offerCode()) {
-            issue(actor, due.pin(), windows);
+            issue(actor, generation, due.pin(), windows);
         } else {
-            notices(actor, windows);
+            notices(actor, generation, windows);
         }
     }
 
-    private void issue(Actor actor, Pin pin, Windows windows) {
-        if (!signedIn(actor)) {
+    private void issue(Actor actor, long generation, Pin pin, Windows windows) {
+        if (!current(actor, generation)) {
             return;
         }
         background.run(
                 () -> issueCode.handle(new IssueRecoveryCode(pin)),
                 result -> {
+                    if (!current(actor, generation)) {
+                        return;
+                    }
                     switch (result) {
-                        case RecoveryCodeIssue.Issued(var code) -> windows.code(code);
+                        case RecoveryCodeIssue.Issued(var code) -> windows.code(actor.userId(), code);
                         case RecoveryCodeIssue.WrongPin() -> windows.error("signIn.pin.wrong");
                         case RecoveryCodeIssue.Locked(var until) -> windows.error("signIn.locked");
                     }
-                    notices(actor, windows);
+                    notices(actor, generation, windows);
                 },
                 refused -> {
-                    windows.error(refused.messageKey());
-                    notices(actor, windows);
+                    if (current(actor, generation)) {
+                        windows.error(refused.messageKey());
+                        notices(actor, generation, windows);
+                    }
                 });
     }
 
-    private void notices(Actor actor, Windows windows) {
-        if (!signedIn(actor)) {
+    private void notices(Actor actor, long generation, Windows windows) {
+        if (!current(actor, generation)) {
             return;
         }
         background.run(
                 () -> pendingNotices.handle(new PendingAccessNotices()),
                 notices -> {
-                    if (notices.isEmpty() || !signedIn(actor) || !windows.notices(notices) || !signedIn(actor)) {
+                    if (notices.isEmpty() || !current(actor, generation) || !windows.notices(notices)) {
                         return;
                     }
-                    Instant newest = notices.stream()
-                            .map(AccessNotice::at)
-                            .max(Comparator.naturalOrder())
-                            .orElseThrow();
+                    long newest =
+                            notices.stream().mapToLong(AccessNotice::seq).max().orElseThrow();
+                    var command = new AcknowledgeAccessNotices(actor.userId(), newest);
                     background.run(
                             () -> {
-                                acknowledgeNotices.handle(new AcknowledgeAccessNotices(newest));
+                                acknowledgeNotices.handle(command);
                                 return null;
                             },
                             done -> {},
-                            refused -> windows.error(refused.messageKey()));
+                            refused -> {}); // signed out meanwhile: the notices come again next time
                 },
                 refused -> {}); // signed out or no longer an owner: nothing to show
     }
 
-    private boolean signedIn(Actor actor) {
-        return session.signedIn()
-                .filter(current -> current.userId().equals(actor.userId()))
-                .isPresent();
+    private boolean current(Actor actor, long generation) {
+        return session.isCurrent(generation)
+                && session.signedIn()
+                        .filter(signedIn -> signedIn.userId().equals(actor.userId()))
+                        .isPresent();
     }
 
     private record Pending(UserId owner, RecoveryCode code, Pin pin) {}
