@@ -16,7 +16,6 @@ import com.twister.workflow.order.AcceptOrder;
 import com.twister.workflow.order.AcceptedOrder;
 import com.twister.workflow.order.ApproveEstimate;
 import com.twister.workflow.order.BoardRow;
-import com.twister.workflow.order.CancelOrder;
 import com.twister.workflow.order.ChangeDueDate;
 import com.twister.workflow.order.CloseWithoutRepair;
 import com.twister.workflow.order.HandOverOrder;
@@ -45,7 +44,7 @@ class OrdersViewModelTest {
         OrderId handedOver = readyOrder();
         workflow.handOver.handle(new HandOverOrder(handedOver));
         OrderId cancelled = workflow.newOrder();
-        workflow.cancel.handle(new CancelOrder(cancelled, OrderStatus.ACCEPTED, "Changed their mind"));
+        workflow.cancel(cancelled, "Changed their mind");
 
         model.shown();
 
@@ -241,6 +240,7 @@ class OrdersViewModelTest {
         model.shown();
         BoardRow shown = model.rows().getFirst();
         workflow.startDiagnosis.handle(new StartDiagnosis(id));
+        assertThat(shown.version()).isLessThan(workflow.stored(id).version());
 
         model.cancel(shown, "Changed their mind");
 
@@ -260,7 +260,7 @@ class OrdersViewModelTest {
     @Test
     void overdueOrdersComeFirstAndAreMarked() {
         OrderId later = workflow.newOrder();
-        workflow.changeDueDate.handle(new ChangeDueDate(later, OrderStatus.ACCEPTED, TestWorkflow.DUE.plusDays(10)));
+        workflow.changeDueDate.handle(new ChangeDueDate(later, TestWorkflow.DUE, TestWorkflow.DUE.plusDays(10)));
         OrderId late = workflow.newOrder();
         workflow.clock.advance(Duration.ofDays(5));
 
@@ -318,7 +318,8 @@ class OrdersViewModelTest {
                 TestWorkflow.NOW,
                 TestWorkflow.DUE,
                 false,
-                0);
+                0,
+                1);
 
         assertThat(OrdersViewModel.customerName(row)).isEqualTo("Petrova Anna");
     }

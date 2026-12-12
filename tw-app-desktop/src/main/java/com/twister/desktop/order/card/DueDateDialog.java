@@ -2,7 +2,6 @@ package com.twister.desktop.order.card;
 
 import com.twister.desktop.shared.MessageLabels;
 import com.twister.domain.order.OrderId;
-import com.twister.domain.order.OrderStatus;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
 import java.time.LocalDate;
@@ -67,19 +66,13 @@ public class DueDateDialog {
         });
     }
 
-    public void prepare(OrderId id, OrderStatus status, LocalDate current) {
-        model.prepare(id, status, current);
+    public void prepare(OrderId id, LocalDate current) {
+        model.prepare(id, current);
     }
 
-    public void whenStale(Runnable action) {
-        model.errorKeyProperty().addListener((observable, before, key) -> {
-            if ("order.stale".equals(key)) {
-                if (root.getScene() != null) {
-                    close();
-                }
-                action.run();
-            }
-        });
+    /** The window stays open with the chosen date and the message; the action refreshes what is behind it. */
+    public void whenChangedMeanwhile(Runnable action) {
+        model.whenChangedMeanwhile(action);
     }
 
     /** Whether the date was stored before the window closed. */

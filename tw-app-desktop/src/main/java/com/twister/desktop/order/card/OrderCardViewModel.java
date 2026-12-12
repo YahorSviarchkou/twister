@@ -210,10 +210,14 @@ public class OrderCardViewModel {
         act(id -> closeWithoutRepair.handle(new CloseWithoutRepair(id)), loaded -> doneKey.set("orderCard.closed"));
     }
 
-    /** Cancels the order and its open work items; the reason goes into the history. */
-    public void cancel(OrderStatus expectedStatus, String reason) {
+    /**
+     * Cancels the order and its open work items; the reason goes into the history.
+     *
+     * @param expectedVersion the version of the card the user confirmed on
+     */
+    public void cancel(long expectedVersion, String reason) {
         act(
-                id -> cancel.handle(new CancelOrder(id, expectedStatus, reason)),
+                id -> cancel.handle(new CancelOrder(id, expectedVersion, reason)),
                 loaded -> doneKey.set("orderCard.cancelled"));
     }
 
@@ -221,13 +225,26 @@ public class OrderCardViewModel {
         act(id -> handOver.handle(new HandOverOrder(id)), loaded -> doneKey.set("orderCard.handedOver"));
     }
 
-    public void changeItem(OrderCard.Item item, WorkItemAction action) {
-        act(id -> changeWorkItem.handle(new ChangeWorkItemStatus(id, item.id(), item.status(), action)), loaded -> {});
+    /**
+     * Moves the item as the user saw it.
+     *
+     * @param expectedVersion the version of the card the user acted on; a cancellation needs it unchanged
+     */
+    public void changeItem(OrderCard.Item item, WorkItemAction action, long expectedVersion) {
+        act(
+                id -> changeWorkItem.handle(
+                        new ChangeWorkItemStatus(id, item.id(), item.status(), action, expectedVersion)),
+                loaded -> {});
     }
 
-    /** Refreshes after a dialog's order action was refused because the displayed status changed. */
-    public void staleOrder(OrderId id) {
-        actionRefused(id, "order.stale");
+    /**
+     * Reads the order again after a dialog's save was refused because the order changed meanwhile; the dialog keeps
+     * the input and shows the message itself.
+     */
+    public void changedMeanwhile(OrderId id) {
+        if (id.equals(orderId)) {
+            load();
+        }
     }
 
     /** After the approval dialog recorded the customer's consent. */

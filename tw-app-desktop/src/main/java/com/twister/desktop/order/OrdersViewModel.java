@@ -166,7 +166,7 @@ public class OrdersViewModel {
         errorKey.set(null);
         background.run(
                 () -> {
-                    cancel.handle(new CancelOrder(row.id(), row.status(), reason));
+                    cancel.handle(new CancelOrder(row.id(), row.version(), reason));
                     return null;
                 },
                 done -> {

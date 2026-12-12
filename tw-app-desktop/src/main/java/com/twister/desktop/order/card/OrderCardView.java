@@ -295,11 +295,11 @@ public class OrderCardView {
         if (mode == null) {
             return;
         }
-        BoardRow order = model.cardProperty().get().order();
+        OrderId id = model.orderId();
         // The card hears of a stored item when the use case is done, not when the window closes.
         dialogs.showModal(WorkItemDialog.class, OrderCardViewModel.itemDialogTitleKey(mode), controller -> {
-            controller.prepare(order.id(), order.status(), mode);
-            controller.whenStale(() -> model.staleOrder(order.id()));
+            controller.prepare(id, mode);
+            controller.whenChangedMeanwhile(() -> model.changedMeanwhile(id));
             controller.whenSaved(added -> {
                 if (mode == WorkItemDialogViewModel.Mode.EXTRA_WORK) {
                     model.extraWorkProposed(added);
@@ -314,8 +314,8 @@ public class OrderCardView {
     void changeDueDate() {
         BoardRow order = model.cardProperty().get().order();
         var dialog = dialogs.showModal(DueDateDialog.class, "dueDateDialog.title", controller -> {
-            controller.prepare(order.id(), order.status(), order.dueDate());
-            controller.whenStale(() -> model.staleOrder(order.id()));
+            controller.prepare(order.id(), order.dueDate());
+            controller.whenChangedMeanwhile(() -> model.changedMeanwhile(order.id()));
         });
         if (dialog.saved()) {
             model.dueDateChanged();
@@ -441,7 +441,7 @@ public class OrderCardView {
                         CancelOrderDialog.class,
                         "cancelDialog.title",
                         controller -> controller.forOrder(card.order().number()));
-                dialog.reason().ifPresent(reason -> model.cancel(card.order().status(), reason));
+                dialog.reason().ifPresent(reason -> model.cancel(card.order().version(), reason));
             }
             case HAND_OVER -> {
                 if (dialogs.confirm("orderCard.handOver.confirm")) {
@@ -469,10 +469,12 @@ public class OrderCardView {
     }
 
     private void changeItem(OrderCard.Item item, WorkItemAction action) {
+        // Taken before the confirmation: the card may refresh while it is open, the user confirms what they saw.
+        long version = model.cardProperty().get().order().version();
         if (action == WorkItemAction.CANCEL && !dialogs.confirm("orderCard.item.cancel.confirm")) {
             return;
         }
-        model.changeItem(item, action);
+        model.changeItem(item, action, version);
     }
 
     private void setUpEstimateTable() {

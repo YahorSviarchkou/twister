@@ -5,7 +5,6 @@ import com.twister.desktop.shared.ui.BusyWindow;
 import com.twister.desktop.shared.ui.MoneyFormat;
 import com.twister.desktop.shared.ui.MoneyLabel;
 import com.twister.domain.order.OrderId;
-import com.twister.domain.order.OrderStatus;
 import com.twister.domain.order.WorkItemId;
 import com.twister.domain.shared.Money;
 import com.twister.fx.javafx.i18n.FxMessages;
@@ -114,23 +113,17 @@ public class WorkItemDialog {
         model.load();
     }
 
-    public void prepare(OrderId id, OrderStatus status, WorkItemDialogViewModel.Mode mode) {
-        model.prepare(id, status, mode);
+    public void prepare(OrderId id, WorkItemDialogViewModel.Mode mode) {
+        model.prepare(id, mode);
         boolean extraWork = mode == WorkItemDialogViewModel.Mode.EXTRA_WORK;
         extraWorkHint.setVisible(extraWork);
         extraWorkHint.setManaged(extraWork);
         saveButton.setText(messages.get(extraWork ? "workItemDialog.extraWork.save" : "workItemDialog.save"));
     }
 
-    public void whenStale(Runnable action) {
-        model.errorKeyProperty().addListener((observable, before, key) -> {
-            if ("order.stale".equals(key)) {
-                if (root.getScene() != null) {
-                    close();
-                }
-                action.run();
-            }
-        });
+    /** The window stays open with the typed item and the message; the action refreshes what is behind it. */
+    public void whenChangedMeanwhile(Runnable action) {
+        model.whenChangedMeanwhile(action);
     }
 
     /** Whether the item was added before the window closed. */

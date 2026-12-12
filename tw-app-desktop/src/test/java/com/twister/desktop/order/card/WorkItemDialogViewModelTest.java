@@ -6,8 +6,9 @@ import com.twister.desktop.shared.DirectBackground;
 import com.twister.desktop.shared.HeldBackground;
 import com.twister.domain.order.ApprovalChannel;
 import com.twister.domain.order.OrderId;
-import com.twister.domain.order.OrderStatus;
+import com.twister.domain.order.OrderNumber;
 import com.twister.domain.order.PartLine;
+import com.twister.domain.order.RepairOrder;
 import com.twister.domain.order.WorkItem;
 import com.twister.domain.order.WorkItemAction;
 import com.twister.domain.order.WorkItemId;
@@ -15,18 +16,23 @@ import com.twister.domain.order.WorkItemStatus;
 import com.twister.domain.shared.Money;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.workflow.order.ApproveEstimate;
+import com.twister.workflow.order.OrderRepository;
 import com.twister.workflow.order.SubmitEstimate;
+import com.twister.workflow.order.support.InMemoryOrderRepository;
 import com.twister.workflow.order.support.SwitchableActor;
 import com.twister.workflow.order.support.TestWorkflow;
 import com.twister.workflow.reference.AddServiceType;
 import com.twister.workflow.reference.PriceListTestWorkflow;
 import com.twister.workflow.reference.ServiceTypeRow;
+import com.twister.workflow.shared.StaleDataException;
 import com.twister.workflow.stock.AddSpare;
 import com.twister.workflow.stock.SpareRow;
 import com.twister.workflow.stock.StockTestWorkflow;
+import java.time.Year;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.StaticMessageSource;
@@ -54,7 +60,7 @@ class WorkItemDialogViewModelTest {
         chain = stock.add.handle(new AddSpare("Chain X9", null, null, null, new Money(17_50), 3));
         order = workflow.diagnosedOrder();
         workflow.session.switchTo(SwitchableActor.MECHANIC);
-        model.prepare(order, OrderStatus.DIAGNOSIS, WorkItemDialogViewModel.Mode.ESTIMATE);
+        model.prepare(order, WorkItemDialogViewModel.Mode.ESTIMATE);
         model.load();
     }
 
@@ -137,7 +143,7 @@ class WorkItemDialogViewModelTest {
     @Test
     void inTheRepairTheItemIsProposedAsExtraWork() {
         OrderId repaired = inRepair();
-        model.prepare(repaired, OrderStatus.IN_PROGRESS, WorkItemDialogViewModel.Mode.EXTRA_WORK);
+        model.prepare(repaired, WorkItemDialogViewModel.Mode.EXTRA_WORK);
         assertThat(model.mode()).isEqualTo(WorkItemDialogViewModel.Mode.EXTRA_WORK);
         model.serviceProperty().set(service(chainReplacement));
         model.addPart(spare(chain));
@@ -152,23 +158,71 @@ class WorkItemDialogViewModelTest {
     }
 
     @Test
-    void extraWorkDialogUsesTheStatusFromWhenItOpened() {
+    void extraWorkIsStillProposedOnceTheOrderWaitsForParts() {
         OrderId repaired = inRepair();
-        model.prepare(repaired, OrderStatus.IN_PROGRESS, WorkItemDialogViewModel.Mode.EXTRA_WORK);
+        model.prepare(repaired, WorkItemDialogViewModel.Mode.EXTRA_WORK);
         var original = workflow.stored(repaired).items().getFirst().id();
         workflow.move(repaired, original, WorkItemAction.WAIT_FOR_PARTS);
         model.serviceProperty().set(service(chainReplacement));
 
         model.save();
 
-        assertThat(model.savedProperty().get()).isFalse();
-        assertThat(model.errorKeyProperty().get()).isEqualTo("order.stale");
-        assertThat(workflow.stored(repaired).items()).hasSize(1);
+        assertThat(model.savedProperty().get()).isTrue();
+        assertThat(workflow.stored(repaired).items()).hasSize(2);
+    }
+
+    @Test
+    void anOrderSavedMeanwhileKeepsTheTypedItemForAnotherTryAndRefreshesTheCard() {
+        var interfering = new InterferingOrders();
+        var other = new TestWorkflow(interfering);
+        interfering.delegate = other.orders;
+        OrderId repaired = other.diagnosedOrder();
+        other.addItem(repaired, 50_00);
+        other.submitEstimate.handle(new SubmitEstimate(repaired));
+        other.approveEstimate.handle(new ApproveEstimate(repaired, ApprovalChannel.PHONE, "Ivanova"));
+        var dialog = new WorkItemDialogViewModel(
+                priceList.list,
+                stock.list,
+                other.addWorkItem,
+                other.proposeExtraWork,
+                new DirectBackground(),
+                new FxMessages(new StaticMessageSource(), Locale.US));
+        List<String> refreshed = new ArrayList<>();
+        dialog.whenChangedMeanwhile(() -> refreshed.add("card"));
+        dialog.prepare(repaired, WorkItemDialogViewModel.Mode.EXTRA_WORK);
+        dialog.load();
+        ServiceTypeRow picked = dialog.serviceChoices().stream()
+                .filter(row -> row.id() == chainReplacement)
+                .findFirst()
+                .orElseThrow();
+        dialog.serviceProperty().set(picked);
+        dialog.labourProperty().set("12.00");
+        dialog.addPart(dialog.spareChoices().stream()
+                .filter(row -> row.id() == chain)
+                .findFirst()
+                .orElseThrow());
+        interfering.refuseNextSave = true;
+
+        dialog.save();
+
+        assertThat(dialog.savedProperty().get()).isFalse();
+        assertThat(dialog.busyProperty().get()).isFalse();
+        assertThat(dialog.errorKeyProperty().get()).isEqualTo("order.stale");
+        assertThat(refreshed).containsExactly("card");
+        assertThat(dialog.serviceProperty().get()).isEqualTo(picked);
+        assertThat(dialog.labourProperty().get()).isEqualTo("12.00");
+        assertThat(dialog.parts()).hasSize(1);
+        assertThat(other.stored(repaired).items()).hasSize(1);
+
+        dialog.save();
+
+        assertThat(dialog.savedProperty().get()).isTrue();
+        assertThat(other.stored(repaired).items()).hasSize(2);
     }
 
     @Test
     void extraWorkIsNotAddedToTheEstimateOnceTheOrderLeftTheRepair() {
-        model.prepare(order, OrderStatus.DIAGNOSIS, WorkItemDialogViewModel.Mode.EXTRA_WORK);
+        model.prepare(order, WorkItemDialogViewModel.Mode.EXTRA_WORK);
         model.serviceProperty().set(service(chainReplacement));
 
         model.save();
@@ -182,7 +236,7 @@ class WorkItemDialogViewModelTest {
     @Test
     void anEstimateJobIsNotProposedOnceTheRepairStarted() {
         OrderId repaired = inRepair();
-        model.prepare(repaired, OrderStatus.IN_PROGRESS, WorkItemDialogViewModel.Mode.ESTIMATE);
+        model.prepare(repaired, WorkItemDialogViewModel.Mode.ESTIMATE);
         model.serviceProperty().set(service(chainReplacement));
 
         model.save();
@@ -215,7 +269,7 @@ class WorkItemDialogViewModelTest {
                 new FxMessages(new StaticMessageSource(), Locale.US));
         List<WorkItemId> told = new ArrayList<>();
         slow.whenSaved(told::add);
-        slow.prepare(order, OrderStatus.DIAGNOSIS, WorkItemDialogViewModel.Mode.ESTIMATE);
+        slow.prepare(order, WorkItemDialogViewModel.Mode.ESTIMATE);
         slow.load();
         held.finishAll();
         slow.serviceProperty()
@@ -251,7 +305,7 @@ class WorkItemDialogViewModelTest {
                 workflow.proposeExtraWork,
                 held,
                 new FxMessages(new StaticMessageSource(), Locale.US));
-        slow.prepare(order, OrderStatus.DIAGNOSIS, WorkItemDialogViewModel.Mode.EXTRA_WORK);
+        slow.prepare(order, WorkItemDialogViewModel.Mode.EXTRA_WORK);
         slow.load();
         held.finishAll();
         slow.serviceProperty().set(slow.serviceChoices().getFirst());
@@ -263,6 +317,32 @@ class WorkItemDialogViewModelTest {
         assertThat(slow.errorKeyProperty().get()).isEqualTo("order.extraWork.notInWork");
         slow.save();
         assertThat(held.waiting()).isOne();
+    }
+
+    /** The stored orders, where someone else saves first when asked to. */
+    private static final class InterferingOrders implements OrderRepository {
+
+        private InMemoryOrderRepository delegate;
+        private boolean refuseNextSave;
+
+        @Override
+        public Optional<RepairOrder> find(OrderId id) {
+            return delegate.find(id);
+        }
+
+        @Override
+        public void save(RepairOrder order) {
+            if (refuseNextSave) {
+                refuseNextSave = false;
+                throw new StaleDataException("order", order.id());
+            }
+            delegate.save(order);
+        }
+
+        @Override
+        public OrderNumber nextNumber(Year year) {
+            return delegate.nextNumber(year);
+        }
     }
 
     private ServiceTypeRow service(long id) {

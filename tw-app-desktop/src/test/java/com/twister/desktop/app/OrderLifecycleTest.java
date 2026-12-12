@@ -136,7 +136,8 @@ class OrderLifecycleTest {
         change(id, chain, WorkItemAction.FINISH);
         change(id, brakes, WorkItemAction.WAIT_FOR_PARTS);
         // The pads take a week, so the front desk moves the promised day.
-        bean(ChangeDueDateHandler.class).handle(new ChangeDueDate(id, WAITING_FOR_PARTS, today.plusDays(7)));
+        LocalDate promised = bean(OrderRepository.class).get(id).dueDate();
+        bean(ChangeDueDateHandler.class).handle(new ChangeDueDate(id, promised, today.plusDays(7)));
         change(id, brakes, WorkItemAction.PARTS_ARRIVED);
         change(id, brakes, WorkItemAction.FINISH);
         bean(HandOverOrderHandler.class).handle(new HandOverOrder(id));
@@ -178,8 +179,9 @@ class OrderLifecycleTest {
     }
 
     private void change(OrderId id, WorkItemId item, WorkItemAction action) {
-        WorkItemStatus expected = bean(OrderRepository.class).get(id).item(item).status();
-        bean(ChangeWorkItemStatusHandler.class).handle(new ChangeWorkItemStatus(id, item, expected, action));
+        RepairOrder order = bean(OrderRepository.class).get(id);
+        bean(ChangeWorkItemStatusHandler.class)
+                .handle(new ChangeWorkItemStatus(id, item, order.item(item).status(), action, order.version()));
     }
 
     /** Reads the file itself, past every adapter. */
