@@ -55,6 +55,7 @@ class SignInModeScenarioTest {
         assertThat(workflow.accessSettings.load()).isEqualTo(new AccessSettings(NAME_PICK, 1));
         assertThat(workflow.accessEvents.lastSeq()).isEqualTo(2);
 
+        workflow.confirmCode.handle(new ConfirmRecoveryCodeSaved(owner, code));
         assertThat(switchMode(PIN).recoveryCode()).isEmpty();
         assertThat(workflow.showSignInMode.handle(new ShowSignInMode()).mode()).isEqualTo(PIN);
         assertThat(switchMode(NAME_PICK).recoveryCode()).isEmpty();
@@ -233,6 +234,19 @@ class SignInModeScenarioTest {
         workflow.resetPin.handle(new ResetPin(boris, STAFF_PIN));
         workflow.reactivate.handle(new ReactivateUser(boris));
         assertThat(workflow.users.get(boris).active()).isTrue();
+    }
+
+    @Test
+    void aCodeTheOwnerNeverConfirmedIsReplacedWhenPinGoesOffAgain() {
+        workflow.signedInAs(workflow.users.get(owner));
+        var unconfirmed = switchMode(NAME_PICK).recoveryCode().orElseThrow();
+        switchMode(PIN);
+
+        var replacement = switchMode(NAME_PICK).recoveryCode().orElseThrow();
+
+        assertThat(replacement).isNotEqualTo(unconfirmed);
+        assertThat(workflow.users.get(owner).recoveryCode()).contains(workflow.recoveryHasher.hash(replacement));
+        assertThat(workflow.users.get(owner).hasSavedRecoveryCode()).isFalse();
     }
 
     private ChangeSignInModeResult.Changed switchMode(SignInMode mode) {

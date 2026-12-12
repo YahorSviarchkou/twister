@@ -81,7 +81,9 @@ public class ChangeSignInModeHandler {
             }
             settings.save(new AccessSettings(command.mode(), current.version()));
             Instant now = clock.instant();
-            if (command.mode() == SignInMode.NAME_PICK && owner.recoveryCode().isEmpty()) {
+            // A code the owner never confirmed writing down may be lost: without a PIN to type daily, recovery
+            // is the only way back to the owner's PIN.
+            if (command.mode() == SignInMode.NAME_PICK && !owner.hasSavedRecoveryCode()) {
                 code = Optional.of(codes.issue(owner));
                 users.save(owner);
                 events.record(new AccessEvent(AccessEventKind.RECOVERY_CODE_ISSUED, owner.id(), owner.id(), now));
