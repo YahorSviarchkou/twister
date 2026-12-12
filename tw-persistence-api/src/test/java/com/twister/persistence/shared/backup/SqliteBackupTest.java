@@ -2,6 +2,7 @@ package com.twister.persistence.shared.backup;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.twister.persistence.SqliteTestDatabase;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -34,8 +35,7 @@ class SqliteBackupTest {
     @BeforeEach
     void createDataFolder() throws IOException {
         dataFolder = Files.createDirectory(temporaryFolder.resolve("René's Workshop"));
-        dataSource = new DriverManagerDataSource(
-                "jdbc:sqlite:" + dataFolder.resolve("twister.db") + "?foreign_keys=on&journal_mode=WAL");
+        dataSource = new DriverManagerDataSource(SqliteTestDatabase.url(dataFolder.resolve("twister.db")));
         clock = new TickingClock(Instant.parse("2026-12-05T10:00:00Z"));
     }
 

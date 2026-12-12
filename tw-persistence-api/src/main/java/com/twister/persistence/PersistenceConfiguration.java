@@ -45,6 +45,7 @@ import com.twister.persistence.repository.reference.TransportTypeRepository;
 import com.twister.persistence.shared.SearchFunctionDataSource;
 import com.twister.persistence.shared.StrictSqliteDialect;
 import com.twister.persistence.shared.backup.BackupConfiguration;
+import com.twister.persistence.shared.transaction.SerialTransactionsConfiguration;
 import com.twister.persistence.vehicle.JpaVehicleDao;
 import com.twister.persistence.workshop.JdbcWorkshopSettings;
 import com.twister.workflow.access.AccessEvents;
@@ -82,6 +83,7 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 @EnableJpaAuditing
 @Import({
     BackupConfiguration.class,
+    SerialTransactionsConfiguration.class,
     CountryRepositoryMapperImpl.class,
     ServiceTypeRepositoryMapperImpl.class,
     SpareBrandRepositoryMapperImpl.class,

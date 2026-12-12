@@ -8,6 +8,7 @@ import com.twister.workflow.shared.CurrentActor;
 import com.twister.workflow.shared.UseCase;
 import com.twister.workflow.vehicle.VehicleDao;
 import java.util.List;
+import org.springframework.transaction.annotation.Transactional;
 
 /** Finds customers for intake with what the front desk needs to pick one: their vehicles and visits. */
 @UseCase
@@ -34,6 +35,7 @@ public class FindCustomersHandler {
      * @return at most the limit of customers, by surname and name
      * @throws com.twister.workflow.access.AccessDeniedException if the current user may not view customers
      */
+    @Transactional(readOnly = true)
     public List<CustomerMatch> handle(FindCustomers query) {
         access.require(actor.current(), Permission.CUSTOMER_VIEW);
         String text = query.query() == null ? "" : query.query().strip();

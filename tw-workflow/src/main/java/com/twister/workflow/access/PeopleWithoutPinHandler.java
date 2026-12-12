@@ -4,6 +4,7 @@ import com.twister.domain.access.UserAccount;
 import com.twister.workflow.shared.UseCase;
 import java.util.Comparator;
 import java.util.List;
+import org.springframework.transaction.annotation.Transactional;
 
 @UseCase
 public class PeopleWithoutPinHandler {
@@ -16,6 +17,7 @@ public class PeopleWithoutPinHandler {
         this.changes = changes;
     }
 
+    @Transactional(readOnly = true)
     public List<UserSummary> handle(PeopleWithoutPin query) {
         changes.manager();
         return users.all().stream()

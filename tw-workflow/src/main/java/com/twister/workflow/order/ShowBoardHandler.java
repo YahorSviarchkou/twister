@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import org.springframework.transaction.annotation.Transactional;
 
 @UseCase
 public class ShowBoardHandler {
@@ -41,6 +42,7 @@ public class ShowBoardHandler {
      *
      * @throws com.twister.workflow.access.AccessDeniedException if the current user may not view orders
      */
+    @Transactional(readOnly = true)
     public Board handle(ShowBoard command) {
         access.require(actor.current(), Permission.ORDER_VIEW);
         Board board = queries.board(filter(command, LocalDate.now(clock)));

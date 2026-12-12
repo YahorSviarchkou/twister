@@ -11,6 +11,9 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Marks the handler of one use case: one command record, one handler, one transaction. New behaviour adds a handler
  * instead of growing an existing one (see {@code .claude/rules/architecture.md}).
+ *
+ * <p>A query that never writes marks its {@code handle} {@code @Transactional(readOnly = true)}: on SQLite the desktop
+ * runs read-write transactions one at a time, and read-only ones do not wait for them.
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)

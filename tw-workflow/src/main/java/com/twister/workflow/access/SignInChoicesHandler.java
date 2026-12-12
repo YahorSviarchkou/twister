@@ -7,6 +7,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
+import org.springframework.transaction.annotation.Transactional;
 
 @UseCase
 public class SignInChoicesHandler {
@@ -23,6 +24,7 @@ public class SignInChoicesHandler {
         this.settings = settings;
     }
 
+    @Transactional(readOnly = true)
     public SignInChoices.Result handle(SignInChoices query) {
         Instant now = clock.instant();
         Instant cutoff = now.minus(Duration.ofDays(7));

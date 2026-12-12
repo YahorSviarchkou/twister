@@ -27,6 +27,9 @@ twister:
     directory: ${twister.data-dir}/backups
     keep: 14
     interval: 24h
+  transactions:
+    # SQLite has one writer: read-write transactions run one at a time and wait this long for the one before.
+    lock-timeout: 10s
 
 spring:
   application:
@@ -34,8 +37,10 @@ spring:
   main:
     web-application-type: none
   datasource:
-    # TODO(discuss): busy_timeout does not cover a transaction that read first and writes after another commit: it
-    # fails at once with SQLITE_BUSY_SNAPSHOT. Add transaction_mode=IMMEDIATE or a single writer before M2 writes?
+    # Deferred transactions: in WAL, one that read before another connection committed fails its first write with
+    # SQLITE_BUSY_SNAPSHOT, which busy_timeout does not cover, so twister.transactions runs them one at a time.
+    # Not transaction_mode=IMMEDIATE: with sqlite-jdbc 3.53 a BEGIN IMMEDIATE that times out leaves the pooled
+    # connection outside a transaction, and the BEGIN it issues right after COMMIT can fail a committed save.
     url: jdbc:sqlite:${twister.data-dir}/twister.db?foreign_keys=on&journal_mode=WAL&busy_timeout=5000
     hikari:
       maximum-pool-size: 4

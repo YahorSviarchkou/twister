@@ -40,9 +40,7 @@ public @interface SqliteJpaTest {
 
         @Override
         public void initialize(ConfigurableApplicationContext context) {
-            // The settings of the desktop app.
-            TestPropertyValues.of("spring.datasource.url=jdbc:sqlite:" + FILE
-                            + "?foreign_keys=on&journal_mode=WAL&busy_timeout=5000")
+            TestPropertyValues.of("spring.datasource.url=" + SqliteTestDatabase.url(FILE))
                     .applyTo(context);
         }
 
