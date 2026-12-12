@@ -130,6 +130,22 @@ class SpringFxApplicationTest {
         assertThat(run.output()).contains("The application failed to start", "shell failed", CLOSED_BY_STOP);
     }
 
+    @Test
+    void aRefusedStartShowsTheReasonAndEndsWithoutTheWindow() throws Exception {
+        Run run = launch("--consumer.refuse");
+
+        assertThat(run.exitCode()).as(run.output()).isZero();
+        assertThat(run.output())
+                .contains(
+                        "The application refused to start: Already running",
+                        "ALERT Consumer: Already running",
+                        "LAUNCH RETURNED")
+                // Expected, so no "Application run failed" with a stack trace.
+                .doesNotContain("SPLASH", "CONTEXT CLOSED", "run failed", "Exception", "\tat ");
+        assertThat(profile.resolve("javafx-application/window-state.properties"))
+                .doesNotExist();
+    }
+
     private Run launch(String... args) throws IOException, InterruptedException {
         return launch(List.of(), args);
     }

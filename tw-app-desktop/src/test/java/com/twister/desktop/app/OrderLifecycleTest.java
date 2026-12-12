@@ -78,7 +78,7 @@ import org.springframework.context.ApplicationContext;
  */
 @SpringBootTest(
         classes = TwisterDesktopApplication.class,
-        properties = "twister.data-dir=" + OrderLifecycleTest.DATA_DIR)
+        properties = "twister.data-dir=${user.dir}/" + OrderLifecycleTest.DATA_DIR)
 class OrderLifecycleTest {
 
     static final String DATA_DIR = "build/test-data/order-lifecycle";
