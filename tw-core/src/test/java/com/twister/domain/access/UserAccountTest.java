@@ -54,6 +54,36 @@ class UserAccountTest {
     }
 
     @Test
+    void staffCanSetTheirFirstPinAndThenBecomeAnOwner() {
+        var account = UserAccount.createWithoutPin(UserId.newId(), "Anna", Set.of(Role.FRONT_DESK), HASH);
+        assertFalse(UserAccount.restore(account.snapshot()).hasPin());
+        assertKey("access.owner.pinRequired", () -> account.update("Anna K.", Set.of(Role.OWNER)));
+        assertEquals("Anna", account.displayName());
+        assertEquals(Set.of(Role.FRONT_DESK), account.roles());
+
+        var pin = new PinHash("{noop}5678");
+        account.setPin(pin);
+        account.update("Anna K.", Set.of(Role.OWNER));
+        account.deactivate();
+        account.reactivate();
+
+        assertKey("access.pin.alreadySet", () -> account.setPin(HASH));
+        assertEquals(pin, account.pinHash());
+        assertTrue(account.hasPin());
+        assertTrue(account.isActiveOwner());
+    }
+
+    @Test
+    void anOwnerMustHaveAPinEvenWhileInactive() {
+        var id = UserId.newId();
+        var roles = Set.of(Role.OWNER);
+        assertKey("access.owner.pinRequired", () -> UserAccount.createWithoutPin(id, "Anna", roles, HASH));
+
+        var stored = new UserAccount.Snapshot(id, "Anna", roles, HASH, false, false, 1, Optional.empty(), false);
+        assertKey("access.owner.pinRequired", () -> UserAccount.restore(stored));
+    }
+
+    @Test
     void onlyAnActiveOwnerCountsAsOwner() {
         var owner = UserAccount.create(UserId.newId(), "Ivan", Set.of(Role.OWNER, Role.MECHANIC), HASH);
         var mechanic = UserAccount.create(UserId.newId(), "Oleg", Set.of(Role.MECHANIC), HASH);
@@ -92,6 +122,7 @@ class UserAccountTest {
                 stored.displayName(),
                 stored.roles(),
                 stored.pinHash(),
+                stored.hasPin(),
                 stored.active(),
                 3,
                 stored.recoveryCode(),
@@ -174,12 +205,13 @@ class UserAccountTest {
     void restoreRejectsInvalidRecoveryState() {
         var id = UserId.newId();
         var savedWithoutCode =
-                new UserAccount.Snapshot(id, "Anna", Set.of(Role.OWNER), HASH, true, 1, Optional.empty(), true);
+                new UserAccount.Snapshot(id, "Anna", Set.of(Role.OWNER), HASH, true, true, 1, Optional.empty(), true);
         var staffWithCode = new UserAccount.Snapshot(
                 id,
                 "Anna",
                 Set.of(Role.MECHANIC),
                 HASH,
+                true,
                 true,
                 1,
                 Optional.of(new RecoveryCodeHash("{fake}2345ABCD")),
