@@ -6,6 +6,9 @@ import com.twister.fx.javafx.theme.ThemeManager;
 import com.twister.fx.javafx.window.WindowState;
 import java.util.List;
 import javafx.application.Application;
+import javafx.application.Platform;
+import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonType;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 import lombok.extern.slf4j.Slf4j;
@@ -22,12 +25,16 @@ import org.springframework.context.ConfigurableApplicationContext;
  *
  * <p>The class with {@code main} must not extend {@link Application}, otherwise the JVM refuses to start it from
  * the classpath. It calls {@code Application.launch(subclass, args)}. Exit with {@code Platform.exit()}.
+ *
+ * <p>A {@link StartRefusedException} from the start of the context is shown in an alert, after which the application
+ * exits without opening its window.
  */
 @Slf4j
 public abstract class SpringFxApplication extends Application {
 
     private ConfigurableApplicationContext context;
     private StartupSplash splash;
+    private StartRefusedException refusal;
     private Thread.UncaughtExceptionHandler previousHandler;
 
     /** The {@code @SpringBootApplication} class of the assembly. */
@@ -46,13 +53,20 @@ public abstract class SpringFxApplication extends Application {
                     .run(getParameters().getRaw().toArray(String[]::new));
         } catch (RuntimeException e) {
             splash.close();
-            throw e;
+            refusal = refusal(e);
+            if (refusal == null) {
+                throw e;
+            }
         }
     }
 
     @Override
     public final void start(Stage primaryStage) {
         previousHandler = Thread.getDefaultUncaughtExceptionHandler();
+        if (refusal != null) {
+            showRefusal();
+            return;
+        }
         try {
             Thread.setDefaultUncaughtExceptionHandler(context.getBean(FxErrorHandler.class));
             context.getBean(ThemeManager.class).apply();
@@ -77,5 +91,23 @@ public abstract class SpringFxApplication extends Application {
         } finally {
             Thread.setDefaultUncaughtExceptionHandler(previousHandler);
         }
+    }
+
+    private void showRefusal() {
+        log.info("The application refused to start: {}", refusal.getMessage());
+        var alert = new Alert(Alert.AlertType.ERROR, refusal.getMessage(), ButtonType.OK);
+        alert.setTitle(refusal.title());
+        alert.setHeaderText(null);
+        alert.showAndWait();
+        Platform.exit();
+    }
+
+    private static StartRefusedException refusal(Throwable failure) {
+        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+            if (cause instanceof StartRefusedException refused) {
+                return refused;
+            }
+        }
+        return null;
     }
 }
