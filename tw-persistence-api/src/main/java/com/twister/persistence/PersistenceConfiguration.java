@@ -44,7 +44,11 @@ import com.twister.persistence.repository.reference.TransportRepository;
 import com.twister.persistence.repository.reference.TransportTypeRepository;
 import com.twister.persistence.shared.SearchFunctionDataSource;
 import com.twister.persistence.shared.StrictSqliteDialect;
+import com.twister.persistence.shared.backup.BackupBeforeMigration;
 import com.twister.persistence.shared.backup.BackupConfiguration;
+import com.twister.persistence.shared.backup.BackupProperties;
+import com.twister.persistence.shared.backup.SqliteBackup;
+import com.twister.persistence.shared.migration.NewerDatabaseCheck;
 import com.twister.persistence.shared.transaction.SerialTransactionsConfiguration;
 import com.twister.persistence.vehicle.JpaVehicleDao;
 import com.twister.persistence.workshop.JdbcWorkshopSettings;
@@ -57,15 +61,19 @@ import com.twister.workflow.dao.reference.ReferenceDao;
 import com.twister.workflow.dao.reference.SpareDao;
 import com.twister.workflow.order.OrderQueries;
 import com.twister.workflow.order.OrderRepository;
+import com.twister.workflow.shared.NewerDatabaseRefusal;
 import com.twister.workflow.vehicle.VehicleDao;
 import com.twister.workflow.workshop.WorkshopSettings;
 import java.util.Optional;
 import javax.sql.DataSource;
+import org.flywaydb.core.Flyway;
 import org.hibernate.cfg.JdbcSettings;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.data.jpa.autoconfigure.DataJpaRepositoriesAutoConfiguration;
+import org.springframework.boot.flyway.autoconfigure.FlywayMigrationStrategy;
 import org.springframework.boot.hibernate.autoconfigure.HibernatePropertiesCustomizer;
 import org.springframework.boot.persistence.autoconfigure.EntityScan;
 import org.springframework.context.annotation.Bean;
@@ -109,6 +117,24 @@ public class PersistenceConfiguration {
                         : bean;
             }
         };
+    }
+
+    /**
+     * Refuses a database from a newer build, then copies the database when {@link BackupConfiguration} is active, then
+     * migrates. A {@link NewerDatabaseRefusal} bean of the app says how a newer database stops the start. An app with
+     * its own strategy gets neither the check nor the copy.
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    public FlywayMigrationStrategy flywayMigrationStrategy(
+            ObjectProvider<SqliteBackup> backup,
+            ObjectProvider<BackupProperties> backupProperties,
+            ObjectProvider<NewerDatabaseRefusal> refusal) {
+        SqliteBackup copies = backup.getIfAvailable();
+        FlywayMigrationStrategy migration = copies == null
+                ? Flyway::migrate
+                : new BackupBeforeMigration(copies, backupProperties.getObject().onStartup());
+        return new NewerDatabaseCheck(migration, refusal.getIfAvailable(() -> newer -> newer));
     }
 
     @Bean
