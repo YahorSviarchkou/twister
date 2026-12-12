@@ -3,6 +3,7 @@ package com.twister.desktop.access;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.twister.desktop.shared.Background;
+import com.twister.desktop.shared.DeferredBackground;
 import com.twister.desktop.shared.DirectBackground;
 import com.twister.desktop.shared.HeldBackground;
 import com.twister.domain.access.AccessSettings;
@@ -135,6 +136,70 @@ class SignInModeViewModelTest {
         assertThat(slow.doneProperty().get()).isFalse();
         assertThat(slow.busyProperty().get()).isFalse();
         assertThat(workflow.accessSettings.load().mode()).isEqualTo(SignInMode.PIN);
+    }
+
+    @Test
+    void nothingIsSentBeforeThePreviewHasLoaded() {
+        workflow.person("Anna", "2468", Role.FRONT_DESK);
+        var held = new HeldBackground();
+        var slow = model(held);
+        slow.prepare(SignInMode.NAME_PICK);
+        slow.pinProperty().set("1357");
+
+        slow.submit();
+
+        assertThat(slow.readyProperty().get()).isFalse();
+        assertThat(held.waiting()).as("only the preview").isEqualTo(1);
+        held.finishAll();
+        assertThat(slow.readyProperty().get()).isTrue();
+        assertThat(slow.warnsProperty().get()).isTrue();
+    }
+
+    @Test
+    void aFailedPreviewKeepsTheSwitchOff() {
+        session.signIn(workflow.person("Anna", "2468", Role.FRONT_DESK).toActor());
+
+        model.prepare(SignInMode.NAME_PICK);
+        model.pinProperty().set("2468");
+        model.submit();
+
+        assertThat(model.readyProperty().get()).isFalse();
+        assertThat(model.errorKeyProperty().get()).isEqualTo("access.denied");
+        assertThat(workflow.accessSettings.load().mode()).isEqualTo(SignInMode.PIN);
+    }
+
+    @Test
+    void someoneAddedAfterThePreviewBringsTheWarningBack() {
+        model.prepare(SignInMode.NAME_PICK);
+        assertThat(model.warnsProperty().get()).isFalse();
+        workflow.person("Anna", "2468", Role.FRONT_DESK);
+        model.pinProperty().set("1357");
+
+        model.submit();
+
+        assertThat(model.errorKeyProperty().get()).isEqualTo("access.signInMode.warningNotConfirmed");
+        assertThat(model.warnsProperty().get()).isTrue();
+        assertThat(workflow.accessSettings.load().mode()).isEqualTo(SignInMode.PIN);
+    }
+
+    @Test
+    void aSessionGotByNameWhileTheSwitchRanEndsWhenPinIsBack() {
+        workflow.accessSettings.save(new AccessSettings(SignInMode.NAME_PICK, 0));
+        var anna = workflow.person("Anna", "2468", Role.FRONT_DESK);
+        var deferred = new DeferredBackground();
+        var racing = model(deferred);
+        racing.prepare(SignInMode.PIN);
+        deferred.deliverAll();
+        racing.pinProperty().set("1357");
+        racing.submit();
+
+        session.lock();
+        session.signInByName(anna.toActor());
+        deferred.deliverAll();
+
+        assertThat(session.signedIn()).isEmpty();
+        assertThat(modes.mode()).isEqualTo(SignInMode.PIN);
+        assertThat(racing.doneProperty().get()).as("not the session that asked").isFalse();
     }
 
     private SignInModeViewModel model(Background background) {

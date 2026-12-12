@@ -2,6 +2,7 @@ package com.twister.desktop.access;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.twister.desktop.shared.DeferredBackground;
 import com.twister.desktop.shared.DirectBackground;
 import com.twister.desktop.shared.HeldBackground;
 import com.twister.domain.access.AccessSettings;
@@ -26,8 +27,15 @@ class SignInViewModelTest {
     private final AccessTestWorkflow workflow = new AccessTestWorkflow(session);
     private final SignInPrompts prompts = new SignInPrompts(
             workflow.issueCode, workflow.pendingNotices, workflow.acknowledgeNotices, session, new DirectBackground());
+    private final SignInModeState modes = new SignInModeState(workflow.showSignInMode, session, new DirectBackground());
     private final SignInViewModel model = new SignInViewModel(
-            workflow.signIn, workflow.signInByName, workflow.setOwnPin, session, prompts, new DirectBackground());
+            workflow.signIn,
+            workflow.signInByName,
+            workflow.setOwnPin,
+            session,
+            prompts,
+            modes,
+            new DirectBackground());
 
     @Test
     void personSignsInWithTheKeypad() {
@@ -66,8 +74,8 @@ class SignInViewModelTest {
     @Test
     void aLateSignInIsDroppedOnceSomeoneElseSignedIn() {
         var held = new HeldBackground();
-        var slow =
-                new SignInViewModel(workflow.signIn, workflow.signInByName, workflow.setOwnPin, session, prompts, held);
+        var slow = new SignInViewModel(
+                workflow.signIn, workflow.signInByName, workflow.setOwnPin, session, prompts, modes, held);
         UserAccount anna = workflow.person("Anna", "2468", Role.FRONT_DESK);
         UserAccount oleg = workflow.person("Oleg", "1111", Role.MECHANIC);
         slow.show(SignInMode.PIN, List.of(new UserTile(anna.id(), "Anna", false, true, Optional.empty())));
@@ -188,7 +196,27 @@ class SignInViewModelTest {
 
         assertThat(session.signedIn())
                 .hasValueSatisfying(actor -> assertThat(actor.userId()).isEqualTo(anna.id()));
+        assertThat(session.signedInByName()).isTrue();
         assertThat(model.errorKeyProperty().get()).isNull();
+    }
+
+    @Test
+    void aNameSignInThatFinishesAfterPinCameBackIsDropped() {
+        workflow.accessSettings.save(new AccessSettings(SignInMode.NAME_PICK, 0));
+        UserAccount anna = workflow.person("Anna", "2468", Role.FRONT_DESK);
+        var deferred = new DeferredBackground();
+        var slow = new SignInViewModel(
+                workflow.signIn, workflow.signInByName, workflow.setOwnPin, session, prompts, modes, deferred);
+        slow.show(SignInMode.NAME_PICK, List.of(new UserTile(anna.id(), "Anna", false, true, Optional.empty())));
+        // The name is admitted under NAME_PICK; the answer arrives after the owner's switch to PIN is known.
+        slow.pick(slow.people().getFirst());
+        workflow.accessSettings.save(new AccessSettings(SignInMode.PIN, 1));
+        modes.changed(SignInMode.PIN, 2);
+
+        deferred.deliverAll();
+
+        assertThat(session.signedIn()).isEmpty();
+        assertThat(slow.busyProperty().get()).isFalse();
     }
 
     @Test

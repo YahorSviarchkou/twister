@@ -35,7 +35,7 @@ class IdleLockTest {
     void followsTheModeTheOwnerSwitchesTo() {
         session.signIn(workflow.person("Ivan", "1357", Role.OWNER).toActor());
 
-        modes.changed(SignInMode.NAME_PICK);
+        modes.changed(SignInMode.NAME_PICK, 1);
 
         assertThat(lock.due()).isFalse();
     }

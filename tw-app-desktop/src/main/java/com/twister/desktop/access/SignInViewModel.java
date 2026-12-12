@@ -1,6 +1,7 @@
 package com.twister.desktop.access;
 
 import com.twister.desktop.shared.Background;
+import com.twister.domain.access.AccessSettings;
 import com.twister.domain.access.Pin;
 import com.twister.domain.access.SignInMode;
 import com.twister.domain.shared.DomainException;
@@ -45,6 +46,7 @@ public class SignInViewModel {
     private final SetOwnPinHandler setOwnPin;
     private final DesktopSession session;
     private final SignInPrompts prompts;
+    private final SignInModeState modes;
     private final Background background;
 
     private final ReadOnlyObjectWrapper<SignInMode> mode = new ReadOnlyObjectWrapper<>(SignInMode.PIN);
@@ -63,12 +65,14 @@ public class SignInViewModel {
             SetOwnPinHandler setOwnPin,
             DesktopSession session,
             SignInPrompts prompts,
+            SignInModeState modes,
             Background background) {
         this.signIn = signIn;
         this.signInByName = signInByName;
         this.setOwnPin = setOwnPin;
         this.session = session;
         this.prompts = prompts;
+        this.modes = modes;
         this.background = background;
         selected.addListener((observable, before, now) -> {
             pin.set("");
@@ -109,7 +113,23 @@ public class SignInViewModel {
             return;
         }
         errorKey.set(null);
-        run(() -> signInByName.handle(new SignInByName(person.userId())), null);
+        busy.set(true);
+        long generation = session.generation();
+        background.run(
+                () -> signInByName.handle(new SignInByName(person.userId())),
+                result -> admitted(result, generation),
+                this::refused,
+                () -> busy.set(false));
+    }
+
+    private void admitted(SignInByName.Result result, long generation) {
+        busy.set(false);
+        // PIN sign-in came back while this one ran: the name alone no longer lets anyone in.
+        if (result.settingsVersion() < modes.version() || !session.isCurrent(generation)) {
+            return;
+        }
+        modes.update(new AccessSettings(SignInMode.NAME_PICK, result.settingsVersion()));
+        session.signInByName(result.signedIn().actor());
     }
 
     public void submit() {
@@ -171,8 +191,7 @@ public class SignInViewModel {
                 if (!session.isCurrent(generation)) {
                     return; // someone else signed in meanwhile
                 }
-                // Without a typed PIN there is nothing to issue a code with; an owner gets one switching PIN off.
-                if (signedIn.recoveryCodeMissing() && typed != null) {
+                if (signedIn.recoveryCodeMissing()) {
                     prompts.offerCode(signedIn.actor().userId(), typed);
                 }
                 session.signIn(signedIn.actor());

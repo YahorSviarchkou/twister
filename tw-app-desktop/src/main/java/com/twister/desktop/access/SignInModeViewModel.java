@@ -30,7 +30,8 @@ import org.springframework.stereotype.Component;
 /**
  * The owner switches PIN sign-in off or on after typing their PIN (tw-docs/adr/0010). Off: with more than one active
  * person the owner first confirms the warning that anyone could then sign in under any name, theirs included; the owner
- * may get a recovery code. On: the people without a PIN are listed, and the session ends after the switch.
+ * may get a recovery code. On: the people without a PIN are listed, and the session ends after the switch. Nothing is
+ * sent before the warning or the list has loaded; the use case checks the warning again.
  */
 @Component
 @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
@@ -44,6 +45,7 @@ public class SignInModeViewModel {
     private final Background background;
 
     private SignInMode target = SignInMode.NAME_PICK;
+    private final ReadOnlyBooleanWrapper ready = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper warns = new ReadOnlyBooleanWrapper();
     private final BooleanProperty warningConfirmed = new SimpleBooleanProperty();
     private final ObservableList<String> withoutPin = FXCollections.observableArrayList();
@@ -76,20 +78,26 @@ public class SignInModeViewModel {
                     () -> listUsers.handle(new ListUsers()).stream()
                             .filter(UserSummary::active)
                             .count(),
-                    active -> warns.set(active > 1),
+                    active -> {
+                        warns.set(active > 1);
+                        ready.set(true);
+                    },
                     refused -> errorKey.set(refused.messageKey()));
         } else {
             background.run(
                     () -> peopleWithoutPin.handle(new PeopleWithoutPin()).stream()
                             .map(UserSummary::displayName)
                             .toList(),
-                    withoutPin::setAll,
+                    names -> {
+                        withoutPin.setAll(names);
+                        ready.set(true);
+                    },
                     refused -> errorKey.set(refused.messageKey()));
         }
     }
 
     public void submit() {
-        if (busy.get() || done.get()) {
+        if (!ready.get() || busy.get() || done.get()) {
             return;
         }
         if (warns.get() && !warningConfirmed.get()) {
@@ -109,7 +117,7 @@ public class SignInModeViewModel {
             return;
         }
         busy.set(true);
-        var command = new ChangeSignInMode(owner, target, typed);
+        var command = new ChangeSignInMode(owner, target, typed, warningConfirmed.get());
         background.run(
                 // Checked again when the worker starts: a queued request must not run for the next person.
                 () -> session.isCurrent(generation) ? change.handle(command) : null,
@@ -118,6 +126,9 @@ public class SignInModeViewModel {
                     busy.set(false);
                     pin.set("");
                     errorKey.set(refused.messageKey());
+                    if (refused.messageKey().equals("access.signInMode.warningNotConfirmed")) {
+                        warns.set(true); // someone was added after the preview
+                    }
                 },
                 () -> busy.set(false));
     }
@@ -129,18 +140,19 @@ public class SignInModeViewModel {
             return; // dropped before it ran: the session changed
         }
         switch (result) {
-            case ChangeSignInModeResult.Changed(var mode, var code) -> {
+            case ChangeSignInModeResult.Changed(var mode, var code, var version) -> {
                 errorKey.set(null);
-                modes.changed(mode);
-                if (!session.isCurrent(generation)) {
+                modes.changed(mode, version);
+                boolean current = session.isCurrent(generation);
+                // With PIN back on, the owner's session ends, and so does one that someone got by name meanwhile.
+                if (mode == SignInMode.PIN && (current || session.signedInByName())) {
+                    session.lock();
+                }
+                if (!current) {
                     return; // signed out meanwhile: a code is for nobody at the PC now
                 }
                 issued = code.orElse(null);
                 done.set(true);
-                if (mode == SignInMode.PIN) {
-                    // Whoever is signed in got there without a PIN, perhaps under another's name.
-                    session.lock();
-                }
             }
             case ChangeSignInModeResult.WrongPin() -> errorKey.set("signIn.pin.wrong");
             case ChangeSignInModeResult.Locked(var until) -> errorKey.set("signIn.locked");
@@ -149,6 +161,11 @@ public class SignInModeViewModel {
 
     public SignInMode target() {
         return target;
+    }
+
+    /** Whether what the switch is about has loaded: the warning, or the people without a PIN. */
+    public ReadOnlyBooleanProperty readyProperty() {
+        return ready.getReadOnlyProperty();
     }
 
     /** Whether the owner must confirm the warning first: someone else works here too. */

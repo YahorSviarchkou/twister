@@ -537,9 +537,8 @@
     -fx-background-radius: 4px;
 }
 
-.tw-sign-in-warning > .label {
+.tw-sign-in-warning-text {
     -fx-text-fill: -tw-status-amber-fg;
-    -fx-graphic-text-gap: 8px;
 }
 
 .tw-sign-in-mode .ikonli-font-icon,

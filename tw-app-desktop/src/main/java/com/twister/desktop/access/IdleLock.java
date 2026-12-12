@@ -47,6 +47,14 @@ class IdleLock {
             }
         });
         timer.playFromStart();
+        // Back in PIN mode the wait starts again; without a PIN there is nothing to wait for.
+        modes.modeProperty().addListener((observable, before, now) -> {
+            if (modes.locksWhenIdle()) {
+                timer.playFromStart();
+            } else {
+                timer.stop();
+            }
+        });
     }
 
     /** Whether the time without input locks the app now: someone is signed in and the mode asks for it. */
