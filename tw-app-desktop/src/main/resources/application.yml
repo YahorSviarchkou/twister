@@ -34,9 +34,9 @@ spring:
   main:
     web-application-type: none
   datasource:
-    # TODO(discuss): busy_timeout does not cover a transaction that read first and writes after another commit: it
-    # fails at once with SQLITE_BUSY_SNAPSHOT. Add transaction_mode=IMMEDIATE or a single writer before M2 writes?
-    url: jdbc:sqlite:${twister.data-dir}/twister.db?foreign_keys=on&journal_mode=WAL&busy_timeout=5000
+    # In WAL, a deferred read-then-write transaction fails immediately with SQLITE_BUSY_SNAPSHOT after another commit.
+    # BEGIN IMMEDIATE acquires the writer lock before reading and waits up to busy_timeout if it is held.
+    url: jdbc:sqlite:${twister.data-dir}/twister.db?foreign_keys=on&journal_mode=WAL&busy_timeout=5000&transaction_mode=IMMEDIATE
     hikari:
       maximum-pool-size: 4
   jpa:
