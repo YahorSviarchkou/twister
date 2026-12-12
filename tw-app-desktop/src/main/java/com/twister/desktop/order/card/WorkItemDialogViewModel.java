@@ -3,6 +3,7 @@ package com.twister.desktop.order.card;
 import com.twister.desktop.shared.Background;
 import com.twister.desktop.shared.ui.MoneyFormat;
 import com.twister.domain.order.OrderId;
+import com.twister.domain.order.OrderStatus;
 import com.twister.domain.order.PartLine;
 import com.twister.domain.order.WorkItemId;
 import com.twister.domain.shared.Money;
@@ -72,6 +73,7 @@ public class WorkItemDialogViewModel {
     private final ReadOnlyBooleanWrapper busy = new ReadOnlyBooleanWrapper();
     private Consumer<WorkItemId> onSaved = item -> {};
     private OrderId orderId;
+    private OrderStatus expectedStatus;
     private Mode mode = Mode.ESTIMATE;
     private WorkItemId added;
 
@@ -105,8 +107,9 @@ public class WorkItemDialogViewModel {
     }
 
     /** The order the item is added to, and whether it is a job of the estimate or extra work. */
-    public void prepare(OrderId id, Mode chosen) {
+    public void prepare(OrderId id, OrderStatus status, Mode chosen) {
         orderId = id;
+        expectedStatus = status;
         mode = chosen;
     }
 
@@ -166,10 +169,12 @@ public class WorkItemDialogViewModel {
         Money labourAmount = labourPrice.get();
         OrderId id = orderId;
         // No fallback from one to the other: if the order left the repair meanwhile, the refusal says so.
+        Mode chosen = mode;
+        OrderStatus shownStatus = expectedStatus;
         busy.set(true);
         background.run(
-                () -> mode == Mode.EXTRA_WORK
-                        ? propose.handle(new ProposeExtraWork(id, serviceTypeId, labourAmount, lines))
+                () -> chosen == Mode.EXTRA_WORK
+                        ? propose.handle(new ProposeExtraWork(id, shownStatus, serviceTypeId, labourAmount, lines))
                         : add.handle(new AddWorkItem(id, serviceTypeId, labourAmount, lines)),
                 item -> {
                     added = item;

@@ -291,15 +291,15 @@ public class OrderCardView {
 
     @FXML
     void addItem() {
-        OrderId id = model.orderId();
-        // Chosen now: the order may leave the repair while the dialog is open, and then the use case refuses.
         WorkItemDialogViewModel.Mode mode = model.itemModeProperty().get();
         if (mode == null) {
             return;
         }
+        BoardRow order = model.cardProperty().get().order();
         // The card hears of a stored item when the use case is done, not when the window closes.
         dialogs.showModal(WorkItemDialog.class, OrderCardViewModel.itemDialogTitleKey(mode), controller -> {
-            controller.prepare(id, mode);
+            controller.prepare(order.id(), order.status(), mode);
+            controller.whenStale(() -> model.staleOrder(order.id()));
             controller.whenSaved(added -> {
                 if (mode == WorkItemDialogViewModel.Mode.EXTRA_WORK) {
                     model.extraWorkProposed(added);
@@ -313,10 +313,10 @@ public class OrderCardView {
     @FXML
     void changeDueDate() {
         BoardRow order = model.cardProperty().get().order();
-        var dialog = dialogs.showModal(
-                DueDateDialog.class,
-                "dueDateDialog.title",
-                controller -> controller.prepare(order.id(), order.dueDate()));
+        var dialog = dialogs.showModal(DueDateDialog.class, "dueDateDialog.title", controller -> {
+            controller.prepare(order.id(), order.status(), order.dueDate());
+            controller.whenStale(() -> model.staleOrder(order.id()));
+        });
         if (dialog.saved()) {
             model.dueDateChanged();
         }
@@ -441,7 +441,7 @@ public class OrderCardView {
                         CancelOrderDialog.class,
                         "cancelDialog.title",
                         controller -> controller.forOrder(card.order().number()));
-                dialog.reason().ifPresent(model::cancel);
+                dialog.reason().ifPresent(reason -> model.cancel(card.order().status(), reason));
             }
             case HAND_OVER -> {
                 if (dialogs.confirm("orderCard.handOver.confirm")) {
@@ -472,9 +472,7 @@ public class OrderCardView {
         if (action == WorkItemAction.CANCEL && !dialogs.confirm("orderCard.item.cancel.confirm")) {
             return;
         }
-        // TODO(discuss): item actions carry no expected status, so a cancel confirmed on a stale row can cancel work
-        // the customer approved meanwhile; reject actions on a changed item status.
-        model.changeItem(item.id(), action);
+        model.changeItem(item, action);
     }
 
     private void setUpEstimateTable() {

@@ -3,6 +3,7 @@ package com.twister.desktop.order.card;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
+import com.twister.domain.order.OrderStatus;
 import com.twister.workflow.order.ChangeDueDate;
 import com.twister.workflow.order.OpenOrder;
 import com.twister.workflow.order.OrderCard;
@@ -22,9 +23,9 @@ class HistoryLineTest {
         workflow.session.switchTo(SwitchableActor.FRONT_DESK);
         LocalDate first = TestWorkflow.DUE.plusDays(2);
         LocalDate second = first.plusDays(1);
-        workflow.changeDueDate.handle(new ChangeDueDate(id, first));
+        workflow.changeDueDate.handle(new ChangeDueDate(id, OrderStatus.DIAGNOSIS, first));
         workflow.clock.advance(Duration.ofMinutes(1));
-        workflow.changeDueDate.handle(new ChangeDueDate(id, second));
+        workflow.changeDueDate.handle(new ChangeDueDate(id, OrderStatus.DIAGNOSIS, second));
 
         var lines = HistoryLine.of(workflow.openOrder.handle(new OpenOrder(id)));
 

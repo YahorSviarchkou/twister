@@ -166,7 +166,7 @@ public class OrdersViewModel {
         errorKey.set(null);
         background.run(
                 () -> {
-                    cancel.handle(new CancelOrder(row.id(), reason));
+                    cancel.handle(new CancelOrder(row.id(), row.status(), reason));
                     return null;
                 },
                 done -> {
@@ -174,7 +174,12 @@ public class OrdersViewModel {
                     doneKey.set("orders.cancelled");
                     refresh();
                 },
-                refused -> errorKey.set(refused.messageKey()));
+                refused -> {
+                    if ("order.stale".equals(refused.messageKey())) {
+                        refresh();
+                    }
+                    errorKey.set(refused.messageKey());
+                });
     }
 
     /** The customer as one line, surname first. */

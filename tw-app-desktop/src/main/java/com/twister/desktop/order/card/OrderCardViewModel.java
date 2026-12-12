@@ -211,16 +211,23 @@ public class OrderCardViewModel {
     }
 
     /** Cancels the order and its open work items; the reason goes into the history. */
-    public void cancel(String reason) {
-        act(id -> cancel.handle(new CancelOrder(id, reason)), loaded -> doneKey.set("orderCard.cancelled"));
+    public void cancel(OrderStatus expectedStatus, String reason) {
+        act(
+                id -> cancel.handle(new CancelOrder(id, expectedStatus, reason)),
+                loaded -> doneKey.set("orderCard.cancelled"));
     }
 
     public void handOver() {
         act(id -> handOver.handle(new HandOverOrder(id)), loaded -> doneKey.set("orderCard.handedOver"));
     }
 
-    public void changeItem(WorkItemId itemId, WorkItemAction action) {
-        act(id -> changeWorkItem.handle(new ChangeWorkItemStatus(id, itemId, action)), loaded -> {});
+    public void changeItem(OrderCard.Item item, WorkItemAction action) {
+        act(id -> changeWorkItem.handle(new ChangeWorkItemStatus(id, item.id(), item.status(), action)), loaded -> {});
+    }
+
+    /** Refreshes after a dialog's order action was refused because the displayed status changed. */
+    public void staleOrder(OrderId id) {
+        actionRefused(id, "order.stale");
     }
 
     /** After the approval dialog recorded the customer's consent. */
@@ -439,11 +446,14 @@ public class OrderCardViewModel {
                     }
                     onDone.accept(loaded);
                 },
-                refused -> {
-                    fail(refused.messageKey());
-                    // Someone else may have moved the order; show it as it is now.
-                    load();
-                });
+                refused -> actionRefused(id, refused.messageKey()));
+    }
+
+    private void actionRefused(OrderId id, String key) {
+        if (id.equals(orderId)) {
+            fail(key);
+            load();
+        }
     }
 
     private Loaded read(OrderId id) {

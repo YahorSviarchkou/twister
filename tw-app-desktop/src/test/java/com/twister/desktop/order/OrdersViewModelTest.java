@@ -21,6 +21,7 @@ import com.twister.workflow.order.ChangeDueDate;
 import com.twister.workflow.order.CloseWithoutRepair;
 import com.twister.workflow.order.HandOverOrder;
 import com.twister.workflow.order.OrdersChanged;
+import com.twister.workflow.order.StartDiagnosis;
 import com.twister.workflow.order.SubmitEstimate;
 import com.twister.workflow.order.support.SwitchableActor;
 import com.twister.workflow.order.support.TestWorkflow;
@@ -44,7 +45,7 @@ class OrdersViewModelTest {
         OrderId handedOver = readyOrder();
         workflow.handOver.handle(new HandOverOrder(handedOver));
         OrderId cancelled = workflow.newOrder();
-        workflow.cancel.handle(new CancelOrder(cancelled, "Changed their mind"));
+        workflow.cancel.handle(new CancelOrder(cancelled, OrderStatus.ACCEPTED, "Changed their mind"));
 
         model.shown();
 
@@ -235,6 +236,19 @@ class OrdersViewModelTest {
     }
 
     @Test
+    void staleCancellationRefreshesTheBoardAndShowsTheMessage() {
+        OrderId id = workflow.newOrder();
+        model.shown();
+        BoardRow shown = model.rows().getFirst();
+        workflow.startDiagnosis.handle(new StartDiagnosis(id));
+
+        model.cancel(shown, "Changed their mind");
+
+        assertThat(model.errorKeyProperty().get()).isEqualTo("order.stale");
+        assertThat(model.rows().getFirst().status()).isEqualTo(OrderStatus.DIAGNOSIS);
+    }
+
+    @Test
     void aReadyOrderCannotBeCancelled() {
         readyOrder();
         model.shown();
@@ -246,7 +260,7 @@ class OrdersViewModelTest {
     @Test
     void overdueOrdersComeFirstAndAreMarked() {
         OrderId later = workflow.newOrder();
-        workflow.changeDueDate.handle(new ChangeDueDate(later, TestWorkflow.DUE.plusDays(10)));
+        workflow.changeDueDate.handle(new ChangeDueDate(later, OrderStatus.ACCEPTED, TestWorkflow.DUE.plusDays(10)));
         OrderId late = workflow.newOrder();
         workflow.clock.advance(Duration.ofDays(5));
 

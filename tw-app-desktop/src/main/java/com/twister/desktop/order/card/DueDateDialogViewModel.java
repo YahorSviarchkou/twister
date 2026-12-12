@@ -2,6 +2,7 @@ package com.twister.desktop.order.card;
 
 import com.twister.desktop.shared.Background;
 import com.twister.domain.order.OrderId;
+import com.twister.domain.order.OrderStatus;
 import com.twister.workflow.order.ChangeDueDate;
 import com.twister.workflow.order.ChangeDueDateHandler;
 import java.time.LocalDate;
@@ -27,6 +28,7 @@ public class DueDateDialogViewModel {
     private final StringProperty errorKey = new SimpleStringProperty();
     private final ReadOnlyBooleanWrapper saved = new ReadOnlyBooleanWrapper();
     private OrderId orderId;
+    private OrderStatus expectedStatus;
 
     public DueDateDialogViewModel(ChangeDueDateHandler change, Background background) {
         this.change = change;
@@ -34,13 +36,14 @@ public class DueDateDialogViewModel {
     }
 
     /** Starts from the date promised now. */
-    public void prepare(OrderId id, LocalDate current) {
+    public void prepare(OrderId id, OrderStatus status, LocalDate current) {
         orderId = id;
+        expectedStatus = status;
         dueDate.set(current);
     }
 
     public void save() {
-        var command = new ChangeDueDate(orderId, dueDate.get());
+        var command = new ChangeDueDate(orderId, expectedStatus, dueDate.get());
         background.run(
                 () -> {
                     change.handle(command);

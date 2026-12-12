@@ -6,8 +6,10 @@ import com.twister.desktop.shared.DirectBackground;
 import com.twister.desktop.shared.HeldBackground;
 import com.twister.domain.order.ApprovalChannel;
 import com.twister.domain.order.OrderId;
+import com.twister.domain.order.OrderStatus;
 import com.twister.domain.order.PartLine;
 import com.twister.domain.order.WorkItem;
+import com.twister.domain.order.WorkItemAction;
 import com.twister.domain.order.WorkItemId;
 import com.twister.domain.order.WorkItemStatus;
 import com.twister.domain.shared.Money;
@@ -52,7 +54,7 @@ class WorkItemDialogViewModelTest {
         chain = stock.add.handle(new AddSpare("Chain X9", null, null, null, new Money(17_50), 3));
         order = workflow.diagnosedOrder();
         workflow.session.switchTo(SwitchableActor.MECHANIC);
-        model.prepare(order, WorkItemDialogViewModel.Mode.ESTIMATE);
+        model.prepare(order, OrderStatus.DIAGNOSIS, WorkItemDialogViewModel.Mode.ESTIMATE);
         model.load();
     }
 
@@ -135,7 +137,7 @@ class WorkItemDialogViewModelTest {
     @Test
     void inTheRepairTheItemIsProposedAsExtraWork() {
         OrderId repaired = inRepair();
-        model.prepare(repaired, WorkItemDialogViewModel.Mode.EXTRA_WORK);
+        model.prepare(repaired, OrderStatus.IN_PROGRESS, WorkItemDialogViewModel.Mode.EXTRA_WORK);
         assertThat(model.mode()).isEqualTo(WorkItemDialogViewModel.Mode.EXTRA_WORK);
         model.serviceProperty().set(service(chainReplacement));
         model.addPart(spare(chain));
@@ -150,8 +152,23 @@ class WorkItemDialogViewModelTest {
     }
 
     @Test
+    void extraWorkDialogUsesTheStatusFromWhenItOpened() {
+        OrderId repaired = inRepair();
+        model.prepare(repaired, OrderStatus.IN_PROGRESS, WorkItemDialogViewModel.Mode.EXTRA_WORK);
+        var original = workflow.stored(repaired).items().getFirst().id();
+        workflow.move(repaired, original, WorkItemAction.WAIT_FOR_PARTS);
+        model.serviceProperty().set(service(chainReplacement));
+
+        model.save();
+
+        assertThat(model.savedProperty().get()).isFalse();
+        assertThat(model.errorKeyProperty().get()).isEqualTo("order.stale");
+        assertThat(workflow.stored(repaired).items()).hasSize(1);
+    }
+
+    @Test
     void extraWorkIsNotAddedToTheEstimateOnceTheOrderLeftTheRepair() {
-        model.prepare(order, WorkItemDialogViewModel.Mode.EXTRA_WORK);
+        model.prepare(order, OrderStatus.DIAGNOSIS, WorkItemDialogViewModel.Mode.EXTRA_WORK);
         model.serviceProperty().set(service(chainReplacement));
 
         model.save();
@@ -165,7 +182,7 @@ class WorkItemDialogViewModelTest {
     @Test
     void anEstimateJobIsNotProposedOnceTheRepairStarted() {
         OrderId repaired = inRepair();
-        model.prepare(repaired, WorkItemDialogViewModel.Mode.ESTIMATE);
+        model.prepare(repaired, OrderStatus.IN_PROGRESS, WorkItemDialogViewModel.Mode.ESTIMATE);
         model.serviceProperty().set(service(chainReplacement));
 
         model.save();
@@ -198,7 +215,7 @@ class WorkItemDialogViewModelTest {
                 new FxMessages(new StaticMessageSource(), Locale.US));
         List<WorkItemId> told = new ArrayList<>();
         slow.whenSaved(told::add);
-        slow.prepare(order, WorkItemDialogViewModel.Mode.ESTIMATE);
+        slow.prepare(order, OrderStatus.DIAGNOSIS, WorkItemDialogViewModel.Mode.ESTIMATE);
         slow.load();
         held.finishAll();
         slow.serviceProperty()
@@ -234,7 +251,7 @@ class WorkItemDialogViewModelTest {
                 workflow.proposeExtraWork,
                 held,
                 new FxMessages(new StaticMessageSource(), Locale.US));
-        slow.prepare(order, WorkItemDialogViewModel.Mode.EXTRA_WORK);
+        slow.prepare(order, OrderStatus.DIAGNOSIS, WorkItemDialogViewModel.Mode.EXTRA_WORK);
         slow.load();
         held.finishAll();
         slow.serviceProperty().set(slow.serviceChoices().getFirst());
