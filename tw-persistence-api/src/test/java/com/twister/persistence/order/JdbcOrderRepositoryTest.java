@@ -166,7 +166,6 @@ class JdbcOrderRepositoryTest extends OrderRepositoryContract {
         order.submitEstimate(ApprovalPolicy.ALWAYS_ASK, BY, at.plusSeconds(60));
         order.approveEstimate(ApprovalChannel.PHONE, "Anna Petrova", BY, at.plusSeconds(120));
         WorkItem extra = order.proposeExtraWork(
-                order.status(),
                 OTHER_SERVICE_TYPE,
                 new Money(500),
                 List.of(new PartLine(SPARE, 1, new Money(1250))),
