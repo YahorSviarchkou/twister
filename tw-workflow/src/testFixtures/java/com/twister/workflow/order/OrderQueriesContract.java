@@ -121,7 +121,8 @@ public abstract class OrderQueriesContract {
         RepairOrder accepted = accepted(ANNA, MONDAY, TODAY);
         estimated(accepted);
         RepairOrder order = orders().get(accepted.id());
-        order.approveEstimate(ApprovalChannel.PHONE, "Anna Petrova", FRONT_DESK, MONDAY.plusSeconds(600));
+        order.approveEstimate(
+                order.version(), ApprovalChannel.PHONE, "Anna Petrova", FRONT_DESK, MONDAY.plusSeconds(600));
         orders().save(order);
         long stored = orders().get(order.id()).version();
 
@@ -139,7 +140,8 @@ public abstract class OrderQueriesContract {
         RepairOrder accepted = accepted(ANNA, MONDAY, TODAY);
         estimated(accepted);
         RepairOrder order = orders().get(accepted.id());
-        order.approveEstimate(ApprovalChannel.PHONE, "Anna Petrova", FRONT_DESK, MONDAY.plusSeconds(600));
+        order.approveEstimate(
+                order.version(), ApprovalChannel.PHONE, "Anna Petrova", FRONT_DESK, MONDAY.plusSeconds(600));
         order.proposeExtraWork(
                 BRAKES, new Money(300), List.of(), ApprovalPolicy.ALWAYS_ASK, MECHANIC, MONDAY.plusSeconds(660));
         WorkItem approvedLater = order.proposeExtraWork(
@@ -295,7 +297,8 @@ public abstract class OrderQueriesContract {
         RepairOrder order = accepted(ANNA, bike, MONDAY, LocalDate.of(2026, 12, 12));
         List<WorkItem> items = estimated(order);
         RepairOrder loaded = orders().get(order.id());
-        loaded.approveEstimate(ApprovalChannel.PHONE, "Anna Petrova", FRONT_DESK, MONDAY.plusSeconds(600));
+        loaded.approveEstimate(
+                loaded.version(), ApprovalChannel.PHONE, "Anna Petrova", FRONT_DESK, MONDAY.plusSeconds(600));
         loaded.changeWorkItem(
                 items.getFirst().id(),
                 WorkItemStatus.CREATED,
@@ -382,7 +385,7 @@ public abstract class OrderQueriesContract {
         Instant estimateApprovedAt = MONDAY.plusSeconds(600);
         Instant proposedAt = MONDAY.plusSeconds(660);
         Instant decidedAt = MONDAY.plusSeconds(720);
-        order.approveEstimate(ApprovalChannel.PHONE, "Anna Petrova", FRONT_DESK, estimateApprovedAt);
+        order.approveEstimate(order.version(), ApprovalChannel.PHONE, "Anna Petrova", FRONT_DESK, estimateApprovedAt);
         WorkItem pending = order.proposeExtraWork(
                 BRAKES, new Money(300), List.of(), ApprovalPolicy.ALWAYS_ASK, MECHANIC, proposedAt);
         WorkItem declined = order.proposeExtraWork(

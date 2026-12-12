@@ -80,7 +80,7 @@ public abstract class OrderRepositoryContract {
         loaded.submitEstimate(ApprovalPolicy.ALWAYS_ASK, BY, at.plusSeconds(60));
         loaded.changeWorkItem(
                 wash.id(), WorkItemStatus.CREATED, WorkItemAction.CANCEL, loaded.version(), BY, at.plusSeconds(120));
-        loaded.approveEstimate(ApprovalChannel.PHONE, "Anna Petrova", BY, at.plusSeconds(180));
+        loaded.approveEstimate(loaded.version(), ApprovalChannel.PHONE, "Anna Petrova", BY, at.plusSeconds(180));
         loaded.changeWorkItem(
                 brakes.id(),
                 WorkItemStatus.CREATED,
@@ -140,7 +140,7 @@ public abstract class OrderRepositoryContract {
         order.recordDiagnosis("Worn brake pads", Money.ZERO, BY, AT);
         order.addWorkItem(SERVICE_TYPE, new Money(3000), List.of(), BY, AT);
         order.submitEstimate(ApprovalPolicy.ALWAYS_ASK, BY, AT.plusSeconds(60));
-        order.approveEstimate(ApprovalChannel.PHONE, "Anna Petrova", BY, AT.plusSeconds(120));
+        order.approveEstimate(order.version(), ApprovalChannel.PHONE, "Anna Petrova", BY, AT.plusSeconds(120));
         order.changeDueDate(order.dueDate(), moved, TODAY, BY, movedAt);
         WorkItem extra = order.proposeExtraWork(
                 OTHER_SERVICE_TYPE,

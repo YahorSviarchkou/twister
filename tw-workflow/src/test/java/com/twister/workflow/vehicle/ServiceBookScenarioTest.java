@@ -163,7 +163,8 @@ class ServiceBookScenarioTest {
                 new AddWorkItem(id, BRAKES, new Money(2_000), List.of(new PartLine(PADS, 2, new Money(1_250)))));
         orders.submitEstimate.handle(new SubmitEstimate(id));
         orders.session.switchTo(FRONT_DESK);
-        orders.approveEstimate.handle(new ApproveEstimate(id, ApprovalChannel.PHONE, "Anna Petrova"));
+        orders.approveEstimate.handle(
+                new ApproveEstimate(id, orders.stored(id).version(), ApprovalChannel.PHONE, "Anna Petrova"));
         orders.session.switchTo(MECHANIC);
         for (WorkItemId item : List.of(chain, brakes)) {
             orders.move(id, item, WorkItemAction.START);

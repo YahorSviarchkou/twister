@@ -31,7 +31,8 @@ class RepairWorkScenarioTest {
         first = workflow.addItem(id, 1_000);
         second = workflow.addItem(id, 2_000);
         workflow.submitEstimate.handle(new SubmitEstimate(id));
-        workflow.approveEstimate.handle(new ApproveEstimate(id, ApprovalChannel.MESSENGER, "Olga"));
+        workflow.approveEstimate.handle(
+                new ApproveEstimate(id, workflow.stored(id).version(), ApprovalChannel.MESSENGER, "Olga"));
     }
 
     @Test

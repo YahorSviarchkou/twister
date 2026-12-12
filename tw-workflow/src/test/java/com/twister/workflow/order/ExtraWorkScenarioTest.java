@@ -43,7 +43,8 @@ class ExtraWorkScenarioTest {
         original = workflow.addItem(id, 3_000);
         workflow.submitEstimate.handle(new SubmitEstimate(id));
         workflow.session.switchTo(FRONT_DESK);
-        workflow.approveEstimate.handle(new ApproveEstimate(id, ApprovalChannel.PHONE, "Olga"));
+        workflow.approveEstimate.handle(
+                new ApproveEstimate(id, workflow.stored(id).version(), ApprovalChannel.PHONE, "Olga"));
         workflow.session.switchTo(MECHANIC);
     }
 

@@ -56,7 +56,8 @@ class IntakeToHandOverScenarioTest {
 
         // The estimate is above the threshold, so the front desk calls the customer.
         workflow.session.switchTo(FRONT_DESK);
-        workflow.approveEstimate.handle(new ApproveEstimate(id, ApprovalChannel.PHONE, "Anna Petrova"));
+        workflow.approveEstimate.handle(
+                new ApproveEstimate(id, workflow.stored(id).version(), ApprovalChannel.PHONE, "Anna Petrova"));
 
         // The mechanic does the work; the brake pads are not in stock.
         workflow.session.switchTo(MECHANIC);

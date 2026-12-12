@@ -87,7 +87,8 @@ class DueDateScenarioTest {
         OrderId id = workflow.diagnosedOrder();
         WorkItemId item = workflow.addItem(id, 1_000);
         workflow.submitEstimate.handle(new SubmitEstimate(id));
-        workflow.approveEstimate.handle(new ApproveEstimate(id, ApprovalChannel.PHONE, "Anna"));
+        workflow.approveEstimate.handle(
+                new ApproveEstimate(id, workflow.stored(id).version(), ApprovalChannel.PHONE, "Anna"));
         LocalDate dayAfterDue = DUE.plusDays(1);
 
         assertThat(workflow.stored(id).isOverdue(DUE)).isFalse();

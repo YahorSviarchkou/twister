@@ -27,7 +27,7 @@ class EstimateApprovalPermissionScenarioTest {
         int published = workflow.events.published().size();
 
         workflow.session.switchTo(MECHANIC);
-        var approval = new ApproveEstimate(id, ApprovalChannel.PHONE, "Anna Petrova");
+        var approval = new ApproveEstimate(id, workflow.stored(id).version(), ApprovalChannel.PHONE, "Anna Petrova");
 
         assertThatThrownBy(() -> workflow.approveEstimate.handle(approval))
                 .isInstanceOfSatisfying(AccessDeniedException.class, e -> {

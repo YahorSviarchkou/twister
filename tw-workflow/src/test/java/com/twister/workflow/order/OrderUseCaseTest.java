@@ -86,11 +86,12 @@ class OrderUseCaseTest {
         workflow.addItem(id, 1_000);
         workflow.submitEstimate.handle(new SubmitEstimate(id));
 
-        assertThatThrownBy(() -> workflow.approveEstimate.handle(new ApproveEstimate(id, ApprovalChannel.PHONE, "")))
+        assertThatThrownBy(() -> workflow.approveEstimate.handle(
+                        new ApproveEstimate(id, workflow.stored(id).version(), ApprovalChannel.PHONE, "")))
                 .isInstanceOf(DomainException.class)
                 .satisfies(e -> assertThat(((DomainException) e).messageKey()).isEqualTo("order.approval.approvedBy"));
-        assertThatThrownBy(() ->
-                        workflow.approveEstimate.handle(new ApproveEstimate(id, ApprovalChannel.AUTOMATIC, "System")))
+        assertThatThrownBy(() -> workflow.approveEstimate.handle(
+                        new ApproveEstimate(id, workflow.stored(id).version(), ApprovalChannel.AUTOMATIC, "System")))
                 .isInstanceOf(DomainException.class)
                 .satisfies(e -> assertThat(((DomainException) e).messageKey()).isEqualTo("order.approval.channel"));
         assertThat(workflow.stored(id).status()).isEqualTo(OrderStatus.APPROVAL);

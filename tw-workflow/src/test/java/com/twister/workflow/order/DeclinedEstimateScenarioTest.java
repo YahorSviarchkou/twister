@@ -44,7 +44,8 @@ class DeclinedEstimateScenarioTest {
         workflow.submitEstimate.handle(new SubmitEstimate(id));
         // Confirmed on the card in approval; the estimate is approved before the cancellation arrives.
         var command = new CancelOrder(id, workflow.stored(id).version(), "Customer declined the estimate");
-        workflow.approveEstimate.handle(new ApproveEstimate(id, ApprovalChannel.PHONE, "Customer"));
+        workflow.approveEstimate.handle(
+                new ApproveEstimate(id, workflow.stored(id).version(), ApprovalChannel.PHONE, "Customer"));
         var before = workflow.stored(id).snapshot();
         var events = workflow.events.published();
 
@@ -68,7 +69,8 @@ class DeclinedEstimateScenarioTest {
                 WorkItemStatus.CREATED,
                 WorkItemAction.CANCEL,
                 workflow.stored(id).version());
-        workflow.approveEstimate.handle(new ApproveEstimate(id, ApprovalChannel.PHONE, "Customer"));
+        workflow.approveEstimate.handle(
+                new ApproveEstimate(id, workflow.stored(id).version(), ApprovalChannel.PHONE, "Customer"));
         assertThat(workflow.stored(id).status()).isEqualTo(OrderStatus.IN_PROGRESS);
         assertThat(workflow.stored(id).item(item).status()).isEqualTo(WorkItemStatus.CREATED);
         var before = workflow.stored(id).snapshot();
