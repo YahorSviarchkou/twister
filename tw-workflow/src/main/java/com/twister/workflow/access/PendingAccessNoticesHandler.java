@@ -1,0 +1,40 @@
+package com.twister.workflow.access;
+
+import com.twister.domain.access.Actor;
+import com.twister.domain.access.Role;
+import com.twister.domain.access.UserAccount;
+import com.twister.workflow.shared.CurrentActor;
+import com.twister.workflow.shared.UseCase;
+import java.util.List;
+
+@UseCase
+public class PendingAccessNoticesHandler {
+
+    private final CurrentActor currentActor;
+    private final UserAccounts users;
+    private final AccessEvents events;
+
+    PendingAccessNoticesHandler(CurrentActor currentActor, UserAccounts users, AccessEvents events) {
+        this.currentActor = currentActor;
+        this.users = users;
+        this.events = events;
+    }
+
+    public List<AccessNotice> handle(PendingAccessNotices query) {
+        Actor actor = currentActor.current();
+        if (!actor.has(Role.OWNER)
+                || users.find(actor.userId()).filter(UserAccount::isActiveOwner).isEmpty()) {
+            return List.of();
+        }
+        return events.seenUntil(actor.userId()).map(events::since).orElseGet(List::of).stream()
+                .filter(event -> !event.subject().equals(actor.userId()))
+                .filter(event -> event.kind() == AccessEventKind.RECOVERED_WITH_CODE
+                        || event.kind() == AccessEventKind.OWNER_PIN_RESET)
+                .map(event -> new AccessNotice(
+                        event.kind(),
+                        users.get(event.subject()).displayName(),
+                        users.get(event.actor()).displayName(),
+                        event.at()))
+                .toList();
+    }
+}

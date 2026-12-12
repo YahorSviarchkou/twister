@@ -19,6 +19,10 @@ public class SignInHandler {
     }
 
     public SignInResult handle(SignIn command) {
+        return attempts.serialized(command.userId(), () -> signIn(command));
+    }
+
+    private SignInResult signIn(SignIn command) {
         Optional<Instant> locked = attempts.lockedUntil(command.userId());
         if (locked.isPresent()) {
             return new SignInResult.Locked(locked.get());
@@ -26,7 +30,9 @@ public class SignInHandler {
         Optional<UserAccount> account = users.find(command.userId()).filter(UserAccount::active);
         if (account.isPresent() && hasher.matches(command.pin(), account.get().pinHash())) {
             attempts.succeeded(command.userId());
-            return new SignInResult.SignedIn(account.get().toActor());
+            UserAccount signedIn = account.get();
+            return new SignInResult.SignedIn(
+                    signedIn.toActor(), signedIn.isActiveOwner() && !signedIn.hasSavedRecoveryCode());
         }
         return attempts.failed(command.userId())
                 .<SignInResult>map(SignInResult.Locked::new)

@@ -4,12 +4,17 @@ import com.twister.domain.access.UserId;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Supplier;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
- * Wrong PINs per person: five in a row lock that person for a minute (tw-docs/adr/0010). Kept in memory only, so a
+ * Wrong PINs and recovery codes per person: five in a row lock that person for a minute (tw-docs/adr/0010). A
  * restart forgets them; the lock slows down guessing at the keypad, it does not protect the database file.
  */
 public class SignInAttempts {
@@ -19,9 +24,31 @@ public class SignInAttempts {
 
     private final Clock clock;
     private final Map<UserId, Failures> failures = new ConcurrentHashMap<>();
+    private final ReentrantLock[] accountLocks = new ReentrantLock[64];
 
     public SignInAttempts(Clock clock) {
         this.clock = clock;
+        Arrays.setAll(accountLocks, index -> new ReentrantLock());
+    }
+
+    <T> T serialized(UserId user, Supplier<T> attempt) {
+        ReentrantLock lock = accountLocks[Math.floorMod(user.hashCode(), accountLocks.length)];
+        lock.lock();
+        if (inTransaction()) {
+            // The next attempt must see a committed credential change before checking the code again.
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCompletion(int status) {
+                    lock.unlock();
+                }
+            });
+            return attempt.get();
+        }
+        try {
+            return attempt.get();
+        } finally {
+            lock.unlock();
+        }
     }
 
     /** Until when the person cannot sign in, if they are locked now. */
@@ -34,7 +61,7 @@ public class SignInAttempts {
     }
 
     /**
-     * Counts a wrong PIN.
+     * Counts a wrong credential.
      *
      * @return until when the person is locked, if this failure locked them
      */
@@ -48,9 +75,23 @@ public class SignInAttempts {
         return Optional.ofNullable(updated.lockedUntil());
     }
 
-    /** Forgets the wrong PINs of a person who has just signed in. */
+    /** Forgets failed attempts once a successful credential check completes. */
     public void succeeded(UserId user) {
-        failures.remove(user);
+        if (inTransaction()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    failures.remove(user);
+                }
+            });
+        } else {
+            failures.remove(user);
+        }
+    }
+
+    private static boolean inTransaction() {
+        return TransactionSynchronizationManager.isActualTransactionActive()
+                && TransactionSynchronizationManager.isSynchronizationActive();
     }
 
     private record Failures(int count, Instant lockedUntil) {}

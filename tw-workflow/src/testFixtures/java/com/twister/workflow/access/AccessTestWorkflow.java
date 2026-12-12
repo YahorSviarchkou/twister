@@ -11,6 +11,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.Random;
 import java.util.Set;
 
 /**
@@ -23,6 +24,8 @@ public class AccessTestWorkflow {
 
     public final InMemoryUserAccounts users = new InMemoryUserAccounts();
     public final FakePinHasher hasher = new FakePinHasher();
+    public final FakeRecoveryCodeHasher recoveryHasher = new FakeRecoveryCodeHasher();
+    public final InMemoryAccessEvents accessEvents = new InMemoryAccessEvents();
     public final MovingClock clock = new MovingClock();
     public final Session session = new Session();
     public final SignInAttempts attempts = new SignInAttempts(clock);
@@ -37,6 +40,11 @@ public class AccessTestWorkflow {
     public final ResetPinHandler resetPin;
     public final DeactivateUserHandler deactivate;
     public final ReactivateUserHandler reactivate;
+    public final IssueRecoveryCodeHandler issueCode;
+    public final RecoverWithCodeHandler recover;
+    public final ConfirmRecoveryCodeSavedHandler confirmCode;
+    public final PendingAccessNoticesHandler pendingNotices;
+    public final AcknowledgeAccessNoticesHandler acknowledgeNotices;
 
     public AccessTestWorkflow() {
         this(null);
@@ -45,17 +53,23 @@ public class AccessTestWorkflow {
     /** With the app's own session, for example the one of the desktop. */
     public AccessTestWorkflow(CurrentActor appSession) {
         CurrentActor actor = appSession == null ? session : appSession;
-        setUpFirstOwner = new SetUpFirstOwnerHandler(users, hasher);
+        var codes = new RecoveryCodes(recoveryHasher, new Random(41));
+        setUpFirstOwner = new SetUpFirstOwnerHandler(users, hasher, codes, accessEvents, clock);
         signIn = new SignInHandler(users, hasher, attempts);
-        choices = new SignInChoicesHandler(users);
+        choices = new SignInChoicesHandler(users, accessEvents, clock);
         changeOwnPin = new ChangeOwnPinHandler(users, hasher, actor);
-        var userChanges = new UserChanges(users, actor, new RolePermissions());
+        var userChanges = new UserChanges(users, actor, new RolePermissions(), accessEvents, clock);
         listUsers = new ListUsersHandler(users, userChanges);
         createUser = new CreateUserHandler(userChanges, hasher);
         updateUser = new UpdateUserHandler(userChanges);
-        resetPin = new ResetPinHandler(userChanges, hasher);
+        resetPin = new ResetPinHandler(userChanges, users, hasher, accessEvents, clock);
         deactivate = new DeactivateUserHandler(userChanges);
         reactivate = new ReactivateUserHandler(userChanges);
+        issueCode = new IssueRecoveryCodeHandler(actor, users, hasher, attempts, codes, accessEvents, clock);
+        recover = new RecoverWithCodeHandler(users, hasher, attempts, codes, accessEvents, clock);
+        confirmCode = new ConfirmRecoveryCodeSavedHandler(actor, users);
+        pendingNotices = new PendingAccessNoticesHandler(actor, users, accessEvents);
+        acknowledgeNotices = new AcknowledgeAccessNoticesHandler(actor, users, accessEvents);
     }
 
     /** Stores a new active account and returns it as saved. */

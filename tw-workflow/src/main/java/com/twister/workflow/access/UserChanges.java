@@ -6,6 +6,7 @@ import com.twister.domain.access.UserAccount;
 import com.twister.domain.access.UserId;
 import com.twister.domain.shared.DomainException;
 import com.twister.workflow.shared.CurrentActor;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -18,11 +19,15 @@ class UserChanges {
     private final UserAccounts users;
     private final CurrentActor actor;
     private final AccessPolicy access;
+    private final AccessEvents events;
+    private final Clock clock;
 
-    UserChanges(UserAccounts users, CurrentActor actor, AccessPolicy access) {
+    UserChanges(UserAccounts users, CurrentActor actor, AccessPolicy access, AccessEvents events, Clock clock) {
         this.users = users;
         this.actor = actor;
         this.access = access;
+        this.events = events;
+        this.clock = clock;
     }
 
     /** The signed-in manager of the staff. */
@@ -36,8 +41,9 @@ class UserChanges {
     void change(UserId id, Change change) {
         Actor manager = manager();
         UserAccount account = users.get(id);
+        boolean wasActiveOwner = account.isActiveOwner();
         change.apply(manager, account);
-        save(account);
+        save(account, wasActiveOwner);
     }
 
     /**
@@ -45,7 +51,7 @@ class UserChanges {
      *
      * @throws DomainException {@code access.user.nameTaken} or {@code access.lastOwner}
      */
-    void save(UserAccount account) {
+    void save(UserAccount account, boolean wasActiveOwner) {
         List<UserAccount> others = new ArrayList<>(users.all());
         others.removeIf(other -> other.id().equals(account.id()));
         // Only active people need names to tell them apart at the sign-in screen.
@@ -61,6 +67,9 @@ class UserChanges {
             throw new DomainException("access.lastOwner");
         }
         users.save(account);
+        if (!wasActiveOwner && account.isActiveOwner()) {
+            events.markSeen(account.id(), clock.instant());
+        }
     }
 
     /** Stops an owner from changing their own roles or activity, which could lock everybody out. */
