@@ -6,12 +6,12 @@ import com.twister.desktop.shared.IntakeStarter;
 import com.twister.domain.access.Actor;
 import com.twister.domain.access.Permission;
 import com.twister.domain.access.Role;
+import com.twister.domain.access.SignInMode;
 import com.twister.domain.access.UserId;
 import com.twister.domain.workshop.Workshop;
 import com.twister.workflow.access.AccessPolicy;
 import com.twister.workflow.access.SignInChoices;
 import com.twister.workflow.access.SignInChoicesHandler;
-import com.twister.workflow.access.UserTile;
 import com.twister.workflow.workshop.ShowWorkshop;
 import com.twister.workflow.workshop.ShowWorkshopHandler;
 import java.util.Arrays;
@@ -94,9 +94,12 @@ public class ShellViewModel {
         return someoneElse;
     }
 
-    /** Loads the people to sign in as; none means the owner sets up first. */
-    public void loadSignInChoices(Consumer<List<UserTile>> show) {
-        background.run(() -> choices.handle(new SignInChoices()).people(), show, refused -> show.accept(List.of()));
+    /** Loads the people to sign in as and how they sign in; none means the owner sets up first. */
+    public void loadSignInChoices(Consumer<SignInChoices.Result> show) {
+        background.run(
+                () -> choices.handle(new SignInChoices()),
+                show,
+                refused -> show.accept(new SignInChoices.Result(SignInMode.PIN, List.of())));
     }
 
     /**
@@ -192,8 +195,8 @@ public class ShellViewModel {
         }
     }
 
-    /** Locks the app for the next person, as Ctrl+L does. */
-    public void switchUser() {
+    /** Signs the person out to the sign-in screen, as Ctrl+L does, in either sign-in mode. */
+    public void signOut() {
         session.lock();
     }
 

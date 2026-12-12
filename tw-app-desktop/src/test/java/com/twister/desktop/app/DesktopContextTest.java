@@ -169,7 +169,7 @@ class DesktopContextTest {
         var shell = context.getBean(ShellViewModel.class);
         var newOrder = new KeyCodeCombination(KeyCode.N, KeyCombination.SHORTCUT_DOWN);
         var toggleMenu = new KeyCodeCombination(KeyCode.B, KeyCombination.SHORTCUT_DOWN);
-        var switchUser = new KeyCodeCombination(KeyCode.L, KeyCombination.SHORTCUT_DOWN);
+        var signOut = new KeyCodeCombination(KeyCode.L, KeyCombination.SHORTCUT_DOWN);
 
         for (Role role : Role.values()) {
             var actor = new Actor(UserId.newId(), role.name(), Set.of(role));
@@ -182,8 +182,8 @@ class DesktopContextTest {
                     .as(role.name())
                     .containsExactlyInAnyOrderElementsOf(
                             role == Role.MECHANIC
-                                    ? List.of(toggleMenu, switchUser)
-                                    : List.of(newOrder, toggleMenu, switchUser));
+                                    ? List.of(toggleMenu, signOut)
+                                    : List.of(newOrder, toggleMenu, signOut));
         }
     }
 

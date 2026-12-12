@@ -3,6 +3,7 @@ package com.twister.desktop.access;
 import com.twister.desktop.shared.Background;
 import com.twister.domain.access.Pin;
 import com.twister.domain.access.Role;
+import com.twister.domain.access.SignInMode;
 import com.twister.domain.shared.DomainException;
 import com.twister.workflow.access.CreateUser;
 import com.twister.workflow.access.CreateUserHandler;
@@ -13,6 +14,8 @@ import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.Map;
 import java.util.Set;
+import javafx.beans.binding.Bindings;
+import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
@@ -23,13 +26,17 @@ import org.springframework.beans.factory.config.ConfigurableBeanFactory;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
 
-/** Adds a person or changes the name and roles of one. A new person gets a first PIN here. */
+/**
+ * Adds a person or changes the name and roles of one. A new person gets a first PIN here; in name-pick mode one who is
+ * not an owner may have none (tw-docs/adr/0010).
+ */
 @Component
 @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
 public class UserDialogViewModel {
 
     private final CreateUserHandler create;
     private final UpdateUserHandler update;
+    private final SignInModeState modes;
     private final Background background;
 
     private final StringProperty name = new SimpleStringProperty("");
@@ -38,15 +45,23 @@ public class UserDialogViewModel {
     private final StringProperty pinRepeat = new SimpleStringProperty("");
     private final StringProperty errorKey = new SimpleStringProperty();
     private final ReadOnlyBooleanWrapper saved = new ReadOnlyBooleanWrapper();
+    private final BooleanBinding pinOptional;
     private UserSummary editing;
 
-    public UserDialogViewModel(CreateUserHandler create, UpdateUserHandler update, Background background) {
+    public UserDialogViewModel(
+            CreateUserHandler create, UpdateUserHandler update, SignInModeState modes, Background background) {
         this.create = create;
         this.update = update;
+        this.modes = modes;
         this.background = background;
         for (Role role : Role.values()) {
             roles.put(role, new SimpleBooleanProperty());
         }
+        pinOptional = Bindings.createBooleanBinding(
+                () -> modes.mode() == SignInMode.NAME_PICK
+                        && !roles.get(Role.OWNER).get(),
+                modes.modeProperty(),
+                roles.get(Role.OWNER));
     }
 
     /** Edits this person instead of adding a new one. */
@@ -75,7 +90,9 @@ public class UserDialogViewModel {
             }
             CreateUser command;
             try {
-                command = new CreateUser(name.get(), chosen, new Pin(pin.get()));
+                // Without digits in name-pick mode the person has no PIN; for an owner the use case refuses that.
+                Pin first = pin.get().isEmpty() && modes.mode() == SignInMode.NAME_PICK ? null : new Pin(pin.get());
+                command = new CreateUser(name.get(), chosen, first);
             } catch (DomainException e) {
                 errorKey.set(e.messageKey());
                 return;
@@ -103,6 +120,11 @@ public class UserDialogViewModel {
 
     public BooleanProperty roleProperty(Role role) {
         return roles.get(role);
+    }
+
+    /** Whether the new person may go without a PIN: name-pick mode, and not an owner. */
+    public BooleanBinding pinOptional() {
+        return pinOptional;
     }
 
     public StringProperty pinProperty() {

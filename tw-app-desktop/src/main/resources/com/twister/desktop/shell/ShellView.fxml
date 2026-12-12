@@ -65,22 +65,22 @@
                                                 <FontIcon iconLiteral="fth-shield"/>
                                             </graphic>
                                         </MenuItem>
-                                        <MenuItem text="%shell.user.switch" onAction="#switchUser">
+                                        <MenuItem text="%shell.user.signOut" onAction="#signOut">
                                             <graphic>
-                                                <FontIcon iconLiteral="fth-lock"/>
+                                                <FontIcon iconLiteral="fth-log-out"/>
                                             </graphic>
                                         </MenuItem>
                                     </items>
                                 </ContextMenu>
                             </contextMenu>
                         </Button>
-                        <Button fx:id="lockButton" onAction="#switchUser" contentDisplay="GRAPHIC_ONLY"
-                                text="%shell.user.switch">
+                        <Button fx:id="lockButton" onAction="#signOut" contentDisplay="GRAPHIC_ONLY"
+                                text="%shell.user.signOut">
                             <graphic>
-                                <FontIcon iconLiteral="fth-lock"/>
+                                <FontIcon iconLiteral="fth-log-out"/>
                             </graphic>
                             <tooltip>
-                                <Tooltip text="%shell.user.switch.tooltip"/>
+                                <Tooltip text="%shell.user.signOut.tooltip"/>
                             </tooltip>
                         </Button>
                     </HBox>

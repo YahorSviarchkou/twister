@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.PasswordField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml" fx:id="root"
+      fx:controller="com.twister.desktop.access.SignInModeDialog" spacing="12" styleClass="tw-dialog"
+      prefWidth="460">
+    <padding>
+        <Insets topRightBottomLeft="20"/>
+    </padding>
+    <Label fx:id="intro" wrapText="true"/>
+    <!-- Switching off: the warning the owner confirms when someone else works here too. -->
+    <VBox fx:id="warning" spacing="8" styleClass="tw-sign-in-warning">
+        <Label text="%signInMode.off.warning" wrapText="true">
+            <graphic>
+                <FontIcon iconLiteral="fth-alert-triangle"/>
+            </graphic>
+        </Label>
+        <CheckBox fx:id="confirmed" text="%signInMode.off.confirm" wrapText="true"/>
+    </VBox>
+    <!-- Switching on: who sets a PIN at their first sign-in. -->
+    <VBox fx:id="withoutPin" spacing="4">
+        <Label text="%signInMode.on.withoutPin" wrapText="true"/>
+        <VBox fx:id="withoutPinNames" spacing="2" styleClass="tw-sign-in-names"/>
+    </VBox>
+    <VBox spacing="4">
+        <Label text="%signInMode.pin" styleClass="tw-field-label"/>
+        <PasswordField fx:id="pin" prefColumnCount="8" maxWidth="-Infinity"/>
+    </VBox>
+    <Label fx:id="error" styleClass="tw-error" wrapText="true"/>
+    <HBox spacing="8" alignment="CENTER_RIGHT">
+        <Button fx:id="saveButton" onAction="#save" defaultButton="true" styleClass="accent"/>
+        <Button fx:id="cancelButton" text="%javafx.dialog.cancel" onAction="#close" cancelButton="true"/>
+    </HBox>
+</VBox>
