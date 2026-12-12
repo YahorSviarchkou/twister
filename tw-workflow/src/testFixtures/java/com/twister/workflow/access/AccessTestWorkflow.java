@@ -26,6 +26,7 @@ public class AccessTestWorkflow {
     public final FakePinHasher hasher = new FakePinHasher();
     public final FakeRecoveryCodeHasher recoveryHasher = new FakeRecoveryCodeHasher();
     public final InMemoryAccessEvents accessEvents = new InMemoryAccessEvents();
+    public final InMemoryAccessSettings accessSettings = new InMemoryAccessSettings();
     public final MovingClock clock = new MovingClock();
     public final Session session = new Session();
     public final SignInAttempts attempts = new SignInAttempts(clock);
@@ -33,6 +34,11 @@ public class AccessTestWorkflow {
     public final SetUpFirstOwnerHandler setUpFirstOwner;
     public final SignInHandler signIn;
     public final SignInChoicesHandler choices;
+    public final ShowSignInModeHandler showSignInMode;
+    public final ChangeSignInModeHandler changeSignInMode;
+    public final SignInByNameHandler signInByName;
+    public final SetOwnPinHandler setOwnPin;
+    public final PeopleWithoutPinHandler peopleWithoutPin;
     public final ChangeOwnPinHandler changeOwnPin;
     public final ListUsersHandler listUsers;
     public final CreateUserHandler createUser;
@@ -55,12 +61,19 @@ public class AccessTestWorkflow {
         CurrentActor actor = appSession == null ? session : appSession;
         var codes = new RecoveryCodes(recoveryHasher, new Random(41));
         setUpFirstOwner = new SetUpFirstOwnerHandler(users, hasher, codes, accessEvents, clock);
-        signIn = new SignInHandler(users, hasher, attempts);
-        choices = new SignInChoicesHandler(users, accessEvents, clock);
+        signIn = new SignInHandler(users, hasher, attempts, accessSettings);
+        choices = new SignInChoicesHandler(users, accessEvents, clock, accessSettings);
+        showSignInMode = new ShowSignInModeHandler(accessSettings);
+        var access = new RolePermissions();
+        changeSignInMode = new ChangeSignInModeHandler(
+                actor, access, users, hasher, attempts, codes, accessSettings, accessEvents, clock);
+        signInByName = new SignInByNameHandler(accessSettings, users);
+        setOwnPin = new SetOwnPinHandler(accessSettings, users, hasher);
         changeOwnPin = new ChangeOwnPinHandler(users, hasher, actor);
-        var userChanges = new UserChanges(users, actor, new RolePermissions(), accessEvents);
+        var userChanges = new UserChanges(users, actor, access, accessEvents);
+        peopleWithoutPin = new PeopleWithoutPinHandler(users, userChanges);
         listUsers = new ListUsersHandler(users, userChanges);
-        createUser = new CreateUserHandler(userChanges, hasher);
+        createUser = new CreateUserHandler(userChanges, hasher, accessSettings);
         updateUser = new UpdateUserHandler(userChanges);
         resetPin = new ResetPinHandler(userChanges, users, hasher, accessEvents, clock);
         deactivate = new DeactivateUserHandler(userChanges);

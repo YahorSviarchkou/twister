@@ -11,13 +11,18 @@ import org.springframework.context.annotation.Import;
 /**
  * Users, sign-in and permissions (tw-docs/adr/0010). Kept apart from the order use cases, so that an app can sign
  * people in before the order ports have adapters. The app provides {@code CurrentActor}, {@link UserAccounts} and
- * {@link AccessEvents}.
+ * {@link AccessEvents} and {@link AccessSettingsStore}.
  */
 @AutoConfiguration
 @Import({
     SetUpFirstOwnerHandler.class,
     SignInHandler.class,
     SignInChoicesHandler.class,
+    ShowSignInModeHandler.class,
+    ChangeSignInModeHandler.class,
+    SignInByNameHandler.class,
+    SetOwnPinHandler.class,
+    PeopleWithoutPinHandler.class,
     IssueRecoveryCodeHandler.class,
     ConfirmRecoveryCodeSavedHandler.class,
     RecoverWithCodeHandler.class,

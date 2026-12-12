@@ -24,10 +24,10 @@ class SignInScenarioTest {
         boris.deactivate();
         workflow.users.save(boris);
 
-        assertThat(workflow.choices.handle(new SignInChoices()))
+        assertThat(workflow.choices.handle(new SignInChoices()).people())
                 .containsExactly(
-                        new UserTile(anna.id(), "Anna", false, Optional.empty()),
-                        new UserTile(oleg.id(), "oleg", false, Optional.empty()));
+                        new UserTile(anna.id(), "Anna", false, true, Optional.empty()),
+                        new UserTile(oleg.id(), "oleg", false, true, Optional.empty()));
     }
 
     @Test

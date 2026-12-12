@@ -1,0 +1,27 @@
+package com.twister.workflow.access;
+
+import com.twister.domain.access.UserAccount;
+import com.twister.workflow.shared.UseCase;
+import java.util.Comparator;
+import java.util.List;
+
+@UseCase
+public class PeopleWithoutPinHandler {
+
+    private final UserAccounts users;
+    private final UserChanges changes;
+
+    PeopleWithoutPinHandler(UserAccounts users, UserChanges changes) {
+        this.users = users;
+        this.changes = changes;
+    }
+
+    public List<UserSummary> handle(PeopleWithoutPin query) {
+        changes.manager();
+        return users.all().stream()
+                .filter(account -> account.active() && !account.hasPin())
+                .sorted(Comparator.comparing(UserAccount::displayName, String.CASE_INSENSITIVE_ORDER))
+                .map(account -> new UserSummary(account.id(), account.displayName(), account.roles(), account.active()))
+                .toList();
+    }
+}

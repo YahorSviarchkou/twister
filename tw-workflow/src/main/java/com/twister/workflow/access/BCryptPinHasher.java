@@ -3,6 +3,7 @@ package com.twister.workflow.access;
 import com.twister.domain.access.Pin;
 import com.twister.domain.access.PinHash;
 import java.util.Map;
+import java.util.UUID;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.DelegatingPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -24,6 +25,11 @@ public class BCryptPinHasher implements PinHasher {
     @Override
     public PinHash hash(Pin pin) {
         return new PinHash(encoder.encode(pin.digits()));
+    }
+
+    @Override
+    public PinHash hashRandom() {
+        return new PinHash(encoder.encode(UUID.randomUUID().toString()));
     }
 
     @Override

@@ -14,27 +14,30 @@ public class SignInChoicesHandler {
     private final UserAccounts users;
     private final AccessEvents events;
     private final Clock clock;
+    private final AccessSettingsStore settings;
 
-    public SignInChoicesHandler(UserAccounts users, AccessEvents events, Clock clock) {
+    public SignInChoicesHandler(UserAccounts users, AccessEvents events, Clock clock, AccessSettingsStore settings) {
         this.users = users;
         this.events = events;
         this.clock = clock;
+        this.settings = settings;
     }
 
-    /** @return the active people, by name */
-    public List<UserTile> handle(SignInChoices query) {
+    public SignInChoices.Result handle(SignInChoices query) {
         Instant now = clock.instant();
         Instant cutoff = now.minus(Duration.ofDays(7));
-        return users.all().stream()
+        List<UserTile> people = users.all().stream()
                 .filter(UserAccount::active)
                 .map(account -> new UserTile(
                         account.id(),
                         account.displayName(),
                         account.isActiveOwner(),
+                        account.hasPin(),
                         events.latest(account.id(), AccessEventKind.RECOVERED_WITH_CODE)
                                 .map(AccessEvent::at)
                                 .filter(at -> !at.isBefore(cutoff) && !at.isAfter(now))))
                 .sorted(Comparator.comparing(UserTile::displayName, String.CASE_INSENSITIVE_ORDER))
                 .toList();
+        return new SignInChoices.Result(settings.load().mode(), people);
     }
 }

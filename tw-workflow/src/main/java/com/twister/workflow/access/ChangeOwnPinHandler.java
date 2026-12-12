@@ -21,7 +21,7 @@ public class ChangeOwnPinHandler {
     /** @throws DomainException {@code access.pin.current.wrong} if the current PIN does not match */
     public void handle(ChangeOwnPin command) {
         UserAccount account = users.get(actor.current().userId());
-        if (!hasher.matches(command.current(), account.pinHash())) {
+        if (!account.hasPin() || !hasher.matches(command.current(), account.pinHash())) {
             throw new DomainException("access.pin.current.wrong");
         }
         account.changePin(hasher.hash(command.next()));

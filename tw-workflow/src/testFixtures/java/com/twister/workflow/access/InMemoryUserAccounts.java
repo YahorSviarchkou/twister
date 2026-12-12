@@ -41,6 +41,7 @@ public class InMemoryUserAccounts implements UserAccounts {
                         s.displayName(),
                         s.roles(),
                         s.pinHash(),
+                        s.hasPin(),
                         s.active(),
                         storedVersion + 1,
                         s.recoveryCode(),

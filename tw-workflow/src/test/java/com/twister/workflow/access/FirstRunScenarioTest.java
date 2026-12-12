@@ -17,15 +17,15 @@ class FirstRunScenarioTest {
 
     @Test
     void ownerSetsUpTheirAccountAndCanSignInWithIt() {
-        assertThat(workflow.choices.handle(new SignInChoices())).isEmpty();
+        assertThat(workflow.choices.handle(new SignInChoices()).people()).isEmpty();
 
         FirstOwner first = workflow.setUpFirstOwner.handle(new SetUpFirstOwner(" Ivan ", new Pin("1357")));
         Actor owner = first.actor();
 
         assertThat(owner.displayName()).isEqualTo("Ivan");
         assertThat(owner.roles()).containsExactly(Role.OWNER);
-        assertThat(workflow.choices.handle(new SignInChoices()))
-                .containsExactly(new UserTile(owner.userId(), "Ivan", true, Optional.empty()));
+        assertThat(workflow.choices.handle(new SignInChoices()).people())
+                .containsExactly(new UserTile(owner.userId(), "Ivan", true, true, Optional.empty()));
         assertThat(workflow.signIn.handle(new SignIn(owner.userId(), new Pin("1357"))))
                 .isEqualTo(new SignInResult.SignedIn(owner, true));
         assertThat(workflow.users.get(owner.userId()).recoveryCode())

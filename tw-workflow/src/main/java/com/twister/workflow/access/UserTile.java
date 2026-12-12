@@ -5,4 +5,5 @@ import java.time.Instant;
 import java.util.Optional;
 
 /** A person to pick at the sign-in screen. */
-public record UserTile(UserId userId, String displayName, boolean owner, Optional<Instant> recoveredAt) {}
+public record UserTile(
+        UserId userId, String displayName, boolean owner, boolean hasPin, Optional<Instant> recoveredAt) {}
