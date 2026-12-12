@@ -66,7 +66,7 @@ final class TestOrders {
 
     static RepairOrder inProgress() {
         RepairOrder order = awaitingApproval();
-        order.approveEstimate(ApprovalChannel.PHONE, "Ivan Petrov", FRONT_DESK, NOW);
+        order.approveEstimate(order.version(), ApprovalChannel.PHONE, "Ivan Petrov", FRONT_DESK, NOW);
         return order;
     }
 

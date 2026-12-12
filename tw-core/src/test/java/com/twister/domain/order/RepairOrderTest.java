@@ -295,7 +295,7 @@ class RepairOrderTest {
         void customerApprovesByPhone() {
             RepairOrder order = TestOrders.awaitingApproval();
 
-            order.approveEstimate(ApprovalChannel.PHONE, "Ivan Petrov", FRONT_DESK, NOW);
+            order.approveEstimate(order.version(), ApprovalChannel.PHONE, "Ivan Petrov", FRONT_DESK, NOW);
 
             Approval approval = order.approval().orElseThrow();
             assertEquals(OrderStatus.IN_PROGRESS, order.status());
@@ -305,12 +305,31 @@ class RepairOrderTest {
         }
 
         @Test
+        void anApprovalOfTheEstimateAsShownIsRefusedAfterAnItemWasCancelled() {
+            // The dialog showed the whole estimate at version 1; one job was cancelled and saved meanwhile.
+            RepairOrder changed = stored(TestOrders.awaitingApproval(), 1);
+            WorkItem first = changed.items().getFirst();
+            changed.changeWorkItem(first.id(), first.status(), WorkItemAction.CANCEL, 1, FRONT_DESK, NOW);
+            RepairOrder order = stored(changed, 2);
+            var before = order.snapshot();
+
+            var error = assertThrows(
+                    DomainException.class,
+                    () -> order.approveEstimate(1, ApprovalChannel.PHONE, "Ivan Petrov", FRONT_DESK, NOW));
+
+            assertEquals("order.stale", error.messageKey());
+            assertEquals(before, order.snapshot());
+            assertTrue(order.approval().isEmpty());
+            assertEquals(List.of(), order.pullEvents());
+        }
+
+        @Test
         void staffCannotRecordAnAutomaticApproval() {
             RepairOrder order = TestOrders.awaitingApproval();
 
             var error = assertThrows(
                     DomainException.class,
-                    () -> order.approveEstimate(ApprovalChannel.AUTOMATIC, null, FRONT_DESK, NOW));
+                    () -> order.approveEstimate(order.version(), ApprovalChannel.AUTOMATIC, null, FRONT_DESK, NOW));
 
             assertEquals("order.approval.channel", error.messageKey());
         }
@@ -323,7 +342,8 @@ class RepairOrderTest {
 
             assertThrows(
                     IllegalTransitionException.class,
-                    () -> order.approveEstimate(ApprovalChannel.PHONE, "Ivan Petrov", FRONT_DESK, NOW));
+                    () -> order.approveEstimate(
+                            order.version(), ApprovalChannel.PHONE, "Ivan Petrov", FRONT_DESK, NOW));
 
             assertTrue(order.approval().isEmpty());
             assertEquals(OrderStatus.DIAGNOSIS, order.status());
@@ -336,7 +356,7 @@ class RepairOrderTest {
             WorkItem tuneUp = order.items().getLast();
 
             move(order, tuneUp, WorkItemAction.CANCEL);
-            order.approveEstimate(ApprovalChannel.IN_PERSON, "Ivan Petrov", FRONT_DESK, NOW);
+            order.approveEstimate(order.version(), ApprovalChannel.IN_PERSON, "Ivan Petrov", FRONT_DESK, NOW);
 
             assertEquals(new Money(2_300), order.approval().orElseThrow().total());
             assertEquals(OrderStatus.IN_PROGRESS, order.status());
@@ -349,7 +369,8 @@ class RepairOrderTest {
 
             var error = assertThrows(
                     GuardViolationException.class,
-                    () -> order.approveEstimate(ApprovalChannel.PHONE, "Ivan Petrov", FRONT_DESK, NOW));
+                    () -> order.approveEstimate(
+                            order.version(), ApprovalChannel.PHONE, "Ivan Petrov", FRONT_DESK, NOW));
 
             assertEquals("order.estimate.empty", error.reason());
             assertEquals(Set.of(OrderAction.CANCEL), order.availableActions());
@@ -515,7 +536,7 @@ class RepairOrderTest {
             WorkItem brakes = seen.items().getFirst();
             // Meanwhile the estimate was approved: the order is in work, the item still created.
             RepairOrder order = stored(seen, 2);
-            order.approveEstimate(ApprovalChannel.PHONE, "Customer", FRONT_DESK, NOW);
+            order.approveEstimate(order.version(), ApprovalChannel.PHONE, "Customer", FRONT_DESK, NOW);
             order = stored(order, 2);
             assertEquals(OrderStatus.IN_PROGRESS, order.status());
             assertEquals(WorkItemStatus.CREATED, order.item(brakes.id()).status());
@@ -593,7 +614,7 @@ class RepairOrderTest {
         void aCancellationFromTheEstimateIsRejectedAfterApproval() {
             // Seen in approval at version 1; the approval was saved meanwhile.
             RepairOrder approved = stored(TestOrders.awaitingApproval(), 1);
-            approved.approveEstimate(ApprovalChannel.PHONE, "Customer", FRONT_DESK, NOW);
+            approved.approveEstimate(approved.version(), ApprovalChannel.PHONE, "Customer", FRONT_DESK, NOW);
             RepairOrder order = stored(approved, 2);
             var before = order.snapshot();
 

@@ -222,11 +222,15 @@ public final class RepairOrder {
     }
 
     /**
-     * Records the customer's approval of the current estimate.
+     * Records the customer's approval of the current estimate. The approval fixes the total, so it needs the order
+     * unchanged since the user saw it: an item cancelled meanwhile would make the customer approve another amount.
      *
+     * @param expectedVersion the order's {@link #version()} the user saw, else {@code order.stale}
      * @param approvedBy who approved for the customer
      */
-    public void approveEstimate(ApprovalChannel channel, String approvedBy, UserId by, Instant at) {
+    public void approveEstimate(
+            long expectedVersion, ApprovalChannel channel, String approvedBy, UserId by, Instant at) {
+        requireVersion(expectedVersion);
         requireManualChannel(channel);
         approve(new Approval(channel, approvedBy, estimateTotal(), by, at), by, at);
     }
