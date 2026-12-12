@@ -11,13 +11,15 @@ import javafx.beans.property.ReadOnlyStringProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.config.ConfigurableBeanFactory;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
 
 /**
  * A new recovery code, shown once (tw-docs/adr/0010). The owner confirms they wrote it down; closing the window
- * otherwise leaves it unconfirmed, and the next sign-in offers a new one.
+ * otherwise leaves it unconfirmed, and the next sign-in offers a new one. The code can be copied, for a password
+ * manager; closing the window takes it off the clipboard if it is still there (see {@link #forget()}).
  */
 @Component
 @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
@@ -25,17 +27,26 @@ public class RecoveryCodeDialogViewModel {
 
     private final ConfirmRecoveryCodeSavedHandler confirm;
     private final Background background;
+    private final CodeClipboard clipboard;
 
     private final ReadOnlyStringWrapper code = new ReadOnlyStringWrapper("");
     private final StringProperty errorKey = new SimpleStringProperty();
     private final ReadOnlyBooleanWrapper busy = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper confirmed = new ReadOnlyBooleanWrapper();
+    private final ReadOnlyBooleanWrapper copied = new ReadOnlyBooleanWrapper();
     private UserId owner;
     private RecoveryCode shown;
 
+    @Autowired
     public RecoveryCodeDialogViewModel(ConfirmRecoveryCodeSavedHandler confirm, Background background) {
+        this(confirm, background, CodeClipboard.system());
+    }
+
+    RecoveryCodeDialogViewModel(
+            ConfirmRecoveryCodeSavedHandler confirm, Background background, CodeClipboard clipboard) {
         this.confirm = confirm;
         this.background = background;
+        this.clipboard = clipboard;
     }
 
     public void show(UserId codeOwner, RecoveryCode recoveryCode) {
@@ -44,11 +55,33 @@ public class RecoveryCodeDialogViewModel {
         code.set(recoveryCode.formatted());
     }
 
-    /** Drops the code once its window is closed, so nothing keeps the plain text. */
+    /**
+     * Drops the code once its window is closed, so nothing keeps the plain text, and clears the clipboard if it still
+     * holds exactly the code, however it got there. Anything else on the clipboard stays. Windows clipboard history
+     * (Win+V) and cloud clipboard sync keep their copy; the owner accepted that (tw-docs/adr/0010, #154).
+     */
     public void forget() {
+        if (shown != null && code.get().equals(clipboard.text())) {
+            clipboard.clear();
+        }
+        copied.set(false);
         owner = null;
         shown = null;
         code.set("");
+    }
+
+    /** Puts the code, as shown, on the clipboard as plain text; {@link #copiedProperty()} confirms it. */
+    public void copy() {
+        if (shown == null) {
+            return;
+        }
+        clipboard.put(code.get());
+        copied.set(true);
+    }
+
+    /** Ends the confirmation of {@link #copy()}; the window calls it a moment after the last copy. */
+    public void hideCopied() {
+        copied.set(false);
     }
 
     /** Records that the owner wrote the code down; the window closes then. */
@@ -87,6 +120,11 @@ public class RecoveryCodeDialogViewModel {
 
     public ReadOnlyBooleanProperty busyProperty() {
         return busy.getReadOnlyProperty();
+    }
+
+    /** Whether the window confirms that the code was just copied. */
+    public ReadOnlyBooleanProperty copiedProperty() {
+        return copied.getReadOnlyProperty();
     }
 
     public ReadOnlyBooleanProperty confirmedProperty() {
