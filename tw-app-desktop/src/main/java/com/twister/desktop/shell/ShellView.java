@@ -173,7 +173,7 @@ public class ShellView {
         model.setPinDialogs(
                 () -> dialogs.showModal(ChangePinDialog.class, "pinDialog.title", dialog -> {}),
                 () -> dialogs.showModal(ChangePinDialog.class, "pinDialog.setTitle", ChangePinDialog::setMissing)
-                        .saved());
+                        .accountHasPin());
         model.setRecoveryCodeDialog(() -> {
             long generation = session.generation();
             var owner = session.current().userId();

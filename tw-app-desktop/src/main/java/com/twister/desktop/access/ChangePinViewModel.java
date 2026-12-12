@@ -26,28 +26,35 @@ import org.springframework.stereotype.Component;
 @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
 public class ChangePinViewModel {
 
+    private static final String ALREADY_SET = "access.pin.alreadySet";
+
     private final ChangeOwnPinHandler changeOwn;
     private final SetMissingOwnPinHandler setMissing;
     private final ResetPinHandler reset;
     private final Background background;
+    private final DesktopSession session;
 
     private final StringProperty current = new SimpleStringProperty("");
     private final StringProperty next = new SimpleStringProperty("");
     private final StringProperty repeat = new SimpleStringProperty("");
     private final StringProperty errorKey = new SimpleStringProperty();
     private final ReadOnlyBooleanWrapper saved = new ReadOnlyBooleanWrapper();
+    private boolean accountHasPin;
     private Mode mode = Mode.CHANGE_OWN;
     private UserId resetting;
+    private long generation;
 
     public ChangePinViewModel(
             ChangeOwnPinHandler changeOwn,
             SetMissingOwnPinHandler setMissing,
             ResetPinHandler reset,
-            Background background) {
+            Background background,
+            DesktopSession session) {
         this.changeOwn = changeOwn;
         this.setMissing = setMissing;
         this.reset = reset;
         this.background = background;
+        this.session = session;
     }
 
     /** Sets a new PIN for this person without asking for the current one. */
@@ -56,10 +63,14 @@ public class ChangePinViewModel {
         resetting = user;
     }
 
-    /** Sets the first PIN of the signed-in person, who has none, so there is no current one to ask for. */
+    /**
+     * Sets the first PIN of the signed-in person, who has none, so there is no current one to ask for. Only for the
+     * person signed in now: once someone else signs in, saving does nothing.
+     */
     public void setMissing() {
         mode = Mode.SET_MISSING;
         resetting = null;
+        generation = session.generation();
     }
 
     /** Whether the current PIN is asked for. */
@@ -80,6 +91,11 @@ public class ChangePinViewModel {
     }
 
     public void save() {
+        boolean forOpener = mode == Mode.SET_MISSING;
+        long opened = generation;
+        if (forOpener && !session.isCurrent(opened)) {
+            return;
+        }
         if (!next.get().equals(repeat.get())) {
             errorKey.set("pin.mismatch");
             return;
@@ -107,14 +123,37 @@ public class ChangePinViewModel {
         }
         background.run(
                 () -> {
+                    // Checked again when the worker starts: a queued save must not run for the next person.
+                    if (forOpener && !session.isCurrent(opened)) {
+                        return false;
+                    }
                     action.run();
-                    return null;
+                    return true;
                 },
-                done -> {
-                    errorKey.set(null);
-                    saved.set(true);
+                ran -> {
+                    if (ran) {
+                        errorKey.set(null);
+                        accountHasPin = forOpener;
+                        saved.set(true);
+                    }
                 },
-                refused -> errorKey.set(refused.messageKey()));
+                refused -> {
+                    if (forOpener && refused.messageKey().equals(ALREADY_SET)) {
+                        // Set meanwhile, by an earlier save or elsewhere: the menu must offer the change from now on.
+                        accountHasPin = true;
+                        errorKey.set("pin.setMissing.alreadySet");
+                    } else {
+                        errorKey.set(refused.messageKey());
+                    }
+                });
+    }
+
+    /**
+     * Whether the signed-in person is known to have a PIN after setting their first one: it is stored, or the use case
+     * refused because they already had one.
+     */
+    public boolean accountHasPin() {
+        return accountHasPin;
     }
 
     public StringProperty currentProperty() {

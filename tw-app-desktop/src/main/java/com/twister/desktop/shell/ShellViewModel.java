@@ -183,7 +183,8 @@ public class ShellViewModel {
     /**
      * What the PIN entry opens: the view knows its dialogs.
      *
-     * @param setPin opens the dialog for a first PIN and tells whether the PIN was stored
+     * @param setPin opens the dialog for a first PIN and tells whether the person has a PIN afterwards, stored there or
+     *     set before
      */
     public void setPinDialogs(Runnable changePin, BooleanSupplier setPin) {
         this.changePinDialog = Objects.requireNonNull(changePin);

@@ -30,7 +30,13 @@ public class ChangePinDialog {
     private PasswordField current;
 
     @FXML
+    private Label nextLabel;
+
+    @FXML
     private PasswordField next;
+
+    @FXML
+    private Label repeatLabel;
 
     @FXML
     private PasswordField repeat;
@@ -65,11 +71,19 @@ public class ChangePinDialog {
     public void setMissing() {
         model.setMissing();
         hideCurrent();
+        // The words of the first PIN at sign-in, so both places read the same.
+        nextLabel.setText(messages.get("signIn.setPin.pin"));
+        repeatLabel.setText(messages.get("signIn.setPin.repeat"));
     }
 
     /** Whether the PIN was stored before the window closed. */
     public boolean saved() {
         return model.savedProperty().get();
+    }
+
+    /** After {@link #setMissing}: whether the person has a PIN now, stored here or already set before. */
+    public boolean accountHasPin() {
+        return model.accountHasPin();
     }
 
     @FXML
