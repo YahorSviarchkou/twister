@@ -1,5 +1,6 @@
 package com.twister.workflow.access;
 
+import com.twister.domain.access.AccessSettings;
 import com.twister.domain.access.SignInMode;
 import com.twister.domain.access.UserAccount;
 import com.twister.domain.shared.DomainException;
@@ -17,13 +18,14 @@ public class SignInByNameHandler {
         this.users = users;
     }
 
-    public SignInResult.SignedIn handle(SignInByName command) {
-        if (settings.load().mode() != SignInMode.NAME_PICK) {
+    public SignInByName.Result handle(SignInByName command) {
+        AccessSettings admitted = settings.load();
+        if (admitted.mode() != SignInMode.NAME_PICK) {
             throw new DomainException("access.signIn.pinRequired");
         }
         return users.find(command.userId())
                 .filter(UserAccount::active)
-                .map(SignInResult.SignedIn::from)
+                .map(account -> new SignInByName.Result(SignInResult.SignedIn.from(account), admitted.version()))
                 .orElseThrow(() -> new NotFoundException("user", command.userId()));
     }
 }

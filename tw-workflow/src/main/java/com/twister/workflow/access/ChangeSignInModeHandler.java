@@ -7,6 +7,7 @@ import com.twister.domain.access.Permission;
 import com.twister.domain.access.RecoveryCode;
 import com.twister.domain.access.SignInMode;
 import com.twister.domain.access.UserAccount;
+import com.twister.domain.shared.DomainException;
 import com.twister.workflow.shared.CurrentActor;
 import com.twister.workflow.shared.UseCase;
 import java.time.Clock;
@@ -74,6 +75,10 @@ public class ChangeSignInModeHandler {
         AccessSettings current = settings.load();
         Optional<RecoveryCode> code = Optional.empty();
         if (current.mode() != command.mode()) {
+            // Counted here, in the transaction of the switch: a preview the screen showed may be older.
+            if (command.mode() == SignInMode.NAME_PICK && !command.confirmedWarning() && othersActive(owner)) {
+                throw new DomainException("access.signInMode.warningNotConfirmed");
+            }
             settings.save(new AccessSettings(command.mode(), current.version()));
             Instant now = clock.instant();
             if (command.mode() == SignInMode.NAME_PICK && owner.recoveryCode().isEmpty()) {
@@ -84,6 +89,12 @@ public class ChangeSignInModeHandler {
             events.record(AccessEvent.signInModeChanged(owner.id(), now, current.mode(), command.mode()));
         }
         attempts.succeeded(owner.id());
-        return new ChangeSignInModeResult.Changed(command.mode(), code);
+        return new ChangeSignInModeResult.Changed(
+                command.mode(), code, settings.load().version());
+    }
+
+    private boolean othersActive(UserAccount owner) {
+        return users.all().stream()
+                .anyMatch(account -> account.active() && !account.id().equals(owner.id()));
     }
 }

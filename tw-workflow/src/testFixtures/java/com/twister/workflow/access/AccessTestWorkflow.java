@@ -74,10 +74,10 @@ public class AccessTestWorkflow {
         peopleWithoutPin = new PeopleWithoutPinHandler(users, userChanges);
         listUsers = new ListUsersHandler(users, userChanges);
         createUser = new CreateUserHandler(userChanges, hasher, accessSettings);
-        updateUser = new UpdateUserHandler(userChanges);
+        updateUser = new UpdateUserHandler(userChanges, accessSettings);
         resetPin = new ResetPinHandler(userChanges, users, hasher, accessEvents, clock);
         deactivate = new DeactivateUserHandler(userChanges);
-        reactivate = new ReactivateUserHandler(userChanges);
+        reactivate = new ReactivateUserHandler(userChanges, accessSettings);
         issueCode = new IssueRecoveryCodeHandler(actor, users, hasher, attempts, codes, accessEvents, clock);
         recover = new RecoverWithCodeHandler(users, hasher, attempts, codes, accessEvents, clock);
         confirmCode = new ConfirmRecoveryCodeSavedHandler(actor, users, codes);

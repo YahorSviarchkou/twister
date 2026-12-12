@@ -31,13 +31,13 @@ class SignInModeScenarioTest {
 
     @Test
     void switchingOffIssuesAMissingRecoveryCodeAndLogsTheTransition() {
-        assertThat(workflow.showSignInMode.handle(new ShowSignInMode())).isEqualTo(PIN);
+        assertThat(workflow.showSignInMode.handle(new ShowSignInMode()).mode()).isEqualTo(PIN);
         assertKey("access.signIn.pinRequired", () -> workflow.signInByName.handle(new SignInByName(owner)));
         workflow.signedInAs(workflow.users.get(owner));
 
         var code = switchMode(NAME_PICK).recoveryCode().orElseThrow();
 
-        assertThat(workflow.showSignInMode.handle(new ShowSignInMode())).isEqualTo(NAME_PICK);
+        assertThat(workflow.showSignInMode.handle(new ShowSignInMode()).mode()).isEqualTo(NAME_PICK);
         var storedOwner = workflow.users.get(owner);
         assertThat(storedOwner.recoveryCode()).contains(workflow.recoveryHasher.hash(code));
         assertThat(storedOwner.hasSavedRecoveryCode()).isFalse();
@@ -56,7 +56,7 @@ class SignInModeScenarioTest {
         assertThat(workflow.accessEvents.lastSeq()).isEqualTo(2);
 
         assertThat(switchMode(PIN).recoveryCode()).isEmpty();
-        assertThat(workflow.showSignInMode.handle(new ShowSignInMode())).isEqualTo(PIN);
+        assertThat(workflow.showSignInMode.handle(new ShowSignInMode()).mode()).isEqualTo(PIN);
         assertThat(switchMode(NAME_PICK).recoveryCode()).isEmpty();
         assertThat(workflow.users.get(owner).recoveryCode()).contains(workflow.recoveryHasher.hash(code));
         assertThat(workflow.accessEvents.after(2))
@@ -68,14 +68,14 @@ class SignInModeScenarioTest {
 
     @Test
     void changingModeNeedsTheCurrentActorToBeAnActiveOwner() {
-        var command = new ChangeSignInMode(owner, NAME_PICK, WRONG_PIN);
+        var command = new ChangeSignInMode(owner, NAME_PICK, WRONG_PIN, true);
         assertThatThrownBy(() -> workflow.changeSignInMode.handle(command)).isInstanceOf(NotSignedInException.class);
 
         var staff = workflow.person("Boris", STAFF_PIN.digits(), Role.MECHANIC);
         workflow.signedInAs(staff);
         assertThatThrownBy(() -> workflow.changeSignInMode.handle(command)).isInstanceOf(NotSignedInException.class);
-        assertThatThrownBy(
-                        () -> workflow.changeSignInMode.handle(new ChangeSignInMode(staff.id(), NAME_PICK, STAFF_PIN)))
+        assertThatThrownBy(() ->
+                        workflow.changeSignInMode.handle(new ChangeSignInMode(staff.id(), NAME_PICK, STAFF_PIN, true)))
                 .isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> workflow.peopleWithoutPin.handle(new PeopleWithoutPin()))
                 .isInstanceOf(AccessDeniedException.class);
@@ -93,7 +93,7 @@ class SignInModeScenarioTest {
     void modeChangesShareTheLockoutWithPinAndRecoveryChecksButNamePickDoesNot() {
         workflow.signedInAs(workflow.users.get(owner));
         switchMode(NAME_PICK);
-        var wrong = new ChangeSignInMode(owner, PIN, WRONG_PIN);
+        var wrong = new ChangeSignInMode(owner, PIN, WRONG_PIN, true);
         assertThat(workflow.signIn.handle(new SignIn(owner, WRONG_PIN))).isEqualTo(new SignInResult.WrongPin());
         assertThat(workflow.changeSignInMode.handle(wrong)).isEqualTo(new ChangeSignInModeResult.WrongPin());
         assertThat(workflow.issueCode.handle(new IssueRecoveryCode(owner, WRONG_PIN)))
@@ -102,11 +102,15 @@ class SignInModeScenarioTest {
 
         var until = AccessTestWorkflow.NOW.plus(SignInAttempts.LOCK);
         assertThat(workflow.changeSignInMode.handle(wrong)).isEqualTo(new ChangeSignInModeResult.Locked(until));
-        assertThat(workflow.signInByName.handle(new SignInByName(owner)).actor().userId())
+        assertThat(workflow.signInByName
+                        .handle(new SignInByName(owner))
+                        .signedIn()
+                        .actor()
+                        .userId())
                 .isEqualTo(owner);
-        assertThat(workflow.changeSignInMode.handle(new ChangeSignInMode(owner, PIN, OWNER_PIN)))
+        assertThat(workflow.changeSignInMode.handle(new ChangeSignInMode(owner, PIN, OWNER_PIN, true)))
                 .isEqualTo(new ChangeSignInModeResult.Locked(until));
-        assertThat(workflow.showSignInMode.handle(new ShowSignInMode())).isEqualTo(NAME_PICK);
+        assertThat(workflow.showSignInMode.handle(new ShowSignInMode()).mode()).isEqualTo(NAME_PICK);
 
         workflow.clock.advance(Duration.ofMinutes(1));
         assertThat(switchMode(PIN).mode()).isEqualTo(PIN);
@@ -123,7 +127,11 @@ class SignInModeScenarioTest {
         workflow.deactivate.handle(new DeactivateUser(inactive));
         var command = new SetOwnPin(staff, STAFF_PIN);
 
-        assertThat(workflow.signInByName.handle(new SignInByName(staff)).actor().roles())
+        assertThat(workflow.signInByName
+                        .handle(new SignInByName(staff))
+                        .signedIn()
+                        .actor()
+                        .roles())
                 .containsExactly(Role.MECHANIC);
         assertThat(workflow.signIn.handle(new SignIn(staff, WRONG_PIN))).isEqualTo(new SignInResult.WrongPin());
         assertThatThrownBy(() -> workflow.signInByName.handle(new SignInByName(inactive)))
@@ -170,13 +178,65 @@ class SignInModeScenarioTest {
         workflow.reactivate.handle(new ReactivateUser(staff));
 
         assertThat(workflow.peopleWithoutPin.handle(new PeopleWithoutPin())).isEmpty();
-        var signedIn = workflow.signInByName.handle(new SignInByName(staff));
+        var signedIn = workflow.signInByName.handle(new SignInByName(staff)).signedIn();
         assertThat(signedIn.actor().roles()).containsExactlyInAnyOrder(Role.MECHANIC, Role.OWNER);
         assertThat(workflow.signIn.handle(new SignIn(staff, STAFF_PIN))).isEqualTo(signedIn);
     }
 
+    @Test
+    void switchingPinOffWhileOthersWorkHereNeedsTheConfirmedWarning() {
+        workflow.signedInAs(workflow.users.get(owner));
+        workflow.person("Boris", STAFF_PIN.digits(), Role.MECHANIC);
+
+        assertKey(
+                "access.signInMode.warningNotConfirmed",
+                () -> workflow.changeSignInMode.handle(new ChangeSignInMode(owner, NAME_PICK, OWNER_PIN, false)));
+        assertThat(workflow.accessSettings.load()).isEqualTo(AccessSettings.defaults());
+        assertThat(workflow.accessEvents.after(0)).isEmpty();
+
+        var off = switchMode(NAME_PICK);
+        assertThat(off.settingsVersion())
+                .isEqualTo(workflow.accessSettings.load().version());
+        assertThat(workflow.signInByName.handle(new SignInByName(owner)).settingsVersion())
+                .isEqualTo(off.settingsVersion());
+        var on = workflow.changeSignInMode.handle(new ChangeSignInMode(owner, PIN, OWNER_PIN, false));
+        assertThat(on)
+                .isInstanceOfSatisfying(
+                        ChangeSignInModeResult.Changed.class,
+                        changed -> assertThat(changed.settingsVersion()).isGreaterThan(off.settingsVersion()));
+    }
+
+    @Test
+    void aSoleOwnerSwitchesPinOffWithoutTheWarning() {
+        workflow.signedInAs(workflow.users.get(owner));
+
+        assertThat(workflow.changeSignInMode.handle(new ChangeSignInMode(owner, NAME_PICK, OWNER_PIN, false)))
+                .isInstanceOf(ChangeSignInModeResult.Changed.class);
+    }
+
+    @Test
+    void inPinModeAnAccountWithoutAPinGetsOneBeforeItsRolesChangeOrItComesBack() {
+        workflow.signedInAs(workflow.users.get(owner));
+        switchMode(NAME_PICK);
+        UserId boris = workflow.createUser.handle(new CreateUser("Boris", Set.of(Role.MECHANIC), null));
+        UserId carl = workflow.createUser.handle(new CreateUser("Carl", Set.of(Role.MECHANIC), null));
+        workflow.deactivate.handle(new DeactivateUser(boris));
+        switchMode(PIN);
+
+        assertKey("access.user.pinFirst", () -> workflow.reactivate.handle(new ReactivateUser(boris)));
+        assertKey(
+                "access.user.pinFirst",
+                () -> workflow.updateUser.handle(new UpdateUser(carl, "Carl", Set.of(Role.FRONT_DESK))));
+        workflow.updateUser.handle(new UpdateUser(carl, "Carl Ivanov", Set.of(Role.MECHANIC)));
+        assertThat(workflow.users.get(carl).displayName()).isEqualTo("Carl Ivanov");
+
+        workflow.resetPin.handle(new ResetPin(boris, STAFF_PIN));
+        workflow.reactivate.handle(new ReactivateUser(boris));
+        assertThat(workflow.users.get(boris).active()).isTrue();
+    }
+
     private ChangeSignInModeResult.Changed switchMode(SignInMode mode) {
-        var result = workflow.changeSignInMode.handle(new ChangeSignInMode(owner, mode, OWNER_PIN));
+        var result = workflow.changeSignInMode.handle(new ChangeSignInMode(owner, mode, OWNER_PIN, true));
         assertThat(result).isInstanceOf(ChangeSignInModeResult.Changed.class);
         var changed = (ChangeSignInModeResult.Changed) result;
         assertThat(changed.mode()).isEqualTo(mode);

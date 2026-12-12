@@ -1,6 +1,6 @@
 package com.twister.workflow.access;
 
-import com.twister.domain.access.SignInMode;
+import com.twister.domain.access.AccessSettings;
 import com.twister.workflow.shared.UseCase;
 
 @UseCase
@@ -12,7 +12,8 @@ public class ShowSignInModeHandler {
         this.settings = settings;
     }
 
-    public SignInMode handle(ShowSignInMode query) {
-        return settings.load().mode();
+    /** The mode with the version of the stored settings, to tell older reads from newer. */
+    public AccessSettings handle(ShowSignInMode query) {
+        return settings.load();
     }
 }

@@ -7,7 +7,9 @@ import java.util.Optional;
 
 public sealed interface ChangeSignInModeResult {
 
-    record Changed(SignInMode mode, Optional<RecoveryCode> recoveryCode) implements ChangeSignInModeResult {}
+    /** @param settingsVersion the version of the stored settings with this mode, to tell older reads from newer */
+    record Changed(SignInMode mode, Optional<RecoveryCode> recoveryCode, long settingsVersion)
+            implements ChangeSignInModeResult {}
 
     record WrongPin() implements ChangeSignInModeResult {}
 
