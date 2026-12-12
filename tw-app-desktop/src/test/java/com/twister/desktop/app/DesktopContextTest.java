@@ -156,7 +156,9 @@ class DesktopContextTest {
 
     @Test
     void aNewInstallationHasNobodyToSignInAs() {
-        assertThat(context.getBean(SignInChoicesHandler.class).handle(new SignInChoices()))
+        assertThat(context.getBean(SignInChoicesHandler.class)
+                        .handle(new SignInChoices())
+                        .people())
                 .isEmpty();
     }
 

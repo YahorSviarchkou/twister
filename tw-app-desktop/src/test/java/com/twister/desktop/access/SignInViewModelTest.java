@@ -29,7 +29,7 @@ class SignInViewModelTest {
     void personSignsInWithTheKeypad() {
         UserAccount anna = workflow.person("Anna", "2468", Role.FRONT_DESK);
         workflow.person("Oleg", "1111", Role.MECHANIC);
-        model.show(workflow.choices.handle(new SignInChoices()));
+        model.show(workflow.choices.handle(new SignInChoices()).people());
         assertThat(model.selectedProperty().get()).isNull();
 
         model.selectedProperty().set(model.people().getFirst());
@@ -46,7 +46,7 @@ class SignInViewModelTest {
     @Test
     void anOwnerWithoutASavedCodeIsOfferedOneWithThePinJustTyped() {
         UserAccount ivan = workflow.person("Ivan", "1357", Role.OWNER);
-        model.show(List.of(new UserTile(ivan.id(), "Ivan", true, Optional.empty())));
+        model.show(List.of(new UserTile(ivan.id(), "Ivan", true, true, Optional.empty())));
         model.pinProperty().set("1357");
         model.submit();
         var windows = new OfferAccepted();
@@ -64,7 +64,7 @@ class SignInViewModelTest {
         var slow = new SignInViewModel(workflow.signIn, session, prompts, held);
         UserAccount anna = workflow.person("Anna", "2468", Role.FRONT_DESK);
         UserAccount oleg = workflow.person("Oleg", "1111", Role.MECHANIC);
-        slow.show(List.of(new UserTile(anna.id(), "Anna", false, Optional.empty())));
+        slow.show(List.of(new UserTile(anna.id(), "Anna", false, true, Optional.empty())));
         slow.pinProperty().set("2468");
         slow.submit();
 
@@ -79,7 +79,7 @@ class SignInViewModelTest {
     void theOnlyPersonIsPickedAtOnce() {
         UserAccount anna = workflow.person("Anna", "2468", Role.FRONT_DESK);
 
-        model.show(List.of(new UserTile(anna.id(), "Anna", false, Optional.empty())));
+        model.show(List.of(new UserTile(anna.id(), "Anna", false, true, Optional.empty())));
 
         assertThat(model.selectedProperty().get().userId()).isEqualTo(anna.id());
     }
@@ -87,7 +87,7 @@ class SignInViewModelTest {
     @Test
     void wrongPinIsClearedAndExplained() {
         UserAccount anna = workflow.person("Anna", "2468", Role.FRONT_DESK);
-        model.show(List.of(new UserTile(anna.id(), "Anna", false, Optional.empty())));
+        model.show(List.of(new UserTile(anna.id(), "Anna", false, true, Optional.empty())));
 
         model.pinProperty().set("1357");
         model.submit();
@@ -100,7 +100,7 @@ class SignInViewModelTest {
     @Test
     void fifthWrongPinLocksThePerson() {
         UserAccount anna = workflow.person("Anna", "2468", Role.FRONT_DESK);
-        model.show(List.of(new UserTile(anna.id(), "Anna", false, Optional.empty())));
+        model.show(List.of(new UserTile(anna.id(), "Anna", false, true, Optional.empty())));
 
         for (int attempt = 0; attempt < 5; attempt++) {
             model.pinProperty().set("1357");
@@ -113,7 +113,7 @@ class SignInViewModelTest {
     @Test
     void tooShortPinIsNotSent() {
         UserAccount anna = workflow.person("Anna", "2468", Role.FRONT_DESK);
-        model.show(List.of(new UserTile(anna.id(), "Anna", false, Optional.empty())));
+        model.show(List.of(new UserTile(anna.id(), "Anna", false, true, Optional.empty())));
 
         model.press('2');
         model.press('4');
@@ -144,8 +144,8 @@ class SignInViewModelTest {
         UserAccount anna = workflow.person("Anna", "2468", Role.FRONT_DESK);
         UserAccount oleg = workflow.person("Oleg", "1111", Role.MECHANIC);
         model.show(List.of(
-                new UserTile(anna.id(), "Anna", false, Optional.empty()),
-                new UserTile(oleg.id(), "Oleg", false, Optional.empty())));
+                new UserTile(anna.id(), "Anna", false, true, Optional.empty()),
+                new UserTile(oleg.id(), "Oleg", false, true, Optional.empty())));
         model.selectedProperty().set(model.people().getFirst());
         model.pinProperty().set("0000");
         model.submit();

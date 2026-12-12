@@ -96,7 +96,7 @@ public class ShellViewModel {
 
     /** Loads the people to sign in as; none means the owner sets up first. */
     public void loadSignInChoices(Consumer<List<UserTile>> show) {
-        background.run(() -> choices.handle(new SignInChoices()), show, refused -> show.accept(List.of()));
+        background.run(() -> choices.handle(new SignInChoices()).people(), show, refused -> show.accept(List.of()));
     }
 
     /**

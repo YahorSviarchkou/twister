@@ -55,7 +55,8 @@ public class AccessNoticesDialog {
         return switch (kind) {
             case RECOVERED_WITH_CODE -> "accessNotices.recovered";
             case OWNER_PIN_RESET -> "accessNotices.pinReset";
-            case RECOVERY_CODE_ISSUED -> throw new IllegalArgumentException("Not a notice: " + kind);
+            case RECOVERY_CODE_ISSUED, SIGN_IN_MODE_CHANGED ->
+                throw new IllegalArgumentException("Not a notice: " + kind);
         };
     }
 

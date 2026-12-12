@@ -145,7 +145,8 @@ class ShellViewModelTest {
         var anna = workflow.person("Anna", "2468", Role.FRONT_DESK);
         model.loadSignInChoices(shown::add);
 
-        assertThat(shown).containsExactly(List.of(), List.of(new UserTile(anna.id(), "Anna", false, Optional.empty())));
+        assertThat(shown)
+                .containsExactly(List.of(), List.of(new UserTile(anna.id(), "Anna", false, true, Optional.empty())));
     }
 
     // The owner's role already allows all the others do, so it alone says who they are.

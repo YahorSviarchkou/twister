@@ -104,6 +104,7 @@ public class SignInViewModel {
                 session.signIn(signedIn.actor());
             }
             case SignInResult.WrongPin() -> errorKey.set("signIn.pin.wrong");
+            case SignInResult.PinNotSet() -> errorKey.set("access.signIn.pinNotSet");
             case SignInResult.Locked(var until) -> errorKey.set("signIn.locked");
         }
     }
