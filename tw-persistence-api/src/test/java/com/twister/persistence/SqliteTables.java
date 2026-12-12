@@ -31,6 +31,7 @@ public final class SqliteTables {
             "access_notice_reads",
             "user_account_roles",
             "user_accounts",
+            "access_settings",
             "workshop_settings");
 
     private SqliteTables() {}
