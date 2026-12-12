@@ -1,0 +1,32 @@
+%% Целевая структура из ADR 0004. Зависимости направлены к нижним слоям.
+flowchart TB
+  subgraph assemblies[Сборки]
+    a1["app-desktop-standalone<br/>kernel + store-jpa SQLite + shell-javafx + rest"]
+    a2["app-server<br/>kernel + store-jpa Postgres + rest + shell-web"]
+    a3["app-desktop-client<br/>shell-javafx + store-remote"]
+  end
+  subgraph shells[Интерфейсы и точки входа]
+    s1[tw-shell-javafx]
+    s2[tw-shell-web]
+    s3[tw-rest]
+  end
+  subgraph stores[Адаптеры хранения]
+    d1["tw-store-jpa<br/>SQLite или Postgres"]
+    d2["tw-store-remote<br/>те же порты через REST"]
+  end
+  subgraph plugins[Плагины]
+    p1[telegram]
+    p2[print]
+    p3[excel]
+    p4[fiscal]
+  end
+  kernel["tw-kernel<br/>сценарии, автоматы состояний, реестр расширений, шина событий"]
+  api["tw-api<br/>домен, порты, события, точки расширения · чистая Java"]
+
+  assemblies --> shells
+  assemblies --> stores
+  assemblies --> plugins
+  shells --> kernel
+  kernel --> api
+  stores --> api
+  plugins --> api

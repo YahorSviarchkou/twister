@@ -1,4 +1,4 @@
-%% SQLite schema after migrations V1 to V9 (ADR 0009). STRICT tables, UUIDs as text, money as integer minor units,
+%% Main SQLite tables through V14 (ADR 0009). STRICT tables, UUIDs as text, money as integer minor units,
 %% timestamps as UTC text. Audit columns (created_at, created_by, updated_at, updated_by) left out.
 %% repair_orders.subject_id is the vehicle id without a foreign key: order tables know nothing of vehicles (ADR 0005).
 erDiagram
@@ -6,12 +6,15 @@ erDiagram
   customers ||--o{ repair_orders : brings
   repair_orders ||--|{ order_status_changes : history
   repair_orders ||--o{ work_items : has
+  repair_orders ||--o{ order_activities : records
   work_items ||--o{ work_item_parts : uses
   work_items ||--|{ work_item_status_changes : history
   service_types ||--o{ work_items : "priced by"
   spares ||--o{ work_item_parts : "taken from"
   user_accounts ||--o{ user_account_roles : has
   user_accounts ||--o{ order_status_changes : "changed by"
+  user_accounts ||--o{ access_events : "concerns"
+  user_accounts ||--o| access_notice_reads : "read position"
   vehicle_types ||--o{ vehicles : type
   vehicle_brands ||--o{ vehicles : brand
   spare_types ||--o{ spares : type
@@ -73,6 +76,11 @@ erDiagram
     integer position
     integer service_type_id FK
     integer labour
+    text approval_channel
+    text approved_by
+    integer approval_total
+    text approval_recorded_by FK
+    text approved_at
   }
   work_item_parts {
     text work_item_id PK, FK
@@ -86,6 +94,16 @@ erDiagram
     integer position PK
     text from_status
     text to_status
+    text changed_by FK
+    text changed_at
+    text note
+  }
+  order_activities {
+    text order_id PK, FK
+    integer position PK
+    text kind
+    text old_value
+    text new_value
     text changed_by FK
     text changed_at
   }
@@ -107,10 +125,32 @@ erDiagram
     text pin_hash
     integer active
     integer version
+    text recovery_code_hash
+    integer recovery_code_saved
+    integer pin_set
   }
   user_account_roles {
     text user_id PK, FK
     text role PK
+  }
+  access_events {
+    text id PK
+    integer seq UK
+    text kind
+    text subject_id FK
+    text actor_id FK
+    text at
+    text mode_from
+    text mode_to
+  }
+  access_notice_reads {
+    text user_id PK, FK
+    integer seen_seq
+  }
+  access_settings {
+    integer id PK "one row, id = 1"
+    text sign_in_mode "PIN or NAME_PICK"
+    integer version
   }
   vehicle_types {
     integer id PK

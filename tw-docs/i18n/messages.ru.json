@@ -1,0 +1,235 @@
+{
+  "siteTitle": "Документация Twister",
+  "language": "Язык документации",
+  "sectionsLabel": "Разделы документации",
+  "searchLabel": "Поиск по документации",
+  "searchPlaceholder": "Поиск по документации",
+  "searchHint": "Поиск по заголовкам, тегам и тексту. Клавиша: /",
+  "theme": "Тема",
+  "themeHint": "Переключить светлую и тёмную темы",
+  "noResults": "По запросу «{query}» ничего не найдено.",
+  "documentError": "Не удалось открыть документ.",
+  "diagramError": "Не удалось отобразить диаграмму.",
+  "originalLanguage": "Оригинал на {lang}",
+  "translatedFrom": "Перевод с {lang}",
+  "availableLanguage": "Доступно на {lang}",
+  "liveOriginal": "Оригинал онлайн",
+  "openFile": "Открыть файл",
+  "zoomOut": "Уменьшить масштаб",
+  "zoomIn": "Увеличить масштаб",
+  "resetZoom": "Сбросить масштаб",
+  "diagramSource": "Исходник",
+  "types": {
+    "md": "Заметка",
+    "html": "Страница",
+    "mermaid": "Диаграмма",
+    "board": "Доска"
+  },
+  "sections": {
+    "start": "Начало",
+    "notes": "Заметки",
+    "adr": "Решения (ADR)",
+    "diagrams": "Диаграммы",
+    "artifacts": "Архив"
+  },
+  "statuses": {
+    "Accepted": "Принято",
+    "Proposed": "Предложено",
+    "Proposal": "Предложение",
+    "Planned": "Запланировано",
+    "Superseded": "Заменено",
+    "Historical": "Исторический материал"
+  },
+  "tags": {
+    "access": "доступ",
+    "analysis": "анализ",
+    "architecture": "архитектура",
+    "bugs": "ошибки",
+    "c4": "c4",
+    "database": "база данных",
+    "design": "дизайн",
+    "domain": "домен",
+    "fiscal": "касса",
+    "git": "git",
+    "howto": "справка",
+    "issues": "задачи",
+    "javafx": "javafx",
+    "modules": "модули",
+    "mvp": "mvp",
+    "persistence": "хранение",
+    "plugins": "плагины",
+    "product": "продукт",
+    "research": "исследование",
+    "roadmap": "план",
+    "security": "безопасность",
+    "sequence": "последовательность",
+    "tablet": "планшет",
+    "ui": "интерфейс",
+    "wifi": "wi-fi",
+    "workflow": "процесс"
+  },
+  "board": {
+    "name": "Доска",
+    "fit": "Уместить",
+    "zoomOut": "Уменьшить масштаб",
+    "zoomIn": "Увеличить масштаб",
+    "jump": "Перейти к разделу…",
+    "hint": "Перетаскивайте доску мышью. Колесо меняет масштаб.",
+    "liveArtifact": "Открыть оригинал онлайн"
+  },
+  "documents": {
+    "readme": {
+      "title": "О документации",
+      "path": "i18n/ru/README.md"
+    },
+    "current-overview": {
+      "title": "Текущее состояние Twister",
+      "path": "i18n/ru/overview.md"
+    },
+    "note-codebase-analysis": {
+      "title": "Анализ кодовой базы от 15 ноября 2026",
+      "path": "i18n/ru/notes/2026-11-15-codebase-analysis.md"
+    },
+    "note-product-rethink": {
+      "title": "Пересмотр продукта и этапы",
+      "path": "i18n/ru/notes/2026-11-15-product-rethink.md"
+    },
+    "note-extension-architecture": {
+      "title": "Архитектура расширений",
+      "path": "i18n/ru/notes/2026-11-15-extension-architecture.md"
+    },
+    "note-ui-design-v1": {
+      "title": "Дизайн интерфейса v1",
+      "path": "i18n/ru/notes/2026-11-15-ui-design-v1.md"
+    },
+    "adr-index": {
+      "title": "Указатель ADR",
+      "path": "i18n/ru/adr/README.md"
+    },
+    "adr-0001": {
+      "title": "0001 Фиксировать архитектурные решения",
+      "path": "i18n/ru/adr/0001-record-architecture-decisions.md"
+    },
+    "adr-0002": {
+      "title": "0002 Хранить документацию как код в tw-docs",
+      "path": "i18n/ru/adr/0002-docs-as-code-in-tw-docs.md"
+    },
+    "adr-0003": {
+      "title": "0003 Английский язык проекта",
+      "path": "i18n/ru/adr/0003-english-as-project-language.md"
+    },
+    "adr-0004": {
+      "title": "0004 Подключать плагины при сборке",
+      "path": "i18n/ru/adr/0004-build-time-plugin-composition.md"
+    },
+    "adr-0005": {
+      "title": "0005 Объединить ремонтную задачу с заказом",
+      "path": "i18n/ru/adr/0005-merge-task-into-order.md"
+    },
+    "adr-0006": {
+      "title": "0006 Локальный сервер в настольном приложении",
+      "path": "i18n/ru/adr/0006-desktop-hosts-lan-server.md"
+    },
+    "adr-0007": {
+      "title": "0007 Процесс работы с Git и соглашения о коммитах",
+      "path": "i18n/ru/adr/0007-git-workflow-and-commit-conventions.md"
+    },
+    "adr-0008": {
+      "title": "0008 Вести задачи в GitHub Issues",
+      "path": "i18n/ru/adr/0008-github-issues-as-tracker.md"
+    },
+    "adr-0009": {
+      "title": "0009 Использовать встроенную SQLite",
+      "path": "i18n/ru/adr/0009-sqlite-as-embedded-database.md"
+    },
+    "adr-0010": {
+      "title": "0010 Вход по PIN и фиксированные роли",
+      "path": "i18n/ru/adr/0010-users-roles-and-pin-sign-in.md"
+    },
+    "adr-template": {
+      "title": "Шаблон ADR",
+      "path": "i18n/ru/adr/0000-template.md"
+    },
+    "dia-modules-current": {
+      "title": "Модули · текущее состояние",
+      "path": "i18n/ru/diagrams/modules-current.mmd",
+      "description": "Зависимости модулей Gradle"
+    },
+    "dia-modules-target": {
+      "title": "Модули · план после MVP",
+      "path": "i18n/ru/diagrams/modules-target.mmd",
+      "description": "Слои после MVP по ADR 0004"
+    },
+    "dia-c4-1": {
+      "title": "C4 · 1 Контекст системы",
+      "path": "i18n/ru/diagrams/c4-1-context.mmd"
+    },
+    "dia-c4-2": {
+      "title": "C4 · 2 Контейнеры",
+      "path": "i18n/ru/diagrams/c4-2-containers.mmd"
+    },
+    "dia-c4-3": {
+      "title": "C4 · 3 Компоненты настольного приложения",
+      "path": "i18n/ru/diagrams/c4-3-desktop-components.mmd"
+    },
+    "dia-state-order": {
+      "title": "Состояния заказа",
+      "path": "i18n/ru/diagrams/state-order.mmd"
+    },
+    "dia-state-work-item": {
+      "title": "Состояния работы",
+      "path": "i18n/ru/diagrams/state-work-item.mmd"
+    },
+    "dia-db-schema": {
+      "title": "Схема базы данных",
+      "path": "i18n/ru/diagrams/db-schema.mmd",
+      "description": "Основные таблицы SQLite и изменения до V14"
+    },
+    "dia-seq-1": {
+      "title": "Сценарий · 1 Приёмка",
+      "path": "i18n/ru/diagrams/seq-1-bike-intake.mmd"
+    },
+    "dia-seq-2": {
+      "title": "Сценарий · 2 Подключение планшета",
+      "path": "i18n/ru/diagrams/seq-2-tablet-pairing.mmd"
+    },
+    "dia-seq-3": {
+      "title": "Сценарий · 3 Завершение работы с планшета",
+      "path": "i18n/ru/diagrams/seq-3-finish-job-from-tablet.mmd"
+    },
+    "dia-seq-4": {
+      "title": "Сценарий · 4 Согласование сметы",
+      "path": "i18n/ru/diagrams/seq-4-estimate-approval.mmd"
+    },
+    "dia-seq-5": {
+      "title": "Сценарий · 5 Выдача и оплата",
+      "path": "i18n/ru/diagrams/seq-5-handover-and-payment.mmd"
+    },
+    "art-project-map": {
+      "title": "Карта проекта",
+      "description": "Интерактивный анализ кодовой базы от ноября 2026"
+    },
+    "art-rethink-board": {
+      "title": "Доска пересмотра проекта",
+      "description": "Этапы проекта, архитектура расширений и сценарии"
+    },
+    "art-ui-design-v1": {
+      "title": "Дизайн интерфейса v1 · исходники",
+      "path": "i18n/ru/artifacts/2026-11-15-ui-design-v1/README.md"
+    },
+    "art-mvp-architecture": {
+      "title": "MVP · архитектура и примеры",
+      "description": "Целевые модули, технологии, паттерны, роли и примеры кода"
+    },
+    "research-tw-41-plan": {
+      "title": "Восстановление доступа владельца · план",
+      "path": "i18n/ru/research/tw-41-owner-recovery/04-plan.md",
+      "description": "Согласованный план кода восстановления и переключения режима входа"
+    },
+    "research-tw-41-synthesis": {
+      "title": "Восстановление доступа владельца · итоги обсуждения",
+      "path": "i18n/ru/research/tw-41-owner-recovery/03-synthesis.md",
+      "description": "Краткий перевод итогов обсуждения. Предложения заменены согласованным планом"
+    }
+  }
+}

@@ -1,0 +1,29 @@
+%% C4, уровень 2: контейнеры. Пунктиром обозначен вариант развития.
+flowchart LR
+  desk(["Приёмщик"])
+  mech(["Механик"])
+  subgraph twister[Система Twister]
+    mobile["Мобильный веб-клиент<br/>HTML + htmx, браузер планшета<br/>работы механика, фотографии"]
+    app["Настольное приложение<br/>Java 25, JavaFX, Spring Boot<br/>интерфейс, ядро, встроенный HTTP-сервер, плагины<br/>один процесс на ПК"]
+    db[("База данных<br/>SQLite + Flyway<br/>файл на ПК, резервная копия")]
+    cloud["Облачный сервер · позже<br/>Spring Boot, Postgres<br/>статус для клиента, удалённый доступ"]
+  end
+  tg["Telegram Bot API"]
+  fiscal["Касса и оператор фискальных данных"]
+  printers["Принтеры<br/>рулон 80 мм, A4, бирки"]
+
+  mech -- "у стенда" --> mobile
+  desk -- "на стойке" --> app
+  mobile -- "REST + WebSocket по Wi-Fi" --> app
+  app -- "JPA" --> db
+  app -- "HTTPS" --> tg
+  app -- "чек" --> fiscal
+  app -- "печать" --> printers
+  app -. "позже: тонкий клиент через store-remote" .-> cloud
+
+  classDef ours fill:#d4e4fb,stroke:#3a6fc4
+  classDef later fill:transparent,stroke:#3a6fc4,stroke-dasharray: 5 4
+  classDef external fill:#f4f5f7,stroke:#9aa3ad
+  class mobile,app,db ours
+  class cloud later
+  class tg,fiscal,printers external

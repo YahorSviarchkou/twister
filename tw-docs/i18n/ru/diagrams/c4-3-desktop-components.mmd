@@ -1,0 +1,31 @@
+%% C4, уровень 3: компоненты настольного приложения. Общий для всех tw-api опущен.
+flowchart TB
+  desk(["Приёмщик"])
+  mobile["Мобильный веб-клиент<br/>браузер планшета"]
+  subgraph app[Настольное приложение]
+    shell["Оболочка JavaFX<br/>tw-shell-javafx · экраны приёмки"]
+    rest["API и страницы планшета<br/>tw-rest + tw-shell-web"]
+    kernel["Ядро · tw-kernel<br/>приёмка, заказы, склад, счета, оплата"]
+    bus["Реестр расширений и шина событий<br/>элементы интерфейса, подписки"]
+    engine["Движок статусов<br/>автоматы состояний и история"]
+    store["Адаптеры хранения<br/>tw-store-jpa"]
+    plugins["Плагины<br/>telegram · print · fiscal · excel"]
+  end
+  db[("SQLite<br/>файл на ПК")]
+  ext["Telegram · касса · принтеры"]
+
+  desk -- "работает" --> shell
+  mobile -- "REST + WebSocket" --> rest
+  shell -- "сценарии" --> kernel
+  rest -- "сценарии" --> kernel
+  kernel -- "переходы" --> engine
+  kernel -- "порты" --> store
+  kernel -- "события после фиксации" --> bus
+  bus -- "подписки" --> plugins
+  store -- "JPA" --> db
+  plugins -- "HTTPS, драйверы" --> ext
+
+  classDef ours fill:#d4e4fb,stroke:#3a6fc4
+  classDef external fill:#f4f5f7,stroke:#9aa3ad
+  class shell,rest,kernel,bus,engine,store,plugins ours
+  class mobile,db,ext external
