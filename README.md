@@ -59,4 +59,8 @@ Java 25, Spring Boot 4, JavaFX 27 with AtlantaFX, SQLite with Flyway migrations,
 ./gradlew spotlessApply    # format the code
 ```
 
-Architecture decisions are recorded in [tw-docs/adr](tw-docs/adr/README.md). To browse the docs with rendered diagrams, run `tw-docs/serve.cmd` (or `serve.sh`) and open <http://127.0.0.1:8765/>.
+## Documentation
+
+[Browse the Twister documentation](https://yahorsviarchkou.github.io/twister/) for project notes and rendered diagrams.
+
+Architecture decisions are listed in the [ADR index](tw-docs/adr/README.md). For offline access, see [how to run the viewer locally](tw-docs/README.md#open-the-viewer).
