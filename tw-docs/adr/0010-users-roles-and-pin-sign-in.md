@@ -8,6 +8,7 @@
 - **Amended:** 2026-12-06 while implementing #52: the service price list and the spares join the matrix with `REFERENCES_VIEW` (every role) and `REFERENCES_MANAGE` (owner only).
 - **Amended:** 2026-12-06 while implementing #70: the vehicle types and brands of the vehicle forms (ListVehicleChoices) join `CUSTOMER_VIEW`, and adding a vehicle brand (AddVehicleBrand) joins `CUSTOMER_MANAGE`, so the front desk can add the brand it needs while registering a vehicle.
 - **Amended:** 2026-12-06 while implementing #73: ChangeWorkshop joins the matrix with `WORKSHOP_MANAGE` (owner only); ShowWorkshop needs no permission, only a signed-in person, as documents of every role print the workshop's details.
+- **Amended:** 2026-12-12 while implementing #41: an owner who forgets the PIN recovers with a recovery code (see "Recovery code" below and `tw-docs/research/tw-41-owner-recovery/`).
 
 ## Context
 
@@ -42,11 +43,18 @@ We will have staff accounts with fixed roles, sign-in by PIN and a role-based pe
 - **First run:** with no accounts, the app asks for the owner's name and PIN. Setting up a first owner is refused once any account exists.
 - **Accounts** live in SQLite (`user_accounts`, `user_account_roles`). They are deactivated, never deleted, so that histories keep their authors. At least one active owner must remain, and an owner cannot change their own roles or deactivate themselves.
 - **No Spring Security** in the desktop: it is built for web requests and filters. Only `spring-security-crypto` is used, for the hashing.
-- **No recovery** of a forgotten owner PIN yet.
+- **Recovery code** (since #41): every owner has one code of 8 symbols from `23456789ABCDEFGHJKMNPQRSTVWXYZ` (no look-alikes), shown as `XXXX-XXXX`, about 39 bits. It is shown once, when it is issued, and the owner confirms they wrote it down; the database keeps only a `{bcrypt}` hash. Input ignores case, spaces and hyphens and reads letters typed in the Russian or Ukrainian layout as the Latin letters on the same keys.
+  - It is issued at first run, from the shell after re-entering the PIN (the old code dies at once), after each recovery, and offered at sign-in to an owner without a confirmed code.
+  - "Forgot PIN?" on an owner's tile takes the code and a new PIN, signs the owner in and issues a new code: a code works once. It resets only that owner's PIN and changes no roles or accounts. Wrong codes count together with wrong PINs against the one-minute lock; a malformed code is not counted.
+  - Deactivating an owner, removing the owner role, or another owner resetting their PIN deletes the code; changing one's own PIN keeps it.
+  - Recoveries and owner PIN resets are recorded in `access_events`. Every other owner sees them once at their next sign-in; an owner's tile says for seven days that the PIN was changed with the recovery code.
+  - Recovery is available only at the PC, never through the LAN server (ADR 0006) or a future web client. There is no vendor master code and no reset flag. SMS is never used for recovery; email recovery belongs to the cloud phase and its own ADR.
 
 ## Threat model
 
 The PIN keeps colleagues from acting under each other's names; it is not protection against someone with access to the files. The SQLite file is not encrypted, and a 4 to 6 digit PIN has at most a million values, so anyone who copies the file can find a PIN from its hash in reasonable time, or simply edit the tables. Protecting the data at rest is the job of the Windows account and disk encryption. The lockout only slows down guessing through the app.
+
+The recovery code is a bearer key to the owner's account: whoever holds the sheet can take the owner's rights. About 39 bits are enough because guessing through the app is limited to five tries a minute, and a copy of the file already gives full control, so a stronger code would protect nothing more. A colleague who types wrong codes can lock the owner out for a minute; this is accepted. A sheet left at the PC is a residual risk that the notices to other owners and the tile message make visible rather than prevent.
 
 ## Options considered
 
@@ -60,5 +68,5 @@ The PIN keeps colleagues from acting under each other's names; it is not protect
 - Every order, customer, price list and spare use case asks `AccessPolicy` first; a denied action changes nothing and publishes nothing.
 - The desktop shell shows a sign-in overlay, filters the menu by permission and resets to the first allowed screen when another person signs in.
 - The session is one per PC. A person who switches users while a background task of the previous one is still running gets that task attributed to the new person, because the actor is read when the use case runs. Tasks are short, so this is accepted.
-- A forgotten owner PIN with no second owner cannot be recovered from the app yet. A recovery code is a follow-up.
+- A forgotten owner PIN is recovered with the owner's recovery code; an owner who has lost both the PIN and the code needs a second owner or help from us at the PC.
 - The legacy `User` and `Role` of tw-core and their persistence classes are removed.
