@@ -3,6 +3,7 @@ package com.twister.workflow.access;
 import com.twister.workflow.shared.UseCase;
 import java.util.Comparator;
 import java.util.List;
+import org.springframework.transaction.annotation.Transactional;
 
 @UseCase
 public class ListUsersHandler {
@@ -16,6 +17,7 @@ public class ListUsersHandler {
     }
 
     /** @return everybody, active people first, then by name */
+    @Transactional(readOnly = true)
     public List<UserSummary> handle(ListUsers query) {
         changes.manager();
         return users.all().stream()

@@ -17,6 +17,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The vehicle side owns the service book (tw-docs/adr/0005): it reads the orders through the order read side, which
@@ -48,6 +49,7 @@ public class ShowServiceBookHandler {
      * @throws NotFoundException if the vehicle is not registered
      */
     // One card per order: a vehicle comes in a few times a year, and the database is on the same PC.
+    @Transactional(readOnly = true)
     public List<ServiceRecord> handle(ShowServiceBook query) {
         access.require(actor.current(), Permission.ORDER_VIEW);
         if (vehicles.findById(query.vehicle()).isEmpty()) {

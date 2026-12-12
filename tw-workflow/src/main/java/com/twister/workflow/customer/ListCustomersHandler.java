@@ -6,6 +6,7 @@ import com.twister.workflow.dao.CustomerDao;
 import com.twister.workflow.shared.CurrentActor;
 import com.twister.workflow.shared.UseCase;
 import com.twister.workflow.vehicle.VehicleDao;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Lists every customer a page at a time, the most recent first: who came last, or registered last if they have not
@@ -36,6 +37,7 @@ public class ListCustomersHandler {
      *     on twice before the first answer came
      * @throws com.twister.workflow.access.AccessDeniedException if the current user may not view customers
      */
+    @Transactional(readOnly = true)
     public CustomerPage handle(ListCustomers query) {
         access.require(actor.current(), Permission.CUSTOMER_VIEW);
         int total = customers.count();

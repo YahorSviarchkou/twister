@@ -10,6 +10,7 @@ import com.twister.workflow.shared.UseCase;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Set;
+import org.springframework.transaction.annotation.Transactional;
 
 @UseCase
 public class OpenOrderHandler {
@@ -43,6 +44,7 @@ public class OpenOrderHandler {
      * @throws com.twister.workflow.access.AccessDeniedException if the current user may not view orders
      * @throws NotFoundException if there is no such order
      */
+    @Transactional(readOnly = true)
     public OrderCard handle(OpenOrder command) {
         access.require(actor.current(), Permission.ORDER_VIEW);
         OrderId id = command.orderId();

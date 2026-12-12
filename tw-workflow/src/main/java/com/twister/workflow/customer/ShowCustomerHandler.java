@@ -8,6 +8,7 @@ import com.twister.workflow.shared.NotFoundException;
 import com.twister.workflow.shared.UseCase;
 import com.twister.workflow.vehicle.VehicleDao;
 import java.util.List;
+import org.springframework.transaction.annotation.Transactional;
 
 @UseCase
 public class ShowCustomerHandler {
@@ -35,6 +36,7 @@ public class ShowCustomerHandler {
      * @throws com.twister.workflow.access.AccessDeniedException if the current user may not view customers
      * @throws NotFoundException if the customer is not registered
      */
+    @Transactional(readOnly = true)
     public CustomerMatch handle(ShowCustomer query) {
         access.require(actor.current(), Permission.CUSTOMER_VIEW);
         var customer = customers

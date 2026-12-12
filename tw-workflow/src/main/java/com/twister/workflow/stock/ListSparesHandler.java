@@ -9,6 +9,7 @@ import com.twister.workflow.shared.CurrentActor;
 import com.twister.workflow.shared.Names;
 import com.twister.workflow.shared.UseCase;
 import java.util.List;
+import org.springframework.transaction.annotation.Transactional;
 
 @UseCase
 public class ListSparesHandler {
@@ -27,6 +28,7 @@ public class ListSparesHandler {
      * @return the matching spares by name
      * @throws com.twister.workflow.access.AccessDeniedException if the current user may not view the spares
      */
+    @Transactional(readOnly = true)
     public List<SpareRow> handle(ListSpares query) {
         access.require(actor.current(), Permission.REFERENCES_VIEW);
         return spares.find(SpareFilter.builder().build()).stream()

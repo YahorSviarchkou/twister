@@ -11,6 +11,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import org.springframework.transaction.annotation.Transactional;
 
 @UseCase
 public class ShowCustomerOrdersHandler {
@@ -42,6 +43,7 @@ public class ShowCustomerOrdersHandler {
      *
      * @throws com.twister.workflow.access.AccessDeniedException if the current user may not view orders
      */
+    @Transactional(readOnly = true)
     public List<BoardRow> handle(ShowCustomerOrders query) {
         access.require(actor.current(), Permission.ORDER_VIEW);
         List<BoardRow> rows = queries.board(BoardFilter.ofCustomer(query.customer(), LocalDate.now(clock)))

@@ -7,6 +7,7 @@ import com.twister.workflow.access.AccessPolicy;
 import com.twister.workflow.dao.reference.ReferenceDao;
 import com.twister.workflow.shared.CurrentActor;
 import com.twister.workflow.shared.UseCase;
+import org.springframework.transaction.annotation.Transactional;
 
 @UseCase
 public class ListSpareChoicesHandler {
@@ -28,6 +29,7 @@ public class ListSpareChoicesHandler {
      * @return types and brands, each by name
      * @throws com.twister.workflow.access.AccessDeniedException if the current user may not view the spares
      */
+    @Transactional(readOnly = true)
     public SpareChoices handle(ListSpareChoices query) {
         access.require(actor.current(), Permission.REFERENCES_VIEW);
         return new SpareChoices(

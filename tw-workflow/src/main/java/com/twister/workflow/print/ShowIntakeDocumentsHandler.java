@@ -21,6 +21,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Gathers the intake documents from the order read side, the vehicle and the workshop. It lives outside the order
@@ -56,6 +57,7 @@ public class ShowIntakeDocumentsHandler {
      * @throws com.twister.workflow.access.AccessDeniedException if the current user may not view orders
      * @throws NotFoundException if there is no such order
      */
+    @Transactional(readOnly = true)
     public IntakeDocuments handle(ShowIntakeDocuments query) {
         access.require(actor.current(), Permission.ORDER_VIEW);
         BoardRow order = orders.details(query.orderId(), LocalDate.now(clock))

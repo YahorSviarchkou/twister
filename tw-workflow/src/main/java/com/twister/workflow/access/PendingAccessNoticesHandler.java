@@ -6,6 +6,7 @@ import com.twister.domain.access.UserAccount;
 import com.twister.workflow.shared.CurrentActor;
 import com.twister.workflow.shared.UseCase;
 import java.util.List;
+import org.springframework.transaction.annotation.Transactional;
 
 @UseCase
 public class PendingAccessNoticesHandler {
@@ -20,6 +21,7 @@ public class PendingAccessNoticesHandler {
         this.events = events;
     }
 
+    @Transactional(readOnly = true)
     public List<AccessNotice> handle(PendingAccessNotices query) {
         Actor actor = currentActor.current();
         if (!actor.has(Role.OWNER)
