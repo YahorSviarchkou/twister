@@ -33,7 +33,7 @@ See `tw-docs/adr/0008-github-issues-as-tracker.md` (supersedes 0007).
 - `scope`: the Gradle module name (`tw-workflow`, `tw-persistence-api`, …); outside modules use `tw-docs`, `claude` (CLAUDE.md, .claude), `build` (root Gradle files), `ci` (.github).
 - One scope per commit: split changes that touch several modules.
 - `description`: imperative, lowercase, no trailing period.
-- The header ends with the issue key `TW-<issue>` (uppercase, the same number as in the branch name). The whole header, key included, is ≤ 72 characters.
+- The header ends with the issue key `TW-<issue>` (uppercase, the same number as in the branch name). The whole header, key included, is ≤ 80 characters.
 - Body: optional, wrapped at 72 characters, explains why. No `Refs #` footer: the key in the header links the commit to the issue.
 - Closing issues: the PR description says `Closes #<issue>` (GitHub closes issues only through `#<issue>`, not through the key).
 - Never add `Co-Authored-By`, "Generated with", session links or any other attribution trailers.
