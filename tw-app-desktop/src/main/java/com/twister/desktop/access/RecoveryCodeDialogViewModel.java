@@ -11,6 +11,7 @@ import javafx.beans.property.ReadOnlyStringProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.config.ConfigurableBeanFactory;
 import org.springframework.context.annotation.Scope;
@@ -21,6 +22,7 @@ import org.springframework.stereotype.Component;
  * otherwise leaves it unconfirmed, and the next sign-in offers a new one. The code can be copied, for a password
  * manager; closing the window takes it off the clipboard if it is still there (see {@link #forget()}).
  */
+@Slf4j
 @Component
 @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
 public class RecoveryCodeDialogViewModel {
@@ -61,13 +63,25 @@ public class RecoveryCodeDialogViewModel {
      * (Win+V) and cloud clipboard sync keep their copy; the owner accepted that (tw-docs/adr/0010, #154).
      */
     public void forget() {
-        if (shown != null && code.get().equals(clipboard.text())) {
-            clipboard.clear();
-        }
+        boolean wasShown = shown != null;
+        String forgotten = code.get();
         copied.set(false);
         owner = null;
         shown = null;
         code.set("");
+        if (!wasShown) {
+            return;
+        }
+        try {
+            if (forgotten.equals(clipboard.text())) {
+                clipboard.clear();
+            }
+        } catch (RuntimeException failure) {
+            // Without the message: it could quote the clipboard, which may hold the code.
+            log.warn(
+                    "Could not clear the recovery code from the clipboard ({})",
+                    failure.getClass().getName());
+        }
     }
 
     /** Puts the code, as shown, on the clipboard as plain text; {@link #copiedProperty()} confirms it. */

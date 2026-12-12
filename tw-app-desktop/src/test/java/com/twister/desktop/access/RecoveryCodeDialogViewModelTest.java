@@ -23,7 +23,7 @@ class RecoveryCodeDialogViewModelTest {
             new RecoveryCodeDialogViewModel(workflow.confirmCode, new DirectBackground(), clipboard);
 
     @Test
-    void theOwnerConfirmsTheCodeIsWrittenDown() {
+    void theOwnerConfirmsTheCodeIsSaved() {
         FirstOwner owner = workflow.setUpFirstOwner.handle(new SetUpFirstOwner("Ivan", new Pin("1357")));
         session.signIn(owner.actor());
         model.show(owner.actor().userId(), owner.code());
@@ -140,6 +140,41 @@ class RecoveryCodeDialogViewModelTest {
         assertThat(clipboard.text)
                 .as("cleared, and a forgotten code is not copied")
                 .isNull();
+    }
+
+    @Test
+    void aFailingClipboardStillLetsTheWindowForgetTheCode() {
+        var failing =
+                new RecoveryCodeDialogViewModel(workflow.confirmCode, new DirectBackground(), new BrokenClipboard());
+        failing.show(new UserId(UUID.randomUUID()), new RecoveryCode("2345ABCD"));
+
+        failing.forget();
+        failing.confirm();
+
+        assertThat(failing.codeProperty().get()).isEmpty();
+        assertThat(failing.copiedProperty().get()).isFalse();
+        assertThat(failing.confirmedProperty().get())
+                .as("nothing left to confirm")
+                .isFalse();
+    }
+
+    /** A clipboard another program holds locked. */
+    private static final class BrokenClipboard implements CodeClipboard {
+
+        @Override
+        public String text() {
+            throw new IllegalStateException("clipboard busy");
+        }
+
+        @Override
+        public void put(String newText) {
+            throw new IllegalStateException("clipboard busy");
+        }
+
+        @Override
+        public void clear() {
+            throw new IllegalStateException("clipboard busy");
+        }
     }
 
     /** The clipboard as the dialog sees it: plain text or nothing. */

@@ -17,6 +17,7 @@ import javafx.scene.layout.VBox;
 import javafx.scene.text.Text;
 import javafx.util.Duration;
 import lombok.RequiredArgsConstructor;
+import org.kordamp.ikonli.javafx.FontIcon;
 
 /**
  * The window with a new recovery code; see {@link RecoveryCodeDialogViewModel}. The code can be selected and copied,
@@ -45,6 +46,12 @@ public class RecoveryCodeDialog {
     private Button copyButton;
 
     @FXML
+    private FontIcon copyIcon;
+
+    @FXML
+    private FontIcon copiedIcon;
+
+    @FXML
     private Label error;
 
     @FXML
@@ -58,6 +65,8 @@ public class RecoveryCodeDialog {
         copyButton
                 .textProperty()
                 .bind(Bindings.when(model.copiedProperty()).then(copied).otherwise(copy));
+        copyIcon.visibleProperty().bind(model.copiedProperty().not());
+        copiedIcon.visibleProperty().bind(model.copiedProperty());
         holdWidthOfWidest(copyButton, copy, copied);
         copiedNotice = new PauseTransition(COPIED_NOTICE);
         copiedNotice.setOnFinished(finished -> model.hideCopied());
@@ -76,7 +85,10 @@ public class RecoveryCodeDialog {
             }
         });
         // The code belongs to the person who was signed in when it was shown.
-        SessionWindows.closeOnSessionChange(root, session, model::forget);
+        SessionWindows.closeOnSessionChange(root, session, () -> {
+            copiedNotice.stop();
+            model.forget();
+        });
     }
 
     public void show(UserId owner, RecoveryCode recoveryCode) {
@@ -95,8 +107,9 @@ public class RecoveryCodeDialog {
     }
 
     /**
-     * Keeps the button as wide as the widest of its texts, so the code beside it does not move when the text changes.
-     * Measured with the font and padding the button has from CSS, which may change after this runs.
+     * Keeps the button as wide as the widest of its texts with its graphic, so the code beside it does not move when the
+     * text changes. Measured with the font, padding and graphic the button has from CSS, which may change after this
+     * runs.
      */
     private static void holdWidthOfWidest(Button button, String... texts) {
         button.minWidthProperty()
@@ -111,7 +124,11 @@ public class RecoveryCodeDialog {
                             }
                             Insets padding = button.getInsets();
                             Insets labelPadding = button.getLabelPadding();
+                            double graphic = button.getGraphic() == null
+                                    ? 0
+                                    : button.getGraphic().prefWidth(-1) + button.getGraphicTextGap();
                             return Math.ceil(widest
+                                    + graphic
                                     + padding.getLeft()
                                     + padding.getRight()
                                     + labelPadding.getLeft()
@@ -119,7 +136,9 @@ public class RecoveryCodeDialog {
                         },
                         button.fontProperty(),
                         button.insetsProperty(),
-                        button.labelPaddingProperty()));
+                        button.labelPaddingProperty(),
+                        button.graphicTextGapProperty(),
+                        button.getGraphic().layoutBoundsProperty()));
     }
 
     private void close() {

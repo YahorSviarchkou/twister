@@ -509,6 +509,11 @@
     -fx-border-width: 0;
 }
 
+/* The tick that confirms the code was copied. */
+.button .ikonli-font-icon.tw-copied-icon {
+    -fx-icon-color: -tw-ok;
+}
+
 .text-field.tw-recovery-code:focused {
     -fx-background-color: -tw-focus, -tw-surface-2;
     -fx-background-insets: 0, 2px;

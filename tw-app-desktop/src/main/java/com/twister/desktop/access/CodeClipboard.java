@@ -24,6 +24,8 @@ interface CodeClipboard {
 
             @Override
             public void put(String text) {
+                // TODO(discuss): exclude the copied code from Windows clipboard history and cloud sync
+                // (CanIncludeInClipboardHistory / CanUploadToCloudClipboard formats) — needs a spike on Windows
                 var content = new ClipboardContent();
                 content.putString(text);
                 Clipboard.getSystemClipboard().setContent(content);

@@ -18,7 +18,7 @@ import java.util.List;
 import org.springframework.stereotype.Component;
 
 /**
- * What an owner sees right after signing in, in this order: a new recovery code to write down (after the first run or
+ * What an owner sees right after signing in, in this order: a new recovery code to save (after the first run or
  * a recovery) or the offer of one when they have no saved code, then what other owners did to access since they last
  * looked (tw-docs/adr/0010). A sign-in screen leaves its part here just before it signs the person in; the shell runs
  * it then. Every step belongs to the session generation of that sign-in and is dropped once it has passed.

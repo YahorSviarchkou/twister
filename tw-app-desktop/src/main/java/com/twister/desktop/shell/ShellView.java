@@ -229,7 +229,7 @@ public class ShellView {
         }
         long generation = session.generationProperty().get();
         if (prompts.showsCodeFirst(actor)) {
-            // The first owner and an owner who just recovered write their new code down before the app opens.
+            // The first owner and an owner who just recovered save their new code before the app opens.
             Platform.runLater(() -> prompts.run(actor, generation, promptWindows, () -> enter(actor)));
         } else {
             enter(actor);
