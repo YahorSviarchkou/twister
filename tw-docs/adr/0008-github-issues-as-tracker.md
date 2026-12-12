@@ -6,6 +6,7 @@
 - **Supersedes:** [0007](0007-git-workflow-and-commit-conventions.md)
 - **Amended:** 2026-12-12 by the owner: commit headers may be up to 80 characters (was 72), because module scopes and the issue key leave little room; the body still wraps at 72.
 - **Amended:** 2026-12-12 by the owner: issue type `Spike` for research and investigation, so they are not filed as `Task`.
+- **Amended:** 2026-12-12 by the owner: phases are GitHub milestones instead of `phase:*` labels, so an issue has exactly one phase and each phase shows its progress.
 
 ## Context
 
@@ -21,9 +22,9 @@ We will track tasks in **GitHub Issues** with a **GitHub Projects** board. Every
 - **Issue type:** the built-in Type field: `Feature`, `Bug`, `Spike` (research or investigation that ends in a decision or a plan), `Task` (refactoring, tests, docs, build, CI). The finer commit types stay in commit messages only.
 - **Labels:**
   - `module:tw-core`, `module:tw-workflow`, `module:tw-persistence-api`, `module:tw-fx-javafx-starter`, `module:tw-app-desktop`, `module:tw-docs`, `module:build`, `module:ci`, `module:claude`
-  - `phase:0` … `phase:5` (see [product rethink](../notes/2026-11-15-product-rethink.md))
   - `needs-discussion`, `blocked`
-- **Issue forms:** `.github/ISSUE_TEMPLATE/` (feature, bug, task). Labels are created on first use when an issue gets them (grey, no description); `.github/scripts/setup-github.ps1` optionally sets colours and descriptions. Phase-0 issues: #2-#10.
+- **Milestones:** one per phase of the [product rethink](../notes/2026-11-15-product-rethink.md) (`Phase 0: Decisions and cleanup`, `Phase 1: MVP`, `Phase 2: Mechanic and customer`, `Phase 3: Stock and money`, later ones when they start); every issue has exactly one.
+- **Issue forms:** `.github/ISSUE_TEMPLATE/` (feature, bug, task). Labels are created on first use when an issue gets them (grey, no description); `.github/scripts/setup-github.ps1` optionally sets colours and descriptions and creates the milestones. Phase-0 issues: #2-#10.
 
 ## Options considered
 
