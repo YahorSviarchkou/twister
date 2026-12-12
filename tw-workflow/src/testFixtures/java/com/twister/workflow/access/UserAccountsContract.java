@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 import com.twister.domain.access.PinHash;
+import com.twister.domain.access.RecoveryCodeHash;
 import com.twister.domain.access.Role;
 import com.twister.domain.access.UserAccount;
 import com.twister.domain.access.UserId;
@@ -49,6 +50,31 @@ public abstract class UserAccountsContract {
         assertThatThrownBy(() -> accounts.get(unknown))
                 .isInstanceOf(NotFoundException.class)
                 .satisfies(e -> assertThat(((DomainException) e).messageKey()).isEqualTo("user.notFound"));
+    }
+
+    @Test
+    void persistsIssuingConfirmingAndDroppingAnOwnerRecoveryCode() {
+        UserAccounts accounts = accounts();
+        var account = UserAccount.create(UserId.newId(), "Anna", Set.of(Role.OWNER), HASH);
+        var hash = new RecoveryCodeHash("{fake}2345ABCD");
+        account.issueRecoveryCode(hash);
+        accounts.save(account);
+
+        UserAccount issued = accounts.get(account.id());
+        assertThat(issued.recoveryCode()).contains(hash);
+        assertThat(issued.hasSavedRecoveryCode()).isFalse();
+        issued.confirmRecoveryCodeSaved();
+        accounts.save(issued);
+
+        UserAccount confirmed = accounts.get(account.id());
+        assertThat(confirmed.recoveryCode()).contains(hash);
+        assertThat(confirmed.hasSavedRecoveryCode()).isTrue();
+        confirmed.dropRecoveryCode();
+        accounts.save(confirmed);
+
+        UserAccount dropped = accounts.get(account.id());
+        assertThat(dropped.recoveryCode()).isEmpty();
+        assertThat(dropped.hasSavedRecoveryCode()).isFalse();
     }
 
     @Test

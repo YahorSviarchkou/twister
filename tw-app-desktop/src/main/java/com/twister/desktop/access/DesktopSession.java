@@ -7,6 +7,8 @@ import com.twister.workflow.shared.CurrentActor;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import javafx.beans.property.ReadOnlyLongProperty;
+import javafx.beans.property.ReadOnlyLongWrapper;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import org.springframework.stereotype.Component;
@@ -14,12 +16,17 @@ import org.springframework.stereotype.Component;
 /**
  * The person at the shared PC (tw-docs/adr/0010). Use cases read it from any thread; screens watch {@link
  * #actorProperty()}, which changes on the FX thread only.
+ *
+ * <p>Every sign-in and lock starts a new generation. Work started for one person checks {@link #isCurrent} before it
+ * shows its result, so a late answer never reaches the next person; windows that show secrets close when the
+ * generation changes.
  */
 @Component
 public class DesktopSession implements CurrentActor {
 
-    private final AtomicReference<Actor> actor = new AtomicReference<>();
+    private final AtomicReference<State> state = new AtomicReference<>(new State(null, 0));
     private final ReadOnlyObjectWrapper<Actor> actorProperty = new ReadOnlyObjectWrapper<>();
+    private final ReadOnlyLongWrapper generationProperty = new ReadOnlyLongWrapper();
     private final Consumer<Runnable> onFxThread;
 
     public DesktopSession() {
@@ -34,7 +41,7 @@ public class DesktopSession implements CurrentActor {
     /** @throws NotSignedInException while the app is locked */
     @Override
     public Actor current() {
-        Actor current = actor.get();
+        Actor current = state.get().actor();
         if (current == null) {
             throw new NotSignedInException();
         }
@@ -42,22 +49,44 @@ public class DesktopSession implements CurrentActor {
     }
 
     public void signIn(Actor signedIn) {
-        actor.set(signedIn);
-        onFxThread.accept(() -> actorProperty.set(signedIn));
+        publish(state.updateAndGet(previous -> new State(signedIn, previous.generation() + 1)));
     }
 
     /** Hides everything behind the sign-in screen until someone signs in again. */
     public void lock() {
-        actor.set(null);
-        onFxThread.accept(() -> actorProperty.set(null));
+        publish(state.updateAndGet(previous -> new State(null, previous.generation() + 1)));
     }
 
     public Optional<Actor> signedIn() {
-        return Optional.ofNullable(actor.get());
+        return Optional.ofNullable(state.get().actor());
+    }
+
+    /** The generation now, to compare with {@link #isCurrent} when the work finishes. */
+    public long generation() {
+        return state.get().generation();
+    }
+
+    /** Whether nobody signed in or out since this generation began. */
+    public boolean isCurrent(long generation) {
+        return state.get().generation() == generation;
     }
 
     /** The signed-in person, {@code null} while locked. */
     public ReadOnlyObjectProperty<Actor> actorProperty() {
         return actorProperty.getReadOnlyProperty();
     }
+
+    /** The generation of what {@link #actorProperty()} shows; it changes just before the actor does. */
+    public ReadOnlyLongProperty generationProperty() {
+        return generationProperty.getReadOnlyProperty();
+    }
+
+    private void publish(State next) {
+        onFxThread.accept(() -> {
+            generationProperty.set(next.generation());
+            actorProperty.set(next.actor());
+        });
+    }
+
+    private record State(Actor actor, long generation) {}
 }

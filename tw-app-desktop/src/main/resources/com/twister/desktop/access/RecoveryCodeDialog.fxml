@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<!-- The code is Latin letters and digits in every language (tw-docs/adr/0010), so it is not a message. -->
+<VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml" fx:id="root"
+      fx:controller="com.twister.desktop.access.RecoveryCodeDialog" spacing="12" styleClass="tw-dialog"
+      prefWidth="440">
+    <padding>
+        <Insets topRightBottomLeft="20"/>
+    </padding>
+    <Label text="%recoveryCode.heading" styleClass="tw-title" wrapText="true"/>
+    <Label fx:id="code" styleClass="tw-recovery-code" maxWidth="Infinity"/>
+    <Label text="%recoveryCode.note" wrapText="true"/>
+    <Label fx:id="error" styleClass="tw-error" wrapText="true"/>
+    <HBox spacing="8" alignment="CENTER_RIGHT">
+        <Button fx:id="confirmButton" text="%recoveryCode.confirm" onAction="#confirm" defaultButton="true"
+                styleClass="accent"/>
+    </HBox>
+</VBox>

@@ -18,11 +18,13 @@ class UserChanges {
     private final UserAccounts users;
     private final CurrentActor actor;
     private final AccessPolicy access;
+    private final AccessEvents events;
 
-    UserChanges(UserAccounts users, CurrentActor actor, AccessPolicy access) {
+    UserChanges(UserAccounts users, CurrentActor actor, AccessPolicy access, AccessEvents events) {
         this.users = users;
         this.actor = actor;
         this.access = access;
+        this.events = events;
     }
 
     /** The signed-in manager of the staff. */
@@ -36,8 +38,9 @@ class UserChanges {
     void change(UserId id, Change change) {
         Actor manager = manager();
         UserAccount account = users.get(id);
+        boolean wasActiveOwner = account.isActiveOwner();
         change.apply(manager, account);
-        save(account);
+        save(account, wasActiveOwner);
     }
 
     /**
@@ -45,7 +48,7 @@ class UserChanges {
      *
      * @throws DomainException {@code access.user.nameTaken} or {@code access.lastOwner}
      */
-    void save(UserAccount account) {
+    void save(UserAccount account, boolean wasActiveOwner) {
         List<UserAccount> others = new ArrayList<>(users.all());
         others.removeIf(other -> other.id().equals(account.id()));
         // Only active people need names to tell them apart at the sign-in screen.
@@ -61,9 +64,15 @@ class UserChanges {
             throw new DomainException("access.lastOwner");
         }
         users.save(account);
+        if (!wasActiveOwner && account.isActiveOwner()) {
+            events.markSeen(account.id(), events.lastSeq());
+        }
     }
 
-    /** Stops an owner from changing their own roles or activity, which could lock everybody out. */
+    /**
+     * Stops an owner from changing their own roles or activity, which could lock everybody out, or resetting their own
+     * PIN, which would also drop their recovery code.
+     */
     static void requireNotSelf(Actor manager, UserAccount account) {
         if (manager.userId().equals(account.id())) {
             throw new DomainException("access.self");

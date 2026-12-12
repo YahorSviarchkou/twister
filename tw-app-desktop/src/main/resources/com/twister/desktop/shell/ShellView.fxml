@@ -59,6 +59,12 @@
                                                 <FontIcon iconLiteral="fth-key"/>
                                             </graphic>
                                         </MenuItem>
+                                        <MenuItem fx:id="renewRecoveryCode" text="%shell.user.recoveryCode"
+                                                  onAction="#renewRecoveryCode">
+                                            <graphic>
+                                                <FontIcon iconLiteral="fth-shield"/>
+                                            </graphic>
+                                        </MenuItem>
                                         <MenuItem text="%shell.user.switch" onAction="#switchUser">
                                             <graphic>
                                                 <FontIcon iconLiteral="fth-lock"/>

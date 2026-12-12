@@ -10,13 +10,15 @@ import org.junit.jupiter.api.Test;
 
 class FirstRunViewModelTest {
 
-    private final AccessTestWorkflow workflow = new AccessTestWorkflow();
     private final DesktopSession session = new DesktopSession(Runnable::run);
+    private final AccessTestWorkflow workflow = new AccessTestWorkflow(session);
+    private final SignInPrompts prompts = new SignInPrompts(
+            workflow.issueCode, workflow.pendingNotices, workflow.acknowledgeNotices, session, new DirectBackground());
     private final FirstRunViewModel model =
-            new FirstRunViewModel(workflow.setUpFirstOwner, session, new DirectBackground());
+            new FirstRunViewModel(workflow.setUpFirstOwner, session, prompts, new DirectBackground());
 
     @Test
-    void ownerIsSetUpAndSignedIn() {
+    void ownerIsSetUpAndSignedInAndSeesTheRecoveryCodeFirst() {
         model.nameProperty().set("Ivan");
         model.pinProperty().set("1357");
         model.pinRepeatProperty().set("1357");
@@ -28,6 +30,8 @@ class FirstRunViewModelTest {
         assertThat(workflow.choices.handle(new SignInChoices())).hasSize(1);
         assertThat(model.errorKeyProperty().get()).isNull();
         assertThat(model.busyProperty().get()).isFalse();
+        assertThat(model.pinProperty().get()).isEmpty();
+        assertThat(prompts.showsCodeFirst(session.current())).isTrue();
     }
 
     @Test

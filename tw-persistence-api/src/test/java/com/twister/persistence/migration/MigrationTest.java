@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
+import com.twister.domain.access.UserId;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderStatus;
 import com.twister.domain.order.RepairOrder;
@@ -11,7 +12,10 @@ import com.twister.domain.order.WorkItem;
 import com.twister.domain.order.WorkItemStatus;
 import com.twister.domain.shared.Money;
 import com.twister.domain.shared.StatusChange;
+import com.twister.persistence.access.JdbcAccessEvents;
 import com.twister.persistence.order.JdbcOrderRepository;
+import com.twister.workflow.access.AccessEvent;
+import com.twister.workflow.access.AccessEventKind;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -21,6 +25,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
@@ -89,6 +94,117 @@ class MigrationTest {
         }
 
         assertThat(query("SELECT role FROM user_account_roles")).containsExactly("OWNER");
+    }
+
+    @Test
+    void existingV11AccountsKeepTheirPinsAndStartWithoutRecoveryCodes() throws SQLException {
+        flyway("11").migrate();
+        try (var connection = DriverManager.getConnection(url);
+                var statement = connection.createStatement()) {
+            statement.executeUpdate("""
+                    INSERT INTO user_accounts (id, display_name, pin_hash, active, version)
+                    VALUES ('a1', 'Anna', '{bcrypt}x', 1, 3), ('a2', 'Oleg', '{bcrypt}y', 0, 2)
+                    """);
+            statement.executeUpdate("""
+                    INSERT INTO user_account_roles (user_id, role) VALUES ('a1', 'OWNER'), ('a2', 'MECHANIC')
+                    """);
+        }
+
+        flyway().migrate();
+
+        assertThat(query("""
+                SELECT id || ':' || pin_hash || ':' || active || ':' || version || ':' || recovery_code_saved
+                FROM user_accounts WHERE recovery_code_hash IS NULL ORDER BY id
+                """)).containsExactly("a1:{bcrypt}x:1:3:0", "a2:{bcrypt}y:0:2:0");
+        assertThat(query("SELECT role FROM user_account_roles ORDER BY user_id"))
+                .containsExactly("OWNER", "MECHANIC");
+        assertThat(query("SELECT id FROM access_events")).isEmpty();
+        assertThat(query("SELECT user_id FROM access_notice_reads")).containsExactly("a1");
+
+        try (var connection = DriverManager.getConnection(url);
+                var statement = connection.createStatement()) {
+            assertThatThrownBy(() ->
+                            statement.executeUpdate("UPDATE user_accounts SET recovery_code_saved = 2 WHERE id = 'a1'"))
+                    .isInstanceOf(SQLException.class);
+            assertThatThrownBy(() -> statement.executeUpdate("""
+                            INSERT INTO access_events (id, seq, kind, subject_id, actor_id, at)
+                            VALUES ('e1', 1, 'UNKNOWN', 'a1', 'a1', '2026-12-05T10:00:00.000000000Z')
+                            """)).isInstanceOf(SQLException.class);
+            assertThatThrownBy(() -> statement.executeUpdate("""
+                            INSERT INTO access_events (id, seq, kind, subject_id, actor_id, at)
+                            VALUES ('e2', 1, 'OWNER_PIN_RESET', 'a1', 'missing', '2026-12-05T10:00:00.000000000Z')
+                            """)).isInstanceOf(SQLException.class);
+            statement.executeUpdate("""
+                    INSERT INTO access_events (id, seq, kind, subject_id, actor_id, at)
+                    VALUES ('e3', 1, 'OWNER_PIN_RESET', 'a1', 'a1', '2026-12-05T10:00:00.000000000Z')
+                    """);
+            assertThatThrownBy(() -> statement.executeUpdate("""
+                            INSERT INTO access_events (id, seq, kind, subject_id, actor_id, at)
+                            VALUES ('e4', 1, 'OWNER_PIN_RESET', 'a1', 'a1', '2026-12-05T10:00:00.000000000Z')
+                            """))
+                    .as("seq is unique")
+                    .isInstanceOf(SQLException.class);
+            assertThatThrownBy(() -> statement.executeUpdate("""
+                            INSERT INTO access_notice_reads (user_id, seen_seq)
+                            VALUES ('missing', 0)
+                            """)).isInstanceOf(SQLException.class);
+        }
+    }
+
+    @Test
+    void ownersFromBeforeV13SeeAccessNoticesAfterTheNewestStoredEvent() throws SQLException {
+        var owner = UUID.randomUUID();
+        var recovered = UUID.randomUUID();
+        var inactiveOwner = UUID.randomUUID();
+        var mechanic = UUID.randomUUID();
+        flyway("12").migrate();
+        try (var connection = DriverManager.getConnection(url);
+                var statement = connection.createStatement()) {
+            statement.executeUpdate("INSERT INTO user_accounts (id, display_name, pin_hash, active, version) VALUES"
+                    + " ('%s', 'Anna', 'x', 1, 1), ('%s', 'Oleg', 'x', 1, 1), ('%s', 'Ivan', 'x', 0, 1),"
+                            .formatted(owner, recovered, inactiveOwner)
+                    + " ('%s', 'Petr', 'x', 1, 1)".formatted(mechanic));
+            statement.executeUpdate(
+                    "INSERT INTO user_account_roles (user_id, role) VALUES ('%s', 'OWNER'),".formatted(owner)
+                            + " ('%s', 'OWNER'), ('%s', 'OWNER'), ('%s', 'MECHANIC')"
+                                    .formatted(recovered, inactiveOwner, mechanic));
+            statement.executeUpdate("INSERT INTO access_events (id, seq, kind, subject_id, actor_id, at)"
+                    + " VALUES ('%s', 7, 'OWNER_PIN_RESET', '%s', '%s', '2026-12-05T10:00:00.000000000Z')"
+                            .formatted(UUID.randomUUID(), recovered, owner));
+        }
+
+        flyway().migrate();
+
+        assertThat(query("SELECT user_id || ':' || seen_seq FROM access_notice_reads"))
+                .containsExactlyInAnyOrder(owner + ":7", recovered + ":7");
+        var events = new JdbcAccessEvents(new DriverManagerDataSource(url));
+        var later = events.record(new AccessEvent(
+                UUID.randomUUID(),
+                0,
+                AccessEventKind.RECOVERED_WITH_CODE,
+                new UserId(recovered),
+                new UserId(recovered),
+                // An earlier time does not hide it: notices follow the sequence.
+                Instant.parse("2026-12-01T10:00:00Z")));
+        assertThat(later.seq()).isEqualTo(8);
+        assertThat(events.after(events.seenUpTo(new UserId(owner)).orElseThrow()))
+                .containsExactly(later);
+    }
+
+    @Test
+    void ownersOfAnInstallationWithoutEventsStartAtZero() throws SQLException {
+        flyway("12").migrate();
+        try (var connection = DriverManager.getConnection(url);
+                var statement = connection.createStatement()) {
+            statement.executeUpdate("INSERT INTO user_accounts (id, display_name, pin_hash, active, version)"
+                    + " VALUES ('a1', 'Anna', 'x', 1, 1)");
+            statement.executeUpdate("INSERT INTO user_account_roles (user_id, role) VALUES ('a1', 'OWNER')");
+        }
+
+        flyway().migrate();
+
+        assertThat(query("SELECT user_id || ':' || seen_seq FROM access_notice_reads"))
+                .containsExactly("a1:0");
     }
 
     @Test

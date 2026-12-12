@@ -22,11 +22,21 @@ class FxBackground implements Background {
     @Override
     public <T> void run(
             Supplier<? extends T> work, Consumer<? super T> onDone, Consumer<? super DomainException> onRefused) {
+        run(work, onDone, onRefused, () -> {});
+    }
+
+    @Override
+    public <T> void run(
+            Supplier<? extends T> work,
+            Consumer<? super T> onDone,
+            Consumer<? super DomainException> onRefused,
+            Runnable onFailed) {
         tasks.run(work, onDone, error -> {
             if (error instanceof DomainException refused) {
                 onRefused.accept(refused);
             } else {
                 errors.handle(error);
+                onFailed.run();
             }
         });
     }

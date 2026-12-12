@@ -29,6 +29,7 @@ public class UsersViewModel {
     private final ListUsersHandler list;
     private final DeactivateUserHandler deactivate;
     private final ReactivateUserHandler reactivate;
+    private final DesktopSession session;
     private final Background background;
 
     private final ObservableList<UserSummary> users = FXCollections.observableArrayList();
@@ -40,10 +41,12 @@ public class UsersViewModel {
             ListUsersHandler list,
             DeactivateUserHandler deactivate,
             ReactivateUserHandler reactivate,
+            DesktopSession session,
             Background background) {
         this.list = list;
         this.deactivate = deactivate;
         this.reactivate = reactivate;
+        this.session = session;
         this.background = background;
     }
 
@@ -110,6 +113,21 @@ public class UsersViewModel {
     public BooleanBinding selectedIsActive() {
         return Bindings.createBooleanBinding(
                 () -> selected.get() != null && selected.get().active(), selected);
+    }
+
+    /**
+     * Whether the PIN of the selected person may be reset: not one's own, which changes with the current PIN and keeps
+     * the recovery code.
+     */
+    public BooleanBinding mayResetSelectedPin() {
+        return Bindings.createBooleanBinding(
+                () -> selected.get() != null
+                        && session.signedIn()
+                                .filter(actor ->
+                                        actor.userId().equals(selected.get().userId()))
+                                .isEmpty(),
+                selected,
+                session.actorProperty());
     }
 
     /** The message key of the last problem, {@code null} if there is none. */

@@ -429,6 +429,35 @@
         "mvp",
         "javafx"
       ]
+    },
+    {
+      "id": "research-tw-41-plan",
+      "title": "Owner access recovery: plan",
+      "type": "md",
+      "section": "notes",
+      "path": "research/tw-41-owner-recovery/04-plan.md",
+      "date": "2026-12-12",
+      "status": "Accepted",
+      "description": "Recovery code and the sign-in mode switch, as agreed with the owner after the debate and two reviews",
+      "tags": [
+        "access",
+        "security",
+        "research"
+      ]
+    },
+    {
+      "id": "research-tw-41-synthesis",
+      "title": "Owner access recovery: debate synthesis",
+      "type": "md",
+      "section": "notes",
+      "path": "research/tw-41-owner-recovery/03-synthesis.md",
+      "date": "2026-12-12",
+      "description": "Moderator's summary of a four-role debate; the rounds sit next to it in the same folder",
+      "tags": [
+        "access",
+        "security",
+        "research"
+      ]
     }
   ]
 }

@@ -19,7 +19,7 @@ public class CreateUserHandler {
         changes.manager();
         var account =
                 UserAccount.create(UserId.newId(), command.displayName(), command.roles(), hasher.hash(command.pin()));
-        changes.save(account);
+        changes.save(account, false);
         return account.id();
     }
 }

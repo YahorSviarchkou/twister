@@ -2,6 +2,7 @@
 
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Hyperlink?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.PasswordField?>
 <?import javafx.scene.layout.FlowPane?>
@@ -19,6 +20,10 @@
     <FlowPane fx:id="tiles" alignment="CENTER" hgap="8" vgap="8"/>
     <Label text="%signIn.pin.prompt"/>
     <PasswordField fx:id="pin" onAction="#submit" maxWidth="-Infinity" prefColumnCount="8"/>
+    <VBox fx:id="recovery" alignment="CENTER" spacing="4" styleClass="tw-sign-in-recovery">
+        <Hyperlink fx:id="forgotLink" text="%signIn.forgot" onAction="#forgot"/>
+        <Label fx:id="recovered" styleClass="tw-muted" wrapText="true" textAlignment="CENTER"/>
+    </VBox>
     <GridPane fx:id="keypad" alignment="CENTER" hgap="8" vgap="8">
         <Button text="1" onAction="#digit" GridPane.columnIndex="0" GridPane.rowIndex="0" maxWidth="Infinity"/>
         <Button text="2" onAction="#digit" GridPane.columnIndex="1" GridPane.rowIndex="0" maxWidth="Infinity"/>

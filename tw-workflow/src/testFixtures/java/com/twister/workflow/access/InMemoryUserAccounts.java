@@ -37,6 +37,13 @@ public class InMemoryUserAccounts implements UserAccounts {
         stored.put(
                 account.id(),
                 new UserAccount.Snapshot(
-                        s.id(), s.displayName(), s.roles(), s.pinHash(), s.active(), storedVersion + 1));
+                        s.id(),
+                        s.displayName(),
+                        s.roles(),
+                        s.pinHash(),
+                        s.active(),
+                        storedVersion + 1,
+                        s.recoveryCode(),
+                        s.recoveryCodeSaved()));
     }
 }

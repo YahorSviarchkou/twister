@@ -8,6 +8,7 @@ import com.twister.domain.access.Role;
 import com.twister.domain.access.UserAccount;
 import com.twister.domain.shared.DomainException;
 import java.time.Duration;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 /** People take turns at the shared PC, each signing in with their PIN. */
@@ -24,7 +25,9 @@ class SignInScenarioTest {
         workflow.users.save(boris);
 
         assertThat(workflow.choices.handle(new SignInChoices()))
-                .containsExactly(new UserTile(anna.id(), "Anna"), new UserTile(oleg.id(), "oleg"));
+                .containsExactly(
+                        new UserTile(anna.id(), "Anna", false, Optional.empty()),
+                        new UserTile(oleg.id(), "oleg", false, Optional.empty()));
     }
 
     @Test
@@ -36,6 +39,7 @@ class SignInScenarioTest {
         assertThat(result).isInstanceOfSatisfying(SignInResult.SignedIn.class, signedIn -> {
             assertThat(signedIn.actor().userId()).isEqualTo(anna.id());
             assertThat(signedIn.actor().roles()).containsExactlyInAnyOrder(Role.FRONT_DESK, Role.MECHANIC);
+            assertThat(signedIn.recoveryCodeMissing()).isFalse();
         });
     }
 

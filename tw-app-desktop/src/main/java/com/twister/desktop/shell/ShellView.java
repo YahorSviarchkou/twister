@@ -1,24 +1,33 @@
 package com.twister.desktop.shell;
 
+import com.twister.desktop.access.AccessNoticesDialog;
 import com.twister.desktop.access.ChangePinDialog;
 import com.twister.desktop.access.DesktopSession;
 import com.twister.desktop.access.FirstRunView;
+import com.twister.desktop.access.NewRecoveryCodeDialog;
+import com.twister.desktop.access.RecoveryCodeDialog;
+import com.twister.desktop.access.RecoveryCodeOfferDialog;
+import com.twister.desktop.access.SignInPrompts;
 import com.twister.desktop.access.SignInView;
 import com.twister.desktop.shared.IntakeStarter;
 import com.twister.desktop.shell.NavigationSection.Placement;
 import com.twister.domain.access.Actor;
+import com.twister.domain.access.RecoveryCode;
+import com.twister.domain.access.UserId;
 import com.twister.fx.javafx.dialog.Dialogs;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.navigation.Navigator;
 import com.twister.fx.javafx.view.FxView;
 import com.twister.fx.javafx.view.View;
 import com.twister.fx.javafx.view.ViewLoader;
+import com.twister.workflow.access.AccessNotice;
 import com.twister.workflow.access.UserTile;
 import java.text.ListFormat;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import javafx.application.Platform;
 import javafx.css.PseudoClass;
 import javafx.fxml.FXML;
 import javafx.geometry.Insets;
@@ -28,6 +37,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.BorderPane;
@@ -56,6 +66,7 @@ public class ShellView {
 
     private final ShellViewModel model;
     private final DesktopSession session;
+    private final SignInPrompts prompts;
     private final Navigator navigator;
     private final ViewLoader views;
     private final Dialogs dialogs;
@@ -101,6 +112,9 @@ public class ShellView {
     private ContextMenu userMenu;
 
     @FXML
+    private MenuItem renewRecoveryCode;
+
+    @FXML
     private Button lockButton;
 
     @FXML
@@ -122,10 +136,12 @@ public class ShellView {
     private final Tooltip userTooltip = new Tooltip();
     private final Tooltip menuToggleTooltip = new Tooltip();
     private List<ShellAction> actions = List.of();
+    private final SignInPrompts.Windows promptWindows = new PromptWindows();
 
     public ShellView(
             ShellViewModel model,
             DesktopSession session,
+            SignInPrompts prompts,
             Navigator navigator,
             ViewLoader views,
             Dialogs dialogs,
@@ -134,6 +150,7 @@ public class ShellView {
         this.model = model;
         model.setIntakeStarter(intake.getIfAvailable());
         this.session = session;
+        this.prompts = prompts;
         this.navigator = navigator;
         this.views = views;
         this.dialogs = dialogs;
@@ -150,6 +167,15 @@ public class ShellView {
         userButton.setTooltip(userTooltip);
         menuToggle.setTooltip(menuToggleTooltip);
         model.setPinDialog(() -> dialogs.showModal(ChangePinDialog.class, "pinDialog.title", dialog -> {}));
+        model.setRecoveryCodeDialog(() -> {
+            long generation = session.generation();
+            var owner = session.current().userId();
+            dialogs.showModal(NewRecoveryCodeDialog.class, "newRecoveryCode.title", dialog -> {})
+                    .issued()
+                    // Not after a lock while the dialog was open: the code is only for its owner.
+                    .filter(code -> session.isCurrent(generation))
+                    .ifPresent(code -> promptWindows.code(owner, code));
+        });
         workshopName.textProperty().bind(model.workshopNameProperty());
         workshopName.visibleProperty().bind(workshopName.textProperty().isNotEmpty());
         workshopName.managedProperty().bind(workshopName.visibleProperty());
@@ -189,16 +215,34 @@ public class ShellView {
         model.changePin();
     }
 
+    @FXML
+    void renewRecoveryCode() {
+        model.renewRecoveryCode();
+    }
+
+    // Prompts open windows, so they run after this change of the session has reached every listener.
     private void show(Actor actor) {
         if (actor == null) {
             lock();
             return;
         }
+        long generation = session.generationProperty().get();
+        if (prompts.showsCodeFirst(actor)) {
+            // The first owner and an owner who just recovered write their new code down before the app opens.
+            Platform.runLater(() -> prompts.run(actor, generation, promptWindows, () -> enter(actor)));
+        } else {
+            enter(actor);
+            Platform.runLater(() -> prompts.run(actor, generation, promptWindows, () -> {}));
+        }
+    }
+
+    private void enter(Actor actor) {
         overlay.getChildren().clear();
         overlay.setVisible(false);
         shell.setVisible(true);
         showPerson(actor);
         display(newOrder, model.mayStartOrder(actor));
+        renewRecoveryCode.setVisible(model.mayRenewRecoveryCode(actor));
         model.loadWorkshopName();
         List<MenuSection> sections = model.menuFor(actor);
         actions = model.actionsFor(actor);
@@ -330,5 +374,30 @@ public class ShellView {
         Object controller = view == null ? null : view.controller();
         menuButtons.forEach((item, button) ->
                 button.pseudoClassStateChanged(CURRENT, item.screen().isInstance(controller)));
+    }
+
+    private final class PromptWindows implements SignInPrompts.Windows {
+
+        @Override
+        public void code(UserId owner, RecoveryCode code) {
+            dialogs.showModal(RecoveryCodeDialog.class, "recoveryCode.title", dialog -> dialog.show(owner, code));
+        }
+
+        @Override
+        public boolean offerCode() {
+            return dialogs.showModal(RecoveryCodeOfferDialog.class, "recoveryCode.title", dialog -> {})
+                    .accepted();
+        }
+
+        @Override
+        public boolean notices(List<AccessNotice> notices) {
+            return dialogs.showModal(AccessNoticesDialog.class, "accessNotices.title", dialog -> dialog.show(notices))
+                    .acknowledged();
+        }
+
+        @Override
+        public void error(String key) {
+            dialogs.error(key);
+        }
     }
 }

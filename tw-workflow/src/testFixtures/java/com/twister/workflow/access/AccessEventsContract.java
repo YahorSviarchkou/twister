@@ -1,0 +1,74 @@
+package com.twister.workflow.access;
+
+import static com.twister.workflow.access.AccessEventKind.OWNER_PIN_RESET;
+import static com.twister.workflow.access.AccessEventKind.RECOVERED_WITH_CODE;
+import static com.twister.workflow.access.AccessEventKind.RECOVERY_CODE_ISSUED;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.twister.domain.access.PinHash;
+import com.twister.domain.access.Role;
+import com.twister.domain.access.UserAccount;
+import com.twister.domain.access.UserId;
+import java.time.Instant;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+
+public abstract class AccessEventsContract {
+
+    private static final Instant NOW = Instant.parse("2026-12-05T10:00:00Z");
+
+    protected abstract AccessEvents events();
+
+    protected abstract UserAccounts accounts();
+
+    @Test
+    void eventsAreNumberedInTheOrderTheyAreStoredWhateverTheirTime() {
+        UserId subject = owner("Anna");
+        UserId actor = owner("Ivan");
+        assertThat(events().lastSeq()).isZero();
+        var first = events().record(new AccessEvent(RECOVERY_CODE_ISSUED, subject, subject, NOW));
+        // The clock went back: the order of storing still counts.
+        var second = events().record(new AccessEvent(RECOVERED_WITH_CODE, subject, subject, NOW.minusSeconds(60)));
+        var third = events().record(new AccessEvent(OWNER_PIN_RESET, subject, actor, NOW.plusNanos(10)));
+
+        assertThat(first.seq()).isPositive();
+        assertThat(second.seq()).isGreaterThan(first.seq());
+        assertThat(third.seq()).isGreaterThan(second.seq());
+        assertThat(events().lastSeq()).isEqualTo(third.seq());
+        assertThat(events().after(first.seq())).containsExactly(second, third);
+        assertThat(events().after(third.seq())).isEmpty();
+    }
+
+    @Test
+    void latestMatchesBothSubjectAndKind() {
+        UserId anna = owner("Anna");
+        UserId ivan = owner("Ivan");
+        events().record(new AccessEvent(RECOVERED_WITH_CODE, anna, anna, NOW.plusSeconds(1)));
+        var latest = events().record(new AccessEvent(RECOVERED_WITH_CODE, anna, anna, NOW));
+        events().record(new AccessEvent(OWNER_PIN_RESET, anna, ivan, NOW.plusSeconds(2)));
+        events().record(new AccessEvent(RECOVERED_WITH_CODE, ivan, ivan, NOW.plusSeconds(3)));
+
+        assertThat(events().latest(anna, RECOVERED_WITH_CODE)).contains(latest);
+        assertThat(events().latest(anna, RECOVERY_CODE_ISSUED)).isEmpty();
+    }
+
+    @Test
+    void readPositionsAreIndependentAndAnOlderAcknowledgmentDoesNotReopenNotices() {
+        UserId anna = owner("Anna");
+        UserId ivan = owner("Ivan");
+        assertThat(events().seenUpTo(anna)).isEmpty();
+        events().markSeen(anna, 3);
+        events().markSeen(anna, 5);
+        events().markSeen(anna, 4);
+        events().markSeen(ivan, 7);
+
+        assertThat(events().seenUpTo(anna)).contains(5L);
+        assertThat(events().seenUpTo(ivan)).contains(7L);
+    }
+
+    private UserId owner(String name) {
+        UserId id = UserId.newId();
+        accounts().save(UserAccount.create(id, name, Set.of(Role.OWNER), new PinHash("{fake}1357")));
+        return id;
+    }
+}

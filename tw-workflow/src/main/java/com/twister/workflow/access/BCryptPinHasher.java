@@ -15,8 +15,11 @@ public class BCryptPinHasher implements PinHasher {
 
     private static final String BCRYPT = "bcrypt";
 
-    private final PasswordEncoder encoder =
-            new DelegatingPasswordEncoder(BCRYPT, Map.of(BCRYPT, new BCryptPasswordEncoder()));
+    private final PasswordEncoder encoder = encoder();
+
+    static PasswordEncoder encoder() {
+        return new DelegatingPasswordEncoder(BCRYPT, Map.of(BCRYPT, new BCryptPasswordEncoder()));
+    }
 
     @Override
     public PinHash hash(Pin pin) {

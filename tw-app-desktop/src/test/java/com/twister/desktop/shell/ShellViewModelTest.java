@@ -18,6 +18,7 @@ import com.twister.workflow.workshop.WorkshopTestWorkflow;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCodeCombination;
@@ -144,7 +145,7 @@ class ShellViewModelTest {
         var anna = workflow.person("Anna", "2468", Role.FRONT_DESK);
         model.loadSignInChoices(shown::add);
 
-        assertThat(shown).containsExactly(List.of(), List.of(new UserTile(anna.id(), "Anna")));
+        assertThat(shown).containsExactly(List.of(), List.of(new UserTile(anna.id(), "Anna", false, Optional.empty())));
     }
 
     // The owner's role already allows all the others do, so it alone says who they are.
@@ -182,6 +183,25 @@ class ShellViewModelTest {
         model.switchUser();
         assertThat(session.signedIn()).isEmpty();
         assertThat(session.actorProperty().get()).isNull();
+    }
+
+    @Test
+    void onlyOwnersGetANewRecoveryCode() {
+        var dialogs = new ArrayList<String>();
+        model.setRecoveryCodeDialog(() -> dialogs.add("code"));
+        var anna = new Actor(UserId.newId(), "Anna", Set.of(Role.FRONT_DESK));
+        var ivan = new Actor(UserId.newId(), "Ivan", Set.of(Role.OWNER));
+
+        model.renewRecoveryCode();
+        session.signIn(anna);
+        model.renewRecoveryCode();
+        assertThat(model.mayRenewRecoveryCode(anna)).isFalse();
+        assertThat(dialogs).isEmpty();
+
+        session.signIn(ivan);
+        model.renewRecoveryCode();
+        assertThat(model.mayRenewRecoveryCode(ivan)).isTrue();
+        assertThat(dialogs).containsExactly("code");
     }
 
     @Test

@@ -27,6 +27,8 @@ public final class SqliteTables {
             "spare_types",
             "spare_brands",
             "countries",
+            "access_events",
+            "access_notice_reads",
             "user_account_roles",
             "user_accounts",
             "workshop_settings");

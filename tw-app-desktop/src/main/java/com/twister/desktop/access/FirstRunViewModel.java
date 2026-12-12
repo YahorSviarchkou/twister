@@ -13,15 +13,17 @@ import org.springframework.beans.factory.config.ConfigurableBeanFactory;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
 
-/** The first start: the owner enters their name and PIN and is signed in at once. */
-// TODO(tw-41): recover owner access with a recovery code. A forgotten PIN of the only owner locks the staff
-//  screen for good, and the threat model of tw-docs/adr/0010 allows a code shown once at this step.
+/**
+ * The first start: the owner enters their name and PIN and is signed in at once, after writing down their recovery
+ * code.
+ */
 @Component
 @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
 public class FirstRunViewModel {
 
     private final SetUpFirstOwnerHandler setUp;
     private final DesktopSession session;
+    private final SignInPrompts prompts;
     private final Background background;
 
     private final StringProperty name = new SimpleStringProperty("");
@@ -30,9 +32,11 @@ public class FirstRunViewModel {
     private final StringProperty errorKey = new SimpleStringProperty();
     private final BooleanProperty busy = new SimpleBooleanProperty();
 
-    public FirstRunViewModel(SetUpFirstOwnerHandler setUp, DesktopSession session, Background background) {
+    public FirstRunViewModel(
+            SetUpFirstOwnerHandler setUp, DesktopSession session, SignInPrompts prompts, Background background) {
         this.setUp = setUp;
         this.session = session;
+        this.prompts = prompts;
         this.background = background;
     }
 
@@ -52,17 +56,25 @@ public class FirstRunViewModel {
             return;
         }
         busy.set(true);
+        long generation = session.generation();
         background.run(
                 () -> setUp.handle(command),
                 owner -> {
                     busy.set(false);
                     errorKey.set(null);
-                    session.signIn(owner);
+                    pin.set("");
+                    pinRepeat.set("");
+                    if (!session.isCurrent(generation)) {
+                        return; // the code stays unconfirmed, so the owner is offered a new one at sign-in
+                    }
+                    prompts.showCode(owner.actor().userId(), owner.code());
+                    session.signIn(owner.actor());
                 },
                 refused -> {
                     busy.set(false);
                     errorKey.set(refused.messageKey());
-                });
+                },
+                () -> busy.set(false));
     }
 
     public StringProperty nameProperty() {

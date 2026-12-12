@@ -1,6 +1,8 @@
 package com.twister.workflow.access;
 
+import java.security.SecureRandom;
 import java.time.Clock;
+import java.util.random.RandomGenerator;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
@@ -8,13 +10,20 @@ import org.springframework.context.annotation.Import;
 
 /**
  * Users, sign-in and permissions (tw-docs/adr/0010). Kept apart from the order use cases, so that an app can sign
- * people in before the order ports have adapters. The app provides {@code CurrentActor} and {@link UserAccounts}.
+ * people in before the order ports have adapters. The app provides {@code CurrentActor}, {@link UserAccounts} and
+ * {@link AccessEvents}.
  */
 @AutoConfiguration
 @Import({
     SetUpFirstOwnerHandler.class,
     SignInHandler.class,
     SignInChoicesHandler.class,
+    IssueRecoveryCodeHandler.class,
+    ConfirmRecoveryCodeSavedHandler.class,
+    RecoverWithCodeHandler.class,
+    PendingAccessNoticesHandler.class,
+    AcknowledgeAccessNoticesHandler.class,
+    RecoveryCodes.class,
     ChangeOwnPinHandler.class,
     UserChanges.class,
     ListUsersHandler.class,
@@ -36,6 +45,18 @@ public class AccessConfiguration {
     @ConditionalOnMissingBean
     PinHasher pinHasher() {
         return new BCryptPinHasher();
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    RecoveryCodeHasher recoveryCodeHasher() {
+        return new BCryptRecoveryCodeHasher();
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    RandomGenerator recoveryCodeRandom() {
+        return new SecureRandom();
     }
 
     @Bean
