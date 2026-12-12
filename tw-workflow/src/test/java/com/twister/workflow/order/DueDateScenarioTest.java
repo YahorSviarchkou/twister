@@ -11,7 +11,6 @@ import com.twister.domain.order.ApprovalChannel;
 import com.twister.domain.order.DueDateChanged;
 import com.twister.domain.order.OrderAccepted;
 import com.twister.domain.order.OrderId;
-import com.twister.domain.order.OrderStatus;
 import com.twister.domain.order.WorkItemAction;
 import com.twister.domain.order.WorkItemId;
 import com.twister.domain.shared.DomainException;
@@ -49,7 +48,7 @@ class DueDateScenarioTest {
                 .containsExactly(DUE);
 
         LocalDate later = DUE.plusDays(3);
-        workflow.changeDueDate.handle(new ChangeDueDate(id, OrderStatus.ACCEPTED, later));
+        workflow.changeDueDate.handle(new ChangeDueDate(id, DUE, later));
 
         assertThat(workflow.stored(id).dueDate()).isEqualTo(later);
         assertThat(workflow.events.published(DueDateChanged.class))
@@ -57,19 +56,30 @@ class DueDateScenarioTest {
     }
 
     @Test
-    void staleDueDateChangeDoesNotStoreChangesOrPublishEvents() {
+    void aMoveFromADateChangedMeanwhileDoesNotStoreChangesOrPublishEvents() {
         OrderId id = workflow.newOrder();
-        var command = new ChangeDueDate(id, OrderStatus.ACCEPTED, DUE.plusDays(1));
-        workflow.startDiagnosis.handle(new StartDiagnosis(id));
+        var command = new ChangeDueDate(id, DUE, DUE.plusDays(1));
+        workflow.changeDueDate.handle(new ChangeDueDate(id, DUE, DUE.plusDays(2)));
         var before = workflow.stored(id).snapshot();
         var events = workflow.events.published();
 
         assertThatThrownBy(() -> workflow.changeDueDate.handle(command))
                 .isInstanceOfSatisfying(
                         DomainException.class,
-                        error -> assertThat(error.messageKey()).isEqualTo("order.stale"));
+                        error -> assertThat(error.messageKey()).isEqualTo("order.dueDate.changed"));
         assertThat(workflow.stored(id).snapshot()).isEqualTo(before);
         assertThat(workflow.events.published()).isEqualTo(events);
+    }
+
+    @Test
+    void aMoveFromTheShownDateGoesThroughAfterTheStatusChanged() {
+        OrderId id = workflow.newOrder();
+        var command = new ChangeDueDate(id, DUE, DUE.plusDays(1));
+        workflow.startDiagnosis.handle(new StartDiagnosis(id));
+
+        workflow.changeDueDate.handle(command);
+
+        assertThat(workflow.stored(id).dueDate()).isEqualTo(DUE.plusDays(1));
     }
 
     @Test
@@ -93,15 +103,13 @@ class DueDateScenarioTest {
     void dueDateCannotMoveIntoThePastNorAfterHandOver() {
         OrderId id = workflow.newOrder();
 
-        assertThatThrownBy(() ->
-                        workflow.changeDueDate.handle(new ChangeDueDate(id, OrderStatus.ACCEPTED, TODAY.minusDays(1))))
+        assertThatThrownBy(() -> workflow.changeDueDate.handle(new ChangeDueDate(id, DUE, TODAY.minusDays(1))))
                 .isInstanceOf(DomainException.class)
                 .satisfies(e -> assertThat(((DomainException) e).messageKey()).isEqualTo("order.dueDate.past"));
-        workflow.cancel.handle(new CancelOrder(id, OrderStatus.ACCEPTED, "Customer took the bike back"));
+        workflow.cancel(id, "Customer took the bike back");
         int published = workflow.events.published().size();
 
-        assertThatThrownBy(() ->
-                        workflow.changeDueDate.handle(new ChangeDueDate(id, OrderStatus.CANCELLED, DUE.plusDays(1))))
+        assertThatThrownBy(() -> workflow.changeDueDate.handle(new ChangeDueDate(id, DUE, DUE.plusDays(1))))
                 .isInstanceOf(DomainException.class)
                 .satisfies(e -> assertThat(((DomainException) e).messageKey()).isEqualTo("order.dueDate.locked"));
         assertThat(workflow.stored(id).dueDate()).isEqualTo(DUE);
@@ -127,11 +135,10 @@ class DueDateScenarioTest {
         OrderId id = accept.handle(
                         new AcceptOrder(customers.register("Smirnov"), subjects.register(), "Flat tyre", NEW_YEARS_DAY))
                 .id();
-        assertThatThrownBy(() ->
-                        changeDueDate.handle(new ChangeDueDate(id, OrderStatus.ACCEPTED, NEW_YEARS_DAY.minusDays(1))))
+        assertThatThrownBy(() -> changeDueDate.handle(new ChangeDueDate(id, NEW_YEARS_DAY, NEW_YEARS_DAY.minusDays(1))))
                 .isInstanceOf(DomainException.class);
 
-        changeDueDate.handle(new ChangeDueDate(id, OrderStatus.ACCEPTED, NEW_YEARS_DAY.plusDays(2)));
+        changeDueDate.handle(new ChangeDueDate(id, NEW_YEARS_DAY, NEW_YEARS_DAY.plusDays(2)));
 
         assertThat(orders.get(id).dueDate()).isEqualTo(NEW_YEARS_DAY.plusDays(2));
     }

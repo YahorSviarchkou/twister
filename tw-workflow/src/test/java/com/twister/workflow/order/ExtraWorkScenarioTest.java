@@ -71,10 +71,35 @@ class ExtraWorkScenarioTest {
     @Test
     void staleItemCancellationDoesNotStoreChangesOrPublishEvents() {
         WorkItemId extra = workflow.proposeExtraWork(id, 1_200);
-        var command = new ChangeWorkItemStatus(id, extra, WorkItemStatus.PROPOSED, WorkItemAction.CANCEL);
+        var command = new ChangeWorkItemStatus(
+                id,
+                extra,
+                WorkItemStatus.PROPOSED,
+                WorkItemAction.CANCEL,
+                workflow.stored(id).version());
         workflow.session.switchTo(FRONT_DESK);
         workflow.approveExtraWork.handle(new ApproveExtraWork(id, extra, ApprovalChannel.PHONE, "Olga"));
         workflow.session.switchTo(MECHANIC);
+        var before = workflow.stored(id).snapshot();
+        var events = workflow.events.published();
+
+        assertThatThrownBy(() -> workflow.changeWorkItem.handle(command))
+                .isInstanceOfSatisfying(
+                        DomainException.class,
+                        error -> assertThat(error.messageKey()).isEqualTo("order.stale"));
+        assertThat(workflow.stored(id).snapshot()).isEqualTo(before);
+        assertThat(workflow.events.published()).isEqualTo(events);
+    }
+
+    @Test
+    void staleWorkActionDoesNotStoreChangesOrPublishEvents() {
+        var command = new ChangeWorkItemStatus(
+                id,
+                original,
+                WorkItemStatus.CREATED,
+                WorkItemAction.START,
+                workflow.stored(id).version());
+        workflow.move(id, original, WorkItemAction.START);
         var before = workflow.stored(id).snapshot();
         var events = workflow.events.published();
 
@@ -87,13 +112,17 @@ class ExtraWorkScenarioTest {
     }
 
     @Test
-    void staleProposalDoesNotStoreChangesOrPublishEvents() {
-        var command = new ProposeExtraWork(id, IN_PROGRESS, 2, new Money(1_200), List.of());
-        workflow.move(id, original, WorkItemAction.WAIT_FOR_PARTS);
+    void orderCancellationConfirmedBeforeExtraWorkWasApprovedIsRejected() {
+        // The front desk opened the cancellation while the order was in progress, as it still is.
+        var command = new CancelOrder(id, workflow.stored(id).version(), "Customer took the bike back");
+        WorkItemId extra = workflow.proposeExtraWork(id, 1_200);
+        workflow.session.switchTo(FRONT_DESK);
+        workflow.approveExtraWork.handle(new ApproveExtraWork(id, extra, ApprovalChannel.PHONE, "Olga"));
+        assertThat(workflow.stored(id).status()).isEqualTo(IN_PROGRESS);
         var before = workflow.stored(id).snapshot();
         var events = workflow.events.published();
 
-        assertThatThrownBy(() -> workflow.proposeExtraWork.handle(command))
+        assertThatThrownBy(() -> workflow.cancel.handle(command))
                 .isInstanceOfSatisfying(
                         DomainException.class,
                         error -> assertThat(error.messageKey()).isEqualTo("order.stale"));
@@ -257,12 +286,8 @@ class ExtraWorkScenarioTest {
     }
 
     private WorkItemId addExtraWithParts(long labour, long partPrice) {
-        return workflow.proposeExtraWork.handle(new ProposeExtraWork(
-                id,
-                workflow.stored(id).status(),
-                2,
-                new Money(labour),
-                List.of(new PartLine(42, 2, new Money(partPrice)))));
+        return workflow.proposeExtraWork.handle(
+                new ProposeExtraWork(id, 2, new Money(labour), List.of(new PartLine(42, 2, new Money(partPrice)))));
     }
 
     private void finish(WorkItemId item) {

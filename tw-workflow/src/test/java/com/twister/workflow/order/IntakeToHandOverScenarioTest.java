@@ -60,18 +60,38 @@ class IntakeToHandOverScenarioTest {
 
         // The mechanic does the work; the brake pads are not in stock.
         workflow.session.switchTo(MECHANIC);
-        workflow.changeWorkItem.handle(
-                new ChangeWorkItemStatus(id, chain, WorkItemStatus.CREATED, WorkItemAction.START));
-        workflow.changeWorkItem.handle(
-                new ChangeWorkItemStatus(id, chain, WorkItemStatus.IN_PROGRESS, WorkItemAction.FINISH));
-        workflow.changeWorkItem.handle(
-                new ChangeWorkItemStatus(id, brakes, WorkItemStatus.CREATED, WorkItemAction.WAIT_FOR_PARTS));
+        workflow.changeWorkItem.handle(new ChangeWorkItemStatus(
+                id,
+                chain,
+                WorkItemStatus.CREATED,
+                WorkItemAction.START,
+                workflow.stored(id).version()));
+        workflow.changeWorkItem.handle(new ChangeWorkItemStatus(
+                id,
+                chain,
+                WorkItemStatus.IN_PROGRESS,
+                WorkItemAction.FINISH,
+                workflow.stored(id).version()));
+        workflow.changeWorkItem.handle(new ChangeWorkItemStatus(
+                id,
+                brakes,
+                WorkItemStatus.CREATED,
+                WorkItemAction.WAIT_FOR_PARTS,
+                workflow.stored(id).version()));
         assertThat(workflow.stored(id).status()).isEqualTo(WAITING_FOR_PARTS);
-        workflow.changeWorkItem.handle(
-                new ChangeWorkItemStatus(id, brakes, WorkItemStatus.WAITING_FOR_PARTS, WorkItemAction.PARTS_ARRIVED));
+        workflow.changeWorkItem.handle(new ChangeWorkItemStatus(
+                id,
+                brakes,
+                WorkItemStatus.WAITING_FOR_PARTS,
+                WorkItemAction.PARTS_ARRIVED,
+                workflow.stored(id).version()));
         assertThat(workflow.stored(id).status()).isEqualTo(IN_PROGRESS);
-        workflow.changeWorkItem.handle(
-                new ChangeWorkItemStatus(id, brakes, WorkItemStatus.IN_PROGRESS, WorkItemAction.FINISH));
+        workflow.changeWorkItem.handle(new ChangeWorkItemStatus(
+                id,
+                brakes,
+                WorkItemStatus.IN_PROGRESS,
+                WorkItemAction.FINISH,
+                workflow.stored(id).version()));
         assertThat(workflow.stored(id).status()).isEqualTo(READY);
 
         // The customer collects the bike.

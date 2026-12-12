@@ -25,6 +25,10 @@ public class ChangeDueDateHandler {
                 Permission.ORDER_ACCEPT,
                 command.orderId(),
                 (order, by, at) -> order.changeDueDate(
-                        command.expectedStatus(), command.dueDate(), LocalDate.ofInstant(at, clock.getZone()), by, at));
+                        command.expectedDueDate(),
+                        command.dueDate(),
+                        LocalDate.ofInstant(at, clock.getZone()),
+                        by,
+                        at));
     }
 }

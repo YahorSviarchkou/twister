@@ -8,6 +8,7 @@ import com.twister.domain.order.ApprovalChannel;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderStatus;
 import com.twister.domain.order.RepairOrder;
+import com.twister.domain.order.WorkItemAction;
 import com.twister.domain.order.WorkItemId;
 import com.twister.domain.order.WorkItemStatus;
 import com.twister.domain.shared.DomainException;
@@ -25,7 +26,7 @@ class DeclinedEstimateScenarioTest {
         WorkItemId item = workflow.addItem(id, 30_000);
         workflow.submitEstimate.handle(new SubmitEstimate(id));
 
-        workflow.cancel.handle(new CancelOrder(id, OrderStatus.APPROVAL, "Customer declined the estimate"));
+        workflow.cancel(id, "Customer declined the estimate");
 
         RepairOrder order = workflow.stored(id);
         assertThat(order.status()).isEqualTo(CANCELLED);
@@ -41,7 +42,8 @@ class DeclinedEstimateScenarioTest {
         OrderId id = workflow.diagnosedOrder();
         workflow.addItem(id, 30_000);
         workflow.submitEstimate.handle(new SubmitEstimate(id));
-        var command = new CancelOrder(id, OrderStatus.APPROVAL, "Customer declined the estimate");
+        // Confirmed on the card in approval; the estimate is approved before the cancellation arrives.
+        var command = new CancelOrder(id, workflow.stored(id).version(), "Customer declined the estimate");
         workflow.approveEstimate.handle(new ApproveEstimate(id, ApprovalChannel.PHONE, "Customer"));
         var before = workflow.stored(id).snapshot();
         var events = workflow.events.published();
@@ -55,10 +57,37 @@ class DeclinedEstimateScenarioTest {
     }
 
     @Test
+    void itemCancellationConfirmedDuringApprovalIsRejectedOnceTheEstimateIsApproved() {
+        OrderId id = workflow.diagnosedOrder();
+        WorkItemId item = workflow.addItem(id, 30_000);
+        workflow.submitEstimate.handle(new SubmitEstimate(id));
+        // The card shows the order in approval with the item created.
+        var command = new ChangeWorkItemStatus(
+                id,
+                item,
+                WorkItemStatus.CREATED,
+                WorkItemAction.CANCEL,
+                workflow.stored(id).version());
+        workflow.approveEstimate.handle(new ApproveEstimate(id, ApprovalChannel.PHONE, "Customer"));
+        assertThat(workflow.stored(id).status()).isEqualTo(OrderStatus.IN_PROGRESS);
+        assertThat(workflow.stored(id).item(item).status()).isEqualTo(WorkItemStatus.CREATED);
+        var before = workflow.stored(id).snapshot();
+        var events = workflow.events.published();
+
+        assertThatThrownBy(() -> workflow.changeWorkItem.handle(command))
+                .isInstanceOfSatisfying(
+                        DomainException.class,
+                        error -> assertThat(error.messageKey()).isEqualTo("order.stale"));
+        assertThat(workflow.stored(id).snapshot()).isEqualTo(before);
+        assertThat(workflow.events.published()).isEqualTo(events);
+    }
+
+    @Test
     void cancellingNeedsAReason() {
         OrderId id = workflow.newOrder();
 
-        assertThatThrownBy(() -> workflow.cancel.handle(new CancelOrder(id, OrderStatus.ACCEPTED, " ")))
+        assertThatThrownBy(() -> workflow.cancel.handle(
+                        new CancelOrder(id, workflow.stored(id).version(), " ")))
                 .isInstanceOf(DomainException.class)
                 .satisfies(e -> assertThat(((DomainException) e).messageKey()).isEqualTo("order.cancel.reason"));
     }

@@ -16,7 +16,12 @@ public class ChangeWorkItemStatusHandler {
         changes.apply(
                 Permission.WORK_ITEM_CHANGE,
                 command.orderId(),
-                (order, by, at) ->
-                        order.changeWorkItem(command.itemId(), command.expectedStatus(), command.action(), by, at));
+                (order, by, at) -> order.changeWorkItem(
+                        command.itemId(),
+                        command.expectedStatus(),
+                        command.action(),
+                        command.expectedVersion(),
+                        by,
+                        at));
     }
 }

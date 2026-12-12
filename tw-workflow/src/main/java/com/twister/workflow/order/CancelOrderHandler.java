@@ -16,6 +16,6 @@ public class CancelOrderHandler {
         changes.apply(
                 Permission.ORDER_CANCEL,
                 command.orderId(),
-                (order, by, at) -> order.cancel(command.expectedStatus(), command.reason(), by, at));
+                (order, by, at) -> order.cancel(command.expectedVersion(), command.reason(), by, at));
     }
 }

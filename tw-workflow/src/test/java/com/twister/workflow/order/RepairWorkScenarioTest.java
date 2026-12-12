@@ -76,7 +76,7 @@ class RepairWorkScenarioTest {
         workflow.move(id, first, WorkItemAction.FINISH);
         workflow.move(id, second, WorkItemAction.START);
 
-        workflow.cancel.handle(new CancelOrder(id, IN_PROGRESS, "Customer took the bike away"));
+        workflow.cancel(id, "Customer took the bike away");
 
         assertThat(workflow.stored(id).status()).isEqualTo(CANCELLED);
         assertThat(workflow.stored(id).item(first).status()).isEqualTo(WorkItemStatus.DONE);
@@ -90,8 +90,7 @@ class RepairWorkScenarioTest {
         workflow.move(id, second, WorkItemAction.START);
         workflow.move(id, second, WorkItemAction.FINISH);
 
-        assertThatThrownBy(() -> workflow.cancel.handle(new CancelOrder(id, READY, "Changed mind")))
-                .isInstanceOf(DomainException.class);
+        assertThatThrownBy(() -> workflow.cancel(id, "Changed mind")).isInstanceOf(DomainException.class);
         assertThatThrownBy(() -> workflow.move(id, first, WorkItemAction.CANCEL))
                 .isInstanceOf(DomainException.class)
                 .satisfies(e -> assertThat(((DomainException) e).messageKey()).isEqualTo("order.items.locked"));

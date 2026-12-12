@@ -16,6 +16,7 @@ import com.twister.workflow.order.AddWorkItem;
 import com.twister.workflow.order.AddWorkItemHandler;
 import com.twister.workflow.order.ApproveEstimateHandler;
 import com.twister.workflow.order.ApproveExtraWorkHandler;
+import com.twister.workflow.order.CancelOrder;
 import com.twister.workflow.order.CancelOrderHandler;
 import com.twister.workflow.order.ChangeDueDateHandler;
 import com.twister.workflow.order.ChangeWorkItemStatus;
@@ -147,11 +148,18 @@ public class TestWorkflow {
     }
 
     public WorkItemId proposeExtraWork(OrderId id, long labour) {
-        return proposeExtraWork.handle(new ProposeExtraWork(id, stored(id).status(), 1, new Money(labour), List.of()));
+        return proposeExtraWork.handle(new ProposeExtraWork(id, 1, new Money(labour), List.of()));
     }
 
+    /** Moves the item as the user would, from its stored status and the order's stored version. */
     public void move(OrderId id, WorkItemId item, WorkItemAction action) {
+        RepairOrder order = stored(id);
         changeWorkItem.handle(
-                new ChangeWorkItemStatus(id, item, stored(id).item(item).status(), action));
+                new ChangeWorkItemStatus(id, item, order.item(item).status(), action, order.version()));
+    }
+
+    /** Cancels the order as the user would, from its stored version. */
+    public void cancel(OrderId id, String reason) {
+        cancel.handle(new CancelOrder(id, stored(id).version(), reason));
     }
 }

@@ -21,6 +21,8 @@ import java.time.LocalDate;
  * @param overdue whether the due date has passed and the work is not done, see {@code RepairOrder.isOverdue}
  * @param pendingProposals how many extra work items still await the customer's decision, that is, are
  *     {@link com.twister.domain.order.WorkItemStatus#PROPOSED proposed}
+ * @param version the stored order's {@link com.twister.domain.order.RepairOrder#version() version} when it was read;
+ *     commands that cannot be undone send it back, so that they apply only to the order the user saw
  */
 public record BoardRow(
         OrderId id,
@@ -38,7 +40,8 @@ public record BoardRow(
         Instant acceptedAt,
         LocalDate dueDate,
         boolean overdue,
-        int pendingProposals) {
+        int pendingProposals,
+        long version) {
 
     public BoardRow withSubjectName(String name) {
         return new BoardRow(
@@ -57,6 +60,7 @@ public record BoardRow(
                 acceptedAt,
                 dueDate,
                 overdue,
-                pendingProposals);
+                pendingProposals,
+                version);
     }
 }
