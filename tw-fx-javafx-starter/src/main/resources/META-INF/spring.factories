@@ -1,2 +1,4 @@
 org.springframework.boot.EnvironmentPostProcessor=\
 com.twister.fx.javafx.i18n.MessageBundlesEnvironmentPostProcessor
+org.springframework.boot.SpringBootExceptionReporter=\
+com.twister.fx.javafx.StartRefusalReporter

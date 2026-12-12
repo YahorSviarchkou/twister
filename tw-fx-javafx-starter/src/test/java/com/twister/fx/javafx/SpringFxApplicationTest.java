@@ -136,8 +136,12 @@ class SpringFxApplicationTest {
 
         assertThat(run.exitCode()).as(run.output()).isZero();
         assertThat(run.output())
-                .contains("ALERT Consumer: Already running", "LAUNCH RETURNED")
-                .doesNotContain("SPLASH", "CONTEXT CLOSED");
+                .contains(
+                        "The application refused to start: Already running",
+                        "ALERT Consumer: Already running",
+                        "LAUNCH RETURNED")
+                // Expected, so no "Application run failed" with a stack trace.
+                .doesNotContain("SPLASH", "CONTEXT CLOSED", "run failed", "Exception", "\tat ");
         assertThat(profile.resolve("javafx-application/window-state.properties"))
                 .doesNotExist();
     }
