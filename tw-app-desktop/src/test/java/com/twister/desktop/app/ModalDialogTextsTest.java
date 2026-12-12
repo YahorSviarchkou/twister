@@ -10,6 +10,7 @@ import com.twister.domain.access.Pin;
 import com.twister.domain.access.Role;
 import com.twister.domain.access.SignInMode;
 import com.twister.fx.javafx.dialog.Dialogs;
+import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.theme.ThemeManager;
 import com.twister.fx.javafx.view.ViewLoader;
 import com.twister.workflow.access.CreateUser;
@@ -33,6 +34,7 @@ import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.control.Label;
 import javafx.scene.control.Labeled;
 import javafx.scene.layout.Region;
 import javafx.scene.text.Text;
@@ -98,13 +100,21 @@ abstract class ModalDialogTextsTest {
         assertThat(call(() -> visibleWrapped(shown.getRoot()).size())).isGreaterThanOrEqualTo(3);
     }
 
-    // Review of issue 150: with every warning on, the options ran under the print button on a low window.
+    // Review of issue 150: with every warning on, the options ran under the print button on a low window, and a print
+    // failure under the options could be scrolled out of sight while the print button stayed there.
     @Test
     void thePrintOptionsStayAboveTheActionsOnALowWindow() throws Exception {
         var views = context.getBean(ViewLoader.class);
         var themes = context.getBean(ThemeManager.class);
+        var messages = context.getBean(FxMessages.class);
 
-        record Fit(double height, double optionsBottom, double actionsTop, double actionsBottom) {}
+        record Fit(
+                double height,
+                double optionsBottom,
+                double actionsTop,
+                double actionsBottom,
+                boolean errorInActions,
+                List<String> cutOff) {}
         List<Fit> fits = call(() -> {
             themes.apply();
             var root = (Region) views.load(PrintPreviewDialog.class).root();
@@ -117,6 +127,9 @@ abstract class ModalDialogTextsTest {
                 node.visibleProperty().unbind();
                 node.setVisible(true);
             }
+            var error = (Label) root.lookup("#error");
+            error.textProperty().unbind();
+            error.setText(messages.get("print.failed") + " " + messages.get("print.failed"));
             root.applyCss();
             root.layout();
             List<Fit> measured = new ArrayList<>();
@@ -127,7 +140,14 @@ abstract class ModalDialogTextsTest {
                 root.layout();
                 Bounds options = scene(root.lookup(".tw-print-options-pane"));
                 Bounds actions = scene(root.lookup(".tw-print-actions"));
-                measured.add(new Fit(height, options.getMaxY(), actions.getMinY(), actions.getMaxY()));
+                Bounds failure = scene(error);
+                measured.add(new Fit(
+                        height,
+                        options.getMaxY(),
+                        actions.getMinY(),
+                        actions.getMaxY(),
+                        error.isVisible() && actions.contains(failure),
+                        cutOff(scene)));
             }
             scene.setRoot(new Region());
             return measured;
@@ -136,6 +156,10 @@ abstract class ModalDialogTextsTest {
         for (Fit fit : fits) {
             assertThat(fit.optionsBottom()).as("options at %s", fit.height()).isLessThanOrEqualTo(fit.actionsTop());
             assertThat(fit.actionsBottom()).as("actions at %s", fit.height()).isLessThanOrEqualTo(fit.height() + 0.5);
+            assertThat(fit.errorInActions())
+                    .as("failure beside the actions at %s", fit.height())
+                    .isTrue();
+            assertThat(fit.cutOff()).as("texts cut off at %s", fit.height()).isEmpty();
         }
     }
 

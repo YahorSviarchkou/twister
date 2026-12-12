@@ -37,7 +37,6 @@
                            minHeight="-Infinity"/>
                     <Hyperlink fx:id="openWorkshop" text="%print.workshop.fillIn" onAction="#openWorkshop"/>
                 </VBox>
-                <Label fx:id="error" styleClass="tw-error" wrapText="true" minHeight="-Infinity"/>
             </VBox>
         </ScrollPane>
     </left>
@@ -48,8 +47,12 @@
     </center>
     <bottom>
         <HBox styleClass="tw-print-actions">
-            <Button text="%javafx.dialog.close" onAction="#close" cancelButton="true"/>
-            <Button fx:id="print" text="%print.print" onAction="#print" defaultButton="true" styleClass="accent">
+            <!-- Here, not under the options: a failed print must stay in sight next to the button that started it. -->
+            <Label fx:id="error" styleClass="tw-error" wrapText="true" minHeight="-Infinity" maxWidth="Infinity"
+                   HBox.hgrow="ALWAYS"/>
+            <Button text="%javafx.dialog.close" onAction="#close" cancelButton="true" minWidth="-Infinity"/>
+            <Button fx:id="print" text="%print.print" onAction="#print" defaultButton="true" styleClass="accent"
+                    minWidth="-Infinity">
                 <tooltip>
                     <Tooltip text="%print.print.shortcut"/>
                 </tooltip>
