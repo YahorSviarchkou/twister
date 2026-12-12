@@ -41,6 +41,12 @@ public class UserAccountEntity implements Persistable<UUID> {
     @Column(name = "pin_hash", nullable = false)
     private String pinHash;
 
+    @Column(name = "recovery_code_hash")
+    private String recoveryCodeHash;
+
+    @Column(name = "recovery_code_saved", nullable = false)
+    private boolean recoveryCodeSaved;
+
     @Column(nullable = false)
     private boolean active;
 
@@ -95,6 +101,22 @@ public class UserAccountEntity implements Persistable<UUID> {
 
     public void setPinHash(String pinHash) {
         this.pinHash = pinHash;
+    }
+
+    public String getRecoveryCodeHash() {
+        return recoveryCodeHash;
+    }
+
+    public void setRecoveryCodeHash(String recoveryCodeHash) {
+        this.recoveryCodeHash = recoveryCodeHash;
+    }
+
+    public boolean isRecoveryCodeSaved() {
+        return recoveryCodeSaved;
+    }
+
+    public void setRecoveryCodeSaved(boolean recoveryCodeSaved) {
+        this.recoveryCodeSaved = recoveryCodeSaved;
     }
 
     public boolean isActive() {

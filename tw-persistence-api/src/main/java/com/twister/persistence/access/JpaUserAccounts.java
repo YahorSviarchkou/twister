@@ -1,6 +1,7 @@
 package com.twister.persistence.access;
 
 import com.twister.domain.access.PinHash;
+import com.twister.domain.access.RecoveryCodeHash;
 import com.twister.domain.access.UserAccount;
 import com.twister.domain.access.UserId;
 import com.twister.persistence.entity.access.UserAccountEntity;
@@ -51,6 +52,8 @@ public class JpaUserAccounts implements UserAccounts {
         UserAccountEntity entity = stored.orElseGet(() -> new UserAccountEntity(s.id().value(), 1));
         entity.setDisplayName(s.displayName());
         entity.setPinHash(s.pinHash().value());
+        entity.setRecoveryCodeHash(s.recoveryCode().map(RecoveryCodeHash::value).orElse(null));
+        entity.setRecoveryCodeSaved(s.recoveryCodeSaved());
         entity.setActive(s.active());
         entity.setRoles(s.roles());
         try {
@@ -68,6 +71,8 @@ public class JpaUserAccounts implements UserAccounts {
                 entity.getRoles(),
                 new PinHash(entity.getPinHash()),
                 entity.isActive(),
-                entity.getVersion()));
+                entity.getVersion(),
+                Optional.ofNullable(entity.getRecoveryCodeHash()).map(RecoveryCodeHash::new),
+                entity.isRecoveryCodeSaved()));
     }
 }

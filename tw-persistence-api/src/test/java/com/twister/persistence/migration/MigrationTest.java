@@ -92,6 +92,51 @@ class MigrationTest {
     }
 
     @Test
+    void existingV11AccountsKeepTheirPinsAndStartWithoutRecoveryCodes() throws SQLException {
+        flyway("11").migrate();
+        try (var connection = DriverManager.getConnection(url);
+                var statement = connection.createStatement()) {
+            statement.executeUpdate("""
+                    INSERT INTO user_accounts (id, display_name, pin_hash, active, version)
+                    VALUES ('a1', 'Anna', '{bcrypt}x', 1, 3), ('a2', 'Oleg', '{bcrypt}y', 0, 2)
+                    """);
+            statement.executeUpdate("""
+                    INSERT INTO user_account_roles (user_id, role) VALUES ('a1', 'OWNER'), ('a2', 'MECHANIC')
+                    """);
+        }
+
+        flyway().migrate();
+
+        assertThat(query("""
+                SELECT id || ':' || pin_hash || ':' || active || ':' || version || ':' || recovery_code_saved
+                FROM user_accounts WHERE recovery_code_hash IS NULL ORDER BY id
+                """)).containsExactly("a1:{bcrypt}x:1:3:0", "a2:{bcrypt}y:0:2:0");
+        assertThat(query("SELECT role FROM user_account_roles ORDER BY user_id"))
+                .containsExactly("OWNER", "MECHANIC");
+        assertThat(query("SELECT id FROM access_events")).isEmpty();
+        assertThat(query("SELECT user_id FROM access_notice_reads")).isEmpty();
+
+        try (var connection = DriverManager.getConnection(url);
+                var statement = connection.createStatement()) {
+            assertThatThrownBy(() ->
+                            statement.executeUpdate("UPDATE user_accounts SET recovery_code_saved = 2 WHERE id = 'a1'"))
+                    .isInstanceOf(SQLException.class);
+            assertThatThrownBy(() -> statement.executeUpdate("""
+                            INSERT INTO access_events (id, kind, subject_id, actor_id, at)
+                            VALUES ('e1', 'UNKNOWN', 'a1', 'a1', '2026-12-05T10:00:00.000000000Z')
+                            """)).isInstanceOf(SQLException.class);
+            assertThatThrownBy(() -> statement.executeUpdate("""
+                            INSERT INTO access_events (id, kind, subject_id, actor_id, at)
+                            VALUES ('e2', 'OWNER_PIN_RESET', 'a1', 'missing', '2026-12-05T10:00:00.000000000Z')
+                            """)).isInstanceOf(SQLException.class);
+            assertThatThrownBy(() -> statement.executeUpdate("""
+                            INSERT INTO access_notice_reads (user_id, seen_until)
+                            VALUES ('missing', '2026-12-05T10:00:00.000000000Z')
+                            """)).isInstanceOf(SQLException.class);
+        }
+    }
+
+    @Test
     void vehiclesNeedAStoredOwnerAndKnownReferences() throws SQLException {
         flyway().migrate();
         try (var connection = DriverManager.getConnection(url);
