@@ -27,7 +27,7 @@ class FirstRunScenarioTest {
         assertThat(workflow.choices.handle(new SignInChoices()).people())
                 .containsExactly(new UserTile(owner.userId(), "Ivan", true, true, Optional.empty()));
         assertThat(workflow.signIn.handle(new SignIn(owner.userId(), new Pin("1357"))))
-                .isEqualTo(new SignInResult.SignedIn(owner, true));
+                .isEqualTo(new SignInResult.SignedIn(owner, true, true));
         assertThat(workflow.users.get(owner.userId()).recoveryCode())
                 .contains(workflow.recoveryHasher.hash(first.code()));
         assertThat(workflow.accessEvents.seenUpTo(owner.userId())).contains(workflow.accessEvents.lastSeq());

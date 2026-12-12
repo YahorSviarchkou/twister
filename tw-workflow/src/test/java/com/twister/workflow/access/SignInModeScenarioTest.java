@@ -163,6 +163,53 @@ class SignInModeScenarioTest {
     }
 
     @Test
+    void aPersonWithoutAPinSetsTheirFirstOneFromTheShellAndSignsInWithItOncePinIsBack() {
+        var command = new SetMissingOwnPin(STAFF_PIN);
+        assertThatThrownBy(() -> workflow.setMissingOwnPin.handle(command)).isInstanceOf(NotSignedInException.class);
+        workflow.signedInAs(workflow.users.get(owner));
+        switchMode(NAME_PICK);
+        UserId boris = workflow.createUser.handle(new CreateUser("Boris", Set.of(Role.MECHANIC), null));
+        UserId carl = workflow.createUser.handle(new CreateUser("Carl", Set.of(Role.MECHANIC), null));
+        var picked = workflow.signInByName.handle(new SignInByName(boris)).signedIn();
+        assertThat(picked.hasPin()).isFalse();
+        workflow.session.actor = picked.actor();
+
+        workflow.setMissingOwnPin.handle(command);
+
+        assertThat(workflow.users.get(boris).pinHash()).isEqualTo(workflow.hasher.hash(STAFF_PIN));
+        assertThat(workflow.users.get(carl).hasPin()).isFalse();
+        assertThat(workflow.signInByName
+                        .handle(new SignInByName(boris))
+                        .signedIn()
+                        .hasPin())
+                .isTrue();
+        assertKey("access.pin.alreadySet", () -> workflow.setMissingOwnPin.handle(new SetMissingOwnPin(WRONG_PIN)));
+        assertThat(workflow.users.get(boris).pinHash()).isEqualTo(workflow.hasher.hash(STAFF_PIN));
+
+        workflow.signedInAs(workflow.users.get(owner));
+        switchMode(PIN);
+        assertThat(workflow.signIn.handle(new SignIn(boris, STAFF_PIN)))
+                .isEqualTo(new SignInResult.SignedIn(picked.actor(), false, true));
+        assertThat(workflow.signIn.handle(new SignIn(carl, STAFF_PIN))).isEqualTo(new SignInResult.PinNotSet());
+    }
+
+    @Test
+    void someoneWhoHasAPinChangesItWithTheCurrentOneInsteadOfSettingIt() {
+        workflow.signedInAs(workflow.users.get(owner));
+
+        assertKey("access.pin.alreadySet", () -> workflow.setMissingOwnPin.handle(new SetMissingOwnPin(STAFF_PIN)));
+        switchMode(NAME_PICK);
+        assertKey("access.pin.alreadySet", () -> workflow.setMissingOwnPin.handle(new SetMissingOwnPin(STAFF_PIN)));
+
+        assertThat(workflow.users.get(owner).pinHash()).isEqualTo(workflow.hasher.hash(OWNER_PIN));
+        assertThat(workflow.signInByName
+                        .handle(new SignInByName(owner))
+                        .signedIn()
+                        .hasPin())
+                .isTrue();
+    }
+
+    @Test
     void aResetPinAllowsAnAccountToBecomeAnOwner() {
         workflow.signedInAs(workflow.users.get(owner));
         switchMode(NAME_PICK);

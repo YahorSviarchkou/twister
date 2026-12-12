@@ -32,7 +32,7 @@ class RecoveryScenarioTest {
         workflow.session.actor = first.actor();
         workflow.confirmCode.handle(new ConfirmRecoveryCodeSaved(owner, first.code()));
         assertThat(workflow.signIn.handle(new SignIn(owner, OLD_PIN)))
-                .isEqualTo(new SignInResult.SignedIn(first.actor(), false));
+                .isEqualTo(new SignInResult.SignedIn(first.actor(), false, true));
         workflow.session.actor = null;
         workflow.clock.advance(Duration.ofMinutes(2));
         String typed = " " + first.code().formatted().toLowerCase(Locale.ROOT) + " ";
@@ -48,7 +48,7 @@ class RecoveryScenarioTest {
         assertThat(workflow.users.get(owner).hasSavedRecoveryCode()).isFalse();
         assertThat(workflow.signIn.handle(new SignIn(owner, OLD_PIN))).isEqualTo(new SignInResult.WrongPin());
         assertThat(workflow.signIn.handle(new SignIn(owner, NEW_PIN)))
-                .isEqualTo(new SignInResult.SignedIn(first.actor(), true));
+                .isEqualTo(new SignInResult.SignedIn(first.actor(), true, true));
         assertThat(workflow.recover.handle(new RecoverWithCode(owner, typed, OLD_PIN)))
                 .isEqualTo(new RecoveryResult.WrongCode());
         assertThat(workflow.accessEvents.latest(owner, RECOVERED_WITH_CODE)).hasValueSatisfying(event -> {
@@ -217,7 +217,7 @@ class RecoveryScenarioTest {
                         new RecoverWithCode(owner, first.code().value(), OLD_PIN)))
                 .isEqualTo(new RecoveryResult.WrongCode());
         assertThat(workflow.signIn.handle(new SignIn(owner, NEW_PIN)))
-                .isEqualTo(new SignInResult.SignedIn(first.actor(), true));
+                .isEqualTo(new SignInResult.SignedIn(first.actor(), true, true));
         assertThat(workflow.accessEvents.latest(owner, OWNER_PIN_RESET)).hasValueSatisfying(event -> {
             assertThat(event.actor()).isEqualTo(manager.id());
             assertThat(event.at()).isEqualTo(workflow.clock.instant());

@@ -7,10 +7,12 @@ import java.time.Instant;
 /** How a sign-in ended. The app keeps the actor of {@link SignedIn} as the current staff member. */
 public sealed interface SignInResult {
 
-    record SignedIn(Actor actor, boolean recoveryCodeMissing) implements SignInResult {
+    /** @param hasPin false for a person who picked their name without having a PIN yet */
+    record SignedIn(Actor actor, boolean recoveryCodeMissing, boolean hasPin) implements SignInResult {
 
         static SignedIn from(UserAccount account) {
-            return new SignedIn(account.toActor(), account.isActiveOwner() && !account.hasSavedRecoveryCode());
+            return new SignedIn(
+                    account.toActor(), account.isActiveOwner() && !account.hasSavedRecoveryCode(), account.hasPin());
         }
     }
 
