@@ -5,6 +5,7 @@
 - **Deciders:** project owner
 - **Supersedes:** [0007](0007-git-workflow-and-commit-conventions.md)
 - **Amended:** 2026-12-12 by the owner: commit headers may be up to 80 characters (was 72), because module scopes and the issue key leave little room; the body still wraps at 72.
+- **Amended:** 2026-12-12 by the owner: issue type `Spike` for research and investigation, so they are not filed as `Task`.
 
 ## Context
 
@@ -17,7 +18,7 @@ We will track tasks in **GitHub Issues** with a **GitHub Projects** board. Every
 - **Branches:** `feature/tw-<issue>-<short-name>`, `bugfix/tw-<issue>-<short-name>`, created from `dev`. Long-lived `dev` → `sit` → `prod`; `main` becomes `prod`, `exp` is merged into `dev`, `dev` becomes the default branch so that `Closes #N` closes issues on merge.
 - **Commits:** `<type>(<scope>): <description> TW-12`: the header ends with the issue key, and the whole header is at most 80 characters. The body is optional and explains why. The PR that completes an issue says `Closes #12` in its description. Types `feat`, `fix`, `refactor`, `test`, `docs`, `chore`; scope is the Gradle module, or `tw-docs`, `claude`, `build`, `ci`. No attribution trailers.
 - **TODOs:** `// TODO(tw-<issue>): …` inside an existing issue's scope, `// TODO(discuss): …` for new doubts; agents list both in the task summary.
-- **Issue type:** the built-in Type field: `Feature`, `Bug`, `Task` (refactoring, tests, docs, build, CI). The finer commit types stay in commit messages only.
+- **Issue type:** the built-in Type field: `Feature`, `Bug`, `Spike` (research or investigation that ends in a decision or a plan), `Task` (refactoring, tests, docs, build, CI). The finer commit types stay in commit messages only.
 - **Labels:**
   - `module:tw-core`, `module:tw-workflow`, `module:tw-persistence-api`, `module:tw-fx-javafx-starter`, `module:tw-app-desktop`, `module:tw-docs`, `module:build`, `module:ci`, `module:claude`
   - `phase:0` … `phase:5` (see [product rethink](../notes/2026-11-15-product-rethink.md))
