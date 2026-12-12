@@ -9,6 +9,7 @@ import com.twister.workflow.access.AccessTestWorkflow;
 import com.twister.workflow.access.SignInChoices;
 import com.twister.workflow.access.UserTile;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 class SignInViewModelTest {
@@ -39,7 +40,7 @@ class SignInViewModelTest {
     void theOnlyPersonIsPickedAtOnce() {
         UserAccount anna = workflow.person("Anna", "2468", Role.FRONT_DESK);
 
-        model.show(List.of(new UserTile(anna.id(), "Anna")));
+        model.show(List.of(new UserTile(anna.id(), "Anna", false, Optional.empty())));
 
         assertThat(model.selectedProperty().get().userId()).isEqualTo(anna.id());
     }
@@ -47,7 +48,7 @@ class SignInViewModelTest {
     @Test
     void wrongPinIsClearedAndExplained() {
         UserAccount anna = workflow.person("Anna", "2468", Role.FRONT_DESK);
-        model.show(List.of(new UserTile(anna.id(), "Anna")));
+        model.show(List.of(new UserTile(anna.id(), "Anna", false, Optional.empty())));
 
         model.pinProperty().set("1357");
         model.submit();
@@ -60,7 +61,7 @@ class SignInViewModelTest {
     @Test
     void fifthWrongPinLocksThePerson() {
         UserAccount anna = workflow.person("Anna", "2468", Role.FRONT_DESK);
-        model.show(List.of(new UserTile(anna.id(), "Anna")));
+        model.show(List.of(new UserTile(anna.id(), "Anna", false, Optional.empty())));
 
         for (int attempt = 0; attempt < 5; attempt++) {
             model.pinProperty().set("1357");
@@ -73,7 +74,7 @@ class SignInViewModelTest {
     @Test
     void tooShortPinIsNotSent() {
         UserAccount anna = workflow.person("Anna", "2468", Role.FRONT_DESK);
-        model.show(List.of(new UserTile(anna.id(), "Anna")));
+        model.show(List.of(new UserTile(anna.id(), "Anna", false, Optional.empty())));
 
         model.press('2');
         model.press('4');
@@ -103,7 +104,9 @@ class SignInViewModelTest {
     void pickingSomeoneElseClearsThePinAndTheError() {
         UserAccount anna = workflow.person("Anna", "2468", Role.FRONT_DESK);
         UserAccount oleg = workflow.person("Oleg", "1111", Role.MECHANIC);
-        model.show(List.of(new UserTile(anna.id(), "Anna"), new UserTile(oleg.id(), "Oleg")));
+        model.show(List.of(
+                new UserTile(anna.id(), "Anna", false, Optional.empty()),
+                new UserTile(oleg.id(), "Oleg", false, Optional.empty())));
         model.selectedProperty().set(model.people().getFirst());
         model.pinProperty().set("0000");
         model.submit();

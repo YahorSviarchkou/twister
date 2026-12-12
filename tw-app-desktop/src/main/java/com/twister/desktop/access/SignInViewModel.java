@@ -86,9 +86,9 @@ public class SignInViewModel {
         busy.set(false);
         pin.set("");
         switch (result) {
-            case SignInResult.SignedIn(var actor) -> {
+            case SignInResult.SignedIn signedIn -> {
                 errorKey.set(null);
-                session.signIn(actor);
+                session.signIn(signedIn.actor());
             }
             case SignInResult.WrongPin() -> errorKey.set("signIn.pin.wrong");
             case SignInResult.Locked(var until) -> errorKey.set("signIn.locked");

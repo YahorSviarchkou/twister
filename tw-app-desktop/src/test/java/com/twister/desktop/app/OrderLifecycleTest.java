@@ -104,7 +104,9 @@ class OrderLifecycleTest {
     void bikeGoesFromIntakeToHandOver() throws SQLException {
         // The owner sets up the app and holds every permission.
         bean(DesktopSession.class)
-                .signIn(bean(SetUpFirstOwnerHandler.class).handle(new SetUpFirstOwner("Oleg", new Pin("1234"))));
+                .signIn(bean(SetUpFirstOwnerHandler.class)
+                        .handle(new SetUpFirstOwner("Oleg", new Pin("1234")))
+                        .actor());
         long chainService =
                 bean(AddServiceTypeHandler.class).handle(new AddServiceType("Chain", null, new Money(3_000)));
         long brakeService =
