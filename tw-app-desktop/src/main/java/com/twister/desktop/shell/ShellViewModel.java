@@ -6,7 +6,6 @@ import com.twister.desktop.shared.IntakeStarter;
 import com.twister.domain.access.Actor;
 import com.twister.domain.access.Permission;
 import com.twister.domain.access.Role;
-import com.twister.domain.access.SignInMode;
 import com.twister.domain.access.UserId;
 import com.twister.domain.workshop.Workshop;
 import com.twister.workflow.access.AccessPolicy;
@@ -34,6 +33,8 @@ import org.springframework.stereotype.Component;
 @Component
 @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
 public class ShellViewModel {
+
+    static final String SIGN_IN_CHOICES_FAILED = "signIn.choices.failed";
 
     private final NavigationMenu menu;
     private final List<ShellAction> actions;
@@ -94,12 +95,16 @@ public class ShellViewModel {
         return someoneElse;
     }
 
-    /** Loads the people to sign in as and how they sign in; none means the owner sets up first. */
-    public void loadSignInChoices(Consumer<SignInChoices.Result> show) {
+    /**
+     * Loads the people to sign in as and how they sign in; none means the owner sets up first. A list that could not
+     * be read is not an empty one: {@code failed} gets the message key to show with a way to try again.
+     */
+    public void loadSignInChoices(Consumer<SignInChoices.Result> show, Consumer<String> failed) {
         background.run(
                 () -> choices.handle(new SignInChoices()),
                 show,
-                refused -> show.accept(new SignInChoices.Result(SignInMode.PIN, List.of())));
+                refused -> failed.accept(refused.messageKey()),
+                () -> failed.accept(SIGN_IN_CHOICES_FAILED));
     }
 
     /**

@@ -9,6 +9,7 @@ import com.twister.domain.shared.DomainException;
 import com.twister.domain.workshop.PaperFormat;
 import com.twister.domain.workshop.Workshop;
 import com.twister.domain.workshop.WorkshopDetails;
+import com.twister.persistence.shared.transaction.SerialTransactionManager;
 import com.twister.workflow.shared.UseCase;
 import com.twister.workflow.workshop.WorkshopSettings;
 import java.io.IOException;
@@ -20,8 +21,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.concurrent.locks.AbstractQueuedSynchronizer;
-import java.util.concurrent.locks.LockSupport;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeAll;
@@ -32,6 +31,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
+import org.springframework.transaction.IllegalTransactionStateException;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Read-write transactions of the assembled app run one at a time (TW-46): the real datasource, pool and JPA
@@ -51,6 +53,9 @@ class SerialTransactionsTest {
 
     @Autowired
     private WorkshopSettings settings;
+
+    @Autowired
+    private PlatformTransactionManager transactions;
 
     @Autowired
     private ApplicationContext context;
@@ -79,41 +84,49 @@ class SerialTransactionsTest {
         var firstRead = new CountDownLatch(1);
         var releaseFirst = new CountDownLatch(1);
         var secondSaw = new AtomicLong();
+        CompletableFuture<Workshop> first;
+        CompletableFuture<Workshop> second;
+        long before;
+        try {
+            first = writer(() -> rename.handle("First", () -> {
+                firstRead.countDown();
+                await(releaseFirst);
+            }));
+            await(firstRead);
+            before = settings.load().version();
+            second = writer(() ->
+                    rename.handle("Second", () -> secondSaw.set(settings.load().version())));
+            awaitWaitingForTheLock(second);
+        } finally {
+            releaseFirst.countDown();
+        }
 
-        var first = writer(() -> rename.handle("First", () -> {
-            firstRead.countDown();
-            await(releaseFirst);
-        }));
-        await(firstRead);
-        long before = settings.load().version();
-        var second = writer(() ->
-                rename.handle("Second", () -> secondSaw.set(settings.load().version())));
-        awaitWaitingForTheLock(second);
-        releaseFirst.countDown();
-
-        assertThat(first.result().get(WAIT_SECONDS, TimeUnit.SECONDS).version()).isEqualTo(before + 1);
-        assertThat(second.result().get(WAIT_SECONDS, TimeUnit.SECONDS).version())
-                .isEqualTo(before + 2);
+        assertThat(first.get(WAIT_SECONDS, TimeUnit.SECONDS).version()).isEqualTo(before + 1);
+        assertThat(second.get(WAIT_SECONDS, TimeUnit.SECONDS).version()).isEqualTo(before + 2);
         assertThat(secondSaw.get()).as("version the second writer read").isEqualTo(before + 1);
         assertThat(settings.load().details().name()).isEqualTo("Second");
     }
 
     @Test
-    void aWriterThatWaitsTooLongIsToldTheDatabaseIsBusyAndThePoolStaysUsable() throws Exception {
+    void aWriterThatWaitsTooLongIsToldTheDatabaseIsBusyAndNothingKeepsTheLock() throws Exception {
         var firstRead = new CountDownLatch(1);
         var releaseFirst = new CountDownLatch(1);
-
-        var first = writer(() -> rename.handle("Held", () -> {
-            firstRead.countDown();
-            await(releaseFirst);
-        }));
-        await(firstRead);
-        // Read-only transactions do not wait for the writer.
-        assertThat(settings.load().details().name()).isNotEqualTo("Held");
-        var second = writer(() -> rename.handle("Too late", () -> {}));
-        Throwable busy = catchThrowable(() -> second.result().get(WAIT_SECONDS, TimeUnit.SECONDS));
-        releaseFirst.countDown();
-        first.result().get(WAIT_SECONDS, TimeUnit.SECONDS);
+        CompletableFuture<Workshop> first;
+        Throwable busy;
+        try {
+            first = writer(() -> rename.handle("Held", () -> {
+                firstRead.countDown();
+                await(releaseFirst);
+            }));
+            await(firstRead);
+            // Read-only transactions do not wait for the writer.
+            assertThat(settings.load().details().name()).isNotEqualTo("Held");
+            busy = catchThrowable(
+                    () -> writer(() -> rename.handle("Too late", () -> {})).get(WAIT_SECONDS, TimeUnit.SECONDS));
+        } finally {
+            releaseFirst.countDown();
+        }
+        first.get(WAIT_SECONDS, TimeUnit.SECONDS);
 
         assertThat(busy)
                 .cause()
@@ -125,10 +138,14 @@ class SerialTransactionsTest {
         assertThat(context.getMessage("database.busy", null, Locale.of("ru")))
                 .isNotEqualTo(context.getMessage("database.busy", null, Locale.ENGLISH));
 
-        Workshop committed = rename.handle("After", () -> {});
+        // Writers on other threads than the one that failed: a lock left held would make them busy too.
+        Workshop committed = writer(() -> rename.handle("After", () -> {})).get(WAIT_SECONDS, TimeUnit.SECONDS);
         assertThat(settings.load()).isEqualTo(committed);
         assertThatThrownBy(() -> rename.handleAndFail("Rolled back")).isInstanceOf(IllegalStateException.class);
         assertThat(settings.load()).isEqualTo(committed);
+        Workshop afterRollback =
+                writer(() -> rename.handle("After rollback", () -> {})).get(WAIT_SECONDS, TimeUnit.SECONDS);
+        assertThat(afterRollback.version()).isEqualTo(committed.version() + 1);
     }
 
     @Test
@@ -137,7 +154,7 @@ class SerialTransactionsTest {
 
         var outer = writer(() -> rename.handle("Outer", () -> rename.handle("Inner", () -> {})));
 
-        assertThatThrownBy(() -> outer.result().get(WAIT_SECONDS, TimeUnit.SECONDS))
+        assertThatThrownBy(() -> outer.get(WAIT_SECONDS, TimeUnit.SECONDS))
                 .as("the outer save after the inner one is stale, not busy")
                 .cause()
                 .isInstanceOfSatisfying(
@@ -147,23 +164,36 @@ class SerialTransactionsTest {
         assertThat(settings.load().version()).isEqualTo(before);
     }
 
-    private static Writer writer(Supplier<Workshop> work) {
+    // A read-only transaction does not take the lock, so a writer joining it would write unguarded.
+    @Test
+    void aWriterCannotJoinAReadOnlyTransaction() {
+        Workshop before = settings.load();
+        var readOnly = new TransactionTemplate(transactions);
+        readOnly.setReadOnly(true);
+
+        assertThatThrownBy(() -> readOnly.executeWithoutResult(status -> rename.handle("Unguarded", () -> {})))
+                .isInstanceOf(IllegalTransactionStateException.class);
+        assertThat(settings.load()).isEqualTo(before);
+    }
+
+    private static CompletableFuture<Workshop> writer(Supplier<Workshop> work) {
         var result = new CompletableFuture<Workshop>();
-        Thread thread = Thread.ofPlatform().start(() -> {
+        Thread.ofPlatform().start(() -> {
             try {
                 result.complete(work.get());
             } catch (Throwable e) {
                 result.completeExceptionally(e);
             }
         });
-        return new Writer(thread, result);
+        return result;
     }
 
-    // Polls until the thread parks on the lock of the transaction manager; the pool and SQLite never park on one.
-    private static void awaitWaitingForTheLock(Writer writer) throws InterruptedException {
+    // Polls the lock of the transaction manager itself until the writer queues on it.
+    private void awaitWaitingForTheLock(CompletableFuture<Workshop> writer) throws InterruptedException {
+        var gate = (SerialTransactionManager) transactions;
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(WAIT_SECONDS);
-        while (!(LockSupport.getBlocker(writer.thread()) instanceof AbstractQueuedSynchronizer)) {
-            assertThat(writer.result()).as("second writer still running").isNotDone();
+        while (!gate.hasWaitingTransactions()) {
+            assertThat(writer).as("second writer still running").isNotDone();
             assertThat(System.nanoTime()).as("second writer waits for the lock").isLessThan(deadline);
             Thread.sleep(5);
         }
@@ -181,8 +211,6 @@ class SerialTransactionsTest {
     private static Workshop workshop(String name, long version) {
         return new Workshop(new WorkshopDetails(name, null, null, null, null, null, null), PaperFormat.A4, version);
     }
-
-    private record Writer(Thread thread, CompletableFuture<Workshop> result) {}
 
     /** A use case that reads the workshop, then saves it under a new name: the shape that conflicts in WAL mode. */
     @UseCase

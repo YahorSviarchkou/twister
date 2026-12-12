@@ -31,6 +31,7 @@ import javafx.application.Platform;
 import javafx.css.PseudoClass;
 import javafx.fxml.FXML;
 import javafx.geometry.Insets;
+import javafx.geometry.Pos;
 import javafx.geometry.Side;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -277,7 +278,32 @@ public class ShellView {
         // Hidden, not only covered: keys must not reach the screen of the last person.
         shell.setVisible(false);
         overlay.setVisible(true);
-        model.loadSignInChoices(this::showSignIn);
+        loadSignInChoices();
+    }
+
+    private void loadSignInChoices() {
+        model.loadSignInChoices(this::showSignIn, this::showSignInFailed);
+    }
+
+    private void showSignInFailed(String messageKey) {
+        if (session.signedIn().isPresent()) {
+            return;
+        }
+        var message = new Label(messages.get(messageKey));
+        message.getStyleClass().add("tw-error");
+        message.setWrapText(true);
+        var retry = new Button(messages.get("signIn.choices.retry"));
+        retry.getStyleClass().add("accent");
+        retry.setOnAction(event -> {
+            retry.setDisable(true);
+            loadSignInChoices();
+        });
+        var pane = new VBox(16, new Label(messages.get("signIn.title")), message, retry);
+        pane.getChildren().getFirst().getStyleClass().add("tw-display");
+        pane.setAlignment(Pos.CENTER);
+        pane.setPadding(new Insets(32));
+        pane.getStyleClass().add("tw-access");
+        overlay.getChildren().setAll(pane);
     }
 
     private void showSignIn(SignInChoices.Result choices) {

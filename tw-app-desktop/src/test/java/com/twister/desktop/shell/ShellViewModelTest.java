@@ -3,13 +3,16 @@ package com.twister.desktop.shell;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.twister.desktop.access.DesktopSession;
+import com.twister.desktop.shared.Background;
 import com.twister.desktop.shared.DirectBackground;
+import com.twister.desktop.shared.FailingBackground;
 import com.twister.desktop.shared.RecordingIntakeStarter;
 import com.twister.domain.access.Actor;
 import com.twister.domain.access.Permission;
 import com.twister.domain.access.Role;
 import com.twister.domain.access.SignInMode;
 import com.twister.domain.access.UserId;
+import com.twister.domain.shared.DomainException;
 import com.twister.domain.workshop.PaperFormat;
 import com.twister.workflow.access.AccessTestWorkflow;
 import com.twister.workflow.access.RolePermissions;
@@ -22,6 +25,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCodeCombination;
 import javafx.scene.input.KeyCombination;
@@ -53,18 +58,22 @@ class ShellViewModelTest {
     private final DesktopSession session = new DesktopSession(Runnable::run);
     private final WorkshopTestWorkflow workshop = new WorkshopTestWorkflow(session);
     private final SideMenuState sideMenu = new SideMenuState(null);
-    private final ShellViewModel model = new ShellViewModel(
-            // Beans come in their @Order, which mixes the sections; each item keeps its place within its own.
-            new NavigationMenu(
-                    List.of(WORK, CATALOGUES, ADMINISTRATION),
-                    List.of(ORDERS, USERS, CUSTOMERS, PRICE_LIST, WORKSHOP, HELP)),
-            List.of(NEW_ORDER, HELP_KEY),
-            new RolePermissions(),
-            workflow.choices,
-            workshop.show,
-            session,
-            sideMenu,
-            new DirectBackground());
+    private final ShellViewModel model = model(new DirectBackground());
+
+    private ShellViewModel model(Background background) {
+        return new ShellViewModel(
+                // Beans come in their @Order, which mixes the sections; each item keeps its place within its own.
+                new NavigationMenu(
+                        List.of(WORK, CATALOGUES, ADMINISTRATION),
+                        List.of(ORDERS, USERS, CUSTOMERS, PRICE_LIST, WORKSHOP, HELP)),
+                List.of(NEW_ORDER, HELP_KEY),
+                new RolePermissions(),
+                workflow.choices,
+                workshop.show,
+                session,
+                sideMenu,
+                background);
+    }
 
     @Test
     void theOwnerSeesEverySectionWithItsItemsInOrder() {
@@ -143,9 +152,10 @@ class ShellViewModelTest {
     @Test
     void offersThePeopleToSignInAs() {
         List<SignInChoices.Result> shown = new ArrayList<>();
-        model.loadSignInChoices(shown::add);
+        List<String> failed = new ArrayList<>();
+        model.loadSignInChoices(shown::add, failed::add);
         var anna = workflow.person("Anna", "2468", Role.FRONT_DESK);
-        model.loadSignInChoices(shown::add);
+        model.loadSignInChoices(shown::add, failed::add);
 
         assertThat(shown)
                 .containsExactly(
@@ -153,6 +163,30 @@ class ShellViewModelTest {
                         new SignInChoices.Result(
                                 SignInMode.PIN,
                                 List.of(new UserTile(anna.id(), "Anna", false, true, Optional.empty()))));
+        assertThat(failed).isEmpty();
+    }
+
+    // TW-46: the shell opens the first-owner setup for an empty list, so a list it could not read must not look empty.
+    @Test
+    void aListThatCouldNotBeReadIsAFailureToRetryNotANewInstallation() {
+        workflow.person("Anna", "2468", Role.FRONT_DESK);
+        List<SignInChoices.Result> shown = new ArrayList<>();
+        List<String> failed = new ArrayList<>();
+        var refusing = new Background() {
+            @Override
+            public <T> void run(
+                    Supplier<? extends T> work,
+                    Consumer<? super T> onDone,
+                    Consumer<? super DomainException> onRefused) {
+                onRefused.accept(new DomainException("database.busy"));
+            }
+        };
+
+        model(new FailingBackground()).loadSignInChoices(shown::add, failed::add);
+        model(refusing).loadSignInChoices(shown::add, failed::add);
+
+        assertThat(shown).isEmpty();
+        assertThat(failed).containsExactly("signIn.choices.failed", "database.busy");
     }
 
     // The owner's role already allows all the others do, so it alone says who they are.

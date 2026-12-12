@@ -21,6 +21,9 @@ dependencies {
     testImplementation(libs.bundles.testing)
     testImplementation(libs.archunit)
     testImplementation(testFixtures(project(":tw-workflow")))
+    // SerialTransactionsTest drives the transactions of the assembled app and watches the lock of the manager.
+    testImplementation(project(":tw-persistence-api"))
+    testImplementation(libs.bundles.spring.jpa)
 }
 
 // Required by the starter: the plugin selects the JavaFX jars of the platform.
