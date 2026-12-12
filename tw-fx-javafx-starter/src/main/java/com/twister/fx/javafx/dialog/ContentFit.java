@@ -18,7 +18,7 @@ import javafx.stage.Stage;
  * <p>The window never gets smaller than the minimum size of its root, at the current width; a wrapped label counts its
  * whole text there only with {@code minHeight="-Infinity"}. When the preferred height of the root grows, the window
  * grows to it: {@code sizeToScene()} from a listener of {@code visible} runs before {@code managed} follows and keeps
- * the old height. When it opens and when its content grows, and only then, the window is fitted into the screen it is
+ * the old height. When it opens and when this resizes it, and only then, the window is fitted into the screen it is
  * mostly on: a window the owner moved stays where it is.
  */
 final class ContentFit {
@@ -63,7 +63,10 @@ final class ContentFit {
         boolean grown = opening || preferred > lastPreferred + EPSILON;
         lastPreferred = preferred;
         Rectangle2D screen = screenOf(stage);
+        double heightBefore = stage.getHeight();
+        double widthBefore = stage.getWidth();
 
+        // A minimum above the current size makes the stage grow to it.
         update(
                 stage.minWidthProperty(),
                 Math.min(root.minWidth(-1) + frameWidth, screen.getWidth()),
@@ -72,12 +75,18 @@ final class ContentFit {
                 stage.minHeightProperty(),
                 Math.min(root.minHeight(width) + frameHeight, screen.getHeight()),
                 stage::setMinHeight);
-        if (!grown) {
+        if (grown) {
+            double height = Math.min(Math.max(stage.getHeight(), preferred + frameHeight), screen.getHeight());
+            update(stage.heightProperty(), height, stage::setHeight);
+            update(stage.widthProperty(), Math.min(stage.getWidth(), screen.getWidth()), stage::setWidth);
+        }
+        // Only a window this pass resized is moved: the preferred height also rises when the owner narrows the
+        // window, and the window the owner placed stays where it is.
+        boolean resized = Math.abs(stage.getHeight() - heightBefore) > EPSILON
+                || Math.abs(stage.getWidth() - widthBefore) > EPSILON;
+        if (!opening && !resized) {
             return;
         }
-        double height = Math.min(Math.max(stage.getHeight(), preferred + frameHeight), screen.getHeight());
-        update(stage.heightProperty(), height, stage::setHeight);
-        update(stage.widthProperty(), Math.min(stage.getWidth(), screen.getWidth()), stage::setWidth);
         update(
                 stage.xProperty(),
                 within(stage.getX(), stage.getWidth(), screen.getMinX(), screen.getMaxX()),

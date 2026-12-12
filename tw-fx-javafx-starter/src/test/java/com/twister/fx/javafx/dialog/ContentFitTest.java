@@ -97,6 +97,35 @@ class ContentFitTest {
         assertThat(Fx.call(stage::getY)).isEqualTo(moved);
     }
 
+    // Narrower, the texts wrap into more lines and want more height; a window that has room for them stays put.
+    @Test
+    void aPlacedWindowNarrowedWithRoomForItsTextsStaysThere() throws Exception {
+        open();
+        Rectangle2D screen = Fx.call(ContentFitTest::screen);
+        Fx.run(() -> stage.setHeight(410));
+        awaitQuiet();
+        double wide = Fx.call(() -> root().prefHeight(stage.getScene().getWidth()));
+        double x = screen.getMinX() - 40;
+        double y = screen.getMinY() + 100;
+        Fx.run(() -> {
+            stage.setX(x);
+            stage.setY(y);
+        });
+        awaitQuiet();
+
+        Fx.run(() -> stage.setWidth(240));
+        awaitTrue(() -> stage.getScene().getWidth() <= 240);
+        awaitQuiet();
+
+        assertThat(Fx.call(() -> root().prefHeight(240)))
+                .as("wrapped into more lines")
+                .isGreaterThan(wide);
+
+        assertThat(Fx.call(stage::getHeight)).isEqualTo(410);
+        assertThat(Fx.call(stage::getX)).isEqualTo(x);
+        assertThat(Fx.call(stage::getY)).isEqualTo(y);
+    }
+
     // Issue 150 review: the print preview opened at its 760 pixels on a lower screen, with its buttons below it, and
     // moving it up took a pulse after pulse without end.
     @Test
