@@ -226,6 +226,16 @@ public class OrderCardViewModel {
     }
 
     /**
+     * Moves the item as one rendering of the card showed it: the order, the item and the version all come from that
+     * rendering, so a menu left open across a refresh never acts on a newer card. Ignored for another order.
+     */
+    public void changeItem(ShownItem shown, WorkItemAction action) {
+        if (shown.orderId().equals(orderId)) {
+            changeItem(shown.item(), action, shown.version());
+        }
+    }
+
+    /**
      * Moves the item as the user saw it.
      *
      * @param expectedVersion the version of the card the user acted on; a cancellation needs it unchanged
@@ -521,6 +531,19 @@ public class OrderCardViewModel {
     }
 
     private record Loaded(OrderCard card, Set<Permission> granted) {}
+
+    /**
+     * One work item as a rendering of the card showed it, with the order and its version from the same card.
+     *
+     * @param version the {@link BoardRow#version()} of that card
+     */
+    public record ShownItem(OrderId orderId, long version, OrderCard.Item item) {
+
+        /** The item as shown on {@code card}. */
+        public static ShownItem on(OrderCard card, OrderCard.Item item) {
+            return new ShownItem(card.order().id(), card.order().version(), item);
+        }
+    }
 
     /**
      * The controls of one row of the items table: at most one in sight, the rest in a menu, so that the row stays

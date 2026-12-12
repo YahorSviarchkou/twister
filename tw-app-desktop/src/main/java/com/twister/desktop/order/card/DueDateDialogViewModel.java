@@ -12,6 +12,8 @@ import java.util.Set;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
+import javafx.beans.property.ReadOnlyObjectProperty;
+import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
@@ -21,8 +23,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Moves the day the vehicle is promised back. The move names the date the user saw, so that it never overwrites a
- * move made meanwhile; when that happens the window keeps the chosen date, reads the stored one for the next try and
- * lets the card refresh.
+ * move made meanwhile; when that happens the window keeps the chosen date, shows the stored one next to it, moves from
+ * that one on the next try and lets the card refresh.
  */
 @Component
 @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
@@ -38,6 +40,8 @@ public class DueDateDialogViewModel {
     private final ObjectProperty<LocalDate> dueDate = new SimpleObjectProperty<>();
     private final StringProperty errorKey = new SimpleStringProperty();
     private final ReadOnlyBooleanWrapper saved = new ReadOnlyBooleanWrapper();
+    private final ReadOnlyBooleanWrapper busy = new ReadOnlyBooleanWrapper();
+    private final ReadOnlyObjectWrapper<LocalDate> storedDueDate = new ReadOnlyObjectWrapper<>();
     private OrderId orderId;
     private LocalDate expectedDueDate;
     private Runnable onChangedMeanwhile = () -> {};
@@ -52,6 +56,7 @@ public class DueDateDialogViewModel {
     public void prepare(OrderId id, LocalDate current) {
         orderId = id;
         expectedDueDate = current;
+        storedDueDate.set(null);
         dueDate.set(current);
     }
 
@@ -61,32 +66,62 @@ public class DueDateDialogViewModel {
     }
 
     public void save() {
+        if (busy.get() || saved.get()) {
+            return;
+        }
         var command = new ChangeDueDate(orderId, expectedDueDate, dueDate.get());
+        busy.set(true);
         background.run(
                 () -> {
                     change.handle(command);
                     return null;
                 },
                 done -> {
+                    busy.set(false);
                     errorKey.set(null);
                     saved.set(true);
                 },
                 refused -> {
                     errorKey.set(refused.messageKey());
                     if (CHANGED_MEANWHILE.contains(refused.messageKey())) {
-                        readStoredDate();
-                        onChangedMeanwhile.run();
+                        showStoredDate();
+                    } else {
+                        busy.set(false);
                     }
                 });
     }
 
-    /** The next save moves from the stored date, the one the refreshed card shows; the chosen date stays. */
-    private void readStoredDate() {
+    /**
+     * Reads the order once and shows its date next to the chosen one; only then does the next save move from it, so
+     * the user never overwrites a date they have not seen. The buttons wait until it is shown.
+     */
+    private void showStoredDate() {
         OrderId id = orderId;
         background.run(
                 () -> open.handle(new OpenOrder(id)).order().dueDate(),
-                stored -> expectedDueDate = stored,
-                refused -> errorKey.set(refused.messageKey()));
+                stored -> {
+                    storedDueDate.set(stored);
+                    expectedDueDate = stored;
+                    busy.set(false);
+                    onChangedMeanwhile.run();
+                },
+                refused -> {
+                    busy.set(false);
+                    errorKey.set(refused.messageKey());
+                });
+    }
+
+    /**
+     * The date stored now, read after a save was refused because someone moved it; {@code null} until then. The next
+     * save moves from this date.
+     */
+    public ReadOnlyObjectProperty<LocalDate> storedDueDateProperty() {
+        return storedDueDate.getReadOnlyProperty();
+    }
+
+    /** Whether the date is being stored or the stored one read; the buttons wait. */
+    public ReadOnlyBooleanProperty busyProperty() {
+        return busy.getReadOnlyProperty();
     }
 
     public ObjectProperty<LocalDate> dueDateProperty() {

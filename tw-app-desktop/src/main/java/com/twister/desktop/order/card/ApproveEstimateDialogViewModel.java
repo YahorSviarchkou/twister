@@ -9,6 +9,8 @@ import com.twister.workflow.order.ApproveEstimate;
 import com.twister.workflow.order.ApproveEstimateHandler;
 import com.twister.workflow.order.ApproveExtraWork;
 import com.twister.workflow.order.ApproveExtraWorkHandler;
+import com.twister.workflow.order.OpenOrder;
+import com.twister.workflow.order.OpenOrderHandler;
 import com.twister.workflow.order.OrderCard;
 import java.util.Arrays;
 import java.util.Objects;
@@ -28,7 +30,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Records that the customer approved the estimate, or one item of extra work proposed during the repair: how they did
- * it and who it was.
+ * it and who it was. The estimate approval names the card version its total came from; if the order changed
+ * meanwhile, the window keeps the input, shows the stored total and lets the user confirm that one.
  */
 @Component
 @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
@@ -36,6 +39,7 @@ public class ApproveEstimateDialogViewModel {
 
     private final ApproveEstimateHandler approve;
     private final ApproveExtraWorkHandler approveExtraWork;
+    private final OpenOrderHandler open;
     private final Background background;
 
     // Automatic approvals come only from the threshold, never from staff.
@@ -51,18 +55,25 @@ public class ApproveEstimateDialogViewModel {
     private final ReadOnlyBooleanWrapper saved = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper busy = new ReadOnlyBooleanWrapper();
     private Runnable onSaved = () -> {};
+    private Runnable onChangedMeanwhile = () -> {};
     private OrderId orderId;
+    private long expectedVersion;
 
     public ApproveEstimateDialogViewModel(
-            ApproveEstimateHandler approve, ApproveExtraWorkHandler approveExtraWork, Background background) {
+            ApproveEstimateHandler approve,
+            ApproveExtraWorkHandler approveExtraWork,
+            OpenOrderHandler open,
+            Background background) {
         this.approve = approve;
         this.approveExtraWork = approveExtraWork;
+        this.open = open;
         this.background = background;
     }
 
     /** The order to approve; the customer is the one who usually approves. */
     public void prepare(OrderCard card) {
         orderId = card.order().id();
+        expectedVersion = card.order().version();
         approvedBy.set(OrderCardViewModel.customerName(card.order()));
         total.set(card.order().estimateTotal());
         extraWork.set(null);
@@ -89,11 +100,12 @@ public class ApproveEstimateDialogViewModel {
         ApprovalChannel how = channel.get();
         String who = approvedBy.get().strip();
         WorkItemId itemId = extraWork.get() == null ? null : extraWork.get().id();
+        long version = expectedVersion;
         busy.set(true);
         background.run(
                 () -> {
                     if (itemId == null) {
-                        approve.handle(new ApproveEstimate(id, how, who));
+                        approve.handle(new ApproveEstimate(id, version, how, who));
                     } else {
                         approveExtraWork.handle(new ApproveExtraWork(id, itemId, how, who));
                     }
@@ -106,9 +118,37 @@ public class ApproveEstimateDialogViewModel {
                     onSaved.run();
                 },
                 refused -> {
+                    errorKey.set(refused.messageKey());
+                    if (itemId == null && "order.stale".equals(refused.messageKey())) {
+                        showStoredEstimate(id);
+                    } else {
+                        busy.set(false);
+                    }
+                });
+    }
+
+    /**
+     * Reads the order once and takes its total and version together, so the next confirmation sends the version of
+     * the total in sight. The buttons wait until it is shown.
+     */
+    private void showStoredEstimate(OrderId id) {
+        background.run(
+                () -> open.handle(new OpenOrder(id)).order(),
+                stored -> {
+                    total.set(stored.estimateTotal());
+                    expectedVersion = stored.version();
+                    busy.set(false);
+                    onChangedMeanwhile.run();
+                },
+                refused -> {
                     busy.set(false);
                     errorKey.set(refused.messageKey());
                 });
+    }
+
+    /** Called when the approval was refused because the order changed meanwhile, so that the card shows it too. */
+    public void whenChangedMeanwhile(Runnable action) {
+        onChangedMeanwhile = Objects.requireNonNull(action, "action");
     }
 
     /** Called once the approval is stored, even if the window was closed meanwhile. */

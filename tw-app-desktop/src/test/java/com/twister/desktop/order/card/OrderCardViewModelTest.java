@@ -401,6 +401,8 @@ class OrderCardViewModelTest {
         assertThat(dialog.savedProperty().get()).isFalse();
         assertThat(dialog.errorKeyProperty().get()).isEqualTo("order.dueDate.changed");
         assertThat(dialog.dueDateProperty().get()).isEqualTo(mine);
+        assertThat(dialog.storedDueDateProperty().get()).isEqualTo(theirs);
+        assertThat(dialog.busyProperty().get()).isFalse();
         assertThat(workflow.stored(id).dueDate()).isEqualTo(theirs);
         assertThat(card().order().dueDate()).isEqualTo(theirs);
         assertThat(model.errorKeyProperty().get()).isNull();
@@ -409,6 +411,114 @@ class OrderCardViewModelTest {
 
         assertThat(dialog.savedProperty().get()).isTrue();
         assertThat(workflow.stored(id).dueDate()).isEqualTo(mine);
+    }
+
+    @Test
+    void theStoredDateIsSentOnlyOnceTheDialogShowsIt() {
+        OrderId id = workflow.newOrder();
+        model.open(id);
+        var held = new HeldBackground();
+        var dialog = new DueDateDialogViewModel(workflow.changeDueDate, workflow.openOrder, held);
+        dialog.prepare(id, card().order().dueDate());
+        assertThat(dialog.storedDueDateProperty().get()).isNull();
+        LocalDate theirs = TestWorkflow.DUE.plusDays(2);
+        workflow.changeDueDate.handle(new ChangeDueDate(id, TestWorkflow.DUE, theirs));
+        LocalDate mine = TestWorkflow.DUE.plusDays(5);
+        dialog.dueDateProperty().set(mine);
+
+        dialog.save();
+        held.finishNext();
+
+        // The refusal is in, the stored date is still being read: nothing is shown and saving waits.
+        assertThat(dialog.errorKeyProperty().get()).isEqualTo("order.dueDate.changed");
+        assertThat(dialog.storedDueDateProperty().get()).isNull();
+        assertThat(dialog.busyProperty().get()).isTrue();
+        dialog.save();
+        assertThat(held.waiting()).isOne();
+
+        // Someone moves it again before the read: the dialog shows what it read and moves from that.
+        LocalDate later = TestWorkflow.DUE.plusDays(3);
+        workflow.changeDueDate.handle(new ChangeDueDate(id, theirs, later));
+        held.finishAll();
+
+        assertThat(dialog.storedDueDateProperty().get()).isEqualTo(later);
+        assertThat(dialog.dueDateProperty().get()).isEqualTo(mine);
+        dialog.save();
+        held.finishAll();
+        assertThat(dialog.savedProperty().get()).isTrue();
+        assertThat(workflow.stored(id).dueDate()).isEqualTo(mine);
+    }
+
+    @Test
+    void anApprovalOpenedBeforeAnItemWasCancelledShowsTheStoredTotalAndKeepsTheInput() {
+        OrderId id = workflow.diagnosedOrder();
+        workflow.addItem(id, 50_00);
+        WorkItemId dropped = workflow.addItem(id, 20_00);
+        workflow.submitEstimate.handle(new SubmitEstimate(id));
+        model.open(id);
+        var dialog = approveDialog();
+        List<String> refreshed = new ArrayList<>();
+        dialog.whenChangedMeanwhile(() -> {
+            refreshed.add("card");
+            model.changedMeanwhile(id);
+        });
+        dialog.prepare(card());
+        assertThat(dialog.totalProperty().get()).isEqualTo(new Money(70_00));
+        dialog.channelProperty().set(ApprovalChannel.IN_PERSON);
+        dialog.approvedByProperty().set("Pavel, her husband");
+        workflow.move(id, dropped, WorkItemAction.CANCEL);
+
+        dialog.save();
+
+        assertThat(dialog.savedProperty().get()).isFalse();
+        assertThat(dialog.busyProperty().get()).isFalse();
+        assertThat(dialog.errorKeyProperty().get()).isEqualTo("order.stale");
+        assertThat(dialog.totalProperty().get()).isEqualTo(new Money(50_00));
+        assertThat(dialog.channelProperty().get()).isEqualTo(ApprovalChannel.IN_PERSON);
+        assertThat(dialog.approvedByProperty().get()).isEqualTo("Pavel, her husband");
+        assertThat(refreshed).containsExactly("card");
+        assertThat(workflow.stored(id).approval()).isEmpty();
+        assertThat(card().order().estimateTotal()).isEqualTo(new Money(50_00));
+
+        dialog.save();
+
+        assertThat(dialog.savedProperty().get()).isTrue();
+        assertThat(workflow.stored(id).approval().orElseThrow().total()).isEqualTo(new Money(50_00));
+    }
+
+    @Test
+    void anItemMenuActsWithTheVersionOfTheCardItWasRenderedFrom() {
+        OrderId id = inRepair();
+        WorkItemId extra = workflow.proposeExtraWork(id, 20_00);
+        model.open(id);
+        var rendered = OrderCardViewModel.ShownItem.on(card(), item(extra));
+        // The customer approves it elsewhere; the card refreshes while the old menu stays open.
+        workflow.approveExtraWork.handle(new ApproveExtraWork(id, extra, ApprovalChannel.PHONE, "Ivanova"));
+        model.ordersChanged(Set.of(id));
+        assertThat(card().order().version()).isGreaterThan(rendered.version());
+
+        model.changeItem(rendered, WorkItemAction.CANCEL);
+
+        assertThat(model.errorKeyProperty().get()).isEqualTo("order.stale");
+        assertThat(item(extra).status()).isEqualTo(WorkItemStatus.CREATED);
+
+        model.changeItem(OrderCardViewModel.ShownItem.on(card(), item(extra)), WorkItemAction.CANCEL);
+
+        assertThat(item(extra).status()).isEqualTo(WorkItemStatus.CANCELLED);
+    }
+
+    @Test
+    void anItemMenuOfAnotherOrderDoesNothing() {
+        OrderId other = inRepair();
+        model.open(other);
+        var rendered = OrderCardViewModel.ShownItem.on(card(), onlyItem());
+        OrderId id = inRepair();
+        model.open(id);
+
+        model.changeItem(rendered, WorkItemAction.START);
+
+        assertThat(workflow.stored(other).items().getFirst().status()).isEqualTo(WorkItemStatus.CREATED);
+        assertThat(onlyItem().status()).isEqualTo(WorkItemStatus.CREATED);
     }
 
     @Test
@@ -553,7 +663,8 @@ class OrderCardViewModelTest {
         assertThat(card().order().status()).isEqualTo(OrderStatus.APPROVAL);
         OrderCard.Item shown = item(brakes);
         long version = card().order().version();
-        workflow.approveEstimate.handle(new ApproveEstimate(id, ApprovalChannel.PHONE, "Ivanova"));
+        workflow.approveEstimate.handle(
+                new ApproveEstimate(id, workflow.stored(id).version(), ApprovalChannel.PHONE, "Ivanova"));
 
         model.changeItem(shown, WorkItemAction.CANCEL, version);
 
@@ -593,7 +704,8 @@ class OrderCardViewModelTest {
                 .isEqualTo(new OrderCardViewModel.Amounts(new Money(50_00), null));
 
         workflow.submitEstimate.handle(new SubmitEstimate(id));
-        workflow.approveEstimate.handle(new ApproveEstimate(id, ApprovalChannel.PHONE, "Ivanova"));
+        workflow.approveEstimate.handle(
+                new ApproveEstimate(id, workflow.stored(id).version(), ApprovalChannel.PHONE, "Ivanova"));
         WorkItemId pending = workflow.proposeExtraWork(id, 20_00);
         WorkItemId declined = workflow.proposeExtraWork(id, 40_00);
         workflow.declineExtraWork.handle(new DeclineExtraWork(id, declined, null));
@@ -631,7 +743,8 @@ class OrderCardViewModelTest {
         var held = new HeldBackground();
         List<String> told = new ArrayList<>();
 
-        var approve = new ApproveEstimateDialogViewModel(workflow.approveEstimate, workflow.approveExtraWork, held);
+        var approve = new ApproveEstimateDialogViewModel(
+                workflow.approveEstimate, workflow.approveExtraWork, workflow.openOrder, held);
         approve.whenSaved(() -> told.add("approved"));
         approve.prepareExtraWork(card(), item(first));
         approve.save();
@@ -817,7 +930,8 @@ class OrderCardViewModelTest {
     }
 
     private ApproveEstimateDialogViewModel approveDialog() {
-        return new ApproveEstimateDialogViewModel(workflow.approveEstimate, workflow.approveExtraWork, background);
+        return new ApproveEstimateDialogViewModel(
+                workflow.approveEstimate, workflow.approveExtraWork, workflow.openOrder, background);
     }
 
     /** An order whose estimate of one job the customer approved by phone: the work can start. */
@@ -825,7 +939,8 @@ class OrderCardViewModelTest {
         OrderId id = workflow.diagnosedOrder();
         workflow.addItem(id, 50_00);
         workflow.submitEstimate.handle(new SubmitEstimate(id));
-        workflow.approveEstimate.handle(new ApproveEstimate(id, ApprovalChannel.PHONE, "Ivanova"));
+        workflow.approveEstimate.handle(
+                new ApproveEstimate(id, workflow.stored(id).version(), ApprovalChannel.PHONE, "Ivanova"));
         return id;
     }
 

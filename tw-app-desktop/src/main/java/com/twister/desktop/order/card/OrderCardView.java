@@ -185,13 +185,16 @@ public class OrderCardView {
 
     private final StatusChip status;
     private final TableColumn<OrderCard.Item, OrderCard.Item> statusColumn = new TableColumn<>();
-    private final TableColumn<OrderCard.Item, OrderCard.Item> actionsColumn = new TableColumn<>();
+    private final TableColumn<OrderCard.Item, OrderCardViewModel.ShownItem> actionsColumn = new TableColumn<>();
     private boolean itemColumnsFitted;
     private final List<TableColumn<OrderCard.Item, String>> moneyColumns = new ArrayList<>();
     // One instance, so that the relay can tell it apart when the card leaves the screen.
     private final Consumer<Set<OrderId>> ordersChanged;
     private boolean shownBefore;
     private boolean tabChosen;
+
+    // The card the items table shows now.
+    private OrderCard shownCard;
 
     public OrderCardView(
             OrderCardViewModel model,
@@ -373,6 +376,8 @@ public class OrderCardView {
                                 nameOrUnknown(card.diagnosis().byName()),
                                 times.format(card.diagnosis().at())));
         estimateTable.setItems(FXCollections.observableArrayList(OrderCardViewModel.estimateItems(card)));
+        // Set together with the rows: the item controls take the order and its version from this card.
+        shownCard = card;
         itemsTable.setItems(FXCollections.observableArrayList(card.items()));
         fitMoneyColumns(card);
         if (!tabChosen) {
@@ -433,6 +438,8 @@ public class OrderCardView {
             case APPROVE_ESTIMATE -> {
                 dialogs.showModal(ApproveEstimateDialog.class, "approveDialog.title", controller -> {
                     controller.prepare(card);
+                    controller.whenChangedMeanwhile(
+                            () -> model.changedMeanwhile(card.order().id()));
                     controller.whenSaved(model::approved);
                 });
             }
@@ -468,13 +475,11 @@ public class OrderCardView {
         });
     }
 
-    private void changeItem(OrderCard.Item item, WorkItemAction action) {
-        // Taken before the confirmation: the card may refresh while it is open, the user confirms what they saw.
-        long version = model.cardProperty().get().order().version();
+    private void changeItem(OrderCardViewModel.ShownItem shown, WorkItemAction action) {
         if (action == WorkItemAction.CANCEL && !dialogs.confirm("orderCard.item.cancel.confirm")) {
             return;
         }
-        model.changeItem(item, action, version);
+        model.changeItem(shown, action);
     }
 
     private void setUpEstimateTable() {
@@ -509,12 +514,14 @@ public class OrderCardView {
         });
         actionsColumn.setText(messages.get("orderCard.column.actions"));
         actionsColumn.setSortable(false);
-        actionsColumn.setCellValueFactory(row -> new ReadOnlyObjectWrapper<>(row.getValue()));
+        // The cell holds the item with its card's version, so a refresh that only moves the version renders it anew.
+        actionsColumn.setCellValueFactory(
+                row -> new ReadOnlyObjectWrapper<>(OrderCardViewModel.ShownItem.on(shownCard, row.getValue())));
         actionsColumn.setCellFactory(column -> new TableCell<>() {
             @Override
-            protected void updateItem(OrderCard.Item item, boolean empty) {
-                super.updateItem(item, empty);
-                setGraphic(empty || item == null ? null : itemControls(item));
+            protected void updateItem(OrderCardViewModel.ShownItem shown, boolean empty) {
+                super.updateItem(shown, empty);
+                setGraphic(empty || shown == null ? null : itemControls(shown));
             }
         });
         itemsTable
@@ -529,7 +536,8 @@ public class OrderCardView {
     }
 
     // One control in sight and the rest in a menu, as the view model splits them.
-    private Node itemControls(OrderCard.Item item) {
+    private Node itemControls(OrderCardViewModel.ShownItem shown) {
+        OrderCard.Item item = shown.item();
         OrderCardViewModel.ItemControls controls = model.itemControls(item);
         var box = new HBox(CONTROL_GAP);
         box.setAlignment(Pos.CENTER_LEFT);
@@ -538,7 +546,7 @@ public class OrderCardView {
         } else if (controls.primary() != null) {
             WorkItemAction action = controls.primary();
             var button = primaryButton(action);
-            button.setOnAction(event -> changeItem(item, action));
+            button.setOnAction(event -> changeItem(shown, action));
             box.getChildren().add(button);
         }
         if (!controls.more().isEmpty()) {
@@ -548,7 +556,7 @@ public class OrderCardView {
                 if (action == WorkItemAction.CANCEL) {
                     entry.getStyleClass().add("tw-danger-item");
                 }
-                entry.setOnAction(event -> changeItem(item, action));
+                entry.setOnAction(event -> changeItem(shown, action));
                 more.getItems().add(entry);
             }
             box.getChildren().add(more);

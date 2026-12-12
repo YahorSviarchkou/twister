@@ -277,7 +277,8 @@ class OrdersViewModelTest {
         OrderId waiting = workflow.diagnosedOrder();
         workflow.addItem(waiting, 50_00);
         workflow.submitEstimate.handle(new SubmitEstimate(waiting));
-        workflow.approveEstimate.handle(new ApproveEstimate(waiting, ApprovalChannel.PHONE, "Ivanova"));
+        workflow.approveEstimate.handle(
+                new ApproveEstimate(waiting, workflow.stored(waiting).version(), ApprovalChannel.PHONE, "Ivanova"));
         workflow.proposeExtraWork(waiting, 20_00);
         workflow.proposeExtraWork(waiting, 30_00);
 

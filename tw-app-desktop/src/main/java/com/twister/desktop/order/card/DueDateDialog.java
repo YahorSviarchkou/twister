@@ -8,7 +8,9 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.format.FormatStyle;
+import javafx.beans.binding.Bindings;
 import javafx.fxml.FXML;
+import javafx.scene.control.Button;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.layout.VBox;
@@ -28,7 +30,13 @@ public class DueDateDialog {
     private DatePicker dueDate;
 
     @FXML
+    private Label storedDueDate;
+
+    @FXML
     private Label error;
+
+    @FXML
+    private Button saveButton;
 
     public DueDateDialog(DueDateDialogViewModel model, FxMessages messages) {
         this.model = model;
@@ -58,6 +66,19 @@ public class DueDateDialog {
             }
         });
         dueDate.valueProperty().bindBidirectional(model.dueDateProperty());
+        storedDueDate
+                .textProperty()
+                .bind(Bindings.createStringBinding(
+                        () -> model.storedDueDateProperty().get() == null
+                                ? ""
+                                : messages.get(
+                                        "dueDateDialog.current",
+                                        format.format(
+                                                model.storedDueDateProperty().get())),
+                        model.storedDueDateProperty()));
+        storedDueDate.visibleProperty().bind(model.storedDueDateProperty().isNotNull());
+        storedDueDate.managedProperty().bind(storedDueDate.visibleProperty());
+        saveButton.disableProperty().bind(model.busyProperty());
         MessageLabels.bind(error, model.errorKeyProperty(), messages);
         model.savedProperty().addListener((observable, before, saved) -> {
             if (saved) {

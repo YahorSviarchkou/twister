@@ -131,7 +131,9 @@ class OrderLifecycleTest {
                 .handle(new AddWorkItem(
                         id, brakeService, new Money(2_000), List.of(new PartLine(pads, 2, new Money(4_500)))));
         bean(SubmitEstimateHandler.class).handle(new SubmitEstimate(id));
-        bean(ApproveEstimateHandler.class).handle(new ApproveEstimate(id, ApprovalChannel.PHONE, "Anna Petrova"));
+        long submitted = bean(OrderRepository.class).get(id).version();
+        bean(ApproveEstimateHandler.class)
+                .handle(new ApproveEstimate(id, submitted, ApprovalChannel.PHONE, "Anna Petrova"));
         change(id, chain, WorkItemAction.START);
         change(id, chain, WorkItemAction.FINISH);
         change(id, brakes, WorkItemAction.WAIT_FOR_PARTS);

@@ -179,7 +179,8 @@ class WorkItemDialogViewModelTest {
         OrderId repaired = other.diagnosedOrder();
         other.addItem(repaired, 50_00);
         other.submitEstimate.handle(new SubmitEstimate(repaired));
-        other.approveEstimate.handle(new ApproveEstimate(repaired, ApprovalChannel.PHONE, "Ivanova"));
+        other.approveEstimate.handle(
+                new ApproveEstimate(repaired, other.stored(repaired).version(), ApprovalChannel.PHONE, "Ivanova"));
         var dialog = new WorkItemDialogViewModel(
                 priceList.list,
                 stock.list,
@@ -252,7 +253,8 @@ class WorkItemDialogViewModelTest {
         OrderId id = workflow.diagnosedOrder();
         workflow.addItem(id, 50_00);
         workflow.submitEstimate.handle(new SubmitEstimate(id));
-        workflow.approveEstimate.handle(new ApproveEstimate(id, ApprovalChannel.PHONE, "Ivanova"));
+        workflow.approveEstimate.handle(
+                new ApproveEstimate(id, workflow.stored(id).version(), ApprovalChannel.PHONE, "Ivanova"));
         workflow.session.switchTo(SwitchableActor.MECHANIC);
         return id;
     }
