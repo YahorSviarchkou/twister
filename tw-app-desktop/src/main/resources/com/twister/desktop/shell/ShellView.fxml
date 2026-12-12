@@ -54,7 +54,7 @@
                             <contextMenu>
                                 <ContextMenu fx:id="userMenu">
                                     <items>
-                                        <MenuItem text="%shell.user.changePin" onAction="#changePin">
+                                        <MenuItem fx:id="pinItem" text="%shell.user.changePin" onAction="#openPinDialog">
                                             <graphic>
                                                 <FontIcon iconLiteral="fth-key"/>
                                             </graphic>

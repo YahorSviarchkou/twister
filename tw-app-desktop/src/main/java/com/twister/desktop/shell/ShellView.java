@@ -113,6 +113,9 @@ public class ShellView {
     private ContextMenu userMenu;
 
     @FXML
+    private MenuItem pinItem;
+
+    @FXML
     private MenuItem renewRecoveryCode;
 
     @FXML
@@ -167,7 +170,10 @@ public class ShellView {
         lockButton.getStyleClass().setAll("tw-user-lock");
         userButton.setTooltip(userTooltip);
         menuToggle.setTooltip(menuToggleTooltip);
-        model.setPinDialog(() -> dialogs.showModal(ChangePinDialog.class, "pinDialog.title", dialog -> {}));
+        model.setPinDialogs(
+                () -> dialogs.showModal(ChangePinDialog.class, "pinDialog.title", dialog -> {}),
+                () -> dialogs.showModal(ChangePinDialog.class, "pinDialog.setTitle", ChangePinDialog::setMissing)
+                        .saved());
         model.setRecoveryCodeDialog(() -> {
             long generation = session.generation();
             var owner = session.current().userId();
@@ -203,6 +209,8 @@ public class ShellView {
 
     @FXML
     void showUserMenu() {
+        // Read on every opening: setting a first PIN turns the entry into a change of it.
+        pinItem.setText(messages.get(model.pinMenuKey()));
         userMenu.show(userButton, Side.TOP, 0, 0);
     }
 
@@ -212,8 +220,8 @@ public class ShellView {
     }
 
     @FXML
-    void changePin() {
-        model.changePin();
+    void openPinDialog() {
+        model.openPinDialog();
     }
 
     @FXML

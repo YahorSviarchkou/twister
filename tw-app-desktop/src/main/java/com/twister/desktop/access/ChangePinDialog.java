@@ -46,8 +46,9 @@ public class ChangePinDialog {
         MessageLabels.bind(error, model.errorKeyProperty(), messages);
         model.savedProperty().addListener((observable, before, saved) -> {
             if (saved) {
-                if (model.asksCurrent()) {
-                    notifier.success("pin.changed");
+                String note = model.savedNoteKey();
+                if (note != null) {
+                    notifier.success(note);
                 }
                 close();
             }
@@ -57,8 +58,13 @@ public class ChangePinDialog {
     /** Sets a new PIN for this person without the current one. */
     public void resetFor(UserId user) {
         model.resetFor(user);
-        currentFields.setVisible(false);
-        currentFields.setManaged(false);
+        hideCurrent();
+    }
+
+    /** Sets the first PIN of the signed-in person, who has none yet. */
+    public void setMissing() {
+        model.setMissing();
+        hideCurrent();
     }
 
     /** Whether the PIN was stored before the window closed. */
@@ -69,6 +75,11 @@ public class ChangePinDialog {
     @FXML
     void save() {
         model.save();
+    }
+
+    private void hideCurrent() {
+        currentFields.setVisible(false);
+        currentFields.setManaged(false);
     }
 
     @FXML

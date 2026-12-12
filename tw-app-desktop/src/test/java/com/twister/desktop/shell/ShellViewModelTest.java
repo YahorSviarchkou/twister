@@ -212,18 +212,56 @@ class ShellViewModelTest {
     @Test
     void thePersonChangesTheirPinOrLocksTheApp() {
         var pinDialogs = new ArrayList<String>();
-        model.setPinDialog(() -> pinDialogs.add("pin"));
+        model.setPinDialogs(() -> pinDialogs.add("change"), () -> pinDialogs.add("set"));
 
-        model.changePin();
+        model.openPinDialog();
         assertThat(pinDialogs).as("nobody signed in").isEmpty();
 
         session.signIn(new Actor(UserId.newId(), "Anna", Set.of(Role.FRONT_DESK)));
-        model.changePin();
-        assertThat(pinDialogs).containsExactly("pin");
+        assertThat(model.pinMenuKey()).isEqualTo("shell.user.changePin");
+        model.openPinDialog();
+        assertThat(pinDialogs).containsExactly("change");
 
         model.signOut();
         assertThat(session.signedIn()).isEmpty();
         assertThat(session.actorProperty().get()).isNull();
+    }
+
+    @Test
+    void someoneWhoPickedTheirNameWithoutAPinSetsOneAndThenChangesIt() {
+        var pinDialogs = new ArrayList<String>();
+        var stored = new boolean[] {false};
+        model.setPinDialogs(() -> pinDialogs.add("change"), () -> pinDialogs.add("set") && stored[0]);
+        session.signInByName(new Actor(UserId.newId(), "Oleg", Set.of(Role.MECHANIC)), false);
+        assertThat(model.pinMenuKey()).isEqualTo("shell.user.setPin");
+
+        model.openPinDialog();
+        assertThat(pinDialogs).as("closed without a PIN").containsExactly("set");
+        assertThat(model.pinMenuKey()).isEqualTo("shell.user.setPin");
+
+        stored[0] = true;
+        model.openPinDialog();
+        assertThat(model.pinMenuKey()).isEqualTo("shell.user.changePin");
+        model.openPinDialog();
+        assertThat(pinDialogs).containsExactly("set", "set", "change");
+    }
+
+    @Test
+    void aFirstPinSetWhileTheAppLockedIsNotTheNextPersons() {
+        var oleg = new Actor(UserId.newId(), "Oleg", Set.of(Role.MECHANIC));
+        var boris = new Actor(UserId.newId(), "Boris", Set.of(Role.MECHANIC));
+        model.setPinDialogs(() -> {}, () -> {
+            // The idle lock and the next person's name pick while the dialog was open.
+            session.lock();
+            session.signInByName(boris, false);
+            return true;
+        });
+        session.signInByName(oleg, false);
+
+        model.openPinDialog();
+
+        assertThat(session.current()).isEqualTo(boris);
+        assertThat(model.pinMenuKey()).isEqualTo("shell.user.setPin");
     }
 
     @Test

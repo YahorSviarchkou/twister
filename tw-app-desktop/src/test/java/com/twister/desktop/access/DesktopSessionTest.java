@@ -28,4 +28,26 @@ class DesktopSessionTest {
         assertThat(session.actorProperty().get()).isNull();
         assertThatThrownBy(session::current).isInstanceOf(NotSignedInException.class);
     }
+
+    @Test
+    void aFirstPinCountsOnlyForThePersonWhoSetIt() {
+        var oleg = new Actor(UserId.newId(), "Oleg", Set.of(Role.MECHANIC));
+        session.signInByName(oleg, false);
+        assertThat(session.hasPin()).isFalse();
+        long olegs = session.generation();
+
+        session.pinSet(olegs);
+        assertThat(session.hasPin()).isTrue();
+        assertThat(session.signedInByName()).isTrue();
+        assertThat(session.isCurrent(olegs)).as("the same session goes on").isTrue();
+
+        session.lock();
+        assertThat(session.hasPin()).isFalse();
+        session.signInByName(oleg, false);
+        session.pinSet(olegs);
+        assertThat(session.hasPin()).as("set in a session that has ended").isFalse();
+
+        session.signIn(oleg);
+        assertThat(session.hasPin()).isTrue();
+    }
 }
