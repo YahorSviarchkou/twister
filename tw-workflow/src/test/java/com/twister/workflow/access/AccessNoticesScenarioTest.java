@@ -31,16 +31,18 @@ class AccessNoticesScenarioTest {
         var issued = (RecoveryCodeIssue.Issued) workflow.issueCode.handle(new IssueRecoveryCode(PIN));
         workflow.clock.advance(Duration.ofMinutes(1));
         workflow.recover.handle(new RecoverWithCode(subject, issued.code().value(), NEW_PIN));
-        var recovery = new AccessNotice(RECOVERED_WITH_CODE, "Ivan", "Ivan", workflow.clock.instant());
+        var recovery = new AccessNotice(
+                workflow.accessEvents.lastSeq(), RECOVERED_WITH_CODE, "Ivan", "Ivan", workflow.clock.instant());
         workflow.clock.advance(Duration.ofMinutes(1));
         signInAs(anna);
         workflow.resetPin.handle(new ResetPin(subject, PIN));
-        var reset = new AccessNotice(OWNER_PIN_RESET, "Ivan", "Anna", workflow.clock.instant());
+        var reset = new AccessNotice(
+                workflow.accessEvents.lastSeq(), OWNER_PIN_RESET, "Ivan", "Anna", workflow.clock.instant());
 
         assertThat(workflow.pendingNotices.handle(new PendingAccessNotices())).containsExactly(recovery, reset);
-        workflow.acknowledgeNotices.handle(new AcknowledgeAccessNotices(recovery.at()));
+        workflow.acknowledgeNotices.handle(new AcknowledgeAccessNotices(anna, recovery.seq()));
         assertThat(workflow.pendingNotices.handle(new PendingAccessNotices())).containsExactly(reset);
-        workflow.acknowledgeNotices.handle(new AcknowledgeAccessNotices(reset.at()));
+        workflow.acknowledgeNotices.handle(new AcknowledgeAccessNotices(anna, reset.seq()));
         assertThat(workflow.pendingNotices.handle(new PendingAccessNotices())).isEmpty();
 
         signInAs(oleg);
@@ -49,10 +51,39 @@ class AccessNoticesScenarioTest {
         assertThat(workflow.pendingNotices.handle(new PendingAccessNotices())).isEmpty();
         signInAs(staff);
         assertThat(workflow.pendingNotices.handle(new PendingAccessNotices())).isEmpty();
-        assertThatThrownBy(() -> workflow.acknowledgeNotices.handle(new AcknowledgeAccessNotices(reset.at())))
+        assertThatThrownBy(() -> workflow.acknowledgeNotices.handle(new AcknowledgeAccessNotices(staff, reset.seq())))
                 .isInstanceOfSatisfying(
                         DomainException.class,
                         error -> assertThat(error.messageKey()).isEqualTo("access.recovery.notOwner"));
+    }
+
+    @Test
+    void noticesFollowTheOrderOfEventsEvenWhenTheClockGoesBack() {
+        FirstOwner first = setup();
+        UserId anna = create("Anna", Role.OWNER);
+        workflow.clock.advance(Duration.ofHours(-2));
+        workflow.recover.handle(
+                new RecoverWithCode(first.actor().userId(), first.code().value(), NEW_PIN));
+
+        signInAs(anna);
+
+        assertThat(workflow.pendingNotices.handle(new PendingAccessNotices()))
+                .singleElement()
+                .satisfies(notice -> assertThat(notice.kind()).isEqualTo(RECOVERED_WITH_CODE));
+    }
+
+    @Test
+    void onlyTheSignedInOwnerAcknowledgesTheirOwnNotices() {
+        FirstOwner first = setup();
+        UserId anna = create("Anna", Role.OWNER);
+        workflow.recover.handle(
+                new RecoverWithCode(first.actor().userId(), first.code().value(), NEW_PIN));
+        signInAs(anna);
+
+        assertThatThrownBy(() -> workflow.acknowledgeNotices.handle(
+                        new AcknowledgeAccessNotices(first.actor().userId(), workflow.accessEvents.lastSeq())))
+                .isInstanceOf(NotSignedInException.class);
+        assertThat(workflow.pendingNotices.handle(new PendingAccessNotices())).hasSize(1);
     }
 
     @Test
@@ -71,7 +102,7 @@ class AccessNoticesScenarioTest {
         workflow.reactivate.handle(new ReactivateUser(returning));
 
         for (UserId owner : Set.of(hired, promoted, returning)) {
-            assertThat(workflow.accessEvents.seenUntil(owner)).contains(workflow.clock.instant());
+            assertThat(workflow.accessEvents.seenUpTo(owner)).contains(workflow.accessEvents.lastSeq());
             signInAs(owner);
             assertThat(workflow.pendingNotices.handle(new PendingAccessNotices()))
                     .isEmpty();
@@ -89,7 +120,7 @@ class AccessNoticesScenarioTest {
         workflow.signedInAs(legacy);
 
         assertThat(workflow.pendingNotices.handle(new PendingAccessNotices())).isEmpty();
-        assertThat(workflow.accessEvents.seenUntil(legacy.id())).isEmpty();
+        assertThat(workflow.accessEvents.seenUpTo(legacy.id())).isEmpty();
     }
 
     private FirstOwner setup() {

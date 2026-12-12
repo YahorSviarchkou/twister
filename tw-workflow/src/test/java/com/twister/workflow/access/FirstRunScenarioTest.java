@@ -30,7 +30,7 @@ class FirstRunScenarioTest {
                 .isEqualTo(new SignInResult.SignedIn(owner, true));
         assertThat(workflow.users.get(owner.userId()).recoveryCode())
                 .contains(workflow.recoveryHasher.hash(first.code()));
-        assertThat(workflow.accessEvents.seenUntil(owner.userId())).contains(AccessTestWorkflow.NOW);
+        assertThat(workflow.accessEvents.seenUpTo(owner.userId())).contains(workflow.accessEvents.lastSeq());
         assertThat(workflow.accessEvents.latest(owner.userId(), AccessEventKind.RECOVERY_CODE_ISSUED))
                 .hasValueSatisfying(event -> {
                     assertThat(event.actor()).isEqualTo(owner.userId());

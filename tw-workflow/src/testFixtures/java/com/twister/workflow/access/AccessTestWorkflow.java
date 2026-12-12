@@ -58,7 +58,7 @@ public class AccessTestWorkflow {
         signIn = new SignInHandler(users, hasher, attempts);
         choices = new SignInChoicesHandler(users, accessEvents, clock);
         changeOwnPin = new ChangeOwnPinHandler(users, hasher, actor);
-        var userChanges = new UserChanges(users, actor, new RolePermissions(), accessEvents, clock);
+        var userChanges = new UserChanges(users, actor, new RolePermissions(), accessEvents);
         listUsers = new ListUsersHandler(users, userChanges);
         createUser = new CreateUserHandler(userChanges, hasher);
         updateUser = new UpdateUserHandler(userChanges);
@@ -67,7 +67,7 @@ public class AccessTestWorkflow {
         reactivate = new ReactivateUserHandler(userChanges);
         issueCode = new IssueRecoveryCodeHandler(actor, users, hasher, attempts, codes, accessEvents, clock);
         recover = new RecoverWithCodeHandler(users, hasher, attempts, codes, accessEvents, clock);
-        confirmCode = new ConfirmRecoveryCodeSavedHandler(actor, users);
+        confirmCode = new ConfirmRecoveryCodeSavedHandler(actor, users, codes);
         pendingNotices = new PendingAccessNoticesHandler(actor, users, accessEvents);
         acknowledgeNotices = new AcknowledgeAccessNoticesHandler(actor, users, accessEvents);
     }

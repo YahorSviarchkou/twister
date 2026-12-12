@@ -26,11 +26,12 @@ public class PendingAccessNoticesHandler {
                 || users.find(actor.userId()).filter(UserAccount::isActiveOwner).isEmpty()) {
             return List.of();
         }
-        return events.seenUntil(actor.userId()).map(events::since).orElseGet(List::of).stream()
+        return events.seenUpTo(actor.userId()).map(events::after).orElseGet(List::of).stream()
                 .filter(event -> !event.subject().equals(actor.userId()))
                 .filter(event -> event.kind() == AccessEventKind.RECOVERED_WITH_CODE
                         || event.kind() == AccessEventKind.OWNER_PIN_RESET)
                 .map(event -> new AccessNotice(
+                        event.seq(),
                         event.kind(),
                         users.get(event.subject()).displayName(),
                         users.get(event.actor()).displayName(),

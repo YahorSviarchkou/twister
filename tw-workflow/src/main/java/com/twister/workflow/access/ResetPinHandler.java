@@ -26,6 +26,8 @@ public class ResetPinHandler {
     public void handle(ResetPin command) {
         Actor manager = changes.manager();
         UserAccount account = users.get(command.userId());
+        // Their own PIN changes with the current one, which keeps their recovery code.
+        UserChanges.requireNotSelf(manager, account);
         boolean owner = account.roles().contains(Role.OWNER);
         account.changePin(hasher.hash(command.pin()));
         if (owner) {

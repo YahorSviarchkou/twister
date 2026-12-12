@@ -1,5 +1,6 @@
 package com.twister.workflow.access;
 
-import java.time.Instant;
+import com.twister.domain.access.UserId;
 
-public record AcknowledgeAccessNotices(Instant until) {}
+/** The owner who saw the notices up to sequence number {@code upTo}; refused unless they are still signed in. */
+public record AcknowledgeAccessNotices(UserId owner, long upTo) {}

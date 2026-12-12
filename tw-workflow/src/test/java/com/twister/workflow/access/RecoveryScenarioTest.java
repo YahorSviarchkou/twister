@@ -30,7 +30,7 @@ class RecoveryScenarioTest {
         FirstOwner first = firstOwner();
         UserId owner = first.actor().userId();
         workflow.session.actor = first.actor();
-        workflow.confirmCode.handle(new ConfirmRecoveryCodeSaved());
+        workflow.confirmCode.handle(new ConfirmRecoveryCodeSaved(owner, first.code()));
         assertThat(workflow.signIn.handle(new SignIn(owner, OLD_PIN)))
                 .isEqualTo(new SignInResult.SignedIn(first.actor(), false));
         workflow.session.actor = null;
@@ -117,7 +117,7 @@ class RecoveryScenarioTest {
         FirstOwner first = firstOwner();
         UserId owner = first.actor().userId();
         workflow.session.actor = first.actor();
-        workflow.confirmCode.handle(new ConfirmRecoveryCodeSaved());
+        workflow.confirmCode.handle(new ConfirmRecoveryCodeSaved(owner, first.code()));
         workflow.clock.advance(Duration.ofMinutes(2));
 
         RecoveryCode replacement = issue(OLD_PIN);
@@ -133,13 +133,45 @@ class RecoveryScenarioTest {
     }
 
     @Test
+    void onlyTheShownCodeOfTheSignedInOwnerIsConfirmed() {
+        FirstOwner first = firstOwner();
+        UserId owner = first.actor().userId();
+        workflow.session.actor = first.actor();
+        UserId anna = workflow.createUser.handle(new CreateUser("Anna", Set.of(Role.OWNER), OLD_PIN));
+
+        assertThatThrownBy(() -> workflow.confirmCode.handle(new ConfirmRecoveryCodeSaved(anna, first.code())))
+                .isInstanceOf(NotSignedInException.class);
+        RecoveryCode replacement = issue(OLD_PIN);
+        assertKey(
+                "access.recovery.replaced",
+                () -> workflow.confirmCode.handle(new ConfirmRecoveryCodeSaved(owner, first.code())));
+        assertThat(workflow.users.get(owner).hasSavedRecoveryCode()).isFalse();
+
+        workflow.confirmCode.handle(new ConfirmRecoveryCodeSaved(owner, replacement));
+        assertThat(workflow.users.get(owner).hasSavedRecoveryCode()).isTrue();
+    }
+
+    @Test
+    void anOwnerCannotResetTheirOwnPinAndKeepsTheirCode() {
+        FirstOwner first = firstOwner();
+        UserId owner = first.actor().userId();
+        workflow.session.actor = first.actor();
+
+        assertKey("access.self", () -> workflow.resetPin.handle(new ResetPin(owner, NEW_PIN)));
+        assertThat(workflow.users.get(owner).recoveryCode()).contains(workflow.recoveryHasher.hash(first.code()));
+        assertThat(workflow.accessEvents.latest(owner, OWNER_PIN_RESET)).isEmpty();
+    }
+
+    @Test
     void confirmingRequiresACodeAndIssueChecksTheStoredOwnerRole() {
         FirstOwner manager = firstOwner();
         workflow.session.actor = manager.actor();
         UserId owner = workflow.createUser.handle(new CreateUser("Anna", Set.of(Role.OWNER), OLD_PIN));
         var account = workflow.users.get(owner);
         workflow.signedInAs(account);
-        assertKey("access.recovery.none", () -> workflow.confirmCode.handle(new ConfirmRecoveryCodeSaved()));
+        assertKey(
+                "access.recovery.none",
+                () -> workflow.confirmCode.handle(new ConfirmRecoveryCodeSaved(owner, manager.code())));
         workflow.session.actor = manager.actor();
         workflow.updateUser.handle(new UpdateUser(owner, "Anna", Set.of(Role.MECHANIC)));
 

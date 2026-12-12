@@ -7,7 +7,6 @@ import com.twister.domain.access.UserId;
 import com.twister.domain.shared.DomainException;
 import com.twister.workflow.shared.UseCase;
 import java.time.Clock;
-import java.time.Instant;
 import java.util.Set;
 
 @UseCase
@@ -40,9 +39,9 @@ public class SetUpFirstOwnerHandler {
                 UserId.newId(), command.displayName(), Set.of(Role.OWNER), hasher.hash(command.pin()));
         RecoveryCode code = codes.issue(owner);
         users.save(owner);
-        Instant now = clock.instant();
-        events.record(new AccessEvent(AccessEventKind.RECOVERY_CODE_ISSUED, owner.id(), owner.id(), now));
-        events.markSeen(owner.id(), now);
+        AccessEvent issued = events.record(
+                new AccessEvent(AccessEventKind.RECOVERY_CODE_ISSUED, owner.id(), owner.id(), clock.instant()));
+        events.markSeen(owner.id(), issued.seq());
         return new FirstOwner(owner.toActor(), code);
     }
 }

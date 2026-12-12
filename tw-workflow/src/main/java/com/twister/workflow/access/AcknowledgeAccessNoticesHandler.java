@@ -22,10 +22,13 @@ public class AcknowledgeAccessNoticesHandler {
 
     public void handle(AcknowledgeAccessNotices command) {
         Actor actor = currentActor.current();
+        if (!actor.userId().equals(command.owner())) {
+            throw new NotSignedInException();
+        }
         if (!actor.has(Role.OWNER)
                 || users.find(actor.userId()).filter(UserAccount::isActiveOwner).isEmpty()) {
             throw new NotActiveOwnerException();
         }
-        events.markSeen(actor.userId(), command.until());
+        events.markSeen(actor.userId(), command.upTo());
     }
 }

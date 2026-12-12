@@ -6,7 +6,6 @@ import com.twister.domain.access.UserAccount;
 import com.twister.domain.access.UserId;
 import com.twister.domain.shared.DomainException;
 import com.twister.workflow.shared.CurrentActor;
-import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -20,14 +19,12 @@ class UserChanges {
     private final CurrentActor actor;
     private final AccessPolicy access;
     private final AccessEvents events;
-    private final Clock clock;
 
-    UserChanges(UserAccounts users, CurrentActor actor, AccessPolicy access, AccessEvents events, Clock clock) {
+    UserChanges(UserAccounts users, CurrentActor actor, AccessPolicy access, AccessEvents events) {
         this.users = users;
         this.actor = actor;
         this.access = access;
         this.events = events;
-        this.clock = clock;
     }
 
     /** The signed-in manager of the staff. */
@@ -68,11 +65,14 @@ class UserChanges {
         }
         users.save(account);
         if (!wasActiveOwner && account.isActiveOwner()) {
-            events.markSeen(account.id(), clock.instant());
+            events.markSeen(account.id(), events.lastSeq());
         }
     }
 
-    /** Stops an owner from changing their own roles or activity, which could lock everybody out. */
+    /**
+     * Stops an owner from changing their own roles or activity, which could lock everybody out, or resetting their own
+     * PIN, which would also drop their recovery code.
+     */
     static void requireNotSelf(Actor manager, UserAccount account) {
         if (manager.userId().equals(account.id())) {
             throw new DomainException("access.self");
