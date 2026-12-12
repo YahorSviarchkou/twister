@@ -314,24 +314,28 @@
     -fx-background-color: -tw-nav-border;
 }
 
-/* The person: 48 high, a 28 avatar with initials, name and role, and the one-click lock at the right. */
+/* The person: 48 high, a 28 avatar with initials, name and role, and the one-click lock at the right.
+   Both buttons are 40 high with the same rounded highlight, a small gap between them. */
 .tw-user {
     -fx-alignment: CENTER_LEFT;
     -fx-min-height: 48px;
     -fx-pref-height: 48px;
-    -fx-padding: 0 8px 0 0;
+    -fx-padding: 0 8px;
+    -fx-spacing: 4px;
 }
 
+/* Collapsed: a 40 wide button in the middle of the 56 wide panel, the avatar in its middle like the nav icons. */
 .tw-side:collapsed .tw-user {
     -fx-alignment: CENTER;
-    -fx-padding: 0;
 }
 
 .tw-user-button {
     -fx-alignment: CENTER_LEFT;
     -fx-min-height: 40px;
-    -fx-padding: 0 8px 0 14px;
+    -fx-pref-height: 40px;
+    -fx-padding: 0 8px 0 6px;
     -fx-background-color: transparent;
+    -fx-background-radius: 4px;
     -fx-cursor: hand;
 }
 
@@ -349,11 +353,16 @@
 .tw-user-lock:focused {
     -fx-background-color: -tw-focus, -tw-nav-bg;
     -fx-background-insets: 0, 2px;
+    -fx-background-radius: 4px, 2px;
 }
 
 .tw-user-content {
     -fx-alignment: CENTER_LEFT;
     -fx-spacing: 10px;
+}
+
+.tw-side:collapsed .tw-user-content {
+    -fx-alignment: CENTER;
 }
 
 .tw-avatar {
@@ -390,8 +399,13 @@
 }
 
 .tw-user-lock {
-    -fx-min-width: 32px;
-    -fx-min-height: 32px;
+    -fx-alignment: CENTER;
+    -fx-min-width: 40px;
+    -fx-min-height: 40px;
+    -fx-pref-width: 40px;
+    -fx-pref-height: 40px;
+    -fx-max-width: 40px;
+    -fx-max-height: 40px;
     -fx-padding: 0;
     -fx-background-color: transparent;
     -fx-background-radius: 4px;

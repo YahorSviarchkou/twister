@@ -52,6 +52,45 @@ class SignInModeViewModelTest {
     }
 
     @Test
+    void theSwitchOffCanBeSentOnlyWhileTheWarningIsConfirmed() {
+        workflow.person("Anna", "2468", Role.FRONT_DESK);
+        var held = new HeldBackground();
+        var slow = model(held);
+        slow.prepare(SignInMode.NAME_PICK);
+        assertThat(slow.canSubmitProperty().get()).as("before the preview").isFalse();
+        held.finishAll();
+        assertThat(slow.canSubmitProperty().get()).as("warning not confirmed").isFalse();
+
+        slow.warningConfirmedProperty().set(true);
+        assertThat(slow.canSubmitProperty().get()).isTrue();
+        slow.warningConfirmedProperty().set(false);
+        assertThat(slow.canSubmitProperty().get()).isFalse();
+
+        slow.warningConfirmedProperty().set(true);
+        slow.pinProperty().set("1357");
+        slow.submit();
+        assertThat(slow.busyProperty().get()).isTrue();
+        assertThat(slow.canSubmitProperty().get()).as("while the switch runs").isFalse();
+    }
+
+    @Test
+    void theSwitchOffWithoutAWarningNeedsNoConfirmation() {
+        model.prepare(SignInMode.NAME_PICK);
+
+        assertThat(model.warnsProperty().get()).isFalse();
+        assertThat(model.canSubmitProperty().get()).isTrue();
+    }
+
+    @Test
+    void theSwitchOnNeedsNoConfirmation() {
+        workflow.accessSettings.save(new AccessSettings(SignInMode.NAME_PICK, 0));
+        workflow.person("Anna", "2468", Role.FRONT_DESK);
+        model.prepare(SignInMode.PIN);
+
+        assertThat(model.canSubmitProperty().get()).isTrue();
+    }
+
+    @Test
     void anOwnerWithoutACodeGetsOneSwitchingPinOff() {
         model.prepare(SignInMode.NAME_PICK);
         assertThat(model.warnsProperty().get()).as("nobody else works here").isFalse();

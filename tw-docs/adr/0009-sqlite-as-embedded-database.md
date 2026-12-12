@@ -4,6 +4,7 @@
 - **Date:** 2026-11-22
 - **Deciders:** project owner
 - **Amended:** 2026-12-07 by the owner, while implementing #45: app-defined SQL functions are allowed when each has a portable equivalent (see the portability rule below).
+- **Amended:** 2026-12-12 by the owner, while implementing #134: the app refuses to start on a database whose schema is newer than its newest migration (see the startup rule below).
 
 ## Context
 
@@ -16,6 +17,8 @@ We will use SQLite in WAL mode as the embedded database, with the `xerial` JDBC 
 - The database file lives in `%LOCALAPPDATA%\Twister` by default; the path can be changed in settings.
 - Money is stored as integer minor units, because SQLite has no exact decimal type. UUIDs are stored as text. Every aggregate table has a `version` column for optimistic locking. Tables are `STRICT`.
 - Online backup with `VACUUM INTO` at startup, daily and on exit, keeping the newest 14 copies.
+- At startup, before the backup and the migrations, the schema version in Flyway's history is compared with the newest migration of the build. A database from a newer version stops the start with a message to update the app and both versions, and is left untouched; an empty or older database migrates as usual. Flyway alone would only warn, as its default `ignoreMigrationPatterns` (`*:future`) accepts newer applied migrations.
+- Every schema change ships as a new versioned migration (`V<n>__…`). Repeatable migrations are not used: an older build would see a newer repeatable as outdated and replay its own SQL, which the version check above cannot catch. The check also assumes histories made by our migrations only, without `flyway baseline`.
 - SQL stays portable (no SQLite-only features beyond `STRICT`), so that moving to PostgreSQL later is a migration task, not a rewrite.
 - App-defined SQL functions, registered in Java on every connection, are the one exception, for what SQLite's built-ins cannot do. Each is documented with an equivalent that a migration can create on another database. `tw_fold(text)` folds text for case-insensitive search, lowercase with `ё` read as `е`; SQLite's `lower()` folds only ASCII. Its PostgreSQL equivalent is `lower(replace(text, 'ё', 'е'))`.
 - Repository tests run against a real SQLite file in a temporary folder with the production migrations. Testcontainers stays in the build for future PostgreSQL work, but is not the default for persistence tests.
