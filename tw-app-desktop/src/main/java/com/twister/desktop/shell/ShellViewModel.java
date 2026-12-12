@@ -45,6 +45,7 @@ public class ShellViewModel {
     private final Background background;
     private final ReadOnlyStringWrapper workshopName = new ReadOnlyStringWrapper("");
     private Runnable pinDialog = () -> {};
+    private Runnable recoveryCodeDialog = () -> {};
     private IntakeStarter intake;
     private UserId lastSignedIn;
 
@@ -153,6 +154,23 @@ public class ShellViewModel {
     /** What changing the PIN opens: the view knows its dialogs. */
     public void setPinDialog(Runnable pinDialog) {
         this.pinDialog = Objects.requireNonNull(pinDialog);
+    }
+
+    /** Whether the person's menu offers a new recovery code: only owners have one (tw-docs/adr/0010). */
+    public boolean mayRenewRecoveryCode(Actor actor) {
+        return actor.has(Role.OWNER);
+    }
+
+    /** Opens the dialog for a new recovery code of the signed-in owner, through what {@link #setRecoveryCodeDialog} gave. */
+    public void renewRecoveryCode() {
+        if (session.signedIn().filter(this::mayRenewRecoveryCode).isPresent()) {
+            recoveryCodeDialog.run();
+        }
+    }
+
+    /** What a new recovery code opens: the view knows its dialogs. */
+    public void setRecoveryCodeDialog(Runnable recoveryCodeDialog) {
+        this.recoveryCodeDialog = Objects.requireNonNull(recoveryCodeDialog);
     }
 
     /**

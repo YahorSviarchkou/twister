@@ -186,6 +186,25 @@ class ShellViewModelTest {
     }
 
     @Test
+    void onlyOwnersGetANewRecoveryCode() {
+        var dialogs = new ArrayList<String>();
+        model.setRecoveryCodeDialog(() -> dialogs.add("code"));
+        var anna = new Actor(UserId.newId(), "Anna", Set.of(Role.FRONT_DESK));
+        var ivan = new Actor(UserId.newId(), "Ivan", Set.of(Role.OWNER));
+
+        model.renewRecoveryCode();
+        session.signIn(anna);
+        model.renewRecoveryCode();
+        assertThat(model.mayRenewRecoveryCode(anna)).isFalse();
+        assertThat(dialogs).isEmpty();
+
+        session.signIn(ivan);
+        model.renewRecoveryCode();
+        assertThat(model.mayRenewRecoveryCode(ivan)).isTrue();
+        assertThat(dialogs).containsExactly("code");
+    }
+
+    @Test
     void theBrandNamesTheWorkshopOnceTheOwnerSavedIt() {
         model.loadWorkshopName();
         assertThat(model.workshopNameProperty().get()).as("locked").isEmpty();

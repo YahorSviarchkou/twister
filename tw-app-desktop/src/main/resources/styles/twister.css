@@ -480,6 +480,34 @@
     -fx-background-color: -tw-surface;
 }
 
+/* A recovery code is read back from paper: big monospaced symbols, so 8 and B or 5 and S stay apart. */
+.tw-recovery-code {
+    -fx-font-family: "IBM Plex Mono Medm";
+    -fx-font-size: 32px;
+    -fx-alignment: CENTER;
+    -fx-padding: 12px 16px;
+    -fx-background-color: -tw-surface-2;
+    -fx-border-color: -tw-border;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
+}
+
+.tw-recovery-code-input {
+    -fx-font-family: "IBM Plex Mono Medm";
+    -fx-font-size: 18px;
+}
+
+/* A person on the sign-in screen: the tile with an owner's recovery link and note under it. */
+.tw-user-tile {
+    -fx-alignment: TOP_CENTER;
+    -fx-spacing: 2px;
+}
+
+.tw-user-tile-note {
+    -fx-font-size: 12px;
+    -fx-fill: -tw-text-3;
+}
+
 .tw-muted {
     -fx-text-fill: -tw-text-3;
 }

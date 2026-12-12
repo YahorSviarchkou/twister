@@ -13,13 +13,17 @@ import org.springframework.beans.factory.config.ConfigurableBeanFactory;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
 
-/** The first start: the owner enters their name and PIN and is signed in at once. */
+/**
+ * The first start: the owner enters their name and PIN and is signed in at once, after writing down their recovery
+ * code.
+ */
 @Component
 @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
 public class FirstRunViewModel {
 
     private final SetUpFirstOwnerHandler setUp;
     private final DesktopSession session;
+    private final SignInPrompts prompts;
     private final Background background;
 
     private final StringProperty name = new SimpleStringProperty("");
@@ -28,9 +32,11 @@ public class FirstRunViewModel {
     private final StringProperty errorKey = new SimpleStringProperty();
     private final BooleanProperty busy = new SimpleBooleanProperty();
 
-    public FirstRunViewModel(SetUpFirstOwnerHandler setUp, DesktopSession session, Background background) {
+    public FirstRunViewModel(
+            SetUpFirstOwnerHandler setUp, DesktopSession session, SignInPrompts prompts, Background background) {
         this.setUp = setUp;
         this.session = session;
+        this.prompts = prompts;
         this.background = background;
     }
 
@@ -55,7 +61,9 @@ public class FirstRunViewModel {
                 owner -> {
                     busy.set(false);
                     errorKey.set(null);
-                    // TODO(tw-41): show the recovery code
+                    pin.set("");
+                    pinRepeat.set("");
+                    prompts.showCode(owner.actor().userId(), owner.code());
                     session.signIn(owner.actor());
                 },
                 refused -> {

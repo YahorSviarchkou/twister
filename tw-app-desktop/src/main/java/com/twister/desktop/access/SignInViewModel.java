@@ -29,6 +29,7 @@ public class SignInViewModel {
 
     private final SignInHandler signIn;
     private final DesktopSession session;
+    private final SignInPrompts prompts;
     private final Background background;
 
     private final ObservableList<UserTile> people = FXCollections.observableArrayList();
@@ -37,9 +38,10 @@ public class SignInViewModel {
     private final StringProperty errorKey = new SimpleStringProperty();
     private final BooleanProperty busy = new SimpleBooleanProperty();
 
-    public SignInViewModel(SignInHandler signIn, DesktopSession session, Background background) {
+    public SignInViewModel(SignInHandler signIn, DesktopSession session, SignInPrompts prompts, Background background) {
         this.signIn = signIn;
         this.session = session;
+        this.prompts = prompts;
         this.background = background;
         selected.addListener((observable, before, now) -> {
             pin.set("");
@@ -79,15 +81,21 @@ public class SignInViewModel {
             return;
         }
         busy.set(true);
-        background.run(() -> signIn.handle(new SignIn(person.userId(), typed)), this::signedIn, this::refused);
+        background.run(
+                () -> signIn.handle(new SignIn(person.userId(), typed)),
+                result -> signedIn(result, typed),
+                this::refused);
     }
 
-    private void signedIn(SignInResult result) {
+    private void signedIn(SignInResult result, Pin typed) {
         busy.set(false);
         pin.set("");
         switch (result) {
             case SignInResult.SignedIn signedIn -> {
                 errorKey.set(null);
+                if (signedIn.recoveryCodeMissing()) {
+                    prompts.offerCode(signedIn.actor().userId(), typed);
+                }
                 session.signIn(signedIn.actor());
             }
             case SignInResult.WrongPin() -> errorKey.set("signIn.pin.wrong");

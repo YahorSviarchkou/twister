@@ -3,8 +3,10 @@ package com.twister.desktop.access;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.twister.desktop.shared.DirectBackground;
+import com.twister.domain.access.RecoveryCode;
 import com.twister.domain.access.Role;
 import com.twister.domain.access.UserAccount;
+import com.twister.workflow.access.AccessNotice;
 import com.twister.workflow.access.AccessTestWorkflow;
 import com.twister.workflow.access.SignInChoices;
 import com.twister.workflow.access.UserTile;
@@ -14,9 +16,12 @@ import org.junit.jupiter.api.Test;
 
 class SignInViewModelTest {
 
-    private final AccessTestWorkflow workflow = new AccessTestWorkflow();
     private final DesktopSession session = new DesktopSession(Runnable::run);
-    private final SignInViewModel model = new SignInViewModel(workflow.signIn, session, new DirectBackground());
+    private final AccessTestWorkflow workflow = new AccessTestWorkflow(session);
+    private final SignInPrompts prompts = new SignInPrompts(
+            workflow.issueCode, workflow.pendingNotices, workflow.acknowledgeNotices, session, new DirectBackground());
+    private final SignInViewModel model =
+            new SignInViewModel(workflow.signIn, session, prompts, new DirectBackground());
 
     @Test
     void personSignsInWithTheKeypad() {
@@ -34,6 +39,21 @@ class SignInViewModelTest {
         assertThat(session.actorProperty().get()).isEqualTo(session.current());
         assertThat(model.pinProperty().get()).isEmpty();
         assertThat(model.errorKeyProperty().get()).isNull();
+    }
+
+    @Test
+    void anOwnerWithoutASavedCodeIsOfferedOneWithThePinJustTyped() {
+        UserAccount ivan = workflow.person("Ivan", "1357", Role.OWNER);
+        model.show(List.of(new UserTile(ivan.id(), "Ivan", true, Optional.empty())));
+        model.pinProperty().set("1357");
+        model.submit();
+        var windows = new OfferAccepted();
+
+        prompts.run(session.current(), windows, () -> {});
+
+        assertThat(windows.offered).isTrue();
+        assertThat(windows.code).isNotNull();
+        assertThat(workflow.users.get(ivan.id()).recoveryCode()).isPresent();
     }
 
     @Test
@@ -125,5 +145,32 @@ class SignInViewModelTest {
 
         assertThat(model.errorKeyProperty().get()).isNull();
         assertThat(session.signedIn()).isEmpty();
+    }
+
+    private static final class OfferAccepted implements SignInPrompts.Windows {
+
+        boolean offered;
+        RecoveryCode code;
+
+        @Override
+        public void code(RecoveryCode shown) {
+            code = shown;
+        }
+
+        @Override
+        public boolean offerCode() {
+            offered = true;
+            return true;
+        }
+
+        @Override
+        public boolean notices(List<AccessNotice> notices) {
+            return false;
+        }
+
+        @Override
+        public void error(String key) {
+            throw new AssertionError(key);
+        }
     }
 }

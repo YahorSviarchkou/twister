@@ -16,7 +16,7 @@
         <Insets topRightBottomLeft="32"/>
     </padding>
     <Label text="%signIn.title" styleClass="tw-display"/>
-    <FlowPane fx:id="tiles" alignment="CENTER" hgap="8" vgap="8"/>
+    <FlowPane fx:id="tiles" alignment="CENTER" rowValignment="TOP" hgap="8" vgap="8"/>
     <Label text="%signIn.pin.prompt"/>
     <PasswordField fx:id="pin" onAction="#submit" maxWidth="-Infinity" prefColumnCount="8"/>
     <GridPane fx:id="keypad" alignment="CENTER" hgap="8" vgap="8">

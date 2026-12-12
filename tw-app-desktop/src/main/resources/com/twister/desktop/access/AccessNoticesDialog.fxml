@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml" fx:id="root"
+      fx:controller="com.twister.desktop.access.AccessNoticesDialog" spacing="12" styleClass="tw-dialog"
+      prefWidth="480">
+    <padding>
+        <Insets topRightBottomLeft="20"/>
+    </padding>
+    <Label text="%accessNotices.heading" styleClass="tw-title" wrapText="true">
+        <graphic>
+            <FontIcon iconLiteral="fth-shield"/>
+        </graphic>
+    </Label>
+    <VBox fx:id="notices" spacing="8" styleClass="tw-access-notices"/>
+    <Label text="%accessNotices.hint" styleClass="tw-muted" wrapText="true"/>
+    <HBox alignment="CENTER_RIGHT">
+        <Button text="%javafx.dialog.ok" onAction="#ok" defaultButton="true" styleClass="accent"/>
+    </HBox>
+</VBox>
