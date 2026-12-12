@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
+import com.twister.domain.access.UserId;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderStatus;
 import com.twister.domain.order.RepairOrder;
@@ -11,7 +12,11 @@ import com.twister.domain.order.WorkItem;
 import com.twister.domain.order.WorkItemStatus;
 import com.twister.domain.shared.Money;
 import com.twister.domain.shared.StatusChange;
+import com.twister.persistence.access.JdbcAccessEvents;
 import com.twister.persistence.order.JdbcOrderRepository;
+import com.twister.persistence.shared.StoredInstants;
+import com.twister.workflow.access.AccessEvent;
+import com.twister.workflow.access.AccessEventKind;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -21,6 +26,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
@@ -114,7 +121,7 @@ class MigrationTest {
         assertThat(query("SELECT role FROM user_account_roles ORDER BY user_id"))
                 .containsExactly("OWNER", "MECHANIC");
         assertThat(query("SELECT id FROM access_events")).isEmpty();
-        assertThat(query("SELECT user_id FROM access_notice_reads")).isEmpty();
+        assertThat(query("SELECT user_id FROM access_notice_reads")).containsExactly("a1");
 
         try (var connection = DriverManager.getConnection(url);
                 var statement = connection.createStatement()) {
@@ -134,6 +141,55 @@ class MigrationTest {
                             VALUES ('missing', '2026-12-05T10:00:00.000000000Z')
                             """)).isInstanceOf(SQLException.class);
         }
+    }
+
+    @Test
+    void ownersFromBeforeV12SeeAccessNoticesFromTheMigrationOn() throws SQLException {
+        var owner = UUID.randomUUID();
+        var recovered = UUID.randomUUID();
+        var inactiveOwner = UUID.randomUUID();
+        var mechanic = UUID.randomUUID();
+        flyway("12").migrate();
+        try (var connection = DriverManager.getConnection(url);
+                var statement = connection.createStatement()) {
+            statement.executeUpdate("INSERT INTO user_accounts (id, display_name, pin_hash, active, version) VALUES"
+                    + " ('%s', 'Anna', 'x', 1, 1), ('%s', 'Oleg', 'x', 1, 1), ('%s', 'Ivan', 'x', 0, 1),"
+                            .formatted(owner, recovered, inactiveOwner)
+                    + " ('%s', 'Petr', 'x', 1, 1)".formatted(mechanic));
+            statement.executeUpdate(
+                    "INSERT INTO user_account_roles (user_id, role) VALUES ('%s', 'OWNER'),".formatted(owner)
+                            + " ('%s', 'OWNER'), ('%s', 'OWNER'), ('%s', 'MECHANIC')"
+                                    .formatted(recovered, inactiveOwner, mechanic));
+        }
+        var before = Instant.now();
+
+        flyway().migrate();
+
+        var after = Instant.now();
+        assertThat(query("SELECT user_id FROM access_notice_reads ORDER BY user_id"))
+                .containsExactlyInAnyOrder(owner.toString(), recovered.toString());
+        var events = new JdbcAccessEvents(new DriverManagerDataSource(url));
+        var seenUntil = events.seenUntil(new UserId(owner)).orElseThrow();
+        assertThat(StoredInstants.format(seenUntil))
+                .isEqualTo(query("SELECT seen_until FROM access_notice_reads WHERE user_id = '%s'".formatted(owner))
+                        .getFirst());
+        assertThat(seenUntil).isBetween(before.truncatedTo(ChronoUnit.MILLIS), after);
+
+        var earlier = new AccessEvent(
+                UUID.randomUUID(),
+                AccessEventKind.OWNER_PIN_RESET,
+                new UserId(recovered),
+                new UserId(owner),
+                seenUntil.minusSeconds(60));
+        var later = new AccessEvent(
+                UUID.randomUUID(),
+                AccessEventKind.RECOVERED_WITH_CODE,
+                new UserId(recovered),
+                new UserId(recovered),
+                after.plusMillis(1));
+        events.record(earlier);
+        events.record(later);
+        assertThat(events.since(seenUntil)).containsExactly(later);
     }
 
     @Test
