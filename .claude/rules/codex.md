@@ -39,6 +39,10 @@ values; change them there and in this table together.
   `codex-run.sh` before the next call, including after switching branches.
 - The sandbox does not limit MCP connectors: that `dispatcher` only reads
   GitHub rests on its prompt.
+- Whenever Claude tells the owner about a Codex run (start, status, summary),
+  it names the role together with its model and effort as `codex-run.sh` sets
+  them, for example "`caliper` (gpt-6.2-sol, high)", including the `--astra`
+  switch.
 
 ## Usage limits
 
