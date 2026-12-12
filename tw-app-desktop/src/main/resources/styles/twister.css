@@ -282,6 +282,10 @@
     -fx-background-radius: 4px, 2px;
 }
 
+.tw-side-toggle:focused:hover {
+    -fx-background-color: -tw-focus, derive(-tw-nav-bg, 12%);
+}
+
 .tw-side-toggle:focused:armed {
     -fx-background-color: -tw-focus, -tw-nav-active;
 }
