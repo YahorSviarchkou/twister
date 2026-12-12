@@ -71,7 +71,8 @@ public class Dialogs {
     }
 
     /**
-     * Shows a screen in a modal window.
+     * Shows a screen in a modal window, as large as its content needs; see {@link ContentFit}. A root with wrapped
+     * texts needs a bounded width, a {@code maxWidth}, or the window takes the width of the longest text on one line.
      *
      * @param prepare receives the controller before the window opens, to pass parameters
      * @return the controller, to read the result from
@@ -97,6 +98,7 @@ public class Dialogs {
         themes.style(scene);
         stage.setTitle(title);
         stage.setScene(scene);
+        ContentFit.keep(stage);
         try {
             ActiveWindow.closingWith(activeWindow, stage::hide, () -> {
                 stage.showAndWait();

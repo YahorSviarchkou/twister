@@ -13,11 +13,11 @@
         <Insets topRightBottomLeft="20"/>
     </padding>
     <Label text="%declineDialog.extraWork" styleClass="tw-field-label"/>
-    <Label fx:id="service" styleClass="tw-strong" wrapText="true"/>
+    <Label fx:id="service" styleClass="tw-strong" wrapText="true" minHeight="-Infinity"/>
     <Label fx:id="total" styleClass="tw-num, tw-title"/>
     <Label text="%declineDialog.note" styleClass="tw-field-label"/>
     <TextArea fx:id="note" prefColumnCount="32" prefRowCount="3" wrapText="true"/>
-    <Label fx:id="error" styleClass="tw-error" wrapText="true"/>
+    <Label fx:id="error" styleClass="tw-error" wrapText="true" minHeight="-Infinity"/>
     <HBox spacing="8" alignment="CENTER_RIGHT">
         <Button fx:id="saveButton" text="%declineDialog.save" onAction="#save" defaultButton="true" styleClass="danger"/>
         <Button fx:id="cancelButton" text="%javafx.dialog.cancel" onAction="#close" cancelButton="true"/>

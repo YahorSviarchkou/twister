@@ -12,7 +12,7 @@
     <padding>
         <Insets topRightBottomLeft="20"/>
     </padding>
-    <Label fx:id="prompt" wrapText="true"/>
+    <Label fx:id="prompt" wrapText="true" minHeight="-Infinity"/>
     <Label text="%cancelDialog.reason" styleClass="tw-field-label"/>
     <TextArea fx:id="reason" prefColumnCount="32" prefRowCount="3" wrapText="true"/>
     <HBox spacing="8" alignment="CENTER_RIGHT">

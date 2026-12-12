@@ -15,25 +15,30 @@
             fx:controller="com.twister.desktop.print.PrintPreviewDialog" styleClass="tw-dialog, tw-print-dialog"
             stylesheets="@PrintPreviewDialog.css">
     <left>
-        <VBox styleClass="tw-print-options">
-            <VBox styleClass="tw-print-option">
-                <Label text="%print.printer" styleClass="tw-field-label"/>
-                <ComboBox fx:id="printer" maxWidth="Infinity"/>
-                <Label fx:id="noPrinters" text="%print.printer.none" styleClass="tw-print-warning" wrapText="true"/>
+        <!-- Only the options scroll: on a low screen the warnings must not run under the actions below. -->
+        <ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="tw-print-options-pane">
+            <VBox styleClass="tw-print-options">
+                <VBox styleClass="tw-print-option">
+                    <Label text="%print.printer" styleClass="tw-field-label"/>
+                    <ComboBox fx:id="printer" maxWidth="Infinity"/>
+                    <Label fx:id="noPrinters" text="%print.printer.none" styleClass="tw-print-warning" wrapText="true"
+                           minHeight="-Infinity"/>
+                </VBox>
+                <VBox styleClass="tw-print-option">
+                    <Label text="%print.paper" styleClass="tw-field-label"/>
+                    <RadioButton fx:id="a4" text="%workshop.paperFormat.A4"/>
+                    <RadioButton fx:id="roll" text="%workshop.paperFormat.ROLL_80"/>
+                    <Label text="%print.paper.hint" styleClass="tw-muted" wrapText="true" minHeight="-Infinity"/>
+                    <Label fx:id="rollMissing" text="%print.roll.missing" styleClass="tw-print-warning" wrapText="true"
+                           minHeight="-Infinity"/>
+                </VBox>
+                <VBox fx:id="workshopMissing" styleClass="tw-print-option">
+                    <Label text="%print.workshop.missing" styleClass="tw-print-warning" wrapText="true"
+                           minHeight="-Infinity"/>
+                    <Hyperlink fx:id="openWorkshop" text="%print.workshop.fillIn" onAction="#openWorkshop"/>
+                </VBox>
             </VBox>
-            <VBox styleClass="tw-print-option">
-                <Label text="%print.paper" styleClass="tw-field-label"/>
-                <RadioButton fx:id="a4" text="%workshop.paperFormat.A4"/>
-                <RadioButton fx:id="roll" text="%workshop.paperFormat.ROLL_80"/>
-                <Label text="%print.paper.hint" styleClass="tw-muted" wrapText="true"/>
-                <Label fx:id="rollMissing" text="%print.roll.missing" styleClass="tw-print-warning" wrapText="true"/>
-            </VBox>
-            <VBox fx:id="workshopMissing" styleClass="tw-print-option">
-                <Label text="%print.workshop.missing" styleClass="tw-print-warning" wrapText="true"/>
-                <Hyperlink fx:id="openWorkshop" text="%print.workshop.fillIn" onAction="#openWorkshop"/>
-            </VBox>
-            <Label fx:id="error" styleClass="tw-error" wrapText="true"/>
-        </VBox>
+        </ScrollPane>
     </left>
     <center>
         <ScrollPane fitToWidth="true" styleClass="tw-print-preview">
@@ -42,8 +47,12 @@
     </center>
     <bottom>
         <HBox styleClass="tw-print-actions">
-            <Button text="%javafx.dialog.close" onAction="#close" cancelButton="true"/>
-            <Button fx:id="print" text="%print.print" onAction="#print" defaultButton="true" styleClass="accent">
+            <!-- Here, not under the options: a failed print must stay in sight next to the button that started it. -->
+            <Label fx:id="error" styleClass="tw-error" wrapText="true" minHeight="-Infinity" maxWidth="Infinity"
+                   HBox.hgrow="ALWAYS"/>
+            <Button text="%javafx.dialog.close" onAction="#close" cancelButton="true" minWidth="-Infinity"/>
+            <Button fx:id="print" text="%print.print" onAction="#print" defaultButton="true" styleClass="accent"
+                    minWidth="-Infinity">
                 <tooltip>
                     <Tooltip text="%print.print.shortcut"/>
                 </tooltip>

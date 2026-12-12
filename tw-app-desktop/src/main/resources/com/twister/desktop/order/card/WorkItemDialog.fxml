@@ -29,8 +29,8 @@
         <Label fx:id="total" styleClass="tw-num, tw-title"/>
     </HBox>
     <Label fx:id="extraWorkHint" text="%workItemDialog.extraWork.hint" styleClass="tw-muted" wrapText="true"
-           visible="false" managed="false"/>
-    <Label fx:id="error" styleClass="tw-error" wrapText="true"/>
+           minHeight="-Infinity" visible="false" managed="false"/>
+    <Label fx:id="error" styleClass="tw-error" wrapText="true" minHeight="-Infinity"/>
     <HBox spacing="8" alignment="CENTER_RIGHT">
         <Region HBox.hgrow="ALWAYS"/>
         <Button fx:id="saveButton" text="%workItemDialog.save" onAction="#save" defaultButton="true" styleClass="accent"/>

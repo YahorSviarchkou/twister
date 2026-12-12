@@ -20,7 +20,7 @@
     <PasswordField fx:id="next" prefColumnCount="8"/>
     <Label text="%pinDialog.repeat" styleClass="tw-field-label"/>
     <PasswordField fx:id="repeat" prefColumnCount="8"/>
-    <Label fx:id="error" styleClass="tw-error" wrapText="true"/>
+    <Label fx:id="error" styleClass="tw-error" wrapText="true" minHeight="-Infinity"/>
     <HBox spacing="8" alignment="CENTER_RIGHT">
         <Button text="%javafx.dialog.ok" onAction="#save" defaultButton="true" styleClass="accent"/>
         <Button text="%javafx.dialog.cancel" onAction="#close" cancelButton="true"/>

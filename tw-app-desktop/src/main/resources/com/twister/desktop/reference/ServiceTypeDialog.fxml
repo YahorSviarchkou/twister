@@ -18,7 +18,7 @@
     <TextField fx:id="description" prefColumnCount="28"/>
     <Label text="%serviceTypeDialog.price" styleClass="tw-field-label"/>
     <TextField fx:id="price" prefColumnCount="10" styleClass="tw-num"/>
-    <Label fx:id="error" styleClass="tw-error" wrapText="true"/>
+    <Label fx:id="error" styleClass="tw-error" wrapText="true" minHeight="-Infinity"/>
     <HBox spacing="8" alignment="CENTER_RIGHT">
         <Button text="%javafx.dialog.ok" onAction="#save" defaultButton="true" styleClass="accent"/>
         <Button text="%javafx.dialog.cancel" onAction="#close" cancelButton="true"/>

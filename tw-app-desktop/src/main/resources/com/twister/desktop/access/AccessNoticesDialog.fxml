@@ -11,19 +11,19 @@
 <!-- Only the list scrolls: many notices must not push the hint and OK out of the window. -->
 <VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml" fx:id="root"
       fx:controller="com.twister.desktop.access.AccessNoticesDialog" spacing="12" styleClass="tw-dialog"
-      prefWidth="480">
+      minWidth="360" maxWidth="480">
     <padding>
         <Insets topRightBottomLeft="20"/>
     </padding>
     <HBox spacing="8" alignment="TOP_LEFT">
         <FontIcon iconLiteral="fth-shield" iconSize="20"/>
-        <Label text="%accessNotices.heading" styleClass="tw-title" wrapText="true" HBox.hgrow="ALWAYS"
-               maxWidth="Infinity"/>
+        <Label text="%accessNotices.heading" styleClass="tw-title" wrapText="true" minHeight="-Infinity"
+               HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
     </HBox>
     <ScrollPane fx:id="scroll" fitToWidth="true" hbarPolicy="NEVER" styleClass="edge-to-edge">
         <VBox fx:id="notices" spacing="8"/>
     </ScrollPane>
-    <Label text="%accessNotices.hint" styleClass="tw-muted" wrapText="true"/>
+    <Label text="%accessNotices.hint" styleClass="tw-muted" wrapText="true" minHeight="-Infinity"/>
     <HBox alignment="CENTER_RIGHT">
         <Button text="%javafx.dialog.ok" onAction="#ok" defaultButton="true" styleClass="accent"/>
     </HBox>

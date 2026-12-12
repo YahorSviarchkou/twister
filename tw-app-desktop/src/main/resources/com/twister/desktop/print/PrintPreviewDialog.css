@@ -13,6 +13,16 @@
     -fx-padding: 20px;
     -fx-pref-width: 320px;
     -fx-min-width: 260px;
+}
+
+.tw-print-options-pane,
+.tw-print-options-pane > .viewport {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+}
+
+.tw-print-options-pane {
+    -fx-padding: 0;
     -fx-border-color: -tw-border;
     -fx-border-width: 0 1px 0 0;
 }

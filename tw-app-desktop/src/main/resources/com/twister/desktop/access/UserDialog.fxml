@@ -23,7 +23,7 @@
         <Label text="%userDialog.pinRepeat" styleClass="tw-field-label"/>
         <PasswordField fx:id="pinRepeat" prefColumnCount="8"/>
     </VBox>
-    <Label fx:id="error" styleClass="tw-error" wrapText="true"/>
+    <Label fx:id="error" styleClass="tw-error" wrapText="true" minHeight="-Infinity"/>
     <HBox spacing="8" alignment="CENTER_RIGHT">
         <Button text="%javafx.dialog.ok" onAction="#save" defaultButton="true" styleClass="accent"/>
         <Button text="%javafx.dialog.cancel" onAction="#close" cancelButton="true"/>

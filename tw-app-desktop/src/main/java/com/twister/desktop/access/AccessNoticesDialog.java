@@ -12,6 +12,7 @@ import javafx.beans.binding.Bindings;
 import javafx.fxml.FXML;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import lombok.RequiredArgsConstructor;
 
@@ -73,6 +74,7 @@ public class AccessNoticesDialog {
                                     notice.actorName(),
                                     at.format(notice.at())));
                             line.setWrapText(true);
+                            line.setMinHeight(Region.USE_PREF_SIZE);
                             return line;
                         })
                         .toList());

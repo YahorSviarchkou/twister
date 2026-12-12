@@ -8,11 +8,11 @@
 
 <VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml" fx:id="root"
       fx:controller="com.twister.desktop.access.RecoveryCodeOfferDialog" spacing="12" styleClass="tw-dialog"
-      prefWidth="420">
+      minWidth="360" maxWidth="420">
     <padding>
         <Insets topRightBottomLeft="20"/>
     </padding>
-    <Label text="%recoveryCodeOffer.text" wrapText="true"/>
+    <Label text="%recoveryCodeOffer.text" wrapText="true" minHeight="-Infinity"/>
     <HBox spacing="8" alignment="CENTER_RIGHT">
         <Button text="%recoveryCodeOffer.create" onAction="#create" defaultButton="true" styleClass="accent"/>
         <Button text="%recoveryCodeOffer.later" onAction="#later" cancelButton="true"/>

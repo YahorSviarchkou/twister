@@ -14,23 +14,24 @@
 <!-- Only the names scroll: a long list must not push the PIN and the buttons out of the window. -->
 <VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml" fx:id="root"
       fx:controller="com.twister.desktop.access.SignInModeDialog" spacing="12" styleClass="tw-dialog"
-      prefWidth="460">
+      minWidth="360" maxWidth="460">
     <padding>
         <Insets topRightBottomLeft="20"/>
     </padding>
-    <Label fx:id="intro" wrapText="true"/>
+    <Label fx:id="intro" wrapText="true" minHeight="-Infinity"/>
     <!-- Switching off: the warning the owner confirms when someone else works here too. -->
     <VBox fx:id="warning" spacing="8" styleClass="tw-sign-in-warning">
         <HBox spacing="8" alignment="TOP_LEFT">
             <FontIcon iconLiteral="fth-alert-triangle"/>
-            <Label text="%signInMode.off.warning" wrapText="true" HBox.hgrow="ALWAYS" maxWidth="Infinity"
-                   styleClass="tw-sign-in-warning-text"/>
+            <Label text="%signInMode.off.warning" wrapText="true" minHeight="-Infinity" HBox.hgrow="ALWAYS"
+                   maxWidth="Infinity" styleClass="tw-sign-in-warning-text"/>
         </HBox>
-        <CheckBox fx:id="confirmed" text="%signInMode.off.confirm" wrapText="true" maxWidth="Infinity"/>
+        <CheckBox fx:id="confirmed" text="%signInMode.off.confirm" wrapText="true" minHeight="-Infinity"
+                  maxWidth="Infinity"/>
     </VBox>
     <!-- Switching on: who sets a PIN at their first sign-in. -->
     <VBox fx:id="withoutPin" spacing="4">
-        <Label text="%signInMode.on.withoutPin" wrapText="true"/>
+        <Label text="%signInMode.on.withoutPin" wrapText="true" minHeight="-Infinity"/>
         <ScrollPane fx:id="scroll" fitToWidth="true" hbarPolicy="NEVER" styleClass="edge-to-edge">
             <VBox fx:id="withoutPinNames" spacing="2" styleClass="tw-sign-in-names"/>
         </ScrollPane>
@@ -40,7 +41,7 @@
         <PasswordField fx:id="pin" prefColumnCount="8"/>
         <Hyperlink fx:id="forgotLink" text="%signIn.forgot" onAction="#forgot"/>
     </VBox>
-    <Label fx:id="error" styleClass="tw-error" wrapText="true"/>
+    <Label fx:id="error" styleClass="tw-error" wrapText="true" minHeight="-Infinity"/>
     <HBox spacing="8" alignment="CENTER_RIGHT">
         <Button fx:id="saveButton" onAction="#save" defaultButton="true" styleClass="accent"/>
         <Button fx:id="cancelButton" text="%javafx.dialog.cancel" onAction="#close" cancelButton="true"/>
