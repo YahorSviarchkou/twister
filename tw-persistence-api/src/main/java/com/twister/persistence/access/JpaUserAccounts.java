@@ -52,6 +52,7 @@ public class JpaUserAccounts implements UserAccounts {
         UserAccountEntity entity = stored.orElseGet(() -> new UserAccountEntity(s.id().value(), 1));
         entity.setDisplayName(s.displayName());
         entity.setPinHash(s.pinHash().value());
+        entity.setPinSet(s.hasPin());
         entity.setRecoveryCodeHash(s.recoveryCode().map(RecoveryCodeHash::value).orElse(null));
         entity.setRecoveryCodeSaved(s.recoveryCodeSaved());
         entity.setActive(s.active());
@@ -70,6 +71,7 @@ public class JpaUserAccounts implements UserAccounts {
                 entity.getDisplayName(),
                 entity.getRoles(),
                 new PinHash(entity.getPinHash()),
+                entity.isPinSet(),
                 entity.isActive(),
                 entity.getVersion(),
                 Optional.ofNullable(entity.getRecoveryCodeHash()).map(RecoveryCodeHash::new),

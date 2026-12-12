@@ -37,8 +37,28 @@ public abstract class UserAccountsContract {
         assertThat(found.displayName()).isEqualTo("Anna");
         assertThat(found.roles()).containsExactlyInAnyOrder(Role.FRONT_DESK, Role.MECHANIC);
         assertThat(found.pinHash()).isEqualTo(HASH);
+        assertThat(found.hasPin()).isTrue();
         assertThat(found.active()).isTrue();
         assertThat(found.version()).isEqualTo(1);
+    }
+
+    @Test
+    void persistsAnAccountWithoutAPinAndItsFirstPin() {
+        UserAccounts accounts = accounts();
+        var placeholder = new PinHash("{fake}random-value");
+        var account = UserAccount.createWithoutPin(UserId.newId(), "Anna", Set.of(Role.FRONT_DESK), placeholder);
+        accounts.save(account);
+
+        UserAccount loaded = accounts.get(account.id());
+        assertThat(loaded.hasPin()).isFalse();
+        assertThat(loaded.pinHash()).isEqualTo(placeholder);
+        loaded.setPin(HASH);
+        accounts.save(loaded);
+
+        UserAccount saved = accounts.get(account.id());
+        assertThat(saved.hasPin()).isTrue();
+        assertThat(saved.pinHash()).isEqualTo(HASH);
+        assertThat(saved.version()).isEqualTo(2);
     }
 
     @Test

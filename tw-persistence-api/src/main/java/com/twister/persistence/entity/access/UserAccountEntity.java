@@ -41,6 +41,9 @@ public class UserAccountEntity implements Persistable<UUID> {
     @Column(name = "pin_hash", nullable = false)
     private String pinHash;
 
+    @Column(name = "pin_set", nullable = false)
+    private boolean pinSet;
+
     @Column(name = "recovery_code_hash")
     private String recoveryCodeHash;
 
@@ -101,6 +104,14 @@ public class UserAccountEntity implements Persistable<UUID> {
 
     public void setPinHash(String pinHash) {
         this.pinHash = pinHash;
+    }
+
+    public boolean isPinSet() {
+        return pinSet;
+    }
+
+    public void setPinSet(boolean pinSet) {
+        this.pinSet = pinSet;
     }
 
     public String getRecoveryCodeHash() {

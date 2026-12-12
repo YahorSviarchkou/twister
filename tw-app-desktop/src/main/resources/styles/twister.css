@@ -506,6 +506,52 @@
     -fx-text-fill: -tw-text-3;
 }
 
+/* The "Set your PIN" step at sign-in: a column as wide as its fields, a long translation wraps. */
+.tw-sign-in-set-pin {
+    -fx-max-width: 28em;
+}
+
+/* The sign-in setting on the Staff screen: a card, amber with an icon while PIN sign-in is off, so it reads without
+   colour. */
+.tw-sign-in-mode {
+    -fx-padding: 12px 16px;
+    -fx-background-color: -tw-border, -tw-surface;
+    -fx-background-insets: 0, 1px;
+    -fx-background-radius: 4px;
+}
+
+.tw-sign-in-mode:off {
+    -fx-background-color: -tw-status-amber-border, -tw-status-amber-bg;
+}
+
+.tw-sign-in-mode:off .tw-sign-in-state {
+    -fx-text-fill: -tw-status-amber-fg;
+    -fx-graphic-text-gap: 6px;
+}
+
+/* The warning before PIN sign-in is switched off. */
+.tw-sign-in-warning {
+    -fx-padding: 12px;
+    -fx-background-color: -tw-status-amber-border, -tw-status-amber-bg;
+    -fx-background-insets: 0, 1px;
+    -fx-background-radius: 4px;
+}
+
+.tw-sign-in-warning-text {
+    -fx-text-fill: -tw-status-amber-fg;
+}
+
+.tw-sign-in-mode .ikonli-font-icon,
+.tw-sign-in-warning .ikonli-font-icon {
+    -fx-icon-color: -tw-status-amber-fg;
+    -fx-icon-size: 16px;
+}
+
+/* People without a PIN, under the sentence that introduces them. */
+.tw-sign-in-names {
+    -fx-padding: 0 0 0 12px;
+}
+
 /* AtlantaFX enlarges the text of an empty table; a muted one reads like the other empty states of the page. */
 .table-view .placeholder > .label.tw-muted {
     -fx-font-size: 1em;

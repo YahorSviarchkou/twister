@@ -8,10 +8,12 @@ import com.twister.desktop.shared.RecordingIntakeStarter;
 import com.twister.domain.access.Actor;
 import com.twister.domain.access.Permission;
 import com.twister.domain.access.Role;
+import com.twister.domain.access.SignInMode;
 import com.twister.domain.access.UserId;
 import com.twister.domain.workshop.PaperFormat;
 import com.twister.workflow.access.AccessTestWorkflow;
 import com.twister.workflow.access.RolePermissions;
+import com.twister.workflow.access.SignInChoices;
 import com.twister.workflow.access.UserTile;
 import com.twister.workflow.workshop.ChangeWorkshop;
 import com.twister.workflow.workshop.WorkshopTestWorkflow;
@@ -140,12 +142,17 @@ class ShellViewModelTest {
 
     @Test
     void offersThePeopleToSignInAs() {
-        List<List<UserTile>> shown = new ArrayList<>();
+        List<SignInChoices.Result> shown = new ArrayList<>();
         model.loadSignInChoices(shown::add);
         var anna = workflow.person("Anna", "2468", Role.FRONT_DESK);
         model.loadSignInChoices(shown::add);
 
-        assertThat(shown).containsExactly(List.of(), List.of(new UserTile(anna.id(), "Anna", false, Optional.empty())));
+        assertThat(shown)
+                .containsExactly(
+                        new SignInChoices.Result(SignInMode.PIN, List.of()),
+                        new SignInChoices.Result(
+                                SignInMode.PIN,
+                                List.of(new UserTile(anna.id(), "Anna", false, true, Optional.empty()))));
     }
 
     // The owner's role already allows all the others do, so it alone says who they are.
@@ -180,7 +187,7 @@ class ShellViewModelTest {
         model.changePin();
         assertThat(pinDialogs).containsExactly("pin");
 
-        model.switchUser();
+        model.signOut();
         assertThat(session.signedIn()).isEmpty();
         assertThat(session.actorProperty().get()).isNull();
     }

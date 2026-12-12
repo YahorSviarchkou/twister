@@ -7,6 +7,7 @@
 <?import javafx.scene.control.PasswordField?>
 <?import javafx.scene.layout.FlowPane?>
 <?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
 
 <!-- The digits of the keypad are not translated: a PIN is ASCII digits everywhere (tw-docs/adr/0010). -->
@@ -18,26 +19,41 @@
     </padding>
     <Label text="%signIn.title" styleClass="tw-display"/>
     <FlowPane fx:id="tiles" alignment="CENTER" hgap="8" vgap="8"/>
-    <Label text="%signIn.pin.prompt"/>
-    <PasswordField fx:id="pin" onAction="#submit" maxWidth="-Infinity" prefColumnCount="8"/>
-    <VBox fx:id="recovery" alignment="CENTER" spacing="4" styleClass="tw-sign-in-recovery">
-        <Hyperlink fx:id="forgotLink" text="%signIn.forgot" onAction="#forgot"/>
-        <Label fx:id="recovered" styleClass="tw-muted" wrapText="true" textAlignment="CENTER"/>
+    <Label fx:id="prompt"/>
+    <VBox fx:id="pinEntry" alignment="CENTER" spacing="16">
+        <PasswordField fx:id="pin" onAction="#submit" maxWidth="-Infinity" prefColumnCount="8"/>
+        <VBox fx:id="recovery" alignment="CENTER" spacing="4" styleClass="tw-sign-in-recovery">
+            <Hyperlink fx:id="forgotLink" text="%signIn.forgot" onAction="#forgot"/>
+            <Label fx:id="recovered" styleClass="tw-muted" wrapText="true" textAlignment="CENTER"/>
+        </VBox>
+        <GridPane fx:id="keypad" alignment="CENTER" hgap="8" vgap="8">
+            <Button text="1" onAction="#digit" GridPane.columnIndex="0" GridPane.rowIndex="0" maxWidth="Infinity"/>
+            <Button text="2" onAction="#digit" GridPane.columnIndex="1" GridPane.rowIndex="0" maxWidth="Infinity"/>
+            <Button text="3" onAction="#digit" GridPane.columnIndex="2" GridPane.rowIndex="0" maxWidth="Infinity"/>
+            <Button text="4" onAction="#digit" GridPane.columnIndex="0" GridPane.rowIndex="1" maxWidth="Infinity"/>
+            <Button text="5" onAction="#digit" GridPane.columnIndex="1" GridPane.rowIndex="1" maxWidth="Infinity"/>
+            <Button text="6" onAction="#digit" GridPane.columnIndex="2" GridPane.rowIndex="1" maxWidth="Infinity"/>
+            <Button text="7" onAction="#digit" GridPane.columnIndex="0" GridPane.rowIndex="2" maxWidth="Infinity"/>
+            <Button text="8" onAction="#digit" GridPane.columnIndex="1" GridPane.rowIndex="2" maxWidth="Infinity"/>
+            <Button text="9" onAction="#digit" GridPane.columnIndex="2" GridPane.rowIndex="2" maxWidth="Infinity"/>
+            <Button text="%signIn.pad.backspace" onAction="#backspace" GridPane.columnIndex="0" GridPane.rowIndex="3"
+                    maxWidth="Infinity"/>
+            <Button text="0" onAction="#digit" GridPane.columnIndex="1" GridPane.rowIndex="3" maxWidth="Infinity"/>
+        </GridPane>
+        <Button fx:id="submit" text="%signIn.submit" onAction="#submit" styleClass="accent"/>
     </VBox>
-    <GridPane fx:id="keypad" alignment="CENTER" hgap="8" vgap="8">
-        <Button text="1" onAction="#digit" GridPane.columnIndex="0" GridPane.rowIndex="0" maxWidth="Infinity"/>
-        <Button text="2" onAction="#digit" GridPane.columnIndex="1" GridPane.rowIndex="0" maxWidth="Infinity"/>
-        <Button text="3" onAction="#digit" GridPane.columnIndex="2" GridPane.rowIndex="0" maxWidth="Infinity"/>
-        <Button text="4" onAction="#digit" GridPane.columnIndex="0" GridPane.rowIndex="1" maxWidth="Infinity"/>
-        <Button text="5" onAction="#digit" GridPane.columnIndex="1" GridPane.rowIndex="1" maxWidth="Infinity"/>
-        <Button text="6" onAction="#digit" GridPane.columnIndex="2" GridPane.rowIndex="1" maxWidth="Infinity"/>
-        <Button text="7" onAction="#digit" GridPane.columnIndex="0" GridPane.rowIndex="2" maxWidth="Infinity"/>
-        <Button text="8" onAction="#digit" GridPane.columnIndex="1" GridPane.rowIndex="2" maxWidth="Infinity"/>
-        <Button text="9" onAction="#digit" GridPane.columnIndex="2" GridPane.rowIndex="2" maxWidth="Infinity"/>
-        <Button text="%signIn.pad.backspace" onAction="#backspace" GridPane.columnIndex="0" GridPane.rowIndex="3"
-                maxWidth="Infinity"/>
-        <Button text="0" onAction="#digit" GridPane.columnIndex="1" GridPane.rowIndex="3" maxWidth="Infinity"/>
-    </GridPane>
-    <Button fx:id="submit" text="%signIn.submit" onAction="#submit" defaultButton="true" styleClass="accent"/>
+    <!-- A person without a PIN sets one before the first sign-in in PIN mode. -->
+    <VBox fx:id="setPinStep" spacing="8" maxWidth="-Infinity" styleClass="tw-sign-in-set-pin">
+        <Label text="%signIn.setPin.title" styleClass="tw-title"/>
+        <Label fx:id="setPinIntro" wrapText="true"/>
+        <Label text="%signIn.setPin.pin" styleClass="tw-field-label"/>
+        <PasswordField fx:id="newPin" prefColumnCount="8"/>
+        <Label text="%signIn.setPin.repeat" styleClass="tw-field-label"/>
+        <PasswordField fx:id="newPinRepeat" onAction="#setPin" prefColumnCount="8"/>
+        <HBox spacing="8" alignment="CENTER_RIGHT">
+            <Button fx:id="setPinButton" text="%signIn.setPin.submit" onAction="#setPin" styleClass="accent"/>
+            <Button fx:id="backButton" text="%signIn.setPin.back" onAction="#back"/>
+        </HBox>
+    </VBox>
     <Label fx:id="error" styleClass="tw-error" wrapText="true"/>
 </VBox>

@@ -51,6 +51,44 @@ class RecoveryDialogViewModelTest {
     }
 
     @Test
+    void withinTheOwnersSessionTheNewCodeIsLeftForTheCallerToShow() {
+        session.signIn(owner.actor());
+        long before = session.generation();
+        model.prepare(owner.actor().userId(), true);
+        model.codeProperty().set(owner.code().formatted());
+        model.nextProperty().set("2468");
+        model.repeatProperty().set("2468");
+
+        model.submit();
+
+        assertThat(model.recoveredProperty().get()).isTrue();
+        assertThat(session.current().userId()).isEqualTo(owner.actor().userId());
+        assertThat(session.generation()).isGreaterThan(before);
+        // The shell would not see a new person, so a queued code would never be shown.
+        assertThat(prompts.showsCodeFirst(session.current())).isFalse();
+        assertThat(model.replacement())
+                .hasValueSatisfying(code -> assertThat(
+                                workflow.users.get(owner.actor().userId()).recoveryCode())
+                        .contains(workflow.recoveryHasher.hash(code)));
+
+        session.lock();
+        assertThat(model.replacement()).as("only while that session lasts").isEmpty();
+    }
+
+    @Test
+    void atTheSignInScreenNoCodeIsLeftForACaller() {
+        model.prepare(owner.actor().userId());
+        model.codeProperty().set(owner.code().formatted());
+        model.nextProperty().set("2468");
+        model.repeatProperty().set("2468");
+
+        model.submit();
+
+        assertThat(prompts.showsCodeFirst(session.current())).isTrue();
+        assertThat(model.replacement()).isEmpty();
+    }
+
+    @Test
     void anUnexpectedFailureLetsTheOwnerTryAgainOrClose() {
         var failing = new RecoveryDialogViewModel(workflow.recover, session, prompts, new FailingBackground());
         failing.prepare(owner.actor().userId());

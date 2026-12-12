@@ -3,7 +3,9 @@ package com.twister.desktop.access;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.twister.desktop.shared.DirectBackground;
+import com.twister.domain.access.AccessSettings;
 import com.twister.domain.access.Role;
+import com.twister.domain.access.SignInMode;
 import com.twister.domain.access.UserAccount;
 import com.twister.workflow.access.AccessTestWorkflow;
 import com.twister.workflow.access.UserSummary;
@@ -14,8 +16,9 @@ class UsersViewModelTest {
 
     private final DesktopSession session = new DesktopSession(Runnable::run);
     private final AccessTestWorkflow workflow = new AccessTestWorkflow(session);
+    private final SignInModeState modes = new SignInModeState(workflow.showSignInMode, session, new DirectBackground());
     private final UsersViewModel model = new UsersViewModel(
-            workflow.listUsers, workflow.deactivate, workflow.reactivate, session, new DirectBackground());
+            workflow.listUsers, workflow.deactivate, workflow.reactivate, session, modes, new DirectBackground());
     private UserAccount owner;
     private UserAccount anna;
 
@@ -95,5 +98,18 @@ class UsersViewModelTest {
 
         assertThat(model.doneKeyProperty().get()).isNull();
         assertThat(workflow.users.get(anna.id()).version()).isEqualTo(1);
+    }
+
+    @Test
+    void showsWhilePinSignInIsOffAndOffersTheWayBack() {
+        model.load();
+        assertThat(model.pinSignInOff().get()).isFalse();
+        assertThat(model.switchTarget()).isEqualTo(SignInMode.NAME_PICK);
+
+        workflow.accessSettings.save(new AccessSettings(SignInMode.NAME_PICK, 0));
+        model.load();
+
+        assertThat(model.pinSignInOff().get()).isTrue();
+        assertThat(model.switchTarget()).isEqualTo(SignInMode.PIN);
     }
 }

@@ -1,6 +1,7 @@
 package com.twister.desktop.access;
 
 import com.twister.desktop.shared.Background;
+import com.twister.domain.access.SignInMode;
 import com.twister.workflow.access.DeactivateUser;
 import com.twister.workflow.access.DeactivateUserHandler;
 import com.twister.workflow.access.ListUsers;
@@ -30,27 +31,34 @@ public class UsersViewModel {
     private final DeactivateUserHandler deactivate;
     private final ReactivateUserHandler reactivate;
     private final DesktopSession session;
+    private final SignInModeState modes;
     private final Background background;
 
     private final ObservableList<UserSummary> users = FXCollections.observableArrayList();
     private final ObjectProperty<UserSummary> selected = new SimpleObjectProperty<>();
     private final StringProperty errorKey = new SimpleStringProperty();
     private final StringProperty doneKey = new SimpleStringProperty();
+    // Kept here: a binding nobody holds stops telling its listeners once it is collected.
+    private final BooleanBinding pinSignInOff;
 
     public UsersViewModel(
             ListUsersHandler list,
             DeactivateUserHandler deactivate,
             ReactivateUserHandler reactivate,
             DesktopSession session,
+            SignInModeState modes,
             Background background) {
         this.list = list;
         this.deactivate = deactivate;
         this.reactivate = reactivate;
         this.session = session;
+        this.modes = modes;
         this.background = background;
+        pinSignInOff = modes.modeProperty().isEqualTo(SignInMode.NAME_PICK);
     }
 
     public void load() {
+        modes.refresh();
         background.run(() -> list.handle(new ListUsers()), this::show, refused -> errorKey.set(refused.messageKey()));
     }
 
@@ -128,6 +136,16 @@ public class UsersViewModel {
                                 .isEmpty(),
                 selected,
                 session.actorProperty());
+    }
+
+    /** Whether people sign in by picking their name: the screen says so for as long as it lasts (tw-docs/adr/0010). */
+    public BooleanBinding pinSignInOff() {
+        return pinSignInOff;
+    }
+
+    /** The mode the owner's switch leads to from the current one. */
+    public SignInMode switchTarget() {
+        return modes.mode() == SignInMode.PIN ? SignInMode.NAME_PICK : SignInMode.PIN;
     }
 
     /** The message key of the last problem, {@code null} if there is none. */

@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
+import com.twister.domain.access.AccessSettings;
+import com.twister.domain.access.SignInMode;
 import com.twister.domain.access.UserId;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderStatus;
@@ -13,6 +15,7 @@ import com.twister.domain.order.WorkItemStatus;
 import com.twister.domain.shared.Money;
 import com.twister.domain.shared.StatusChange;
 import com.twister.persistence.access.JdbcAccessEvents;
+import com.twister.persistence.access.JdbcAccessSettings;
 import com.twister.persistence.order.JdbcOrderRepository;
 import com.twister.workflow.access.AccessEvent;
 import com.twister.workflow.access.AccessEventKind;
@@ -28,6 +31,7 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Properties;
 import java.util.UUID;
 import org.flywaydb.core.Flyway;
@@ -205,6 +209,75 @@ class MigrationTest {
 
         assertThat(query("SELECT user_id || ':' || seen_seq FROM access_notice_reads"))
                 .containsExactly("a1:0");
+    }
+
+    @Test
+    void migratesV13WithoutChangingExistingPinsEventsOrNoticePositions() throws SQLException {
+        var owner = UserId.newId();
+        var other = UserId.newId();
+        var at = Instant.parse("2026-12-05T10:00:00Z");
+        var issued = new AccessEvent(UUID.randomUUID(), 3, AccessEventKind.RECOVERY_CODE_ISSUED, owner, owner, at);
+        var reset = new AccessEvent(UUID.randomUUID(), 7, AccessEventKind.OWNER_PIN_RESET, owner, other, at);
+        flyway("13").migrate();
+        try (var connection = DriverManager.getConnection(url);
+                var statement = connection.createStatement()) {
+            statement.executeUpdate("""
+                    INSERT INTO user_accounts (id, display_name, pin_hash, active, version)
+                    VALUES ('%s', 'Anna', '{bcrypt}x', 1, 5), ('%s', 'Oleg', '{bcrypt}y', 1, 2)
+                    """.formatted(owner.value(), other.value()));
+            statement.executeUpdate("""
+                    INSERT INTO user_account_roles (user_id, role) VALUES ('%s', 'OWNER'), ('%s', 'OWNER')
+                    """.formatted(owner.value(), other.value()));
+            statement.executeUpdate("""
+                    INSERT INTO access_notice_reads (user_id, seen_seq) VALUES ('%s', 3), ('%s', 7)
+                    """.formatted(owner.value(), other.value()));
+            for (AccessEvent event : List.of(issued, reset)) {
+                statement.executeUpdate("""
+                        INSERT INTO access_events (id, seq, kind, subject_id, actor_id, at)
+                        VALUES ('%s', %d, '%s', '%s', '%s', '2026-12-05T10:00:00.000000000Z')
+                        """.formatted(
+                                event.id(),
+                                event.seq(),
+                                event.kind(),
+                                event.subject().value(),
+                                event.actor().value()));
+            }
+        }
+
+        assertThat(flyway().migrate().migrationsExecuted).isEqualTo(1);
+
+        var dataSource = new DriverManagerDataSource(url);
+        assertThat(new JdbcAccessSettings(dataSource).load()).isEqualTo(AccessSettings.defaults());
+        assertThat(query("SELECT id FROM access_settings")).isEmpty();
+        assertThat(query(
+                        "SELECT pin_hash || ':' || pin_set || ':' || version FROM user_accounts ORDER BY display_name"))
+                .containsExactly("{bcrypt}x:1:5", "{bcrypt}y:1:2");
+        var events = new JdbcAccessEvents(dataSource);
+        assertThat(events.after(0)).containsExactly(issued, reset);
+        assertThat(events.seenUpTo(owner)).contains(3L);
+        assertThat(events.seenUpTo(other)).contains(7L);
+
+        var modeChange = new AccessEvent(
+                UUID.randomUUID(),
+                0,
+                AccessEventKind.SIGN_IN_MODE_CHANGED,
+                owner,
+                owner,
+                at,
+                Optional.of(new AccessEvent.ModeChange(SignInMode.PIN, SignInMode.NAME_PICK)));
+        assertThat(events.record(modeChange).seq()).isEqualTo(8);
+        assertThat(events.after(7)).containsExactly(modeChange.withSeq(8));
+
+        try (var connection = DriverManager.getConnection(url);
+                var statement = connection.createStatement()) {
+            assertThatThrownBy(() -> statement.executeUpdate("INSERT INTO access_settings VALUES (2, 'PIN', 1)"))
+                    .isInstanceOf(SQLException.class);
+            assertThatThrownBy(() -> statement.executeUpdate("INSERT INTO access_settings VALUES (1, 'OTHER', 1)"))
+                    .isInstanceOf(SQLException.class);
+            assertThatThrownBy(() -> statement.executeUpdate("UPDATE user_accounts SET pin_set = 2"))
+                    .isInstanceOf(SQLException.class);
+        }
+        assertThat(query("PRAGMA foreign_key_check")).isEmpty();
     }
 
     @Test

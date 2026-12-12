@@ -3,8 +3,10 @@ package com.twister.desktop.access;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.twister.desktop.shared.DirectBackground;
+import com.twister.domain.access.AccessSettings;
 import com.twister.domain.access.Pin;
 import com.twister.domain.access.Role;
+import com.twister.domain.access.SignInMode;
 import com.twister.domain.access.UserAccount;
 import com.twister.workflow.access.AccessTestWorkflow;
 import com.twister.workflow.access.UserSummary;
@@ -15,8 +17,9 @@ class UserDialogViewModelTest {
 
     private final DesktopSession session = new DesktopSession(Runnable::run);
     private final AccessTestWorkflow workflow = new AccessTestWorkflow(session);
+    private final SignInModeState modes = new SignInModeState(workflow.showSignInMode, session, new DirectBackground());
     private final UserDialogViewModel model =
-            new UserDialogViewModel(workflow.createUser, workflow.updateUser, new DirectBackground());
+            new UserDialogViewModel(workflow.createUser, workflow.updateUser, modes, new DirectBackground());
 
     @BeforeEach
     void ownerIsSignedIn() {
@@ -95,5 +98,48 @@ class UserDialogViewModelTest {
         UserAccount stored = workflow.users.get(anna.id());
         assertThat(stored.displayName()).isEqualTo("Anna K.");
         assertThat(stored.roles()).containsExactly(Role.MECHANIC);
+    }
+
+    @Test
+    void inNamePickModeAPersonWhoIsNotAnOwnerNeedsNoPin() {
+        workflow.accessSettings.save(new AccessSettings(SignInMode.NAME_PICK, 0));
+        modes.refresh();
+        model.nameProperty().set("Anna");
+        model.roleProperty(Role.FRONT_DESK).set(true);
+        assertThat(model.pinOptional().get()).isTrue();
+
+        model.save();
+
+        assertThat(model.savedProperty().get()).isTrue();
+        assertThat(workflow.users.all())
+                .filteredOn(account -> account.displayName().equals("Anna"))
+                .singleElement()
+                .satisfies(anna -> assertThat(anna.hasPin()).isFalse());
+    }
+
+    @Test
+    void anOwnerNeedsAPinInEitherMode() {
+        workflow.accessSettings.save(new AccessSettings(SignInMode.NAME_PICK, 0));
+        modes.refresh();
+        model.nameProperty().set("Olga");
+        model.roleProperty(Role.OWNER).set(true);
+        assertThat(model.pinOptional().get()).isFalse();
+
+        model.save();
+
+        assertThat(model.errorKeyProperty().get()).isEqualTo("access.owner.pinRequired");
+        assertThat(model.savedProperty().get()).isFalse();
+    }
+
+    @Test
+    void inPinModeEveryNewPersonNeedsAPin() {
+        model.nameProperty().set("Anna");
+        model.roleProperty(Role.FRONT_DESK).set(true);
+        assertThat(model.pinOptional().get()).isFalse();
+
+        model.save();
+
+        assertThat(model.errorKeyProperty().get()).isEqualTo("access.pin.format");
+        assertThat(model.savedProperty().get()).isFalse();
     }
 }

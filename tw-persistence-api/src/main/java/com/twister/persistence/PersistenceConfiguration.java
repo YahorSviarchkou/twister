@@ -7,6 +7,7 @@ import com.twister.domain.reference.SpareType;
 import com.twister.domain.vehicle.VehicleBrand;
 import com.twister.domain.vehicle.VehicleType;
 import com.twister.persistence.access.JdbcAccessEvents;
+import com.twister.persistence.access.JdbcAccessSettings;
 import com.twister.persistence.access.JpaUserAccounts;
 import com.twister.persistence.customer.JdbcCustomerVisits;
 import com.twister.persistence.customer.JpaCustomerDao;
@@ -47,6 +48,7 @@ import com.twister.persistence.shared.backup.BackupConfiguration;
 import com.twister.persistence.vehicle.JpaVehicleDao;
 import com.twister.persistence.workshop.JdbcWorkshopSettings;
 import com.twister.workflow.access.AccessEvents;
+import com.twister.workflow.access.AccessSettingsStore;
 import com.twister.workflow.access.UserAccounts;
 import com.twister.workflow.customer.CustomerVisits;
 import com.twister.workflow.dao.CustomerDao;
@@ -117,6 +119,12 @@ public class PersistenceConfiguration {
     @ConditionalOnMissingBean
     public AccessEvents accessEvents(DataSource dataSource) {
         return new JdbcAccessEvents(dataSource);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public AccessSettingsStore accessSettings(DataSource dataSource) {
+        return new JdbcAccessSettings(dataSource);
     }
 
     @Bean

@@ -1,17 +1,20 @@
 package com.twister.desktop.access;
 
 import com.twister.desktop.shared.MessageLabels;
+import com.twister.domain.access.SignInMode;
 import com.twister.fx.javafx.dialog.Dialogs;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
+import com.twister.workflow.access.SignInChoices;
 import com.twister.workflow.access.UserTile;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
-import java.util.List;
 import javafx.application.Platform;
+import javafx.beans.binding.BooleanBinding;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
+import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
@@ -24,7 +27,10 @@ import javafx.scene.layout.GridPane;
 import javafx.scene.layout.VBox;
 import lombok.RequiredArgsConstructor;
 
-/** The sign-in screen over the main window; see {@link SignInViewModel}. */
+/**
+ * The sign-in screen over the main window; see {@link SignInViewModel}. In name-pick mode the names are plain buttons
+ * and nothing else is shown; in PIN mode they are toggles above the PIN, or above the "Set your PIN" step.
+ */
 @FxView
 @RequiredArgsConstructor
 public class SignInView {
@@ -36,6 +42,12 @@ public class SignInView {
 
     @FXML
     private FlowPane tiles;
+
+    @FXML
+    private Label prompt;
+
+    @FXML
+    private VBox pinEntry;
 
     @FXML
     private PasswordField pin;
@@ -59,13 +71,55 @@ public class SignInView {
     private Label recovered;
 
     @FXML
+    private VBox setPinStep;
+
+    @FXML
+    private Label setPinIntro;
+
+    @FXML
+    private PasswordField newPin;
+
+    @FXML
+    private PasswordField newPinRepeat;
+
+    @FXML
+    private Button setPinButton;
+
+    @FXML
+    private Button backButton;
+
+    @FXML
     void initialize() {
-        pin.setTextFormatter(new TextFormatter<String>(change ->
-                change.getControlNewText().matches("\\d{0," + SignInViewModel.MAX_DIGITS + "}") ? change : null));
+        digitsOnly(pin);
+        digitsOnly(newPin);
+        digitsOnly(newPinRepeat);
         pin.textProperty().bindBidirectional(model.pinProperty());
+        newPin.textProperty().bindBidirectional(model.newPinProperty());
+        newPinRepeat.textProperty().bindBidirectional(model.newPinRepeatProperty());
         pin.disableProperty().bind(model.selectedProperty().isNull().or(model.busyProperty()));
         keypad.disableProperty().bind(pin.disableProperty());
         submit.disableProperty().bind(pin.disableProperty());
+        setPinButton.disableProperty().bind(model.busyProperty());
+        backButton.disableProperty().bind(model.busyProperty());
+        BooleanBinding byPin = model.modeProperty().isEqualTo(SignInMode.PIN);
+        BooleanBinding settingPin = byPin.and(model.settingPinProperty());
+        bindShown(pinEntry, byPin.and(settingPin.not()));
+        bindShown(setPinStep, settingPin);
+        bindShown(prompt, settingPin.not());
+        // Enter belongs to the step on screen.
+        submit.defaultButtonProperty().bind(pinEntry.visibleProperty());
+        setPinButton.defaultButtonProperty().bind(setPinStep.visibleProperty());
+        prompt.textProperty()
+                .bind(byPin.map(pinMode -> messages.get(pinMode ? "signIn.pin.prompt" : "signIn.byName.prompt")));
+        setPinIntro
+                .textProperty()
+                .bind(model.selectedProperty()
+                        .map(person -> messages.get("signIn.setPin.intro", person.displayName())));
+        model.settingPinProperty().addListener((observable, before, setting) -> {
+            if (setting) {
+                Platform.runLater(newPin::requestFocus);
+            }
+        });
         MessageLabels.bind(error, model.errorKeyProperty(), messages);
         forgotLink.disableProperty().bind(model.busyProperty());
         model.selectedProperty().addListener((observable, before, now) -> showRecovery(now));
@@ -76,10 +130,14 @@ public class SignInView {
         });
     }
 
-    /** The people to pick from, by name. */
-    public void show(List<UserTile> tiles) {
-        model.show(tiles);
-        this.tiles.getChildren().setAll(tiles.stream().map(this::tile).toList());
+    /** The people to pick from, by name, in the mode the workshop signs in with. */
+    public void show(SignInChoices.Result choices) {
+        model.show(choices.mode(), choices.people());
+        boolean byName = choices.mode() == SignInMode.NAME_PICK;
+        tiles.getChildren()
+                .setAll(choices.people().stream()
+                        .map(person -> byName ? nameButton(person) : tile(person))
+                        .toList());
     }
 
     private ToggleButton tile(UserTile person) {
@@ -89,6 +147,24 @@ public class SignInView {
         tile.setSelected(person.equals(model.selectedProperty().get()));
         tile.getStyleClass().add("large");
         return tile;
+    }
+
+    private Button nameButton(UserTile person) {
+        var button = new Button(person.displayName());
+        button.setOnAction(event -> model.pick(person));
+        button.disableProperty().bind(model.busyProperty());
+        button.getStyleClass().add("large");
+        return button;
+    }
+
+    private static void digitsOnly(PasswordField field) {
+        field.setTextFormatter(new TextFormatter<String>(change ->
+                change.getControlNewText().matches("\\d{0," + SignInViewModel.MAX_DIGITS + "}") ? change : null));
+    }
+
+    private static void bindShown(Node node, BooleanBinding shown) {
+        node.visibleProperty().bind(shown);
+        node.managedProperty().bind(shown);
     }
 
     // Only an owner has a recovery code; the note tells the other owners when the picked one last used it.
@@ -134,5 +210,17 @@ public class SignInView {
     @FXML
     void submit() {
         model.submit();
+    }
+
+    @FXML
+    void setPin() {
+        model.setPin();
+    }
+
+    @FXML
+    void back() {
+        // The toggle follows, so the same name can be picked again.
+        people.selectToggle(null);
+        model.back();
     }
 }

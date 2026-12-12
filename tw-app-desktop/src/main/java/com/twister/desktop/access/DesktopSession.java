@@ -24,7 +24,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class DesktopSession implements CurrentActor {
 
-    private final AtomicReference<State> state = new AtomicReference<>(new State(null, 0));
+    private final AtomicReference<State> state = new AtomicReference<>(new State(null, 0, false));
     private final ReadOnlyObjectWrapper<Actor> actorProperty = new ReadOnlyObjectWrapper<>();
     private final ReadOnlyLongWrapper generationProperty = new ReadOnlyLongWrapper();
     private final Consumer<Runnable> onFxThread;
@@ -49,12 +49,23 @@ public class DesktopSession implements CurrentActor {
     }
 
     public void signIn(Actor signedIn) {
-        publish(state.updateAndGet(previous -> new State(signedIn, previous.generation() + 1)));
+        publish(state.updateAndGet(previous -> new State(signedIn, previous.generation() + 1, false)));
+    }
+
+    /** Someone picked their name without a PIN; such a session ends once PIN sign-in is back on. */
+    public void signInByName(Actor signedIn) {
+        publish(state.updateAndGet(previous -> new State(signedIn, previous.generation() + 1, true)));
+    }
+
+    /** Whether the person at the PC got in by picking their name, without proving who they are. */
+    public boolean signedInByName() {
+        State now = state.get();
+        return now.actor() != null && now.byName();
     }
 
     /** Hides everything behind the sign-in screen until someone signs in again. */
     public void lock() {
-        publish(state.updateAndGet(previous -> new State(null, previous.generation() + 1)));
+        publish(state.updateAndGet(previous -> new State(null, previous.generation() + 1, false)));
     }
 
     public Optional<Actor> signedIn() {
@@ -88,5 +99,5 @@ public class DesktopSession implements CurrentActor {
         });
     }
 
-    private record State(Actor actor, long generation) {}
+    private record State(Actor actor, long generation, boolean byName) {}
 }

@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.twister.domain.access.PinHash;
 import com.twister.domain.access.Role;
+import com.twister.domain.access.SignInMode;
 import com.twister.domain.access.UserAccount;
 import com.twister.domain.access.UserId;
 import java.time.Instant;
@@ -50,6 +51,17 @@ public abstract class AccessEventsContract {
 
         assertThat(events().latest(anna, RECOVERED_WITH_CODE)).contains(latest);
         assertThat(events().latest(anna, RECOVERY_CODE_ISSUED)).isEmpty();
+    }
+
+    @Test
+    void aModeChangeKeepsBothModesAndTheActingOwner() {
+        UserId owner = owner("Anna");
+        var event = AccessEvent.signInModeChanged(owner, NOW, SignInMode.PIN, SignInMode.NAME_PICK);
+
+        var stored = events().record(event);
+
+        assertThat(events().after(0)).containsExactly(event.withSeq(stored.seq()));
+        assertThat(events().latest(owner, AccessEventKind.SIGN_IN_MODE_CHANGED)).contains(stored);
     }
 
     @Test

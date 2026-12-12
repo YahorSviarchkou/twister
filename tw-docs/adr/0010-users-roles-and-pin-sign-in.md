@@ -9,6 +9,7 @@
 - **Amended:** 2026-12-06 while implementing #70: the vehicle types and brands of the vehicle forms (ListVehicleChoices) join `CUSTOMER_VIEW`, and adding a vehicle brand (AddVehicleBrand) joins `CUSTOMER_MANAGE`, so the front desk can add the brand it needs while registering a vehicle.
 - **Amended:** 2026-12-06 while implementing #73: ChangeWorkshop joins the matrix with `WORKSHOP_MANAGE` (owner only); ShowWorkshop needs no permission, only a signed-in person, as documents of every role print the workshop's details.
 - **Amended:** 2026-12-12 while implementing #41: an owner who forgets the PIN recovers with a recovery code (see "Recovery code" below and `tw-docs/research/tw-41-owner-recovery/`).
+- **Amended:** 2026-12-12 while implementing #139: the owner can switch the workshop to name-pick sign-in without PINs (see "Sign-in mode" below).
 
 ## Context
 
@@ -39,6 +40,13 @@ We will have staff accounts with fixed roles, sign-in by PIN and a role-based pe
 
   Signing in, the list of people to sign in as and changing one's own PIN need no permission. ShowWorkshop needs a signed-in person of any role.
 - **Sign-in** is by PIN only: 4 to 6 ASCII digits for everyone, no passwords. PINs are stored as BCrypt hashes (`{bcrypt}` prefix, so the algorithm can change later). Five wrong PINs in a row lock that person for one minute; the counter is kept in memory and is lost on restart.
+- **Sign-in mode** (since #139): `PIN` (the default, as above) or `NAME_PICK`, stored in `access_settings`; no row means `PIN`. In `NAME_PICK` a person signs in by picking their name, and actions stay attributed to them, but anyone at the PC can pick any name, an owner's included, and get that person's permissions. This is the owner's choice: switching PIN off with more than one active person needs an explicit confirmation of a warning that says so, and the Staff screen shows that PIN sign-in is off.
+  - Only an active owner switches the mode, after re-entering their PIN; the change is recorded in `access_events`. Switching PIN off first issues the owner a recovery code if they have none, so a forgotten owner PIN can still be recovered. Switching PIN on ends the current session.
+  - The use case itself refuses to switch PIN off without the confirmed warning while other active people exist, and a name-pick session ends when PIN mode is switched on, whoever started it.
+  - In PIN mode an account without a PIN cannot be reactivated or change roles until an owner gives it a PIN with Reset PIN.
+  - An owner always has a PIN, in both modes (creation, promotion to owner and reactivation of an owner require one). Other people may have no PIN in `NAME_PICK`; when PIN mode returns, they set their PIN at their first sign-in, and the switch lists who has none, because whoever signs in first sets it.
+  - The shell's "Sign out" (Ctrl+L) works in both modes; the idle lock works only in `PIN` mode.
+  - A future LAN or web client always requires a PIN.
 - **Idle lock:** after 10 minutes without input the app locks and shows the sign-in screen (`twister.access.idle-lock`, `0` turns it off).
 - **First run:** with no accounts, the app asks for the owner's name and PIN. Setting up a first owner is refused once any account exists.
 - **Accounts** live in SQLite (`user_accounts`, `user_account_roles`). They are deactivated, never deleted, so that histories keep their authors. At least one active owner must remain, and an owner cannot change their own roles or deactivate themselves.
@@ -61,7 +69,7 @@ The recovery code is a bearer key to the owner's account: whoever holds the shee
 - **Login and password per person** — familiar, but slow for turns at the desk and easily written on a sticky note; the shared PC is not a web service.
 - **Spring Security in the desktop** — complete, but its model is HTTP requests and filters; the desktop needs only a hash and a check in the use cases.
 - **Permissions configurable per workshop** — flexible, but needs a screen and storage for the matrix before the first workshop has asked for it. Fixed roles can grow into it later.
-- **No sign-in, a name picker only** — fastest, but anyone could approve an estimate as the owner.
+- **No sign-in, a name picker only** — fastest, but anyone could approve an estimate as the owner. Since #139 it is an opt-in mode that the owner chooses, not the only one.
 
 ## Consequences
 

@@ -8,6 +8,7 @@ import com.twister.domain.shared.DomainException;
 import com.twister.workflow.access.RecoverWithCode;
 import com.twister.workflow.access.RecoverWithCodeHandler;
 import com.twister.workflow.access.RecoveryResult;
+import java.util.Optional;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
 import javafx.beans.property.SimpleStringProperty;
@@ -18,7 +19,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * An owner who forgot their PIN sets a new one with their recovery code and is signed in; the new code that replaces
- * the used one is shown before the app (tw-docs/adr/0010).
+ * the used one is shown before the app (tw-docs/adr/0010). Recovering while already signed in, the same person signs
+ * in again: the shell sees no new person, so the caller shows the new code itself (see {@link #replacement()}).
  */
 @Component
 @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
@@ -38,6 +40,9 @@ public class RecoveryDialogViewModel {
     private final ReadOnlyBooleanWrapper busy = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper recovered = new ReadOnlyBooleanWrapper();
     private UserId owner;
+    private boolean inSession;
+    private RecoveryCode replacement;
+    private long replacementGeneration = -1;
 
     public RecoveryDialogViewModel(
             RecoverWithCodeHandler recover, DesktopSession session, SignInPrompts prompts, Background background) {
@@ -59,7 +64,13 @@ public class RecoveryDialogViewModel {
     }
 
     public void prepare(UserId forgetful) {
+        prepare(forgetful, false);
+    }
+
+    /** @param signedIn whether the owner is signed in already, so the new code is left for the caller to show */
+    public void prepare(UserId forgetful, boolean signedIn) {
         owner = forgetful;
+        inSession = signedIn;
     }
 
     public void submit() {
@@ -102,12 +113,27 @@ public class RecoveryDialogViewModel {
                 if (!session.isCurrent(generation)) {
                     return;
                 }
+                if (inSession) {
+                    session.signIn(actor);
+                    replacement = newCode;
+                    replacementGeneration = session.generation();
+                    return;
+                }
                 prompts.showCode(actor.userId(), newCode);
                 session.signIn(actor);
             }
             case RecoveryResult.WrongCode() -> errorKey.set("recovery.code.wrong");
             case RecoveryResult.Locked(var until) -> errorKey.set("recovery.locked");
         }
+    }
+
+    /**
+     * The code that replaced the used one after a recovery within a session, while that session lasts; empty otherwise.
+     */
+    public Optional<RecoveryCode> replacement() {
+        return replacement != null && session.isCurrent(replacementGeneration)
+                ? Optional.of(replacement)
+                : Optional.empty();
     }
 
     private void clear() {
