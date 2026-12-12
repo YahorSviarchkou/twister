@@ -73,7 +73,7 @@ class JpaCustomerDaoRecentFirstTest {
         CustomerId cancelled = customer(UUID.randomUUID(), at(1));
         RepairOrder scooter = accepted(cancelled, at(3));
         // A cancellation is no visit, as for the visits on the customer card.
-        scooter.cancel("Changed their mind", BY, at(7));
+        scooter.cancel(scooter.status(), "Changed their mind", BY, at(7));
         orders.save(scooter);
 
         assertThat(ids(customers.findRecentFirst(0, 10))).containsExactly(handedOver, broughtIn, registered, cancelled);
