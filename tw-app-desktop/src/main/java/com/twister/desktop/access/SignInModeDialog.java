@@ -126,7 +126,8 @@ public class SignInModeDialog {
         model.submit();
     }
 
-    // The recovery signs the owner in again with a new PIN and shows the new code; the switch then takes that PIN.
+    // The recovery signs the owner in again with a new PIN; the code that replaced the used one is shown here, before
+    // the owner returns to the switch, which then takes the new PIN.
     @FXML
     void forgot() {
         if (model.busyProperty().get()) {
@@ -134,8 +135,13 @@ public class SignInModeDialog {
         }
         session.signedIn()
                 .map(owner -> new UserTile(owner.userId(), owner.displayName(), true, true, Optional.empty()))
-                .ifPresent(owner ->
-                        dialogs.showModal(RecoveryDialog.class, "recovery.title", dialog -> dialog.prepare(owner)));
+                .ifPresent(owner -> dialogs.showModal(
+                                RecoveryDialog.class, "recovery.title", dialog -> dialog.prepare(owner, true))
+                        .replacement()
+                        .ifPresent(code -> dialogs.showModal(
+                                RecoveryCodeDialog.class,
+                                "recoveryCode.title",
+                                dialog -> dialog.show(owner.userId(), code))));
     }
 
     @FXML

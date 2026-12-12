@@ -2,9 +2,11 @@ package com.twister.desktop.access;
 
 import com.twister.desktop.shared.MessageLabels;
 import com.twister.desktop.shared.ui.BusyWindow;
+import com.twister.domain.access.RecoveryCode;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
 import com.twister.workflow.access.UserTile;
+import java.util.Optional;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -75,8 +77,18 @@ public class RecoveryDialog {
     }
 
     public void prepare(UserTile owner) {
-        model.prepare(owner.userId());
+        prepare(owner, false);
+    }
+
+    /** @param signedIn whether the owner recovers within their own session; see {@link #replacement()} */
+    public void prepare(UserTile owner, boolean signedIn) {
+        model.prepare(owner.userId(), signedIn);
         intro.setText(messages.get("recovery.intro", owner.displayName()));
+    }
+
+    /** The new code after a recovery within the session, for the caller to show while that session lasts. */
+    public Optional<RecoveryCode> replacement() {
+        return model.replacement();
     }
 
     @FXML
