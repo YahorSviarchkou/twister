@@ -147,10 +147,11 @@ public class TestWorkflow {
     }
 
     public WorkItemId proposeExtraWork(OrderId id, long labour) {
-        return proposeExtraWork.handle(new ProposeExtraWork(id, 1, new Money(labour), List.of()));
+        return proposeExtraWork.handle(new ProposeExtraWork(id, stored(id).status(), 1, new Money(labour), List.of()));
     }
 
     public void move(OrderId id, WorkItemId item, WorkItemAction action) {
-        changeWorkItem.handle(new ChangeWorkItemStatus(id, item, action));
+        changeWorkItem.handle(
+                new ChangeWorkItemStatus(id, item, stored(id).item(item).status(), action));
     }
 }

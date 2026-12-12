@@ -14,6 +14,8 @@ public class CancelOrderHandler {
 
     public void handle(CancelOrder command) {
         changes.apply(
-                Permission.ORDER_CANCEL, command.orderId(), (order, by, at) -> order.cancel(command.reason(), by, at));
+                Permission.ORDER_CANCEL,
+                command.orderId(),
+                (order, by, at) -> order.cancel(command.expectedStatus(), command.reason(), by, at));
     }
 }

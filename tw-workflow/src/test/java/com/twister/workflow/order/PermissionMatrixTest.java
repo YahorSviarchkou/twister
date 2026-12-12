@@ -12,6 +12,7 @@ import com.twister.domain.access.Role;
 import com.twister.domain.access.UserId;
 import com.twister.domain.order.ApprovalChannel;
 import com.twister.domain.order.OrderId;
+import com.twister.domain.order.OrderStatus;
 import com.twister.domain.order.RepairOrder;
 import com.twister.domain.order.WorkItemAction;
 import com.twister.domain.order.WorkItemId;
@@ -90,7 +91,10 @@ class PermissionMatrixTest {
         }),
         CANCEL(workflow -> {
             OrderId id = workflow.newOrder();
-            return new Prepared(id, () -> workflow.cancel.handle(new CancelOrder(id, "Customer changed their mind")));
+            return new Prepared(
+                    id,
+                    () -> workflow.cancel.handle(
+                            new CancelOrder(id, OrderStatus.ACCEPTED, "Customer changed their mind")));
         }),
         CHANGE_WORK_ITEM(workflow -> {
             OrderId id = estimated(workflow);
@@ -101,7 +105,9 @@ class PermissionMatrixTest {
         CHANGE_DUE_DATE(workflow -> {
             OrderId id = workflow.newOrder();
             return new Prepared(
-                    id, () -> workflow.changeDueDate.handle(new ChangeDueDate(id, TestWorkflow.DUE.plusDays(3))));
+                    id,
+                    () -> workflow.changeDueDate.handle(
+                            new ChangeDueDate(id, OrderStatus.ACCEPTED, TestWorkflow.DUE.plusDays(3))));
         }),
         HAND_OVER(workflow -> {
             OrderId id = estimated(workflow);

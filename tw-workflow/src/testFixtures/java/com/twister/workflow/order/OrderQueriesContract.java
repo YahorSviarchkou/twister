@@ -121,9 +121,21 @@ public abstract class OrderQueriesContract {
         RepairOrder order = orders().get(accepted.id());
         order.approveEstimate(ApprovalChannel.PHONE, "Anna Petrova", FRONT_DESK, MONDAY.plusSeconds(600));
         order.proposeExtraWork(
-                BRAKES, new Money(300), List.of(), ApprovalPolicy.ALWAYS_ASK, MECHANIC, MONDAY.plusSeconds(660));
+                order.status(),
+                BRAKES,
+                new Money(300),
+                List.of(),
+                ApprovalPolicy.ALWAYS_ASK,
+                MECHANIC,
+                MONDAY.plusSeconds(660));
         WorkItem approvedLater = order.proposeExtraWork(
-                CHAIN, new Money(400), List.of(), ApprovalPolicy.ALWAYS_ASK, MECHANIC, MONDAY.plusSeconds(660));
+                order.status(),
+                CHAIN,
+                new Money(400),
+                List.of(),
+                ApprovalPolicy.ALWAYS_ASK,
+                MECHANIC,
+                MONDAY.plusSeconds(660));
         orders().save(order);
         RepairOrder decided = orders().get(order.id());
         decided.approveExtraWork(
@@ -144,7 +156,7 @@ public abstract class OrderQueriesContract {
         inDiagnosis.startDiagnosis(MECHANIC, MONDAY.plusSeconds(60));
         orders().save(inDiagnosis);
         RepairOrder cancelled = accepted(ANNA, MONDAY, TODAY);
-        cancelled.cancel("Changed their mind", FRONT_DESK, MONDAY.plusSeconds(60));
+        cancelled.cancel(cancelled.status(), "Changed their mind", FRONT_DESK, MONDAY.plusSeconds(60));
         orders().save(cancelled);
 
         Board open = queries().board(filter(Set.of(OrderStatus.ACCEPTED, OrderStatus.DIAGNOSIS), null, null, null));
@@ -212,7 +224,7 @@ public abstract class OrderQueriesContract {
         accepted(ANNA, bike, MONDAY, TODAY);
         accepted(MARIA, scooter, MONDAY, TODAY);
         RepairOrder cancelled = accepted(ANNA, scooter, MONDAY, TODAY);
-        cancelled.cancel("Changed their mind", FRONT_DESK, MONDAY.plusSeconds(60));
+        cancelled.cancel(cancelled.status(), "Changed their mind", FRONT_DESK, MONDAY.plusSeconds(60));
         orders().save(cancelled);
 
         assertThat(sequences(BoardFilter.ofCustomer(ANNA.id(), TODAY))).containsExactly(1, 3);
@@ -276,7 +288,8 @@ public abstract class OrderQueriesContract {
         List<WorkItem> items = estimated(order);
         RepairOrder loaded = orders().get(order.id());
         loaded.approveEstimate(ApprovalChannel.PHONE, "Anna Petrova", FRONT_DESK, MONDAY.plusSeconds(600));
-        loaded.changeWorkItem(items.getFirst().id(), WorkItemAction.START, MECHANIC, MONDAY.plusSeconds(660));
+        loaded.changeWorkItem(
+                items.getFirst().id(), WorkItemStatus.CREATED, WorkItemAction.START, MECHANIC, MONDAY.plusSeconds(660));
         orders().save(loaded);
 
         OrderCard card = queries().details(order.id(), TODAY).orElseThrow();
@@ -358,10 +371,11 @@ public abstract class OrderQueriesContract {
         Instant decidedAt = MONDAY.plusSeconds(720);
         order.approveEstimate(ApprovalChannel.PHONE, "Anna Petrova", FRONT_DESK, estimateApprovedAt);
         WorkItem pending = order.proposeExtraWork(
-                BRAKES, new Money(300), List.of(), ApprovalPolicy.ALWAYS_ASK, MECHANIC, proposedAt);
+                order.status(), BRAKES, new Money(300), List.of(), ApprovalPolicy.ALWAYS_ASK, MECHANIC, proposedAt);
         WorkItem declined = order.proposeExtraWork(
-                BRAKES, new Money(400), List.of(), ApprovalPolicy.ALWAYS_ASK, MECHANIC, proposedAt);
+                order.status(), BRAKES, new Money(400), List.of(), ApprovalPolicy.ALWAYS_ASK, MECHANIC, proposedAt);
         WorkItem approved = order.proposeExtraWork(
+                order.status(),
                 BRAKES,
                 new Money(500),
                 List.of(new PartLine(PADS, 1, new Money(1_250))),
@@ -412,8 +426,8 @@ public abstract class OrderQueriesContract {
         Instant firstAt = MONDAY.plusSeconds(60).plusNanos(123_456_789);
         Instant secondAt = firstAt.plusSeconds(60);
         RepairOrder order = accepted(ANNA, MONDAY, original);
-        order.changeDueDate(first, TODAY, FRONT_DESK, firstAt);
-        order.changeDueDate(second, TODAY, MECHANIC, secondAt);
+        order.changeDueDate(OrderStatus.ACCEPTED, first, TODAY, FRONT_DESK, firstAt);
+        order.changeDueDate(OrderStatus.ACCEPTED, second, TODAY, MECHANIC, secondAt);
         orders().save(order);
 
         OrderCard card = queries().details(order.id(), TODAY).orElseThrow();
@@ -462,7 +476,8 @@ public abstract class OrderQueriesContract {
         WorkItem chain = order.addWorkItem(CHAIN, new Money(2_000), List.of(), MECHANIC, MONDAY.plusSeconds(180));
         WorkItem wash = order.addWorkItem(BRAKES, new Money(500), List.of(), MECHANIC, MONDAY.plusSeconds(240));
         order.submitEstimate(ApprovalPolicy.ALWAYS_ASK, MECHANIC, MONDAY.plusSeconds(300));
-        order.changeWorkItem(wash.id(), WorkItemAction.CANCEL, FRONT_DESK, MONDAY.plusSeconds(360));
+        order.changeWorkItem(
+                wash.id(), WorkItemStatus.CREATED, WorkItemAction.CANCEL, FRONT_DESK, MONDAY.plusSeconds(360));
         orders().save(order);
         return List.of(brakes, chain, wash);
     }

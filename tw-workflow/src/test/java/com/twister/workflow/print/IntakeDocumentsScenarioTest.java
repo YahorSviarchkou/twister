@@ -11,6 +11,7 @@ import com.twister.domain.access.Permission;
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderNumber;
+import com.twister.domain.order.OrderStatus;
 import com.twister.domain.order.SubjectId;
 import com.twister.domain.vehicle.VehicleId;
 import com.twister.domain.workshop.PaperFormat;
@@ -94,7 +95,8 @@ class IntakeDocumentsScenarioTest {
     @Test
     void aReprintShowsTheOrderAsItIsNow() {
         OrderId order = workflow.intake.order(andrei, bike, "Gears skip");
-        workflow.intake.orders.changeDueDate.handle(new ChangeDueDate(order, TestWorkflow.DUE.plusDays(3)));
+        workflow.intake.orders.changeDueDate.handle(
+                new ChangeDueDate(order, OrderStatus.ACCEPTED, TestWorkflow.DUE.plusDays(3)));
         setUpWorkshop(PaperFormat.A4);
 
         IntakeDocuments documents = workflow.documents.handle(new ShowIntakeDocuments(order));

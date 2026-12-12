@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.twister.domain.customer.CustomerId;
+import com.twister.domain.order.OrderStatus;
 import com.twister.domain.shared.Money;
 import com.twister.domain.vehicle.VehicleId;
 import com.twister.workflow.customer.CustomerMatch.OwnedVehicle;
@@ -42,7 +43,7 @@ class CustomerCardScenarioTest {
         workflow.order(anna, bike, "Brakes squeal");
         workflow.orders.clock.advance(Duration.ofDays(3));
         var second = workflow.order(anna, bike, "Gears skip");
-        workflow.orders.cancel.handle(new CancelOrder(second, "Changed their mind"));
+        workflow.orders.cancel.handle(new CancelOrder(second, OrderStatus.ACCEPTED, "Changed their mind"));
 
         CustomerMatch changed = workflow.show.handle(new ShowCustomer(anna));
 

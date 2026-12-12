@@ -20,7 +20,13 @@ public class ProposeExtraWorkHandler {
                 Permission.ORDER_DIAGNOSE,
                 command.orderId(),
                 (order, by, at) -> order.proposeExtraWork(
-                                command.serviceTypeId(), command.labour(), command.parts(), settings.policy(), by, at)
+                                command.expectedStatus(),
+                                command.serviceTypeId(),
+                                command.labour(),
+                                command.parts(),
+                                settings.policy(),
+                                by,
+                                at)
                         .id());
     }
 }
