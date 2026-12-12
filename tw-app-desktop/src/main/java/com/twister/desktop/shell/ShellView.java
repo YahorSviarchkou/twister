@@ -55,8 +55,8 @@ import org.springframework.beans.factory.ObjectProvider;
  * the bottom} above the person), the person with their session's actions, a top bar for global actions (a new order
  * through the {@link IntakeStarter}, if the app has one), the keys of the {@link ShellAction} beans they may use, and
  * the area of the current screen. The side panel collapses to its icons ({@link SideMenuState}) through the control
- * that starts the top bar, which stays in its place in both states. While nobody is signed in, the sign-in screen
- * covers everything (tw-docs/adr/0010).
+ * at the right end of its header, which takes the brand's place while collapsed. While nobody is signed in, the
+ * sign-in screen covers everything (tw-docs/adr/0010).
  */
 @FxView
 public class ShellView {
@@ -81,6 +81,9 @@ public class ShellView {
 
     @FXML
     private VBox sidePanel;
+
+    @FXML
+    private StackPane brandMark;
 
     @FXML
     private VBox brandText;
@@ -165,6 +168,7 @@ public class ShellView {
         // Only the side panel's own look: the theme's button frame does not belong on the dark panel.
         userButton.getStyleClass().setAll("tw-user-button");
         lockButton.getStyleClass().setAll("tw-user-lock");
+        menuToggle.getStyleClass().setAll("tw-side-toggle");
         userButton.setTooltip(userTooltip);
         menuToggle.setTooltip(menuToggleTooltip);
         model.setPinDialog(() -> dialogs.showModal(ChangePinDialog.class, "pinDialog.title", dialog -> {}));
@@ -370,8 +374,8 @@ public class ShellView {
         return button;
     }
 
-    // Collapsed, the panel keeps its icons: titles move into tooltips, captions become dividers, and the brand and
-    // the person keep their mark and avatar. The keys of the screen reader stay the same.
+    // Collapsed, the panel keeps its icons: titles move into tooltips, captions become dividers, the toggle takes the
+    // brand's place and the person keeps the avatar. The keys of the screen reader stay the same.
     private void showCollapsed() {
         boolean collapsed = model.sideMenu().isCollapsed();
         sidePanel.pseudoClassStateChanged(COLLAPSED, collapsed);
@@ -381,6 +385,7 @@ public class ShellView {
         });
         captions.forEach(caption -> display(caption, !collapsed));
         dividers.forEach(divider -> display(divider, collapsed));
+        display(brandMark, !collapsed);
         display(brandText, !collapsed);
         display(userText, !collapsed);
         display(lockButton, !collapsed);
