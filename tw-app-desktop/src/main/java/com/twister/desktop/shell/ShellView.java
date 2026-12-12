@@ -27,6 +27,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import javafx.application.Platform;
 import javafx.css.PseudoClass;
 import javafx.fxml.FXML;
@@ -34,6 +35,7 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.geometry.Side;
 import javafx.scene.Node;
+import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.ContextMenu;
@@ -184,6 +186,10 @@ public class ShellView {
         workshopName.textProperty().bind(model.workshopNameProperty());
         workshopName.visibleProperty().bind(workshopName.textProperty().isNotEmpty());
         workshopName.managedProperty().bind(workshopName.visibleProperty());
+        // The brand column leaves a long name little room; a hidden label shows no tooltip.
+        var workshopTooltip = new Tooltip();
+        workshopTooltip.textProperty().bind(workshopName.textProperty());
+        workshopName.setTooltip(workshopTooltip);
         navigator.currentProperty().addListener((observable, before, view) -> {
             markCurrent(view);
             // The owner may have renamed the workshop on the screen just left.
@@ -263,6 +269,33 @@ public class ShellView {
         if (model.switchesTo(actor)) {
             navigator.switchTo(sections.getFirst().items().getFirst().screen());
         }
+        focusScreen();
+    }
+
+    // The sign-in screen held the focus; left alone, the scene hands it to its first control, the panel's toggle.
+    private void focusScreen() {
+        Optional.ofNullable(content.getCenter())
+                .flatMap(ShellView::firstFocusable)
+                .or(() -> menuButtons.values().stream().findFirst().map(Node.class::cast))
+                .ifPresent(Node::requestFocus);
+    }
+
+    private static Optional<Node> firstFocusable(Node node) {
+        if (!node.isVisible() || node.isDisabled()) {
+            return Optional.empty();
+        }
+        if (node.isFocusTraversable()) {
+            return Optional.of(node);
+        }
+        if (node instanceof Parent parent) {
+            for (Node child : parent.getChildrenUnmodifiable()) {
+                Optional<Node> found = firstFocusable(child);
+                if (found.isPresent()) {
+                    return found;
+                }
+            }
+        }
+        return Optional.empty();
     }
 
     private void showPerson(Actor actor) {

@@ -31,9 +31,13 @@ import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
+import javafx.scene.control.TextField;
+import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Text;
+import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -309,6 +313,47 @@ class ShellLayoutTest {
         assertThat(toggle.offsetFromPanelMiddle()).isBetween(-1.0, 1.0);
         assertThat(toggle.icon()).isEqualTo(Feather.CHEVRONS_RIGHT);
     }
+
+    // Signing in hides the sign-in screen that held the focus; the keys go to the first screen, not to the toggle.
+    @Test
+    void signingInPutsTheFocusOnTheScreenNotOnTheMenuToggle() throws Exception {
+        var themes = context.getBean(ThemeManager.class);
+        var views = context.getBean(ViewLoader.class);
+        var session = context.getBean(DesktopSession.class);
+
+        var shown = new FutureTask<>(() -> {
+            themes.apply();
+            var scene = new Scene(views.load(ShellView.class).root(), 1100, 600);
+            themes.style(scene);
+            var stage = new Stage();
+            stage.setScene(scene);
+            stage.show();
+            // Stands in for the field of the sign-in screen, which loads its choices in the background.
+            var pin = new TextField();
+            ((StackPane) scene.getRoot().lookup("#overlay")).getChildren().setAll(pin);
+            pin.requestFocus();
+            session.signIn(new Actor(UserId.newId(), "Ivan Petrov", Set.of(Role.FRONT_DESK)));
+            return scene;
+        });
+        Platform.runLater(shown);
+        Scene scene = shown.get(30, TimeUnit.SECONDS);
+        // Past a few pulses, when the scene would have moved a lost focus to its first control.
+        Thread.sleep(500);
+        var focus = new FutureTask<>(() -> {
+            Node owner = scene.getFocusOwner();
+            var screen = ((BorderPane) scene.getRoot().lookup("#content")).getCenter();
+            boolean onScreen = descendants(screen).anyMatch(node -> node == owner);
+            scene.getWindow().hide();
+            return new Focus(owner == null ? null : owner.getId(), onScreen);
+        });
+        Platform.runLater(focus);
+        var result = focus.get(10, TimeUnit.SECONDS);
+
+        assertThat(result.ownerId()).isNotEqualTo("menuToggle");
+        assertThat(result.onScreen()).isTrue();
+    }
+
+    private record Focus(String ownerId, boolean onScreen) {}
 
     // One "New order" for every screen: in the top bar, for those who accept orders, and no longer on the orders.
     @Test
