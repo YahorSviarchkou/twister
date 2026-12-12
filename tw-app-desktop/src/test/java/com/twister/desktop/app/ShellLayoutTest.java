@@ -16,6 +16,7 @@ import com.twister.fx.javafx.view.ViewLoader;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -125,6 +126,108 @@ class ShellLayoutTest {
             assertThat(panel.lastBottomItem()).isLessThanOrEqualTo(panel.userBlockTop());
         }
     }
+
+    // The person's name and the lock are both 40 high with a gap between them, the lock's icon in its middle.
+    @Test
+    void theUserBlockButtonsShareTheirHeightAndKeepAGap() throws Exception {
+        var themes = context.getBean(ThemeManager.class);
+        var views = context.getBean(ViewLoader.class);
+        var session = context.getBean(DesktopSession.class);
+
+        var task = new FutureTask<>(() -> {
+            themes.apply();
+            var scene = new Scene(views.load(ShellView.class).root(), 1100, 600);
+            themes.style(scene);
+            session.signIn(new Actor(UserId.newId(), "Ivan Petrov", Set.of(Role.OWNER)));
+            Parent root = scene.getRoot();
+            root.applyCss();
+            root.layout();
+            var name = (Region) root.lookup("#userButton");
+            var lock = (Region) root.lookup("#lockButton");
+            Bounds nameBounds = name.localToScene(name.getLayoutBounds());
+            Bounds lockBounds = lock.localToScene(lock.getLayoutBounds());
+            Node icon = lock.lookup(".ikonli-font-icon");
+            Bounds iconBounds = icon.localToScene(icon.getLayoutBounds());
+            return new UserBlock(
+                    nameBounds.getHeight(),
+                    lockBounds.getWidth(),
+                    lockBounds.getHeight(),
+                    lockBounds.getMinX() - nameBounds.getMaxX(),
+                    iconBounds.getCenterX() - lockBounds.getCenterX(),
+                    iconBounds.getCenterY() - lockBounds.getCenterY());
+        });
+        Platform.runLater(task);
+        var user = task.get(30, TimeUnit.SECONDS);
+
+        assertThat(user.nameHeight()).isEqualTo(40);
+        assertThat(user.lockWidth()).isEqualTo(40);
+        assertThat(user.lockHeight()).isEqualTo(40);
+        assertThat(user.gap()).isEqualTo(4);
+        assertThat(user.iconOffsetX()).isBetween(-1.0, 1.0);
+        assertThat(user.iconOffsetY()).isBetween(-1.0, 1.0);
+    }
+
+    // The person keeps 8 from the panel's edge; collapsed, the avatar sits in the middle like the nav icons, also
+    // after the panel has been collapsed and expanded again.
+    @Test
+    void theUserBlockIsInsetAndCentresTheAvatarWhenCollapsed() throws Exception {
+        var themes = context.getBean(ThemeManager.class);
+        var views = context.getBean(ViewLoader.class);
+        var session = context.getBean(DesktopSession.class);
+        var sideMenu = context.getBean(SideMenuState.class);
+
+        var task = new FutureTask<>(() -> {
+            themes.apply();
+            var scene = new Scene(views.load(ShellView.class).root(), 1100, 600);
+            themes.style(scene);
+            session.signIn(new Actor(UserId.newId(), "Ivan Petrov", Set.of(Role.OWNER)));
+            List<double[]> states = new ArrayList<>();
+            for (int round = 0; round < 2; round++) {
+                states.add(userInset(scene));
+                sideMenu.toggle();
+                states.add(userInset(scene));
+                sideMenu.toggle();
+            }
+            states.add(userInset(scene));
+            return states;
+        });
+        Platform.runLater(task);
+        var states = task.get(30, TimeUnit.SECONDS);
+
+        for (int i = 0; i < states.size(); i++) {
+            double[] state = states.get(i);
+            assertThat(state[0]).as("left inset").isEqualTo(8);
+            if (i % 2 == 1) {
+                assertThat(state[1])
+                        .as("collapsed avatar off the panel's middle")
+                        .isBetween(-1.0, 1.0);
+            }
+        }
+    }
+
+    // The name button's left inset within the panel and the avatar's offset from the panel's middle.
+    private static double[] userInset(Scene scene) {
+        Parent root = scene.getRoot();
+        root.applyCss();
+        root.layout();
+        var side = (Region) root.lookup(".tw-side");
+        var name = (Region) root.lookup("#userButton");
+        Node avatar = root.lookup(".tw-avatar");
+        Bounds sideBounds = side.localToScene(side.getLayoutBounds());
+        Bounds avatarBounds = avatar.localToScene(avatar.getLayoutBounds());
+        return new double[] {
+            name.localToScene(name.getLayoutBounds()).getMinX() - sideBounds.getMinX(),
+            avatarBounds.getCenterX() - sideBounds.getCenterX()
+        };
+    }
+
+    private record UserBlock(
+            double nameHeight,
+            double lockWidth,
+            double lockHeight,
+            double gap,
+            double iconOffsetX,
+            double iconOffsetY) {}
 
     // The control that collapses and expands the side panel starts the top bar and keeps its place in both states;
     // its icon, tooltip and accessible text say what a click does next. The side panel has no such control.
