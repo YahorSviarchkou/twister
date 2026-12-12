@@ -48,7 +48,7 @@ public class RecoveryCodeDialog {
             }
         });
         // The code belongs to the person who was signed in when it was shown.
-        session.generationProperty().addListener((observable, before, now) -> close());
+        SessionWindows.closeOnSessionChange(root, session, model::forget);
     }
 
     public void show(UserId owner, RecoveryCode recoveryCode) {

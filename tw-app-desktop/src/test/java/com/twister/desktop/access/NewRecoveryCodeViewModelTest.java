@@ -56,6 +56,9 @@ class NewRecoveryCodeViewModelTest {
         assertThat(slow.issued()).isNull();
         assertThat(slow.issuedProperty().get()).isFalse();
         assertThat(slow.busyProperty().get()).isFalse();
+        assertThat(workflow.users.get(owner.actor().userId()).recoveryCode())
+                .as("the queued request did not run")
+                .contains(workflow.recoveryHasher.hash(owner.code()));
     }
 
     @Test

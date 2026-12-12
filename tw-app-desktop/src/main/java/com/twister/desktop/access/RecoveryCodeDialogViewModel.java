@@ -44,9 +44,16 @@ public class RecoveryCodeDialogViewModel {
         code.set(recoveryCode.formatted());
     }
 
+    /** Drops the code once its window is closed, so nothing keeps the plain text. */
+    public void forget() {
+        owner = null;
+        shown = null;
+        code.set("");
+    }
+
     /** Records that the owner wrote the code down; the window closes then. */
     public void confirm() {
-        if (busy.get() || confirmed.get()) {
+        if (busy.get() || confirmed.get() || shown == null) {
             return;
         }
         busy.set(true);

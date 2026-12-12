@@ -84,9 +84,13 @@ class SignInPromptsTest {
         slowPrompts.run(first.actor(), session.generation(), windows, () -> {});
 
         session.lock();
+        session.signIn(first.actor());
         held.finishAll();
 
         assertThat(windows.shown).containsExactly("offer");
+        assertThat(workflow.users.get(first.actor().userId()).recoveryCode())
+                .as("the queued request did not run")
+                .contains(workflow.recoveryHasher.hash(first.code()));
     }
 
     @Test

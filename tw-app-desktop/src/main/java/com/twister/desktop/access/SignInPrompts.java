@@ -115,10 +115,12 @@ public class SignInPrompts {
         if (!current(actor, generation)) {
             return;
         }
+        var command = new IssueRecoveryCode(actor.userId(), pin);
         background.run(
-                () -> issueCode.handle(new IssueRecoveryCode(pin)),
+                // Checked again when the worker starts: a queued request must not run for the next person.
+                () -> session.isCurrent(generation) ? issueCode.handle(command) : null,
                 result -> {
-                    if (!current(actor, generation)) {
+                    if (result == null || !current(actor, generation)) {
                         return;
                     }
                     switch (result) {

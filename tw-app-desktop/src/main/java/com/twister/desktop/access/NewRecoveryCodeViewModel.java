@@ -1,6 +1,7 @@
 package com.twister.desktop.access;
 
 import com.twister.desktop.shared.Background;
+import com.twister.domain.access.Actor;
 import com.twister.domain.access.Pin;
 import com.twister.domain.access.RecoveryCode;
 import com.twister.domain.shared.DomainException;
@@ -47,10 +48,16 @@ public class NewRecoveryCodeViewModel {
             errorKey.set(e.messageKey());
             return;
         }
-        busy.set(true);
         long generation = session.generation();
+        var owner = session.signedIn().map(Actor::userId).orElse(null);
+        if (owner == null) {
+            return;
+        }
+        busy.set(true);
+        var command = new IssueRecoveryCode(owner, typed);
         background.run(
-                () -> issue.handle(new IssueRecoveryCode(typed)),
+                // Checked again when the worker starts: a queued request must not run for the next person.
+                () -> session.isCurrent(generation) ? issue.handle(command) : null,
                 result -> finished(result, generation),
                 refused -> {
                     busy.set(false);
@@ -63,6 +70,9 @@ public class NewRecoveryCodeViewModel {
     private void finished(RecoveryCodeIssue result, long generation) {
         busy.set(false);
         pin.set("");
+        if (result == null) {
+            return; // dropped before it ran: the session changed
+        }
         switch (result) {
             case RecoveryCodeIssue.Issued(var code) -> {
                 errorKey.set(null);

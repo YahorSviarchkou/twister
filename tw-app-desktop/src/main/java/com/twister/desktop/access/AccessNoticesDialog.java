@@ -44,11 +44,8 @@ public class AccessNoticesDialog {
             }
         });
         // The notices are for the owner who was signed in when they were shown.
-        session.generationProperty().addListener((observable, before, now) -> {
-            if (root.getScene() != null && root.getScene().getWindow() != null) {
-                root.getScene().getWindow().hide();
-            }
-        });
+        SessionWindows.closeOnSessionChange(
+                root, session, () -> notices.getChildren().clear());
     }
 
     private boolean acknowledged;

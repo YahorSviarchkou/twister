@@ -52,6 +52,21 @@ class RecoveryCodeDialogViewModelTest {
     }
 
     @Test
+    void aClosedWindowForgetsTheCodeAndConfirmsNothing() {
+        FirstOwner owner = workflow.setUpFirstOwner.handle(new SetUpFirstOwner("Ivan", new Pin("1357")));
+        session.signIn(owner.actor());
+        model.show(owner.actor().userId(), owner.code());
+
+        model.forget();
+        model.confirm();
+
+        assertThat(model.codeProperty().get()).isEmpty();
+        assertThat(model.confirmedProperty().get()).isFalse();
+        assertThat(workflow.users.get(owner.actor().userId()).hasSavedRecoveryCode())
+                .isFalse();
+    }
+
+    @Test
     void anUnexpectedFailureLetsTheOwnerTryAgain() {
         FirstOwner owner = workflow.setUpFirstOwner.handle(new SetUpFirstOwner("Ivan", new Pin("1357")));
         session.signIn(owner.actor());
