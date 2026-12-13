@@ -31,7 +31,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.ReadOnlyObjectWrapper;
@@ -679,16 +678,7 @@ public class OrderCardView {
     }
 
     private String partsText(OrderCard.Item item) {
-        if (item.parts().isEmpty()) {
-            return messages.get("orderCard.parts.none");
-        }
-        return item.parts().stream()
-                .map(part -> messages.get(
-                        "orderCard.part",
-                        part.spareName() == null ? messages.get("orderCard.unknown") : part.spareName(),
-                        counts.format(part.quantity()),
-                        money(part.unitPrice())))
-                .collect(Collectors.joining("\n"));
+        return item.parts().isEmpty() ? messages.get("orderCard.parts.none") : ItemParts.text(item, messages);
     }
 
     private TableColumn<OrderCard.Item, String> numberColumn(TableView<OrderCard.Item> table) {
