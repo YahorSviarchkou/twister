@@ -27,6 +27,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import javafx.application.Platform;
 import javafx.css.PseudoClass;
 import javafx.fxml.FXML;
@@ -34,6 +35,7 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.geometry.Side;
 import javafx.scene.Node;
+import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.ContextMenu;
@@ -55,8 +57,8 @@ import org.springframework.beans.factory.ObjectProvider;
  * the bottom} above the person), the person with their session's actions, a top bar for global actions (a new order
  * through the {@link IntakeStarter}, if the app has one), the keys of the {@link ShellAction} beans they may use, and
  * the area of the current screen. The side panel collapses to its icons ({@link SideMenuState}) through the control
- * that starts the top bar, which stays in its place in both states. While nobody is signed in, the sign-in screen
- * covers everything (tw-docs/adr/0010).
+ * at the right end of its header, which takes the brand's place while collapsed. While nobody is signed in, the
+ * sign-in screen covers everything (tw-docs/adr/0010).
  */
 @FxView
 public class ShellView {
@@ -81,6 +83,9 @@ public class ShellView {
 
     @FXML
     private VBox sidePanel;
+
+    @FXML
+    private StackPane brandMark;
 
     @FXML
     private VBox brandText;
@@ -168,6 +173,7 @@ public class ShellView {
         // Only the side panel's own look: the theme's button frame does not belong on the dark panel.
         userButton.getStyleClass().setAll("tw-user-button");
         lockButton.getStyleClass().setAll("tw-user-lock");
+        menuToggle.getStyleClass().setAll("tw-side-toggle");
         userButton.setTooltip(userTooltip);
         menuToggle.setTooltip(menuToggleTooltip);
         model.setPinDialogs(
@@ -186,6 +192,10 @@ public class ShellView {
         workshopName.textProperty().bind(model.workshopNameProperty());
         workshopName.visibleProperty().bind(workshopName.textProperty().isNotEmpty());
         workshopName.managedProperty().bind(workshopName.visibleProperty());
+        // The brand column leaves a long name little room; a hidden label shows no tooltip.
+        var workshopTooltip = new Tooltip();
+        workshopTooltip.textProperty().bind(workshopName.textProperty());
+        workshopName.setTooltip(workshopTooltip);
         navigator.currentProperty().addListener((observable, before, view) -> {
             markCurrent(view);
             // The owner may have renamed the workshop on the screen just left.
@@ -237,7 +247,7 @@ public class ShellView {
         }
         long generation = session.generationProperty().get();
         if (prompts.showsCodeFirst(actor)) {
-            // The first owner and an owner who just recovered write their new code down before the app opens.
+            // The first owner and an owner who just recovered save their new code before the app opens.
             Platform.runLater(() -> prompts.run(actor, generation, promptWindows, () -> enter(actor)));
         } else {
             enter(actor);
@@ -267,6 +277,33 @@ public class ShellView {
         if (model.switchesTo(actor)) {
             navigator.switchTo(sections.getFirst().items().getFirst().screen());
         }
+        focusScreen();
+    }
+
+    // The sign-in screen held the focus; left alone, the scene hands it to its first control, the panel's toggle.
+    private void focusScreen() {
+        Optional.ofNullable(content.getCenter())
+                .flatMap(ShellView::firstFocusable)
+                .or(() -> menuButtons.values().stream().findFirst().map(Node.class::cast))
+                .ifPresent(Node::requestFocus);
+    }
+
+    private static Optional<Node> firstFocusable(Node node) {
+        if (!node.isVisible() || node.isDisabled()) {
+            return Optional.empty();
+        }
+        if (node.isFocusTraversable()) {
+            return Optional.of(node);
+        }
+        if (node instanceof Parent parent) {
+            for (Node child : parent.getChildrenUnmodifiable()) {
+                Optional<Node> found = firstFocusable(child);
+                if (found.isPresent()) {
+                    return found;
+                }
+            }
+        }
+        return Optional.empty();
     }
 
     private void showPerson(Actor actor) {
@@ -378,8 +415,8 @@ public class ShellView {
         return button;
     }
 
-    // Collapsed, the panel keeps its icons: titles move into tooltips, captions become dividers, and the brand and
-    // the person keep their mark and avatar. The keys of the screen reader stay the same.
+    // Collapsed, the panel keeps its icons: titles move into tooltips, captions become dividers, the toggle takes the
+    // brand's place and the person keeps the avatar. The keys of the screen reader stay the same.
     private void showCollapsed() {
         boolean collapsed = model.sideMenu().isCollapsed();
         sidePanel.pseudoClassStateChanged(COLLAPSED, collapsed);
@@ -389,6 +426,7 @@ public class ShellView {
         });
         captions.forEach(caption -> display(caption, !collapsed));
         dividers.forEach(divider -> display(divider, collapsed));
+        display(brandMark, !collapsed);
         display(brandText, !collapsed);
         display(userText, !collapsed);
         display(lockButton, !collapsed);

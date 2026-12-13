@@ -1,6 +1,6 @@
 # Extension architecture
 
-Status: **proposal**. The owner likes the idea of assembling both the desktop and the web app from plugins with different adapters. This note describes how to do that cheaply. The decision itself is [ADR 0004](../adr/0004-build-time-plugin-composition.md).
+Historical proposal for desktop and web assemblies with extension modules. [ADR 0004](../adr/0004-build-time-plugin-composition.md) keeps plugin composition out of the MVP. See [Twister today](../overview.md) for the implemented layout.
 
 ## Two meanings of "plugin"
 
@@ -60,7 +60,7 @@ Mapping from the current modules: `tw-core` becomes the base of `tw-api`, `tw-wo
 
 ## Tablets over Wi-Fi
 
-The desktop app already runs Spring Boot, so it has an embedded web server. The same process on the workshop PC can serve REST and a light mobile web UI on the local network. See [ADR 0006](../adr/0006-desktop-hosts-lan-server.md).
+The proposal would add an embedded web server to the desktop process. The workshop PC could then serve REST and a light mobile web UI on the local network. See [ADR 0006](../adr/0006-desktop-hosts-lan-server.md).
 
 - **Pairing:** the mechanic scans a QR code on the PC screen with the address and a device token. Then everything works in a normal browser, nothing to install.
 - **Updates:** changes from the tablet ("started", "done", "added part") appear at the front desk at once through WebSocket.

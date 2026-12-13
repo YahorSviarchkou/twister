@@ -21,7 +21,6 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
@@ -32,9 +31,13 @@ import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
+import javafx.scene.control.TextField;
+import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Text;
+import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -229,10 +232,11 @@ class ShellLayoutTest {
             double iconOffsetX,
             double iconOffsetY) {}
 
-    // The control that collapses and expands the side panel starts the top bar and keeps its place in both states;
-    // its icon, tooltip and accessible text say what a click does next. The side panel has no such control.
+    // The control that collapses and expands the side panel ends the panel's header, lined up with the lock below;
+    // collapsed, it is alone in the header, in the panel's middle. Its icon, tooltip and accessible text say what a
+    // click does next. The top bar no longer has it and starts at its own padding.
     @Test
-    void theTopBarStartsWithTheMenuToggleInBothStates() throws Exception {
+    void theSidePanelHeaderEndsWithTheMenuToggleInBothStates() throws Exception {
         var themes = context.getBean(ThemeManager.class);
         var views = context.getBean(ViewLoader.class);
         var session = context.getBean(DesktopSession.class);
@@ -260,24 +264,96 @@ class ShellLayoutTest {
         String collapse = messages.get("shell.menu.tooltip", messages.get("shell.menu.collapse"), shortcut);
         String expand = messages.get("shell.menu.tooltip", messages.get("shell.menu.expand"), shortcut);
         for (MenuToggle toggle : toggles) {
-            assertThat(toggle.firstInTopBar()).isTrue();
+            assertThat(toggle.lastInSideHeader()).isTrue();
+            assertThat(toggle.inTopBar()).isFalse();
             assertThat(toggle.shown()).isTrue();
-            assertThat(toggle.x()).isEqualTo(expanded.x());
-            assertThat(toggle.topBarEdge()).isEqualTo(toggle.collapsed() ? 56 : 232);
-            assertThat(toggle.sidePanelTexts())
-                    .isNotEmpty()
-                    .doesNotContain(
-                            collapse, expand, messages.get("shell.menu.collapse"), messages.get("shell.menu.expand"));
+            assertThat(toggle.focusTraversable()).isTrue();
+            assertThat(toggle.topBarInset()).isEqualTo(16);
         }
         assertThat(List.of(expanded.collapsed(), collapsed.collapsed(), expandedAgain.collapsed()))
                 .containsExactly(false, true, false);
-        assertThat(expanded.icon()).isEqualTo(Feather.CHEVRONS_LEFT);
-        assertThat(expanded.tooltip()).isEqualTo(collapse);
-        assertThat(expanded.accessibleText()).isEqualTo(collapse);
+        for (MenuToggle toggle : List.of(expanded, expandedAgain)) {
+            assertThat(toggle.brandShown()).isTrue();
+            assertThat(toggle.offsetFromLock()).isBetween(-1.0, 1.0);
+            assertThat(toggle.icon()).isEqualTo(Feather.CHEVRONS_LEFT);
+            assertThat(toggle.tooltip()).isEqualTo(collapse);
+            assertThat(toggle.accessibleText()).isEqualTo(collapse);
+        }
+        assertThat(collapsed.brandShown()).isFalse();
+        assertThat(collapsed.brandManaged()).isFalse();
+        assertThat(collapsed.offsetFromPanelMiddle()).isBetween(-1.0, 1.0);
         assertThat(collapsed.icon()).isEqualTo(Feather.CHEVRONS_RIGHT);
         assertThat(collapsed.tooltip()).isEqualTo(expand);
         assertThat(collapsed.accessibleText()).isEqualTo(expand);
     }
+
+    // A menu left collapsed opens collapsed: the shell shows the remembered state as it loads.
+    @Test
+    void aShellLoadedWithTheMenuCollapsedShowsOnlyTheToggleInTheHeader() throws Exception {
+        var themes = context.getBean(ThemeManager.class);
+        var views = context.getBean(ViewLoader.class);
+        var session = context.getBean(DesktopSession.class);
+        var sideMenu = context.getBean(SideMenuState.class);
+
+        var task = new FutureTask<>(() -> {
+            sideMenu.toggle();
+            themes.apply();
+            var scene = new Scene(views.load(ShellView.class).root(), 1100, 600);
+            themes.style(scene);
+            session.signIn(new Actor(UserId.newId(), "Ivan Petrov", Set.of(Role.OWNER)));
+            return List.of(menuToggle(scene, sideMenu), sidePanel(scene));
+        });
+        Platform.runLater(task);
+        var shown = task.get(30, TimeUnit.SECONDS);
+        var toggle = (MenuToggle) shown.getFirst();
+        var panel = (SidePanel) shown.getLast();
+
+        assertThat(panel.width()).isEqualTo(56);
+        assertThat(toggle.brandShown()).isFalse();
+        assertThat(toggle.offsetFromPanelMiddle()).isBetween(-1.0, 1.0);
+        assertThat(toggle.icon()).isEqualTo(Feather.CHEVRONS_RIGHT);
+    }
+
+    // Signing in hides the sign-in screen that held the focus; the keys go to the first screen, not to the toggle.
+    @Test
+    void signingInPutsTheFocusOnTheScreenNotOnTheMenuToggle() throws Exception {
+        var themes = context.getBean(ThemeManager.class);
+        var views = context.getBean(ViewLoader.class);
+        var session = context.getBean(DesktopSession.class);
+
+        var shown = new FutureTask<>(() -> {
+            themes.apply();
+            var scene = new Scene(views.load(ShellView.class).root(), 1100, 600);
+            themes.style(scene);
+            var stage = new Stage();
+            stage.setScene(scene);
+            stage.show();
+            // Stands in for the field of the sign-in screen, which loads its choices in the background.
+            var pin = new TextField();
+            ((StackPane) scene.getRoot().lookup("#overlay")).getChildren().setAll(pin);
+            pin.requestFocus();
+            session.signIn(new Actor(UserId.newId(), "Ivan Petrov", Set.of(Role.FRONT_DESK)));
+            return scene;
+        });
+        Platform.runLater(shown);
+        Scene scene = shown.get(30, TimeUnit.SECONDS);
+        // Past a few pulses, when the scene would have moved a lost focus to its first control.
+        Thread.sleep(500);
+        var focus = new FutureTask<>(() -> {
+            Node owner = scene.getFocusOwner();
+            var screen = ((BorderPane) scene.getRoot().lookup("#content")).getCenter();
+            boolean onScreen = descendants(screen).anyMatch(node -> node == owner);
+            scene.getWindow().hide();
+            return new Focus(owner == null ? null : owner.getId(), onScreen);
+        });
+        Platform.runLater(focus);
+        var result = focus.get(10, TimeUnit.SECONDS);
+
+        assertThat(result.ownerId()).isNotEqualTo("menuToggle");
+        assertThat(result.onScreen()).isTrue();
+    }
+
+    private record Focus(String ownerId, boolean onScreen) {}
 
     // One "New order" for every screen: in the top bar, for those who accept orders, and no longer on the orders.
     @Test
@@ -306,19 +382,24 @@ class ShellLayoutTest {
     private record NewOrder(Map<Role, Boolean> shown, boolean notOnTheOrders) {}
 
     /**
-     * The menu toggle as laid out: {@code x} is its place within the top bar, {@code topBarEdge} the top bar's left
-     * edge in the scene, and {@code sidePanelTexts} the texts and accessible texts of the side panel's buttons.
+     * The menu toggle as laid out: {@code offsetFromLock} is the horizontal distance between its centre and the lock's,
+     * {@code offsetFromPanelMiddle} between its centre and the side panel's, and {@code topBarInset} where the top
+     * bar's first child starts within the top bar.
      */
     private record MenuToggle(
             boolean collapsed,
-            boolean firstInTopBar,
+            boolean lastInSideHeader,
+            boolean inTopBar,
             boolean shown,
-            double x,
-            double topBarEdge,
+            boolean focusTraversable,
+            boolean brandShown,
+            boolean brandManaged,
+            double offsetFromLock,
+            double offsetFromPanelMiddle,
+            double topBarInset,
             Ikon icon,
             String tooltip,
-            String accessibleText,
-            List<String> sidePanelTexts) {}
+            String accessibleText) {}
 
     private record SidePanel(
             double width,
@@ -360,24 +441,27 @@ class ShellLayoutTest {
         root.applyCss();
         root.layout();
         var topBar = (Parent) root.lookup(".tw-topbar");
-        var toggle = (Button) topBar.lookup("#menuToggle");
-        var side = (Parent) root.lookup(".tw-side");
-        List<String> sidePanelTexts = descendants(side)
-                .filter(Button.class::isInstance)
-                .map(Button.class::cast)
-                .flatMap(button -> Stream.of(button.getText(), button.getAccessibleText()))
-                .filter(Objects::nonNull)
-                .toList();
+        var header = (Parent) root.lookup(".tw-side-header");
+        var toggle = (Button) root.lookup("#menuToggle");
+        var side = (Region) root.lookup(".tw-side");
+        var lock = (Region) root.lookup("#lockButton");
+        Node brandMark = root.lookup(".tw-brand-mark");
+        Node brandText = root.lookup(".tw-brand-text");
+        double toggleCentre = toggle.localToScene(toggle.getLayoutBounds()).getCenterX();
         return new MenuToggle(
                 sideMenu.isCollapsed(),
-                topBar.getChildrenUnmodifiable().getFirst() == toggle,
+                header.getChildrenUnmodifiable().getLast() == toggle,
+                descendants(topBar).anyMatch(node -> node == toggle),
                 shown(toggle),
-                toggle.getBoundsInParent().getMinX(),
-                topBar.localToScene(topBar.getLayoutBounds()).getMinX(),
+                toggle.isFocusTraversable(),
+                shown(brandMark) || shown(brandText),
+                brandMark.isManaged() || brandText.isManaged(),
+                toggleCentre - lock.localToScene(lock.getLayoutBounds()).getCenterX(),
+                toggleCentre - side.localToScene(side.getLayoutBounds()).getCenterX(),
+                topBar.getChildrenUnmodifiable().getFirst().getBoundsInParent().getMinX(),
                 ((FontIcon) toggle.getGraphic()).getIconCode(),
                 toggle.getTooltip().getText(),
-                toggle.getAccessibleText(),
-                sidePanelTexts);
+                toggle.getAccessibleText());
     }
 
     private static Stream<Node> descendants(Node node) {

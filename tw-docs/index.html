@@ -5,22 +5,33 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Twister docs</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="app/style.css">
+<script>
+  // Viewer files get a fresh query on every load: browsers cache static files heuristically,
+  // and a cached app.js or style.css next to an edited index.html breaks the page.
+  window.TW_BUST = "?v=" + Date.now();
+  document.write('<link rel="stylesheet" href="app/style.css' + window.TW_BUST + '">');
+</script>
 </head>
 <body>
 <div class="layout">
-  <aside class="sidebar" aria-label="Documents">
-    <div class="brand">
-      <a href="#" class="brand-name">Twister docs</a>
-      <button type="button" id="theme-toggle" class="theme-btn" title="Toggle light / dark theme">Theme</button>
+  <header class="topbar">
+    <a href="#" class="brand-name" data-i18n="siteTitle">Twister docs</a>
+    <nav id="sections" class="sections"></nav>
+    <div class="topbar-right">
+      <div class="search">
+        <label>
+          <span class="visually-hidden" data-i18n="searchLabel"></span>
+          <input id="search" type="search" autocomplete="off">
+        </label>
+        <div id="search-results" class="menu search-menu" hidden></div>
+      </div>
+      <select id="language" class="theme-btn">
+        <option value="en" lang="en">EN</option>
+        <option value="ru" lang="ru">RU</option>
+      </select>
+      <button type="button" id="theme-toggle" class="theme-btn" data-i18n="theme"></button>
     </div>
-    <label class="search">
-      <span class="visually-hidden">Search documents</span>
-      <input id="search" type="search" placeholder="Search title, tag, text" autocomplete="off">
-    </label>
-    <nav id="doc-list"></nav>
-    <footer class="sidebar-foot">Sources live in <code>tw-docs/</code>. Edit files, not this page.</footer>
-  </aside>
+  </header>
 
   <main class="main">
     <header class="doc-head" id="doc-head" hidden>
@@ -36,7 +47,9 @@
 
 <script src="vendor/marked-15.0.12.umd.js"></script>
 <script src="vendor/mermaid-11.16.1.min.js"></script>
-<script src="app/board.js"></script>
-<script src="app/app.js"></script>
+<script>
+  document.write('<script src="app/board.js' + window.TW_BUST + '"><\/script>');
+  document.write('<script src="app/app.js' + window.TW_BUST + '"><\/script>');
+</script>
 </body>
 </html>

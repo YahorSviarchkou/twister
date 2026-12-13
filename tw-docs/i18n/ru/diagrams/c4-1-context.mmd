@@ -1,0 +1,25 @@
+%% C4, уровень 1: контекст системы. Цель: ПК мастерской и планшеты по Wi-Fi.
+flowchart LR
+  desk(["Приёмщик<br/>приёмка, выдача, оплата"])
+  mech(["Механик<br/>диагностика и ремонт"])
+  owner(["Владелец<br/>финансы, отчёты, настройки"])
+  sys["Twister<br/>управление мастерской:<br/>приёмка, ремонт, склад, счета"]
+  tg["Telegram<br/>Bot API"]
+  fiscal["Онлайн-касса<br/>и оператор фискальных данных"]
+  printers["Принтеры<br/>квитанции, бирки, счета"]
+  customer(["Клиент мастерской"])
+
+  desk -- "работает на стойке" --> sys
+  mech -- "работает у стенда" --> sys
+  owner -- "отчёты" --> sys
+  sys -- "уведомления" --> tg
+  sys -- "чеки" --> fiscal
+  sys -- "печать" --> printers
+  tg -- "велосипед готов" --> customer
+
+  classDef person fill:#ffffff,stroke:#5c6470
+  classDef system fill:#d4e4fb,stroke:#3a6fc4,stroke-width:2px
+  classDef external fill:#f4f5f7,stroke:#9aa3ad
+  class desk,mech,owner,customer person
+  class sys system
+  class tg,fiscal,printers external

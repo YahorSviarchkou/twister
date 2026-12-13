@@ -1,9 +1,9 @@
-%% Current Gradle module graph (2026-12-05). Dashed arrows: not implemented. Dashed boxes: parked, not in the build.
+%% Current Gradle module graph (2026-12-13). Dashed boxes are parked outside the main build.
 flowchart TB
-  desktop["tw-app-desktop<br/>shell window, SQLite in the data folder"]
+  desktop["tw-app-desktop<br/>desktop screens, SQLite in the data folder"]
   starter["tw-fx-javafx-starter<br/>lifecycle, FXML, i18n, tasks, dialogs, theme"]
   wf["tw-workflow<br/>use cases, services, ports"]
-  per["tw-persistence-api<br/>JPA entities, repositories, mappers, migrations"]
+  per["tw-persistence-api<br/>JPA and JDBC adapters, Flyway migrations"]
   core["tw-core<br/>domain model, order aggregate, state machines"]
   legacy["legacy/ (own build)<br/>JavaFX 17, SQLite, Flyway"]
   ci["release.yml<br/>JDK 17"]
@@ -13,7 +13,7 @@ flowchart TB
   desktop --> starter
   wf --> core
   per --> core
-  per -. "storage adapters: 0 of 6 ports" .-> wf
+  per -- "implements workflow ports" --> wf
   ci --> legacy
 
   web["tw-app-web<br/>parked, not in the build"]

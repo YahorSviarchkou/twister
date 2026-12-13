@@ -173,8 +173,9 @@
 
 /*
  * Shell: a full-height side panel, 232 wide or 56 collapsed (:collapsed), with its header as high as the top bar
- * (52) beside it. Collapsed, the shell hides the texts of the panel; the rules below only resize and centre. The
- * control that collapses it starts the top bar, close to the panel's edge.
+ * (52) beside it. Collapsed, the shell hides the texts of the panel and the brand mark; the rules below only resize
+ * and centre. The control that collapses it ends the header, lined up with the lock below, and is alone there while
+ * collapsed.
  */
 .tw-shell {
     -fx-background-color: -tw-bg;
@@ -183,7 +184,7 @@
 .tw-topbar {
     -fx-alignment: CENTER_LEFT;
     -fx-spacing: 16px;
-    -fx-padding: 0 16px 0 8px;
+    -fx-padding: 0 16px;
     -fx-min-height: 52px;
     -fx-pref-height: 52px;
     -fx-background-color: -tw-border, -tw-surface;
@@ -211,7 +212,7 @@
 .tw-side-header {
     -fx-alignment: CENTER_LEFT;
     -fx-spacing: 12px;
-    -fx-padding: 0 16px 0 16px;
+    -fx-padding: 0 8px 0 16px;
     -fx-min-height: 52px;
     -fx-pref-height: 52px;
     -fx-background-color: -tw-nav-border, -tw-nav-bg;
@@ -240,6 +241,53 @@
 .tw-brand-mark .ikonli-font-icon {
     -fx-icon-color: #FFFFFF;
     -fx-icon-size: 16px;
+}
+
+/* The side panel's collapse toggle: 40 square like the lock, so their icons share a column. */
+.tw-side-toggle {
+    -fx-alignment: CENTER;
+    -fx-min-width: 40px;
+    -fx-min-height: 40px;
+    -fx-pref-width: 40px;
+    -fx-pref-height: 40px;
+    -fx-max-width: 40px;
+    -fx-max-height: 40px;
+    -fx-padding: 0;
+    -fx-background-color: transparent;
+    -fx-background-radius: 4px;
+    -fx-cursor: hand;
+}
+
+.tw-side-toggle .ikonli-font-icon {
+    -fx-icon-color: -tw-nav-muted;
+    -fx-icon-size: 18px;
+}
+
+.tw-side-toggle:hover {
+    -fx-background-color: derive(-tw-nav-bg, 12%);
+}
+
+.tw-side-toggle:hover .ikonli-font-icon,
+.tw-side-toggle:focused .ikonli-font-icon {
+    -fx-icon-color: #FFFFFF;
+}
+
+.tw-side-toggle:armed {
+    -fx-background-color: -tw-nav-active;
+}
+
+.tw-side-toggle:focused {
+    -fx-background-color: -tw-focus, -tw-nav-bg;
+    -fx-background-insets: 0, 2px;
+    -fx-background-radius: 4px, 2px;
+}
+
+.tw-side-toggle:focused:hover {
+    -fx-background-color: -tw-focus, derive(-tw-nav-bg, 12%);
+}
+
+.tw-side-toggle:focused:armed {
+    -fx-background-color: -tw-focus, -tw-nav-active;
 }
 
 .tw-brand-name {
@@ -494,16 +542,30 @@
     -fx-background-color: -tw-surface;
 }
 
-/* A recovery code is read back from paper: big monospaced symbols, so 8 and B or 5 and S stay apart. */
-.tw-recovery-code {
+/*
+ * A recovery code is read back from paper: big monospaced symbols, so 8 and B or 5 and S stay apart. It is a read-only
+ * field, so it can be selected, drawn as a panel rather than as an input; the frame shows keyboard focus.
+ */
+.text-field.tw-recovery-code {
     -fx-font-family: "IBM Plex Mono Medm";
     -fx-font-size: 32px;
     -fx-alignment: CENTER;
     -fx-padding: 12px 16px;
-    -fx-background-color: -tw-surface-2;
-    -fx-border-color: -tw-border;
-    -fx-border-radius: 6px;
-    -fx-background-radius: 6px;
+    -fx-background-color: -tw-border, -tw-surface-2;
+    -fx-background-insets: 0, 1px;
+    -fx-background-radius: 6px, 5px;
+    -fx-border-width: 0;
+}
+
+/* The tick that confirms the code was copied. */
+.button .ikonli-font-icon.tw-copied-icon {
+    -fx-icon-color: -tw-ok;
+}
+
+.text-field.tw-recovery-code:focused {
+    -fx-background-color: -tw-focus, -tw-surface-2;
+    -fx-background-insets: 0, 2px;
+    -fx-background-radius: 6px, 4px;
 }
 
 .tw-recovery-code-input {
