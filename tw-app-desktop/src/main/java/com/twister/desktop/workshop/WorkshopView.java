@@ -6,15 +6,19 @@ import com.twister.domain.workshop.PaperFormat;
 import com.twister.fx.javafx.dialog.Notifier;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
+import com.twister.fx.javafx.view.View;
 import com.twister.fx.javafx.view.ViewLoader;
 import java.util.List;
 import java.util.Map;
+import javafx.application.Platform;
 import javafx.beans.value.ObservableBooleanValue;
 import javafx.css.PseudoClass;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
+import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextInputControl;
 import javafx.scene.control.ToggleButton;
@@ -40,9 +44,13 @@ public class WorkshopView {
     private final Notifier notifier;
     private final FxMessages messages;
     private final ToggleGroup paperFormats = new ToggleGroup();
+    private View<SignInSettingsView> signIn;
 
     @FXML
     private VBox root;
+
+    @FXML
+    private ScrollPane scroll;
 
     @FXML
     private VBox sections;
@@ -133,8 +141,33 @@ public class WorkshopView {
                 save();
             }
         });
-        sections.getChildren().add(views.load(SignInSettingsView.class).root());
+        signIn = views.load(SignInSettingsView.class);
+        // TODO(discuss): settings sections are hard-coded here; a SettingsSection bean contribution would let new
+        // sections (language, backup) plug in without editing this screen.
+        sections.getChildren().add(signIn.root());
         model.load();
+    }
+
+    /**
+     * Brings the sign-in section into view and focuses its switch, for a screen that leads here to it; the section is
+     * last, below the workshop's. Does nothing for a person who may not see it.
+     */
+    public void showSignIn() {
+        // The navigator prepares the screen before it is shown: positions are known only once it is laid out.
+        Platform.runLater(() -> {
+            Parent section = signIn.root();
+            if (!section.isVisible() || root.getScene() == null) {
+                return;
+            }
+            root.getScene().getRoot().applyCss();
+            root.getScene().getRoot().layout();
+            double hidden = sections.getHeight() - scroll.getViewportBounds().getHeight();
+            if (hidden > 0) {
+                double top = section.getBoundsInParent().getMinY();
+                scroll.setVvalue(scroll.getVmin() + Math.min(1, top / hidden) * (scroll.getVmax() - scroll.getVmin()));
+            }
+            signIn.controller().focusSwitch();
+        });
     }
 
     private static void shownWhile(Node node, ObservableBooleanValue shown) {

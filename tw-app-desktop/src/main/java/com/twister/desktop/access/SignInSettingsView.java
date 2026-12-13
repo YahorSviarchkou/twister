@@ -53,6 +53,11 @@ public class SignInSettingsView {
         signInSwitch.setText(messages.get(off ? "users.signIn.turnOn" : "users.signIn.turnOff"));
     }
 
+    /** Moves the focus to the switch, for a screen that leads here to it. */
+    public void focusSwitch() {
+        signInSwitch.requestFocus();
+    }
+
     @FXML
     void switchSignInMode() {
         SignInMode target = model.switchTarget();

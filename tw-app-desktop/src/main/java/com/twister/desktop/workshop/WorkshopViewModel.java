@@ -6,6 +6,7 @@ import com.twister.domain.workshop.PaperFormat;
 import com.twister.domain.workshop.Workshop;
 import com.twister.domain.workshop.WorkshopDetails;
 import com.twister.workflow.access.AccessPolicy;
+import com.twister.workflow.access.NotSignedInException;
 import com.twister.workflow.shared.CurrentActor;
 import com.twister.workflow.workshop.ChangeWorkshop;
 import com.twister.workflow.workshop.ChangeWorkshopHandler;
@@ -75,14 +76,11 @@ public class WorkshopViewModel {
     }
 
     /**
-     * Works out whether the person may change the workshop and fills the form with the stored workshop; empty, on A4,
-     * before the owner first saved it.
+     * Works out whether the person may change the workshop, at once so the sections do not pop in, and fills the form
+     * with the stored workshop; empty, on A4, before the owner first saved it.
      */
     public void load() {
-        background.run(
-                () -> access.allows(actor.current(), Permission.WORKSHOP_MANAGE),
-                mayManage::set,
-                refused -> mayManage.set(false));
+        mayManage.set(allows(Permission.WORKSHOP_MANAGE));
         background.run(
                 () -> show.handle(new ShowWorkshop()), this::fill, refused -> errorKey.set(refused.messageKey()));
     }
@@ -106,6 +104,16 @@ public class WorkshopViewModel {
                     doneKey.set("workshopScreen.saved");
                 },
                 refused -> errorKey.set(refused.messageKey()));
+    }
+
+    // The policy decides from the roles in memory, as the menu does. Nobody signed in: the screen loads behind the
+    // lock.
+    private boolean allows(Permission permission) {
+        try {
+            return access.allows(actor.current(), permission);
+        } catch (NotSignedInException locked) {
+            return false;
+        }
     }
 
     private void fill(Workshop workshop) {

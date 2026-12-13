@@ -18,7 +18,7 @@
     </padding>
     <SectionHeader text="%users.title"/>
     <HBox fx:id="pinOffNotice" styleClass="tw-pin-off-notice">
-        <Label text="%users.pinOff.notice">
+        <Label text="%users.pinOff.notice" wrapText="true" minHeight="-Infinity">
             <graphic>
                 <FontIcon iconLiteral="fth-alert-triangle"/>
             </graphic>

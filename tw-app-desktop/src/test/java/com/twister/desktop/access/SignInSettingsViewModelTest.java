@@ -17,8 +17,7 @@ class SignInSettingsViewModelTest {
     private final DesktopSession session = new DesktopSession(Runnable::run);
     private final AccessTestWorkflow workflow = new AccessTestWorkflow(session);
     private final SignInModeState modes = new SignInModeState(workflow.showSignInMode, session, new DirectBackground());
-    private final SignInSettingsViewModel model =
-            new SignInSettingsViewModel(modes, new RolePermissions(), session, new DirectBackground());
+    private final SignInSettingsViewModel model = new SignInSettingsViewModel(modes, new RolePermissions(), session);
     private UserAccount owner;
 
     @BeforeEach

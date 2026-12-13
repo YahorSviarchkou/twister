@@ -100,7 +100,7 @@ public class UsersView {
 
     @FXML
     void openSettings() {
-        navigator.switchTo(WorkshopView.class);
+        navigator.switchTo(WorkshopView.class, WorkshopView::showSignIn);
     }
 
     @FXML

@@ -25,7 +25,7 @@
     <SectionHeader text="%workshopScreen.title">
         <Button fx:id="save" text="%workshopScreen.save" onAction="#save" styleClass="accent"/>
     </SectionHeader>
-    <ScrollPane fitToWidth="true" VBox.vgrow="ALWAYS" styleClass="tw-workshop-scroll">
+    <ScrollPane fx:id="scroll" fitToWidth="true" VBox.vgrow="ALWAYS" styleClass="tw-workshop-scroll">
         <VBox fx:id="sections" styleClass="tw-workshop-sections">
             <VBox fx:id="detailsPanel" styleClass="tw-workshop-panel">
                 <HBox styleClass="tw-workshop-panel-head">
