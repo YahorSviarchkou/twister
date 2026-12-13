@@ -35,6 +35,17 @@ class ServiceTypeDialogViewModelTest {
     }
 
     @Test
+    void tracksMissingFieldsInFormOrder() {
+        assertThat(model.missingFieldsProperty().getValue())
+                .containsExactly("serviceTypeDialog.name", "serviceTypeDialog.price");
+
+        model.nameProperty().set("Brake check");
+        model.priceProperty().set("0");
+
+        assertThat(model.missingFieldsProperty().getValue()).isEmpty();
+    }
+
+    @Test
     void addsAServiceWithThePriceTypedInTheLanguage() {
         model.nameProperty().set("Замена цепи");
         model.priceProperty().set("1 300,50");

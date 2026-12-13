@@ -1,10 +1,14 @@
 package com.twister.desktop.reference;
 
-import com.twister.desktop.shared.MessageLabels;
+import com.twister.desktop.shared.ui.FormFields;
+import com.twister.desktop.shared.ui.MoneyFormat;
+import com.twister.domain.shared.Money;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
 import com.twister.workflow.reference.ServiceTypeRow;
 import javafx.fxml.FXML;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.VBox;
@@ -34,11 +38,33 @@ public class ServiceTypeDialog {
     private Label error;
 
     @FXML
+    private Label nameLabel;
+
+    @FXML
+    private Label descriptionLabel;
+
+    @FXML
+    private Label priceLabel;
+
+    @FXML
+    private Label stillNeeded;
+
+    @FXML
+    private Button submit;
+
+    @FXML
     void initialize() {
         name.textProperty().bindBidirectional(model.nameProperty());
         description.textProperty().bindBidirectional(model.descriptionProperty());
         price.textProperty().bindBidirectional(model.priceProperty());
-        MessageLabels.bind(error, model.errorKeyProperty(), messages);
+        var fields = new FormFields(messages, error, model.errorKeyProperty(), this::errorField);
+        fields.field(nameLabel, name);
+        fields.field(descriptionLabel, description);
+        fields.field(priceLabel, price);
+        fields.required(nameLabel);
+        fields.required(priceLabel);
+        fields.submit(submit, stillNeeded, model.missingFieldsProperty());
+        price.setPromptText(messages.get("form.example", MoneyFormat.format(new Money(125_000), messages.locale())));
         model.savedProperty().addListener((observable, before, saved) -> {
             if (saved) {
                 close();
@@ -48,6 +74,7 @@ public class ServiceTypeDialog {
 
     public void edit(ServiceTypeRow service) {
         model.edit(service);
+        submit.setText(messages.get("form.saveChanges"));
     }
 
     /** Whether the service was stored before the window closed. */
@@ -68,5 +95,13 @@ public class ServiceTypeDialog {
     @FXML
     void close() {
         root.getScene().getWindow().hide();
+    }
+
+    private Node errorField(String key) {
+        return switch (key) {
+            case String value when value.startsWith("serviceType.name.") -> name;
+            case String value when value.startsWith("serviceType.price.") || value.equals("money.invalid") -> price;
+            default -> null;
+        };
     }
 }

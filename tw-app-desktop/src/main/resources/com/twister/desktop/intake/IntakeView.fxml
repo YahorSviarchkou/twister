@@ -35,10 +35,11 @@
         <VBox fx:id="form" styleClass="tw-intake-panel">
             <ScrollPane fitToWidth="true" VBox.vgrow="ALWAYS" styleClass="tw-intake-scroll">
                 <VBox>
+                    <Label text="%form.required.legend" styleClass="tw-muted, tw-form-legend, tw-intake-legend"/>
                     <HBox styleClass="tw-intake-step">
                         <Label text="1" styleClass="tw-intake-step-number"/>
                         <VBox styleClass="tw-intake-step-body" HBox.hgrow="ALWAYS">
-                            <Label text="%intake.customer.title" styleClass="tw-intake-step-title"/>
+                            <Label fx:id="customerTitle" text="%intake.customer.title" styleClass="tw-intake-step-title"/>
                             <VBox fx:id="customerSearch" spacing="8">
                                 <HBox spacing="8">
                                     <TextField fx:id="query" promptText="%intake.search.prompt"
@@ -62,28 +63,41 @@
                                         <ColumnConstraints percentWidth="20"/>
                                         <ColumnConstraints percentWidth="20"/>
                                     </columnConstraints>
-                                    <Label text="%intake.customer.surname" styleClass="tw-field-label"
+                                    <Label fx:id="surnameLabel" text="%intake.customer.surname" styleClass="tw-field-label"
                                            GridPane.columnIndex="0" GridPane.rowIndex="0"/>
-                                    <TextField fx:id="surname" GridPane.columnIndex="0" GridPane.rowIndex="1"/>
-                                    <Label text="%intake.customer.name" styleClass="tw-field-label"
+                                    <VBox GridPane.columnIndex="0" GridPane.rowIndex="1">
+                                        <TextField fx:id="surname"/>
+                                    </VBox>
+                                    <Label fx:id="nameLabel" text="%intake.customer.name" styleClass="tw-field-label"
                                            GridPane.columnIndex="1" GridPane.rowIndex="0"/>
-                                    <TextField fx:id="name" GridPane.columnIndex="1" GridPane.rowIndex="1"/>
-                                    <Label text="%intake.customer.patronymic" styleClass="tw-field-label"
+                                    <VBox GridPane.columnIndex="1" GridPane.rowIndex="1">
+                                        <TextField fx:id="name"/>
+                                    </VBox>
+                                    <Label fx:id="patronymicLabel" text="%intake.customer.patronymic" styleClass="tw-field-label"
                                            GridPane.columnIndex="2" GridPane.rowIndex="0"/>
-                                    <TextField fx:id="patronymic" GridPane.columnIndex="2" GridPane.rowIndex="1"/>
-                                    <Label text="%intake.customer.phone" styleClass="tw-field-label"
+                                    <VBox GridPane.columnIndex="2" GridPane.rowIndex="1">
+                                        <TextField fx:id="patronymic"/>
+                                    </VBox>
+                                    <Label fx:id="phoneLabel" text="%intake.customer.phone" styleClass="tw-field-label"
                                            GridPane.columnIndex="3" GridPane.rowIndex="0"/>
-                                    <TextField fx:id="phone" styleClass="tw-num"
-                                               GridPane.columnIndex="3" GridPane.rowIndex="1"/>
-                                    <Label text="%intake.customer.email" styleClass="tw-field-label"
+                                    <VBox GridPane.columnIndex="3" GridPane.rowIndex="1">
+                                        <TextField fx:id="phone" styleClass="tw-num"/>
+                                    </VBox>
+                                    <Label fx:id="emailLabel" text="%intake.customer.email" styleClass="tw-field-label"
                                            GridPane.columnIndex="4" GridPane.rowIndex="0"/>
-                                    <TextField fx:id="email" GridPane.columnIndex="4" GridPane.rowIndex="1"/>
+                                    <VBox GridPane.columnIndex="4" GridPane.rowIndex="1">
+                                        <TextField fx:id="email"/>
+                                    </VBox>
                                 </GridPane>
-                                <Label fx:id="customerError" styleClass="tw-error" wrapText="true"/>
-                                <HBox spacing="8">
-                                    <Button text="%intake.customer.save" onAction="#saveNewCustomer"
-                                            styleClass="accent"/>
-                                    <Button text="%javafx.dialog.cancel" onAction="#cancelNewCustomer"/>
+                                <Label fx:id="customerError" styleClass="tw-error" wrapText="true"
+                                       minHeight="-Infinity"/>
+                                <HBox spacing="8" alignment="CENTER_LEFT">
+                                    <Button fx:id="saveCustomer" text="%intake.customer.save"
+                                            onAction="#saveNewCustomer" styleClass="accent" minWidth="-Infinity"/>
+                                    <Button text="%javafx.dialog.cancel" onAction="#cancelNewCustomer"
+                                            minWidth="-Infinity"/>
+                                    <Label fx:id="customerNeeded" styleClass="tw-muted" wrapText="true"
+                                           minHeight="-Infinity" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
                                 </HBox>
                             </VBox>
                             <HBox fx:id="customerCard" styleClass="tw-intake-card">
@@ -100,7 +114,7 @@
                     <HBox fx:id="vehicleStep" styleClass="tw-intake-step">
                         <Label text="2" styleClass="tw-intake-step-number"/>
                         <VBox styleClass="tw-intake-step-body" HBox.hgrow="ALWAYS">
-                            <Label text="%intake.vehicle.title" styleClass="tw-intake-step-title"/>
+                            <Label fx:id="vehicleTitle" text="%intake.vehicle.title" styleClass="tw-intake-step-title"/>
                             <Label fx:id="vehicleWaits" text="%intake.vehicle.customerFirst"
                                    styleClass="tw-intake-hint" wrapText="true"/>
                             <FlowPane fx:id="vehicles" hgap="8" vgap="8"/>
@@ -113,31 +127,39 @@
                                         <ColumnConstraints percentWidth="23"/>
                                         <ColumnConstraints percentWidth="12"/>
                                     </columnConstraints>
-                                    <Label text="%intake.vehicle.name" styleClass="tw-field-label"
+                                    <Label fx:id="vehicleNameLabel" text="%intake.vehicle.name" styleClass="tw-field-label"
                                            GridPane.columnIndex="0" GridPane.rowIndex="0"/>
-                                    <TextField fx:id="vehicleName" GridPane.columnIndex="0" GridPane.rowIndex="1"/>
+                                    <VBox GridPane.columnIndex="0" GridPane.rowIndex="1">
+                                        <TextField fx:id="vehicleName"/>
+                                    </VBox>
                                     <Label text="%intake.vehicle.type" styleClass="tw-field-label"
                                            GridPane.columnIndex="1" GridPane.rowIndex="0"/>
                                     <ComboBox fx:id="vehicleType" maxWidth="Infinity"
                                               GridPane.columnIndex="1" GridPane.rowIndex="1"/>
-                                    <Label text="%intake.vehicle.brand" styleClass="tw-field-label"
+                                    <Label fx:id="vehicleBrandLabel" text="%intake.vehicle.brand" styleClass="tw-field-label"
                                            GridPane.columnIndex="2" GridPane.rowIndex="0"/>
-                                    <ComboBox fx:id="vehicleBrand" editable="true" maxWidth="Infinity"
-                                              promptText="%vehicle.brand.pickOrType"
-                                              GridPane.columnIndex="2" GridPane.rowIndex="1"/>
+                                    <VBox GridPane.columnIndex="2" GridPane.rowIndex="1">
+                                        <ComboBox fx:id="vehicleBrand" editable="true" maxWidth="Infinity"
+                                                  promptText="%vehicle.brand.pickOrType"/>
+                                    </VBox>
                                     <Label text="%intake.vehicle.model" styleClass="tw-field-label"
                                            GridPane.columnIndex="3" GridPane.rowIndex="0"/>
                                     <TextField fx:id="vehicleModel" GridPane.columnIndex="3" GridPane.rowIndex="1"/>
-                                    <Label text="%intake.vehicle.year" styleClass="tw-field-label"
+                                    <Label fx:id="vehicleYearLabel" text="%intake.vehicle.year" styleClass="tw-field-label"
                                            GridPane.columnIndex="4" GridPane.rowIndex="0"/>
-                                    <TextField fx:id="vehicleYear" styleClass="tw-num"
-                                               GridPane.columnIndex="4" GridPane.rowIndex="1"/>
+                                    <VBox GridPane.columnIndex="4" GridPane.rowIndex="1">
+                                        <TextField fx:id="vehicleYear" styleClass="tw-num"/>
+                                    </VBox>
                                 </GridPane>
-                                <Label fx:id="vehicleError" styleClass="tw-error" wrapText="true"/>
-                                <HBox spacing="8">
-                                    <Button text="%intake.vehicle.save" onAction="#saveNewVehicle"
-                                            styleClass="accent"/>
-                                    <Button text="%javafx.dialog.cancel" onAction="#cancelNewVehicle"/>
+                                <Label fx:id="vehicleError" styleClass="tw-error" wrapText="true"
+                                       minHeight="-Infinity"/>
+                                <HBox spacing="8" alignment="CENTER_LEFT">
+                                    <Button fx:id="saveVehicle" text="%intake.vehicle.save"
+                                            onAction="#saveNewVehicle" styleClass="accent" minWidth="-Infinity"/>
+                                    <Button text="%javafx.dialog.cancel" onAction="#cancelNewVehicle"
+                                            minWidth="-Infinity"/>
+                                    <Label fx:id="vehicleNeeded" styleClass="tw-muted" wrapText="true"
+                                           minHeight="-Infinity" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
                                 </HBox>
                             </VBox>
                         </VBox>
@@ -146,10 +168,10 @@
                         <Label text="3" styleClass="tw-intake-step-number"/>
                         <VBox styleClass="tw-intake-step-body" HBox.hgrow="ALWAYS">
                             <Label text="%intake.complaint.title" styleClass="tw-intake-step-title"/>
-                            <Label text="%intake.complaint" styleClass="tw-field-label"/>
+                            <Label fx:id="complaintLabel" text="%intake.complaint" styleClass="tw-field-label"/>
                             <TextArea fx:id="complaint" prefRowCount="3" wrapText="true"/>
-                            <Label text="%intake.due" styleClass="tw-field-label"/>
-                            <HBox spacing="8" alignment="CENTER_LEFT">
+                            <Label fx:id="dueLabel" text="%intake.due" styleClass="tw-field-label"/>
+                            <HBox fx:id="dueRow" spacing="8" alignment="CENTER_LEFT">
                                 <DatePicker fx:id="dueDate" styleClass="tw-num"/>
                                 <Button text="%intake.due.in2" onAction="#dueIn2" styleClass="small"/>
                                 <Button text="%intake.due.in4" onAction="#dueIn4" styleClass="small"/>
@@ -161,9 +183,11 @@
                 </VBox>
             </ScrollPane>
             <HBox styleClass="tw-intake-footer">
-                <Label fx:id="error" styleClass="tw-error" wrapText="true"/>
+                <Label fx:id="error" styleClass="tw-error" wrapText="true" minHeight="-Infinity"/>
                 <Pane HBox.hgrow="ALWAYS"/>
-                <Button fx:id="accept" text="%intake.accept" onAction="#accept" styleClass="accent">
+                <Label fx:id="acceptNeeded" styleClass="tw-muted" wrapText="true" minHeight="-Infinity"/>
+                <Button fx:id="accept" text="%intake.accept" onAction="#accept" styleClass="accent"
+                        minWidth="-Infinity">
                     <graphic>
                         <FontIcon iconLiteral="fth-check"/>
                     </graphic>

@@ -1,12 +1,16 @@
 package com.twister.desktop.stock;
 
-import com.twister.desktop.shared.MessageLabels;
+import com.twister.desktop.shared.ui.FormFields;
+import com.twister.desktop.shared.ui.MoneyFormat;
+import com.twister.domain.shared.Money;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
 import com.twister.workflow.stock.SpareRow;
 import javafx.beans.property.StringProperty;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
@@ -46,6 +50,30 @@ public class SpareDialog {
     private Label error;
 
     @FXML
+    private Label nameLabel;
+
+    @FXML
+    private Label typeLabel;
+
+    @FXML
+    private Label brandLabel;
+
+    @FXML
+    private Label descriptionLabel;
+
+    @FXML
+    private Label priceLabel;
+
+    @FXML
+    private Label quantityLabel;
+
+    @FXML
+    private Label stillNeeded;
+
+    @FXML
+    private Button submit;
+
+    @FXML
     void initialize() {
         name.textProperty().bindBidirectional(model.nameProperty());
         pickOrType(type, model.typeNames(), model.typeNameProperty());
@@ -53,7 +81,19 @@ public class SpareDialog {
         description.textProperty().bindBidirectional(model.descriptionProperty());
         price.textProperty().bindBidirectional(model.priceProperty());
         quantity.textProperty().bindBidirectional(model.quantityProperty());
-        MessageLabels.bind(error, model.errorKeyProperty(), messages);
+        var fields = new FormFields(messages, error, model.errorKeyProperty(), this::errorField);
+        fields.field(nameLabel, name);
+        fields.field(typeLabel, type, model.typeNameProperty());
+        fields.field(brandLabel, brand, model.brandNameProperty());
+        fields.field(descriptionLabel, description);
+        fields.field(priceLabel, price);
+        fields.field(quantityLabel, quantity);
+        fields.required(nameLabel);
+        fields.required(priceLabel);
+        fields.required(quantityLabel);
+        fields.submit(submit, stillNeeded, model.missingFieldsProperty());
+        price.setPromptText(messages.get("form.example", MoneyFormat.format(new Money(125_000), messages.locale())));
+        quantity.setPromptText(messages.get("form.example", 3));
         model.savedProperty().addListener((observable, before, saved) -> {
             if (saved) {
                 close();
@@ -64,6 +104,7 @@ public class SpareDialog {
 
     public void edit(SpareRow spare) {
         model.edit(spare);
+        submit.setText(messages.get("form.saveChanges"));
     }
 
     /** Whether the spare was stored before the window closed. */
@@ -92,5 +133,17 @@ public class SpareDialog {
         box.setItems(names);
         box.valueProperty().bindBidirectional(chosen);
         box.getEditor().textProperty().bindBidirectional(chosen);
+    }
+
+    private Node errorField(String key) {
+        return switch (key) {
+            case String value when value.startsWith("spare.name.") -> name;
+            case String value when value.startsWith("spareType.name.") -> type;
+            case String value when value.startsWith("spareBrand.name.") -> brand;
+            case String value when value.startsWith("spare.price.") || value.equals("money.invalid") -> price;
+            case String value
+            when value.startsWith("spare.quantity.") || value.equals("spareDialog.quantity.invalid") -> quantity;
+            default -> null;
+        };
     }
 }

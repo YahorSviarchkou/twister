@@ -114,3 +114,7 @@
     -fx-font-size: 32px;
     -fx-text-fill: -tw-accent-text;
 }
+
+.tw-intake-legend {
+    -fx-padding: 12px 24px 0 24px;
+}

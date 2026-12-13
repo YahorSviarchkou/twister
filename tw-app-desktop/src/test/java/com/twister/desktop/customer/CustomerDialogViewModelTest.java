@@ -17,6 +17,21 @@ class CustomerDialogViewModelTest {
             new CustomerDialogViewModel(workflow.register, workflow.update, new DirectBackground());
 
     @Test
+    void tracksMissingFieldsInFormOrder() {
+        assertThat(model.missingFieldsProperty().getValue())
+                .containsExactly("customerDialog.surname", "customerDialog.name");
+
+        model.surnameProperty().set("Petrova");
+        model.nameProperty().set(" ");
+
+        assertThat(model.missingFieldsProperty().getValue()).containsExactly("customerDialog.name");
+
+        model.nameProperty().set("Anna");
+
+        assertThat(model.missingFieldsProperty().getValue()).isEmpty();
+    }
+
+    @Test
     void registersANewCustomer() {
         model.surnameProperty().set("Petrova");
         model.nameProperty().set(" Anna ");

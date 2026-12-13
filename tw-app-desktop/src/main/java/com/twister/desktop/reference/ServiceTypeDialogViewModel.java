@@ -1,6 +1,8 @@
 package com.twister.desktop.reference;
 
 import com.twister.desktop.shared.Background;
+import com.twister.desktop.shared.ui.FormFields;
+import com.twister.desktop.shared.ui.FormFields.RequiredField;
 import com.twister.desktop.shared.ui.MoneyFormat;
 import com.twister.domain.shared.Money;
 import com.twister.fx.javafx.i18n.FxMessages;
@@ -9,6 +11,7 @@ import com.twister.workflow.reference.AddServiceTypeHandler;
 import com.twister.workflow.reference.ChangeServiceType;
 import com.twister.workflow.reference.ChangeServiceTypeHandler;
 import com.twister.workflow.reference.ServiceTypeRow;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -16,6 +19,7 @@ import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
+import javafx.beans.value.ObservableValue;
 import org.springframework.beans.factory.config.ConfigurableBeanFactory;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
@@ -35,6 +39,11 @@ public class ServiceTypeDialogViewModel {
     private final StringProperty price = new SimpleStringProperty("");
     private final StringProperty errorKey = new SimpleStringProperty();
     private final ReadOnlyBooleanWrapper saved = new ReadOnlyBooleanWrapper();
+    private final ObservableValue<List<String>> missingFields = FormFields.missingFields(
+            new RequiredField(
+                    "serviceTypeDialog.name", name.map(String::isBlank).orElse(true)),
+            new RequiredField(
+                    "serviceTypeDialog.price", price.map(String::isBlank).orElse(true)));
     private ServiceTypeRow editing;
     private Long stored;
 
@@ -96,6 +105,10 @@ public class ServiceTypeDialogViewModel {
 
     public StringProperty nameProperty() {
         return name;
+    }
+
+    public ObservableValue<List<String>> missingFieldsProperty() {
+        return missingFields;
     }
 
     public StringProperty descriptionProperty() {

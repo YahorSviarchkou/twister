@@ -108,8 +108,14 @@
     -fx-text-fill: -tw-text-2;
 }
 
-.tw-error {
+.tw-error,
+.tw-required,
+.tw-form-roles:danger .check-box {
     -fx-text-fill: -tw-danger;
+}
+
+.tw-form-legend {
+    -fx-font-size: 12px;
 }
 
 /* Numbers, money, dates and ids: JavaFX has no tabular figures, so digits come from the monospaced family. */

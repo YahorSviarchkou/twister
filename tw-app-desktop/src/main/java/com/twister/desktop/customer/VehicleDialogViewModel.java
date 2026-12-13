@@ -1,6 +1,8 @@
 package com.twister.desktop.customer;
 
 import com.twister.desktop.shared.Background;
+import com.twister.desktop.shared.ui.FormFields;
+import com.twister.desktop.shared.ui.FormFields.RequiredField;
 import com.twister.desktop.vehicle.TypeAndBrand;
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.vehicle.VehicleId;
@@ -9,11 +11,13 @@ import com.twister.workflow.vehicle.ListVehicleChoicesHandler;
 import com.twister.workflow.vehicle.RegisterVehicle;
 import com.twister.workflow.vehicle.RegisterVehicleHandler;
 import com.twister.workflow.vehicle.VehicleBrandChoice;
+import java.util.List;
 import java.util.regex.Pattern;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
+import javafx.beans.value.ObservableValue;
 import org.springframework.beans.factory.config.ConfigurableBeanFactory;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
@@ -38,6 +42,8 @@ public class VehicleDialogViewModel {
     private final StringProperty description = new SimpleStringProperty("");
     private final StringProperty errorKey = new SimpleStringProperty();
     private final ReadOnlyObjectWrapper<VehicleId> saved = new ReadOnlyObjectWrapper<>();
+    private final ObservableValue<List<String>> missingFields = FormFields.missingFields(
+            new RequiredField("vehicleDialog.name", name.map(String::isBlank).orElse(true)));
     private CustomerId owner;
 
     public VehicleDialogViewModel(
@@ -104,6 +110,10 @@ public class VehicleDialogViewModel {
 
     public StringProperty nameProperty() {
         return name;
+    }
+
+    public ObservableValue<List<String>> missingFieldsProperty() {
+        return missingFields;
     }
 
     /** The type picked and the brand picked or typed, with what to pick from. */
