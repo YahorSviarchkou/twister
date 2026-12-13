@@ -2,9 +2,10 @@
 
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
-<?import javafx.scene.control.ComboBox?>
 <?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.FlowPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
 
@@ -13,17 +14,28 @@
     <padding>
         <Insets topRightBottomLeft="20"/>
     </padding>
-    <Label fx:id="subject" text="%approveDialog.total" styleClass="tw-field-label"/>
-    <Label fx:id="service" styleClass="tw-strong" wrapText="true" minHeight="-Infinity" visible="false"
-           managed="false"/>
-    <Label fx:id="total" styleClass="tw-num, tw-title"/>
+    <ScrollPane fx:id="scope" fitToWidth="true" hbarPolicy="NEVER" styleClass="edge-to-edge">
+        <VBox fx:id="items" spacing="4"/>
+    </ScrollPane>
+    <HBox spacing="8" alignment="CENTER_LEFT">
+        <Label fx:id="subject" styleClass="tw-field-label" wrapText="true" minHeight="-Infinity"
+               maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+        <Label fx:id="total" styleClass="tw-num, tw-title" minWidth="-Infinity"/>
+    </HBox>
+    <HBox fx:id="feeRow" spacing="8" alignment="CENTER_LEFT">
+        <Label text="%approveDialog.fee" styleClass="tw-muted" wrapText="true" minHeight="-Infinity"
+               maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+        <Label fx:id="fee" styleClass="tw-num, tw-muted" minWidth="-Infinity"/>
+    </HBox>
     <Label text="%approveDialog.channel" styleClass="tw-field-label"/>
-    <ComboBox fx:id="channel" maxWidth="Infinity"/>
+    <FlowPane fx:id="channels" hgap="8" vgap="8"/>
     <Label text="%approveDialog.approvedBy" styleClass="tw-field-label"/>
     <TextField fx:id="approvedBy" prefColumnCount="28"/>
     <Label fx:id="error" styleClass="tw-error" wrapText="true" minHeight="-Infinity"/>
     <HBox spacing="8" alignment="CENTER_RIGHT">
-        <Button fx:id="saveButton" text="%approveDialog.save" onAction="#save" defaultButton="true" styleClass="accent"/>
-        <Button fx:id="cancelButton" text="%javafx.dialog.cancel" onAction="#close" cancelButton="true"/>
+        <Button fx:id="saveButton" text="%approveDialog.save" onAction="#save" defaultButton="true"
+                styleClass="accent" minWidth="-Infinity"/>
+        <Button fx:id="cancelButton" text="%javafx.dialog.cancel" onAction="#close" cancelButton="true"
+                minWidth="-Infinity"/>
     </HBox>
 </VBox>

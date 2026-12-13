@@ -15,6 +15,7 @@ import javafx.scene.control.ButtonType;
 import javafx.scene.layout.Region;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
+import javafx.stage.StageStyle;
 import lombok.RequiredArgsConstructor;
 
 /**
@@ -89,11 +90,13 @@ public class Dialogs {
         activeWindow.ifPresentOrElse(
                 owner -> {
                     stage.initOwner(owner);
+                    stage.initStyle(StageStyle.UTILITY);
                     stage.initModality(Modality.WINDOW_MODAL);
                     if (owner.getScene() != null) {
                         scene.getStylesheets().setAll(owner.getScene().getStylesheets());
                     }
                 },
+                // An ownerless window needs a taskbar entry so it can be found behind other apps.
                 () -> stage.initModality(Modality.APPLICATION_MODAL));
         themes.style(scene);
         stage.setTitle(title);
@@ -121,6 +124,7 @@ public class Dialogs {
         var activeWindow = ActiveWindow.find();
         activeWindow.ifPresent(owner -> {
             alert.initOwner(owner);
+            alert.initStyle(StageStyle.UTILITY);
             if (owner.getScene() != null) {
                 pane.getStylesheets().addAll(owner.getScene().getStylesheets());
             }

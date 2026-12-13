@@ -1,0 +1,94 @@
+package com.twister.fx.javafx.dialog;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import com.twister.fx.javafx.i18n.FxMessages;
+import com.twister.fx.javafx.testing.Fx;
+import com.twister.fx.javafx.theme.ThemeManager;
+import com.twister.fx.javafx.theme.ThemeMode;
+import com.twister.fx.javafx.view.View;
+import com.twister.fx.javafx.view.ViewLoader;
+import java.util.Locale;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import javafx.application.Platform;
+import javafx.scene.layout.Pane;
+import javafx.stage.Stage;
+import javafx.stage.StageStyle;
+import javafx.stage.Window;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.springframework.context.support.ResourceBundleMessageSource;
+
+class DialogsTest {
+
+    private static final String INFO_TITLE = "javafx.dialog.info.title";
+
+    private final ViewLoader views = mock(ViewLoader.class);
+    private final Dialogs dialogs = new Dialogs(messages(), views, new ThemeManager(ThemeMode.LIGHT));
+
+    @BeforeAll
+    static void startToolkit() throws Exception {
+        Fx.start();
+    }
+
+    @AfterEach
+    void hideWindows() throws Exception {
+        Fx.hideAllWindows();
+    }
+
+    @Test
+    void anOwnedModalUsesUtilityStyle() throws Exception {
+        var owner = showOwner();
+        var view = Fx.call(() -> new View<>(new Pane(), new Object()));
+        when(views.load(Object.class)).thenReturn(view);
+
+        assertStyle(() -> dialogs.showModal(Object.class, INFO_TITLE, controller -> {}), owner, StageStyle.UTILITY);
+    }
+
+    @Test
+    void anOwnedAlertUsesUtilityStyle() throws Exception {
+        assertStyle(() -> dialogs.info(INFO_TITLE), showOwner(), StageStyle.UTILITY);
+    }
+
+    @Test
+    void anOwnerlessAlertKeepsDecoratedStyle() throws Exception {
+        assertStyle(() -> dialogs.info(INFO_TITLE), null, StageStyle.DECORATED);
+    }
+
+    private static Stage showOwner() throws Exception {
+        return Fx.call(() -> {
+            var owner = new Stage();
+            owner.show();
+            return owner;
+        });
+    }
+
+    private static void assertStyle(Runnable show, Stage owner, StageStyle style) throws Exception {
+        var shown = new FutureTask<>(show, null);
+        Platform.runLater(shown);
+        Fx.run(() -> {
+            var windows = Window.getWindows().stream()
+                    .filter(window -> window != owner)
+                    .toList();
+            assertThat(windows).singleElement().isInstanceOfSatisfying(Stage.class, dialog -> {
+                try {
+                    assertThat(dialog.getOwner()).isEqualTo(owner);
+                    assertThat(dialog.getStyle()).isEqualTo(style);
+                } finally {
+                    dialog.hide();
+                }
+            });
+        });
+        shown.get(Fx.TIMEOUT_SECONDS, TimeUnit.SECONDS);
+    }
+
+    private static FxMessages messages() {
+        var source = new ResourceBundleMessageSource();
+        source.setBasename("i18n.javafx.messages");
+        return new FxMessages(source, Locale.ENGLISH);
+    }
+}
