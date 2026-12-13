@@ -59,6 +59,7 @@ import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Text;
 import org.kordamp.ikonli.feather.Feather;
@@ -136,6 +137,9 @@ public class OrderCardView {
     private Label repairTotal;
 
     @FXML
+    private StackPane stepsBox;
+
+    @FXML
     private Label pendingProposals;
 
     @FXML
@@ -184,6 +188,7 @@ public class OrderCardView {
     private TableView<HistoryLine> historyTable;
 
     private final StatusChip status;
+    private final OrderStepper stepper;
     private final TableColumn<OrderCard.Item, OrderCard.Item> statusColumn = new TableColumn<>();
     private final TableColumn<OrderCard.Item, OrderCardViewModel.ShownItem> actionsColumn = new TableColumn<>();
     private boolean itemColumnsFitted;
@@ -219,11 +224,15 @@ public class OrderCardView {
                 .withZone(clock.getZone());
         this.counts = NumberFormat.getIntegerInstance(messages.locale());
         this.status = new StatusChip(messages);
+        this.stepper = new OrderStepper(messages, times);
     }
 
     @FXML
     void initialize() {
         statusBox.getChildren().add(status);
+        stepsBox.getChildren().add(stepper);
+        stepsBox.visibleProperty().bind(model.cardProperty().isNotNull());
+        stepsBox.managedProperty().bind(stepsBox.visibleProperty());
         // Showing the card already took ORDER_VIEW, which is all a reprint needs.
         print.disableProperty().bind(model.cardProperty().isNull());
         setUpEstimateTable();
@@ -346,6 +355,7 @@ public class OrderCardView {
         BoardRow order = card.order();
         title.setText(messages.get("orderCard.title", order.number().toString()));
         status.show(order.status());
+        stepper.show(OrderSteps.of(card), OrderSteps.cancellationNote(card));
         customer.setText(OrderCardViewModel.customerName(order));
         phone.setText(order.customerPhone() == null ? "" : order.customerPhone());
         showWhen(phone, order.customerPhone() != null);

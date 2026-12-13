@@ -1,0 +1,81 @@
+package com.twister.desktop.order.card;
+
+import static com.twister.domain.order.OrderStatus.ACCEPTED;
+import static com.twister.domain.order.OrderStatus.APPROVAL;
+import static com.twister.domain.order.OrderStatus.CANCELLED;
+import static com.twister.domain.order.OrderStatus.DIAGNOSIS;
+import static com.twister.domain.order.OrderStatus.HANDED_OVER;
+import static com.twister.domain.order.OrderStatus.IN_PROGRESS;
+import static com.twister.domain.order.OrderStatus.READY;
+import static com.twister.domain.order.OrderStatus.WAITING_FOR_PARTS;
+
+import com.twister.domain.order.OrderStatus;
+import com.twister.workflow.order.OrderCard;
+import com.twister.workflow.order.StatusEntry;
+import java.time.Instant;
+import java.util.EnumMap;
+import java.util.List;
+
+final class OrderSteps {
+
+    private static final List<OrderStatus> PATH =
+            List.of(ACCEPTED, DIAGNOSIS, APPROVAL, IN_PROGRESS, READY, HANDED_OVER);
+
+    private OrderSteps() {}
+
+    static List<OrderStep> of(OrderCard card) {
+        var latest = new EnumMap<OrderStatus, StatusEntry<OrderStatus>>(OrderStatus.class);
+        boolean closedWithoutRepair = false;
+        for (var entry : card.history()) {
+            latest.put(stepFor(entry.to()), entry);
+            closedWithoutRepair |= entry.from() == DIAGNOSIS && entry.to() == READY;
+        }
+
+        OrderStatus status = card.order().status();
+        var cancellation = latest.get(CANCELLED);
+        OrderStatus active = cancellation == null ? stepFor(status) : stepFor(cancellation.from());
+        int activeIndex = PATH.indexOf(active);
+        boolean skippedRepair = closedWithoutRepair;
+
+        return PATH.stream()
+                .map(step -> {
+                    if (skippedRepair && (step == APPROVAL || step == IN_PROGRESS)) {
+                        return new OrderStep(step, State.SKIPPED, null, null, false);
+                    }
+                    if (PATH.indexOf(step) > activeIndex) {
+                        return new OrderStep(step, State.FUTURE, null, null, false);
+                    }
+                    if (step == active && cancellation != null) {
+                        return visited(step, State.CANCELLED, cancellation, false);
+                    }
+                    if (step == active && status != HANDED_OVER) {
+                        return visited(step, State.CURRENT, latest.get(step), status == WAITING_FOR_PARTS);
+                    }
+                    return visited(step, State.DONE, latest.get(step), false);
+                })
+                .toList();
+    }
+
+    static String cancellationNote(OrderCard card) {
+        return card.order().status() == CANCELLED ? card.history().getLast().note() : null;
+    }
+
+    private static OrderStatus stepFor(OrderStatus status) {
+        return status == WAITING_FOR_PARTS ? IN_PROGRESS : status;
+    }
+
+    private static OrderStep visited(OrderStatus step, State state, StatusEntry<OrderStatus> entry, boolean waiting) {
+        return new OrderStep(
+                step, state, entry == null ? null : entry.at(), entry == null ? null : entry.byName(), waiting);
+    }
+
+    record OrderStep(OrderStatus step, State state, Instant at, String byName, boolean waitingForParts) {}
+
+    enum State {
+        DONE,
+        CURRENT,
+        FUTURE,
+        SKIPPED,
+        CANCELLED
+    }
+}
