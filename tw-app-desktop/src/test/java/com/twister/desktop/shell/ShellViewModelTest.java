@@ -14,6 +14,7 @@ import com.twister.domain.access.SignInMode;
 import com.twister.domain.access.UserId;
 import com.twister.domain.shared.DomainException;
 import com.twister.domain.workshop.PaperFormat;
+import com.twister.workflow.access.AccessPolicy;
 import com.twister.workflow.access.AccessTestWorkflow;
 import com.twister.workflow.access.RolePermissions;
 import com.twister.workflow.access.SignInChoices;
@@ -48,8 +49,12 @@ class ShellViewModelTest {
     private static final NavigationItem HELP = new NavigationItem("catalogues", "navigation.help", Byte.class);
     private static final NavigationItem USERS =
             new NavigationItem("administration", "navigation.users", Integer.class, Permission.USERS_MANAGE);
-    private static final NavigationItem WORKSHOP =
-            new NavigationItem("administration", "navigation.workshop", Double.class, Permission.WORKSHOP_MANAGE);
+    private static final NavigationItem SETTINGS = new NavigationItem(
+            "administration",
+            "navigation.workshop",
+            Double.class,
+            Set.of(Permission.WORKSHOP_MANAGE, Permission.USERS_MANAGE),
+            null);
     private static final ShellAction NEW_ORDER = new ShellAction(
             new KeyCodeCombination(KeyCode.N, KeyCombination.SHORTCUT_DOWN), Permission.ORDER_ACCEPT, () -> {});
     private static final ShellAction HELP_KEY = new ShellAction(new KeyCodeCombination(KeyCode.F1), null, () -> {});
@@ -61,13 +66,17 @@ class ShellViewModelTest {
     private final ShellViewModel model = model(new DirectBackground());
 
     private ShellViewModel model(Background background) {
+        return model(new RolePermissions(), background);
+    }
+
+    private ShellViewModel model(AccessPolicy access, Background background) {
         return new ShellViewModel(
                 // Beans come in their @Order, which mixes the sections; each item keeps its place within its own.
                 new NavigationMenu(
                         List.of(WORK, CATALOGUES, ADMINISTRATION),
-                        List.of(ORDERS, USERS, CUSTOMERS, PRICE_LIST, WORKSHOP, HELP)),
+                        List.of(ORDERS, USERS, CUSTOMERS, PRICE_LIST, SETTINGS, HELP)),
                 List.of(NEW_ORDER, HELP_KEY),
-                new RolePermissions(),
+                access,
                 workflow.choices,
                 workshop.show,
                 session,
@@ -83,7 +92,7 @@ class ShellViewModelTest {
                 .containsExactly(
                         new MenuSection(WORK, List.of(ORDERS, CUSTOMERS)),
                         new MenuSection(CATALOGUES, List.of(PRICE_LIST, HELP)),
-                        new MenuSection(ADMINISTRATION, List.of(USERS, WORKSHOP)));
+                        new MenuSection(ADMINISTRATION, List.of(USERS, SETTINGS)));
     }
 
     @Test
@@ -98,6 +107,22 @@ class ShellViewModelTest {
                             new MenuSection(WORK, List.of(ORDERS, CUSTOMERS)),
                             new MenuSection(CATALOGUES, List.of(PRICE_LIST, HELP)));
         }
+    }
+
+    // Roles are fixed today, so a policy of single permissions stands in for a person who has only one of them.
+    @Test
+    void settingsOpenForWhoeverMayChangeTheWorkshopOrManageTheStaff() {
+        var person = new Actor(UserId.newId(), "Anna", Set.of(Role.FRONT_DESK));
+        for (Permission granted : List.of(Permission.WORKSHOP_MANAGE, Permission.USERS_MANAGE)) {
+            var shell = model((actor, permission) -> permission == granted, new DirectBackground());
+
+            assertThat(shell.menuFor(person))
+                    .as(granted.name())
+                    .flatExtracting(MenuSection::items)
+                    .contains(SETTINGS);
+        }
+        var neither = model((actor, permission) -> permission == Permission.ORDER_VIEW, new DirectBackground());
+        assertThat(neither.menuFor(person)).flatExtracting(MenuSection::items).doesNotContain(SETTINGS);
     }
 
     @Test
