@@ -1,16 +1,20 @@
 package com.twister.desktop.customer;
 
 import com.twister.desktop.shared.Background;
+import com.twister.desktop.shared.ui.FormFields;
+import com.twister.desktop.shared.ui.FormFields.RequiredField;
 import com.twister.domain.customer.CustomerId;
 import com.twister.workflow.customer.CustomerMatch;
 import com.twister.workflow.customer.RegisterCustomer;
 import com.twister.workflow.customer.RegisterCustomerHandler;
 import com.twister.workflow.customer.UpdateCustomer;
 import com.twister.workflow.customer.UpdateCustomerHandler;
+import java.util.List;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
+import javafx.beans.value.ObservableValue;
 import org.springframework.beans.factory.config.ConfigurableBeanFactory;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
@@ -31,6 +35,10 @@ public class CustomerDialogViewModel {
     private final StringProperty email = new SimpleStringProperty("");
     private final StringProperty errorKey = new SimpleStringProperty();
     private final ReadOnlyObjectWrapper<CustomerId> saved = new ReadOnlyObjectWrapper<>();
+    private final ObservableValue<List<String>> missingFields = FormFields.missingFields(
+            new RequiredField(
+                    "customerDialog.surname", surname.map(String::isBlank).orElse(true)),
+            new RequiredField("customerDialog.name", name.map(String::isBlank).orElse(true)));
     private CustomerId editing;
 
     public CustomerDialogViewModel(
@@ -84,6 +92,10 @@ public class CustomerDialogViewModel {
 
     public StringProperty nameProperty() {
         return name;
+    }
+
+    public ObservableValue<List<String>> missingFieldsProperty() {
+        return missingFields;
     }
 
     public StringProperty patronymicProperty() {

@@ -5,14 +5,19 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.twister.desktop.TwisterDesktopApplication;
 import com.twister.desktop.access.DesktopSession;
 import com.twister.desktop.access.SignInModeDialog;
+import com.twister.desktop.access.UserDialog;
+import com.twister.desktop.intake.IntakeView;
 import com.twister.desktop.order.card.WorkItemDialog;
 import com.twister.desktop.order.card.WorkItemDialogViewModel;
 import com.twister.desktop.print.PrintPreviewDialog;
 import com.twister.desktop.shared.ui.MoneyFormat;
+import com.twister.desktop.stock.SpareDialog;
+import com.twister.domain.access.Actor;
 import com.twister.domain.access.Pin;
 import com.twister.domain.access.Role;
 import com.twister.domain.access.SignInMode;
 import com.twister.domain.access.UserAccount;
+import com.twister.domain.access.UserId;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.shared.Money;
 import com.twister.fx.javafx.dialog.Dialogs;
@@ -41,6 +46,7 @@ import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Stream;
 import javafx.application.Platform;
@@ -54,6 +60,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.ListView;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TextField;
 import javafx.scene.control.skin.ComboBoxListViewSkin;
 import javafx.scene.layout.Region;
 import javafx.scene.text.Text;
@@ -62,15 +69,21 @@ import javafx.stage.StageStyle;
 import javafx.stage.Window;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.MethodOrderer;
+import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestMethodOrder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
 import org.springframework.test.annotation.DirtiesContext;
 
 /**
- * Checks that modal dialog text fits in English and Russian, including content that appears after the window opens.
+ * Checks that modal dialog content fits in English and Russian, including content that appears after the window
+ * opens. Each language starts on a new installation in its own application context; tests that need it still empty
+ * run first.
  */
+@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 abstract class ModalDialogTextsTest {
 
     private static final long TIMEOUT_SECONDS = 30;
@@ -117,6 +130,122 @@ abstract class ModalDialogTextsTest {
         assertThat(call(shown::getStyle)).isEqualTo(StageStyle.DECORATED);
         assertThat(call(() -> visibleWrapped(shown.getScene().getRoot()).size()))
                 .isGreaterThanOrEqualTo(3);
+    }
+
+    // Issue 182: on a new installation the work item dialog showed an empty service list and no way forward.
+    @Test
+    @Order(1)
+    void anEmptyPriceListOffersTheOwnerToCreateAService() throws Exception {
+        var dialogs = context.getBean(Dialogs.class);
+        var messages = context.getBean(FxMessages.class);
+        call(() -> {
+            applyThemeAndSignInOwner();
+            return null;
+        });
+        Platform.runLater(() -> dialogs.showModal(
+                WorkItemDialog.class,
+                "workItemDialog.title",
+                dialog -> dialog.prepare(OrderId.newId(), WorkItemDialogViewModel.Mode.ESTIMATE)));
+
+        Scene shown = await(() -> dialogWindow("#servicesEmpty")
+                .map(Window::getScene)
+                .filter(scene -> scene.getRoot().lookup("#servicesEmpty").isVisible()
+                        && cutOff(scene).isEmpty()
+                        && outside(scene).isEmpty()));
+        call(() -> {
+            Parent root = shown.getRoot();
+            assertThat(root.lookup("#service").isVisible()).isFalse();
+            assertThat(root.lookup("#service").isManaged()).isFalse();
+            var create = (Button) root.lookup("#createService");
+            assertThat(onView(create)).isTrue();
+            assertThat(create.getText()).isEqualTo(messages.get("workItemDialog.services.create"));
+            assertThat(root.lookup("#servicesOwnerAdds").isVisible()).isFalse();
+            assertThat(visibleLabels(root))
+                    .extracting(Labeled::getText)
+                    .contains(
+                            messages.get("workItemDialog.services.empty"),
+                            messages.get("workItemDialog.spares.empty"),
+                            messages.get("workItemDialog.spares.create"));
+            assertThat(root.lookup("#spare").isVisible()).isFalse();
+            assertThat(root.lookup("#addPart").isVisible()).isFalse();
+            assertThat(cutOff(shown)).as("texts cut off in the empty state").isEmpty();
+            assertThat(outside(shown)).as("controls outside in the empty state").isEmpty();
+            return null;
+        });
+    }
+
+    @Test
+    void theNewPersonDialogFitsWithAllRoleHints() throws Exception {
+        checkFormFits(UserDialog.class, "userDialog.title.new", scene -> {
+            var messages = context.getBean(FxMessages.class);
+            assertThat(visibleWrapped(scene.getRoot()))
+                    .extracting(Labeled::getText)
+                    .contains(
+                            messages.get("userDialog.role.OWNER.hint"),
+                            messages.get("userDialog.role.FRONT_DESK.hint"),
+                            messages.get("userDialog.role.MECHANIC.hint"));
+        });
+    }
+
+    @Test
+    void theNewSpareDialogFitsWithTheMissingFieldsSummary() throws Exception {
+        checkFormFits(SpareDialog.class, "spareDialog.title.new", scene -> {
+            var messages = context.getBean(FxMessages.class);
+            Parent root = scene.getRoot();
+            var needed = (Label) root.lookup("#stillNeeded");
+            var submit = (Button) root.lookup("#submit");
+            assertThat(needed.isVisible()).isTrue();
+            assertThat(submit.isDisabled()).isTrue();
+            assertThat(needed.getText())
+                    .isEqualTo(messages.get(
+                            "form.stillNeeded",
+                            messages.get("spareDialog.name") + ", " + messages.get("spareDialog.price")));
+
+            ((TextField) root.lookup("#name")).setText("Brake cable");
+            ((TextField) root.lookup("#price")).setText("0");
+
+            assertThat(submit.isDisabled()).isFalse();
+            assertThat(needed.isManaged()).isFalse();
+        });
+    }
+
+    // The intake is a screen, not a dialog, but its footer has to fit the same way: 860 wide is the content area of the
+    // smallest window the shell tests use, next to the expanded side panel.
+    @Test
+    void theIntakeFooterListsEverythingStillNeededWhole() throws Exception {
+        var views = context.getBean(ViewLoader.class);
+        var themes = context.getBean(ThemeManager.class);
+        var messages = context.getBean(FxMessages.class);
+        call(() -> {
+            themes.apply();
+            context.getBean(DesktopSession.class)
+                    .signIn(new Actor(UserId.newId(), "Anna Petrova", Set.of(Role.FRONT_DESK)));
+            var root = (Region) views.load(IntakeView.class).root();
+            var scene = new Scene(root, 860, 760);
+            themes.style(scene);
+            root.applyCss();
+            root.layout();
+            root.layout();
+            var needed = (Label) root.lookup("#acceptNeeded");
+            var accept = (Button) root.lookup("#accept");
+
+            assertThat(needed.getText())
+                    .isEqualTo(messages.get(
+                            "form.stillNeeded",
+                            String.join(
+                                    ", ",
+                                    messages.get("intake.required.customer"),
+                                    messages.get("intake.required.vehicle"),
+                                    messages.get("intake.required.complaint"),
+                                    messages.get("intake.required.due"))));
+            assertThat(accept.isDisabled()).isTrue();
+            assertThat(cutOff(scene)).isEmpty();
+            assertThat(scene(needed).getMaxX())
+                    .isLessThanOrEqualTo(scene(accept).getMinX());
+            assertThat(scene(accept).getMaxX()).isLessThanOrEqualTo(scene.getWidth());
+            scene.setRoot(new Region());
+            return null;
+        });
     }
 
     @Test
@@ -206,6 +335,28 @@ abstract class ModalDialogTextsTest {
                     .isEqualTo(MoneyFormat.format(new Money(18_50), messages.locale()));
             assertThat(root.lookup("#totalHint").isVisible()).isFalse();
             assertThat(root.lookup("#totalHint").isManaged()).isFalse();
+            return null;
+        });
+    }
+
+    private void checkFormFits(Class<?> dialogType, String titleKey, Consumer<Scene> checkContent) throws Exception {
+        var dialogs = context.getBean(Dialogs.class);
+        String title = context.getBean(FxMessages.class).get(titleKey);
+        call(() -> {
+            applyThemeAndSignInOwner();
+            return null;
+        });
+        Platform.runLater(() -> dialogs.showModal(dialogType, titleKey, dialog -> {}));
+        Stage shown = await(() -> Window.getWindows().stream()
+                .filter(window -> window instanceof Stage && window.isShowing())
+                .map(Stage.class::cast)
+                .filter(stage -> title.equals(stage.getTitle()))
+                .findFirst());
+        call(() -> {
+            Scene scene = shown.getScene();
+            assertThat(cutOff(scene)).isEmpty();
+            assertThat(outside(scene)).isEmpty();
+            checkContent.accept(scene);
             return null;
         });
     }
@@ -379,20 +530,30 @@ abstract class ModalDialogTextsTest {
                 .toList();
     }
 
+    // The labeled's own text node, a child of its skin: a lookup would also reach the text of its graphic, such as the
+    // marker of a required field.
     private static boolean showsWholeText(Labeled labeled) {
-        return labeled.lookup(".text") instanceof Text text && labeled.getText().equals(text.getText());
+        return labeled.getChildrenUnmodifiable().stream()
+                .anyMatch(
+                        child -> child instanceof Text text && labeled.getText().equals(text.getText()));
     }
 
     /**
-     * The controls on view that do not fit into the window: the confirmation and the buttons below the texts. Controls
-     * in a scroll pane are reached by scrolling it.
+     * The controls on view that do not fit into the window on any side: the confirmation and the buttons. Controls in
+     * a scroll pane are reached by scrolling it.
      */
     private static List<Node> outside(Scene scene) {
         return Stream.concat(
                         scene.getRoot().lookupAll(".check-box").stream(), scene.getRoot().lookupAll(".button").stream())
                 .filter(ModalDialogTextsTest::onView)
                 .filter(control -> !inScrollPane(control))
-                .filter(button -> button.localToScene(button.getBoundsInLocal()).getMaxY() > scene.getHeight())
+                .filter(button -> {
+                    Bounds bounds = scene(button);
+                    return bounds.getMinX() < 0
+                            || bounds.getMaxX() > scene.getWidth()
+                            || bounds.getMinY() < 0
+                            || bounds.getMaxY() > scene.getHeight();
+                })
                 .toList();
     }
 

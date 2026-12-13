@@ -29,6 +29,15 @@ class VehicleDialogViewModelTest {
     }
 
     @Test
+    void tracksMissingFieldsInFormOrder() {
+        assertThat(model.missingFieldsProperty().getValue()).containsExactly("vehicleDialog.name");
+
+        model.nameProperty().set("Blue Merida");
+
+        assertThat(model.missingFieldsProperty().getValue()).isEmpty();
+    }
+
+    @Test
     void picksASeededTypeAndAKnownBrandTypedInAnotherCase() {
         var fields = model.typeAndBrand();
         assertThat(fields.types())

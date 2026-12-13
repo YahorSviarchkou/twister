@@ -46,6 +46,23 @@ class SpareDialogViewModelTest {
     }
 
     @Test
+    void tracksMissingFieldsInFormOrder() {
+        assertThat(model.missingFieldsProperty().getValue()).containsExactly("spareDialog.name", "spareDialog.price");
+
+        model.quantityProperty().set(" ");
+        assertThat(model.missingFieldsProperty().getValue())
+                .containsExactly("spareDialog.name", "spareDialog.price", "spareDialog.required.quantity");
+
+        model.nameProperty().set("Brake cable");
+        model.priceProperty().set("0");
+        model.quantityProperty().set("0");
+        assertThat(model.missingFieldsProperty().getValue()).isEmpty();
+
+        model.quantityProperty().set("-1");
+        assertThat(model.missingFieldsProperty().getValue()).isEmpty();
+    }
+
+    @Test
     void picksAKnownTypeInAnyCaseAndAddsANewBrand() {
         model.load();
         assertThat(model.typeNames()).containsExactly("Chains");
@@ -58,6 +75,7 @@ class SpareDialogViewModelTest {
         model.save();
 
         assertThat(model.savedProperty().get()).isTrue();
+        assertThat(model.stored()).isOne();
         SpareChoice kmc = new SpareChoice(2, "KMC");
         assertThat(spares()).containsExactly(new SpareRow(1, "Chain X9", chains, kmc, null, new Money(175_050), 12));
         assertThat(workflow.types.count()).isOne();
@@ -80,6 +98,7 @@ class SpareDialogViewModelTest {
         model.quantityProperty().set("0");
         model.save();
 
+        assertThat(model.stored()).isEqualTo(chain);
         assertThat(spares()).containsExactly(new SpareRow(chain, "Chain", null, null, null, new Money(2_000), 0));
     }
 

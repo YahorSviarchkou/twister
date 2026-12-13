@@ -1,6 +1,8 @@
 package com.twister.desktop.intake;
 
 import com.twister.desktop.shared.Background;
+import com.twister.desktop.shared.ui.FormFields;
+import com.twister.desktop.shared.ui.FormFields.RequiredField;
 import com.twister.desktop.vehicle.TypeAndBrand;
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.vehicle.VehicleId;
@@ -12,11 +14,13 @@ import com.twister.workflow.vehicle.RegisterVehicleHandler;
 import com.twister.workflow.vehicle.VehicleBrandChoice;
 import java.time.Clock;
 import java.time.Year;
+import java.util.List;
 import java.util.function.Consumer;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
+import javafx.beans.value.ObservableValue;
 
 /** The inline form of the intake screen that registers a vehicle the customer brought for the first time. */
 public class NewVehicleForm {
@@ -34,6 +38,8 @@ public class NewVehicleForm {
     private final StringProperty model = new SimpleStringProperty("");
     private final StringProperty year = new SimpleStringProperty("");
     private final StringProperty errorKey = new SimpleStringProperty();
+    private final ObservableValue<List<String>> missingFields = FormFields.missingFields(new RequiredField(
+            "intake.required.vehicleName", name.map(String::isBlank).orElse(true)));
 
     NewVehicleForm(
             RegisterVehicleHandler register,
@@ -156,6 +162,11 @@ public class NewVehicleForm {
     /** The message key of the last problem, {@code null} if there is none. */
     public StringProperty errorKeyProperty() {
         return errorKey;
+    }
+
+    /** Message keys of the required fields still blank. */
+    public ObservableValue<List<String>> missingFieldsProperty() {
+        return missingFields;
     }
 
     /** The type picked and the brand picked or typed, with what to pick from. */

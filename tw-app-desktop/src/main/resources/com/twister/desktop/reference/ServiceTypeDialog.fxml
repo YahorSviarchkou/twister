@@ -8,19 +8,23 @@
 <?import javafx.scene.layout.VBox?>
 
 <VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml" fx:id="root"
-      fx:controller="com.twister.desktop.reference.ServiceTypeDialog" spacing="8" styleClass="tw-dialog">
+      fx:controller="com.twister.desktop.reference.ServiceTypeDialog" spacing="8" prefWidth="440" styleClass="tw-dialog">
     <padding>
         <Insets topRightBottomLeft="20"/>
     </padding>
-    <Label text="%serviceTypeDialog.name" styleClass="tw-field-label"/>
+    <Label text="%form.required.legend" styleClass="tw-muted, tw-form-legend"/>
+    <Label fx:id="nameLabel" text="%serviceTypeDialog.name" styleClass="tw-field-label"/>
     <TextField fx:id="name" prefColumnCount="28"/>
-    <Label text="%serviceTypeDialog.description" styleClass="tw-field-label"/>
+    <Label fx:id="descriptionLabel" text="%serviceTypeDialog.description" styleClass="tw-field-label"/>
     <TextField fx:id="description" prefColumnCount="28"/>
-    <Label text="%serviceTypeDialog.price" styleClass="tw-field-label"/>
+    <Label fx:id="priceLabel" text="%serviceTypeDialog.price" styleClass="tw-field-label"/>
     <TextField fx:id="price" prefColumnCount="10" styleClass="tw-num"/>
     <Label fx:id="error" styleClass="tw-error" wrapText="true" minHeight="-Infinity"/>
     <HBox spacing="8" alignment="CENTER_RIGHT">
-        <Button text="%javafx.dialog.ok" onAction="#save" defaultButton="true" styleClass="accent"/>
-        <Button text="%javafx.dialog.cancel" onAction="#close" cancelButton="true"/>
+        <Label fx:id="stillNeeded" styleClass="tw-muted" wrapText="true" minHeight="-Infinity"
+               maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+        <Button fx:id="submit" text="%serviceTypeDialog.add" onAction="#save" defaultButton="true"
+                styleClass="accent" minWidth="-Infinity"/>
+        <Button text="%javafx.dialog.cancel" onAction="#close" cancelButton="true" minWidth="-Infinity"/>
     </HBox>
 </VBox>

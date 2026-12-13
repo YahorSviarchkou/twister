@@ -1,6 +1,8 @@
 package com.twister.desktop.reference;
 
 import com.twister.desktop.shared.Background;
+import com.twister.desktop.shared.ui.FormFields;
+import com.twister.desktop.shared.ui.FormFields.RequiredField;
 import com.twister.desktop.shared.ui.MoneyFormat;
 import com.twister.domain.shared.Money;
 import com.twister.fx.javafx.i18n.FxMessages;
@@ -9,12 +11,15 @@ import com.twister.workflow.reference.AddServiceTypeHandler;
 import com.twister.workflow.reference.ChangeServiceType;
 import com.twister.workflow.reference.ChangeServiceTypeHandler;
 import com.twister.workflow.reference.ServiceTypeRow;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.function.Supplier;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
+import javafx.beans.value.ObservableValue;
 import org.springframework.beans.factory.config.ConfigurableBeanFactory;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
@@ -34,7 +39,13 @@ public class ServiceTypeDialogViewModel {
     private final StringProperty price = new SimpleStringProperty("");
     private final StringProperty errorKey = new SimpleStringProperty();
     private final ReadOnlyBooleanWrapper saved = new ReadOnlyBooleanWrapper();
+    private final ObservableValue<List<String>> missingFields = FormFields.missingFields(
+            new RequiredField(
+                    "serviceTypeDialog.name", name.map(String::isBlank).orElse(true)),
+            new RequiredField(
+                    "serviceTypeDialog.price", price.map(String::isBlank).orElse(true)));
     private ServiceTypeRow editing;
+    private Long stored;
 
     public ServiceTypeDialogViewModel(
             AddServiceTypeHandler add, ChangeServiceTypeHandler change, Background background, FxMessages messages) {
@@ -63,31 +74,41 @@ public class ServiceTypeDialogViewModel {
             amount = parsed.get();
         }
         // A blank price goes on as missing, so the use case names the problem.
-        Runnable action = editing == null ? addWith(amount) : changeWith(editing.id(), amount);
+        Supplier<Long> action = editing == null ? addWith(amount) : changeWith(editing.id(), amount);
         background.run(
-                () -> {
-                    action.run();
-                    return null;
-                },
-                done -> {
+                action,
+                id -> {
+                    stored = id;
                     errorKey.set(null);
                     saved.set(true);
                 },
                 refused -> errorKey.set(refused.messageKey()));
     }
 
-    private Runnable addWith(Money amount) {
+    private Supplier<Long> addWith(Money amount) {
         var command = new AddServiceType(name.get(), description.get(), amount);
         return () -> add.handle(command);
     }
 
-    private Runnable changeWith(long id, Money amount) {
+    private Supplier<Long> changeWith(long id, Money amount) {
         var command = new ChangeServiceType(id, name.get(), description.get(), amount);
-        return () -> change.handle(command);
+        return () -> {
+            change.handle(command);
+            return id;
+        };
+    }
+
+    /** The id of the service added or changed by {@link #save()}, {@code null} until it is stored. */
+    public Long stored() {
+        return stored;
     }
 
     public StringProperty nameProperty() {
         return name;
+    }
+
+    public ObservableValue<List<String>> missingFieldsProperty() {
+        return missingFields;
     }
 
     public StringProperty descriptionProperty() {
