@@ -4,6 +4,7 @@
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.ComboBox?>
 <?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.control.TextField?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
@@ -16,18 +17,44 @@
     </padding>
     <Label text="%workItemDialog.service" styleClass="tw-field-label"/>
     <ComboBox fx:id="service" maxWidth="Infinity" promptText="%workItemDialog.service.pick"/>
+    <VBox fx:id="servicesEmpty" spacing="8" visible="false" managed="false">
+        <Label text="%workItemDialog.services.empty" styleClass="tw-muted" wrapText="true" minHeight="-Infinity"/>
+        <Button fx:id="createService" text="%workItemDialog.services.create" onAction="#createService"
+                minWidth="-Infinity"/>
+        <Label fx:id="servicesOwnerAdds" text="%workItemDialog.services.ownerAdds" styleClass="tw-muted"
+               wrapText="true" minHeight="-Infinity"/>
+    </VBox>
     <Label text="%workItemDialog.labour" styleClass="tw-field-label"/>
     <TextField fx:id="labour" prefColumnCount="10" maxWidth="-Infinity" styleClass="tw-num"/>
     <Label text="%workItemDialog.parts" styleClass="tw-field-label"/>
-    <VBox fx:id="parts" spacing="6"/>
-    <HBox spacing="8" alignment="CENTER_LEFT">
-        <ComboBox fx:id="spare" maxWidth="Infinity" HBox.hgrow="ALWAYS" promptText="%workItemDialog.spare.pick"/>
-        <Button fx:id="addPart" text="%workItemDialog.addPart" onAction="#addPart"/>
-    </HBox>
-    <HBox spacing="8" alignment="CENTER_RIGHT">
-        <Label text="%workItemDialog.total" styleClass="tw-field-label"/>
-        <Label fx:id="total" styleClass="tw-num, tw-title"/>
-    </HBox>
+    <!-- Only the parts scroll: many of them must not push the picker, the totals and the buttons out of the window. -->
+    <ScrollPane fx:id="partsScroll" fitToWidth="true" hbarPolicy="NEVER" styleClass="edge-to-edge">
+        <VBox fx:id="parts" spacing="6"/>
+    </ScrollPane>
+    <ComboBox fx:id="spare" maxWidth="Infinity" minHeight="-Infinity" promptText="%workItemDialog.spare.pick"/>
+    <Button fx:id="addPart" text="%workItemDialog.addPart" onAction="#addPart" minWidth="-Infinity"/>
+    <VBox fx:id="sparesEmpty" spacing="8" visible="false" managed="false">
+        <Label text="%workItemDialog.spares.empty" styleClass="tw-muted" wrapText="true" minHeight="-Infinity"/>
+        <Button fx:id="createSpare" text="%workItemDialog.spares.create" onAction="#createSpare"
+                minWidth="-Infinity"/>
+        <Label fx:id="sparesOwnerAdds" text="%workItemDialog.spares.ownerAdds" styleClass="tw-muted"
+               wrapText="true" minHeight="-Infinity"/>
+    </VBox>
+    <VBox spacing="4">
+        <HBox spacing="8" alignment="CENTER_RIGHT">
+            <Label text="%workItemDialog.labour" styleClass="tw-field-label"/>
+            <Label fx:id="labourTotal" styleClass="tw-num"/>
+        </HBox>
+        <HBox spacing="8" alignment="CENTER_RIGHT">
+            <Label text="%workItemDialog.parts" styleClass="tw-field-label"/>
+            <Label fx:id="partsTotal" styleClass="tw-num"/>
+        </HBox>
+        <HBox spacing="8" alignment="CENTER_RIGHT">
+            <Label text="%workItemDialog.total" styleClass="tw-field-label"/>
+            <Label fx:id="total" styleClass="tw-num, tw-title"/>
+        </HBox>
+    </VBox>
+    <Label fx:id="totalHint" styleClass="tw-muted" wrapText="true" minHeight="-Infinity"/>
     <Label fx:id="extraWorkHint" text="%workItemDialog.extraWork.hint" styleClass="tw-muted" wrapText="true"
            minHeight="-Infinity" visible="false" managed="false"/>
     <Label fx:id="error" styleClass="tw-error" wrapText="true" minHeight="-Infinity"/>

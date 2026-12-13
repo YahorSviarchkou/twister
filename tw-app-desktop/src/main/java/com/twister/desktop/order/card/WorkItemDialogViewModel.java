@@ -2,11 +2,13 @@ package com.twister.desktop.order.card;
 
 import com.twister.desktop.shared.Background;
 import com.twister.desktop.shared.ui.MoneyFormat;
+import com.twister.domain.access.Permission;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.PartLine;
 import com.twister.domain.order.WorkItemId;
 import com.twister.domain.shared.Money;
 import com.twister.fx.javafx.i18n.FxMessages;
+import com.twister.workflow.access.AccessPolicy;
 import com.twister.workflow.order.AddWorkItem;
 import com.twister.workflow.order.AddWorkItemHandler;
 import com.twister.workflow.order.ProposeExtraWork;
@@ -14,6 +16,7 @@ import com.twister.workflow.order.ProposeExtraWorkHandler;
 import com.twister.workflow.reference.ListServiceTypes;
 import com.twister.workflow.reference.ListServiceTypesHandler;
 import com.twister.workflow.reference.ServiceTypeRow;
+import com.twister.workflow.shared.CurrentActor;
 import com.twister.workflow.stock.ListSpares;
 import com.twister.workflow.stock.ListSparesHandler;
 import com.twister.workflow.stock.SpareRow;
@@ -22,14 +25,19 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.function.ToLongFunction;
+import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.beans.property.ReadOnlyStringProperty;
+import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
+import javafx.beans.value.ObservableBooleanValue;
 import javafx.collections.FXCollections;
 import javafx.collections.ListChangeListener;
 import javafx.collections.ObservableList;
@@ -40,7 +48,8 @@ import org.springframework.stereotype.Component;
 /**
  * Adds a job to the estimate during the diagnosis, or proposes extra work found during the repair, as the {@link Mode}
  * the card chose says. Picking a service fills the labour from the price list and adding a spare fills its unit price;
- * staff may change both, and the item keeps them from then on.
+ * staff may change both, and the item keeps them from then on. An empty price list or spares catalogue shows how to
+ * fill it: the owner creates a service or a spare from here, the others learn who does.
  */
 @Component
 @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
@@ -58,18 +67,29 @@ public class WorkItemDialogViewModel {
     private final ListSparesHandler spares;
     private final AddWorkItemHandler add;
     private final ProposeExtraWorkHandler propose;
+    private final CurrentActor actor;
+    private final AccessPolicy access;
     private final Background background;
     private final Locale locale;
 
     private final ObservableList<ServiceTypeRow> serviceChoices = FXCollections.observableArrayList();
     private final ObservableList<SpareRow> spareChoices = FXCollections.observableArrayList();
     private final ObjectProperty<ServiceTypeRow> service = new SimpleObjectProperty<>();
+    private final ObjectProperty<SpareRow> spare = new SimpleObjectProperty<>();
+    private final ReadOnlyBooleanWrapper servicesEmpty = new ReadOnlyBooleanWrapper();
+    private final ReadOnlyBooleanWrapper sparesEmpty = new ReadOnlyBooleanWrapper();
+    private final ReadOnlyBooleanWrapper mayCreateService = new ReadOnlyBooleanWrapper();
+    private final ReadOnlyBooleanWrapper mayCreateSpare = new ReadOnlyBooleanWrapper();
     private final StringProperty labour = new SimpleStringProperty("");
     private final ObservableList<PartDraft> parts = FXCollections.observableArrayList();
+    private final ReadOnlyObjectWrapper<Money> labourTotal = new ReadOnlyObjectWrapper<>();
+    private final ReadOnlyObjectWrapper<Money> partsTotal = new ReadOnlyObjectWrapper<>();
     private final ReadOnlyObjectWrapper<Money> total = new ReadOnlyObjectWrapper<>();
+    private final ReadOnlyStringWrapper totalHintKey = new ReadOnlyStringWrapper();
     private final StringProperty errorKey = new SimpleStringProperty();
     private final ReadOnlyBooleanWrapper saved = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper busy = new ReadOnlyBooleanWrapper();
+    private final BooleanBinding saveBlocked = busy.or(servicesEmpty);
     private Consumer<WorkItemId> onSaved = item -> {};
     private Runnable onChangedMeanwhile = () -> {};
     private OrderId orderId;
@@ -81,18 +101,24 @@ public class WorkItemDialogViewModel {
             ListSparesHandler spares,
             AddWorkItemHandler add,
             ProposeExtraWorkHandler propose,
+            CurrentActor actor,
+            AccessPolicy access,
             Background background,
             FxMessages messages) {
         this.services = services;
         this.spares = spares;
         this.add = add;
         this.propose = propose;
+        this.actor = actor;
+        this.access = access;
         this.background = background;
         this.locale = messages.locale();
         service.addListener((observable, before, picked) -> {
-            if (picked != null && picked.price() != null) {
-                labour.set(MoneyFormat.format(picked.price(), locale));
+            // A service without a price leaves the labour to be typed, not the one of the service picked before.
+            if (picked != null) {
+                labour.set(picked.price() == null ? "" : MoneyFormat.format(picked.price(), locale));
             }
+            recount();
         });
         labour.addListener((observable, before, now) -> recount());
         parts.addListener((ListChangeListener<PartDraft>) change -> {
@@ -113,13 +139,38 @@ public class WorkItemDialogViewModel {
 
     /** Loads the price list and the spares to pick from. */
     public void load() {
+        reloadChoices(null, null);
+    }
+
+    /**
+     * Loads the price list and the spares again, as after a service or a spare was created from the empty state, and
+     * picks the ones with these ids; {@code null} keeps the pick as it is.
+     */
+    public void reloadChoices(Long selectService, Long selectSpare) {
         background.run(
-                () -> new Choices(services.handle(new ListServiceTypes("")), spares.handle(new ListSpares(""))),
+                () -> new Choices(
+                        services.handle(new ListServiceTypes("")),
+                        spares.handle(new ListSpares("")),
+                        access.allows(actor.current(), Permission.REFERENCES_MANAGE)),
                 loaded -> {
                     serviceChoices.setAll(loaded.services());
                     spareChoices.setAll(loaded.spares());
+                    // The same permission guards adding services and spares, so both follow it.
+                    mayCreateService.set(loaded.mayManageReferences());
+                    mayCreateSpare.set(loaded.mayManageReferences());
+                    servicesEmpty.set(loaded.services().isEmpty());
+                    sparesEmpty.set(loaded.spares().isEmpty());
+                    pick(service, loaded.services(), selectService, ServiceTypeRow::id);
+                    pick(spare, loaded.spares(), selectSpare, SpareRow::id);
                 },
                 refused -> errorKey.set(refused.messageKey()));
+    }
+
+    private static <T> void pick(ObjectProperty<T> picked, List<T> rows, Long id, ToLongFunction<T> idOf) {
+        if (id == null) {
+            return;
+        }
+        rows.stream().filter(row -> idOf.applyAsLong(row) == id).findFirst().ifPresent(picked::set);
     }
 
     /** Adds the spare as a new part line, or one more of it if it is on the item already. */
@@ -159,6 +210,13 @@ public class WorkItemDialogViewModel {
             return;
         }
         if (parts.stream().anyMatch(part -> part.price().isEmpty())) {
+            errorKey.set("money.invalid");
+            return;
+        }
+        // TODO(discuss): only this dialog refuses an item whose total is too large for Money; tw-core accepts one
+        //  (WorkItem.create does not check that its total fits), and items that each fit are still stored when the
+        //  order's estimate total overflows, which then fails later as an unexpected error, not as a refusal.
+        if (total.get() == null) {
             errorKey.set("money.invalid");
             return;
         }
@@ -208,6 +266,11 @@ public class WorkItemDialogViewModel {
         return busy.getReadOnlyProperty();
     }
 
+    /** Whether saving is out of reach: while the item is being stored, or while the price list has nothing to pick. */
+    public ObservableBooleanValue saveBlocked() {
+        return saveBlocked;
+    }
+
     public Mode mode() {
         return mode;
     }
@@ -225,6 +288,31 @@ public class WorkItemDialogViewModel {
         return spareChoices;
     }
 
+    /** The spare picked to add as a part next. */
+    public ObjectProperty<SpareRow> spareProperty() {
+        return spare;
+    }
+
+    /** Whether the price list turned out empty; {@code false} until the first load finished. */
+    public ReadOnlyBooleanProperty servicesEmptyProperty() {
+        return servicesEmpty.getReadOnlyProperty();
+    }
+
+    /** Whether the spares catalogue turned out empty; {@code false} until the first load finished. */
+    public ReadOnlyBooleanProperty sparesEmptyProperty() {
+        return sparesEmpty.getReadOnlyProperty();
+    }
+
+    /** Whether the signed-in person may add a service to the price list, known after the first load. */
+    public ReadOnlyBooleanProperty mayCreateServiceProperty() {
+        return mayCreateService.getReadOnlyProperty();
+    }
+
+    /** Whether the signed-in person may add a spare to the catalogue, known after the first load. */
+    public ReadOnlyBooleanProperty mayCreateSpareProperty() {
+        return mayCreateSpare.getReadOnlyProperty();
+    }
+
     /** The service picked from the price list. */
     public ObjectProperty<ServiceTypeRow> serviceProperty() {
         return service;
@@ -239,9 +327,20 @@ public class WorkItemDialogViewModel {
         return parts;
     }
 
-    /** Labour and all parts, {@code null} while any amount is not a valid number. */
+    public ReadOnlyObjectProperty<Money> labourTotalProperty() {
+        return labourTotal.getReadOnlyProperty();
+    }
+
+    public ReadOnlyObjectProperty<Money> partsTotalProperty() {
+        return partsTotal.getReadOnlyProperty();
+    }
+
     public ReadOnlyObjectProperty<Money> totalProperty() {
         return total.getReadOnlyProperty();
+    }
+
+    public ReadOnlyStringProperty totalHintKeyProperty() {
+        return totalHintKey.getReadOnlyProperty();
     }
 
     /** The message key of the last problem, {@code null} if there is none. */
@@ -255,13 +354,42 @@ public class WorkItemDialogViewModel {
     }
 
     private void recount() {
-        Optional<Money> sum = MoneyFormat.parse(labour.get(), locale);
-        for (PartDraft part : parts) {
-            Money line = part.totalProperty().get();
-            sum = line == null ? Optional.empty() : sum.map(amount -> amount.plus(line));
+        if (service.get() == null) {
+            labourTotal.set(null);
+            partsTotal.set(null);
+            total.set(null);
+            totalHintKey.set("workItemDialog.total.hint.service");
+            return;
         }
-        total.set(sum.orElse(null));
+        Money labourAmount = MoneyFormat.parse(labour.get(), locale).orElse(null);
+        Money partsAmount = sumParts();
+        Money itemAmount = labourAmount == null || partsAmount == null ? null : plus(labourAmount, partsAmount);
+        labourTotal.set(labourAmount);
+        partsTotal.set(partsAmount);
+        total.set(itemAmount);
+        totalHintKey.set(itemAmount == null ? "workItemDialog.total.hint.invalid" : null);
     }
 
-    private record Choices(List<ServiceTypeRow> services, List<SpareRow> spares) {}
+    private Money sumParts() {
+        Money sum = Money.ZERO;
+        for (PartDraft part : parts) {
+            Money line = part.totalProperty().get();
+            sum = line == null ? null : plus(sum, line);
+            if (sum == null) {
+                return null;
+            }
+        }
+        return sum;
+    }
+
+    /** The sum, {@code null} when it is too large for {@link Money}: such an amount is no valid total either. */
+    private static Money plus(Money left, Money right) {
+        try {
+            return left.plus(right);
+        } catch (ArithmeticException tooLarge) {
+            return null;
+        }
+    }
+
+    private record Choices(List<ServiceTypeRow> services, List<SpareRow> spares, boolean mayManageReferences) {}
 }

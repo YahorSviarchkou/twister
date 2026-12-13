@@ -2,8 +2,12 @@ package com.twister.desktop.order.card;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.twister.desktop.reference.ServiceTypeDialogViewModel;
+import com.twister.desktop.shared.Background;
 import com.twister.desktop.shared.DirectBackground;
 import com.twister.desktop.shared.HeldBackground;
+import com.twister.desktop.shared.ui.MoneyFormat;
+import com.twister.desktop.stock.SpareDialogViewModel;
 import com.twister.domain.order.ApprovalChannel;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderNumber;
@@ -47,6 +51,8 @@ class WorkItemDialogViewModelTest {
             stock.list,
             workflow.addWorkItem,
             workflow.proposeExtraWork,
+            workflow.session,
+            workflow.access,
             new DirectBackground(),
             new FxMessages(new StaticMessageSource(), Locale.US));
     private OrderId order;
@@ -62,6 +68,97 @@ class WorkItemDialogViewModelTest {
         workflow.session.switchTo(SwitchableActor.MECHANIC);
         model.prepare(order, WorkItemDialogViewModel.Mode.ESTIMATE);
         model.load();
+    }
+
+    @Test
+    void totalsWaitForAServiceAndShowAnInvalidAmountHintWhenNeeded() {
+        model.labourProperty().set("10");
+        assertThat(model.labourTotalProperty().get()).isNull();
+        assertThat(model.partsTotalProperty().get()).isNull();
+        assertThat(model.totalProperty().get()).isNull();
+        assertThat(model.totalHintKeyProperty().get()).isEqualTo("workItemDialog.total.hint.service");
+
+        model.serviceProperty().set(service(chainReplacement));
+        assertThat(model.labourTotalProperty().get()).isEqualTo(new Money(15_00));
+        assertThat(model.partsTotalProperty().get()).isEqualTo(Money.ZERO);
+        assertThat(model.totalProperty().get()).isEqualTo(new Money(15_00));
+        assertThat(model.totalHintKeyProperty().get()).isNull();
+
+        model.labourProperty().set("invalid");
+        assertThat(model.labourTotalProperty().get()).isNull();
+        assertThat(model.partsTotalProperty().get()).isEqualTo(Money.ZERO);
+        assertThat(model.totalProperty().get()).isNull();
+        assertThat(model.totalHintKeyProperty().get()).isEqualTo("workItemDialog.total.hint.invalid");
+
+        model.serviceProperty().set(null);
+        assertThat(model.partsTotalProperty().get()).isNull();
+        assertThat(model.totalHintKeyProperty().get()).isEqualTo("workItemDialog.total.hint.service");
+    }
+
+    @Test
+    void partsTotalSumsEachLineAndRecoversAfterAnInvalidPrice() {
+        model.serviceProperty().set(service(chainReplacement));
+        model.addPart(spare(chain));
+        model.addPart(new SpareRow(99, "Connecting link", null, null, null, new Money(3_25), 5));
+        assertThat(model.partsTotalProperty().get()).isEqualTo(new Money(20_75));
+        assertThat(model.totalProperty().get()).isEqualTo(new Money(35_75));
+
+        var link = model.parts().getLast();
+        link.unitPriceProperty().set("invalid");
+        assertThat(model.labourTotalProperty().get()).isEqualTo(new Money(15_00));
+        assertThat(model.partsTotalProperty().get()).isNull();
+        assertThat(model.totalProperty().get()).isNull();
+        assertThat(model.totalHintKeyProperty().get()).isEqualTo("workItemDialog.total.hint.invalid");
+
+        link.unitPriceProperty().set("4");
+        assertThat(model.partsTotalProperty().get()).isEqualTo(new Money(21_50));
+        assertThat(model.totalProperty().get()).isEqualTo(new Money(36_50));
+        assertThat(model.totalHintKeyProperty().get()).isNull();
+    }
+
+    @Test
+    void aServiceWithoutAPriceLeavesTheLabourToBeTyped() {
+        model.serviceProperty().set(service(chainReplacement));
+        assertThat(model.labourProperty().get()).isEqualTo("15.00");
+
+        model.serviceProperty().set(new ServiceTypeRow(98, "Custom work", null, null));
+
+        assertThat(model.labourProperty().get()).isEmpty();
+        assertThat(model.totalProperty().get()).isNull();
+        assertThat(model.totalHintKeyProperty().get()).isEqualTo("workItemDialog.total.hint.invalid");
+    }
+
+    @Test
+    void aTotalTooLargeForMoneyIsNoTotalAndIsNotAdded() {
+        model.serviceProperty().set(service(chainReplacement));
+        model.addPart(spare(chain));
+        model.parts().getFirst().unitPriceProperty().set(MoneyFormat.format(new Money(Long.MAX_VALUE), Locale.US));
+        assertThat(model.partsTotalProperty().get()).isEqualTo(new Money(Long.MAX_VALUE));
+        assertThat(model.totalProperty().get()).isNull();
+        assertThat(model.totalHintKeyProperty().get()).isEqualTo("workItemDialog.total.hint.invalid");
+
+        model.save();
+
+        assertThat(model.errorKeyProperty().get()).isEqualTo("money.invalid");
+        assertThat(workflow.stored(order).items()).isEmpty();
+
+        model.parts().getFirst().quantityProperty().set("2");
+        assertThat(model.parts().getFirst().totalProperty().get()).isNull();
+        assertThat(model.partsTotalProperty().get()).isNull();
+        assertThat(model.totalHintKeyProperty().get()).isEqualTo("workItemDialog.total.hint.invalid");
+    }
+
+    @Test
+    void partsThatTogetherAreTooLargeForMoneyAreNoTotal() {
+        model.serviceProperty().set(service(chainReplacement));
+        model.labourProperty().set("0");
+        model.addPart(spare(chain));
+        model.addPart(new SpareRow(99, "Connecting link", null, null, null, new Money(3_25), 5));
+        model.parts().getFirst().unitPriceProperty().set(MoneyFormat.format(new Money(Long.MAX_VALUE), Locale.US));
+
+        assertThat(model.partsTotalProperty().get()).isNull();
+        assertThat(model.totalProperty().get()).isNull();
+        assertThat(model.totalHintKeyProperty().get()).isEqualTo("workItemDialog.total.hint.invalid");
     }
 
     @Test
@@ -186,6 +283,8 @@ class WorkItemDialogViewModelTest {
                 stock.list,
                 other.addWorkItem,
                 other.proposeExtraWork,
+                other.session,
+                other.access,
                 new DirectBackground(),
                 new FxMessages(new StaticMessageSource(), Locale.US));
         List<String> refreshed = new ArrayList<>();
@@ -267,6 +366,8 @@ class WorkItemDialogViewModelTest {
                 stock.list,
                 workflow.addWorkItem,
                 workflow.proposeExtraWork,
+                workflow.session,
+                workflow.access,
                 held,
                 new FxMessages(new StaticMessageSource(), Locale.US));
         List<WorkItemId> told = new ArrayList<>();
@@ -285,6 +386,7 @@ class WorkItemDialogViewModelTest {
 
         assertThat(held.waiting()).isOne();
         assertThat(slow.busyProperty().get()).isTrue();
+        assertThat(slow.saveBlocked().get()).isTrue();
         assertThat(told).isEmpty();
 
         held.finishAll();
@@ -305,6 +407,8 @@ class WorkItemDialogViewModelTest {
                 stock.list,
                 workflow.addWorkItem,
                 workflow.proposeExtraWork,
+                workflow.session,
+                workflow.access,
                 held,
                 new FxMessages(new StaticMessageSource(), Locale.US));
         slow.prepare(order, WorkItemDialogViewModel.Mode.EXTRA_WORK);
@@ -319,6 +423,116 @@ class WorkItemDialogViewModelTest {
         assertThat(slow.errorKeyProperty().get()).isEqualTo("order.extraWork.notInWork");
         slow.save();
         assertThat(held.waiting()).isOne();
+    }
+
+    @Test
+    void anEmptyPriceListAndCatalogueShowOnlyOnceTheyAreLoaded() {
+        var held = new HeldBackground();
+        var empty = emptyChoices(held);
+
+        empty.load();
+
+        assertThat(empty.servicesEmptyProperty().get()).isFalse();
+        assertThat(empty.sparesEmptyProperty().get()).isFalse();
+        assertThat(empty.saveBlocked().get()).isFalse();
+
+        held.finishAll();
+
+        assertThat(empty.servicesEmptyProperty().get()).isTrue();
+        assertThat(empty.sparesEmptyProperty().get()).isTrue();
+        assertThat(empty.saveBlocked().get()).isTrue();
+        assertThat(model.servicesEmptyProperty().get()).isFalse();
+        assertThat(model.sparesEmptyProperty().get()).isFalse();
+        assertThat(model.saveBlocked().get()).isFalse();
+    }
+
+    @Test
+    void onlyThoseWhoManageThePriceListAndTheSparesMayCreateThemFromHere() {
+        var empty = emptyChoices(new DirectBackground());
+        empty.load();
+        assertThat(empty.mayCreateServiceProperty().get()).isFalse();
+        assertThat(empty.mayCreateSpareProperty().get()).isFalse();
+
+        workflow.session.switchTo(SwitchableActor.FRONT_DESK);
+        empty.load();
+        assertThat(empty.mayCreateServiceProperty().get()).isFalse();
+        assertThat(empty.mayCreateSpareProperty().get()).isFalse();
+
+        workflow.session.switchTo(SwitchableActor.OWNER);
+        empty.load();
+        assertThat(empty.mayCreateServiceProperty().get()).isTrue();
+        assertThat(empty.mayCreateSpareProperty().get()).isTrue();
+    }
+
+    @Test
+    void aServiceCreatedFromTheEmptyPriceListIsPickedWithItsPrice() {
+        var prices = new PriceListTestWorkflow(workflow.session);
+        var empty = dialog(prices, new StockTestWorkflow(workflow.session), new DirectBackground());
+        workflow.session.switchTo(SwitchableActor.OWNER);
+        empty.load();
+        var created = new ServiceTypeDialogViewModel(prices.add, prices.change, new DirectBackground(), messages());
+        created.nameProperty().set("Brake bleed");
+        created.priceProperty().set("22.50");
+        created.save();
+
+        empty.reloadChoices(created.stored(), null);
+
+        assertThat(empty.servicesEmptyProperty().get()).isFalse();
+        assertThat(empty.saveBlocked().get()).isFalse();
+        assertThat(empty.serviceProperty().get().id()).isEqualTo(created.stored());
+        assertThat(empty.labourProperty().get()).isEqualTo("22.50");
+        assertThat(empty.totalProperty().get()).isEqualTo(new Money(22_50));
+    }
+
+    @Test
+    void aSpareCreatedFromTheEmptyCatalogueIsPickedButNotAdded() {
+        var spares = new StockTestWorkflow(workflow.session);
+        var empty = dialog(priceList, spares, new DirectBackground());
+        workflow.session.switchTo(SwitchableActor.OWNER);
+        empty.load();
+        assertThat(empty.sparesEmptyProperty().get()).isTrue();
+        var created = new SpareDialogViewModel(
+                spares.choices,
+                spares.add,
+                spares.change,
+                spares.addType,
+                spares.addBrand,
+                new DirectBackground(),
+                messages());
+        created.nameProperty().set("Brake pads");
+        created.priceProperty().set("8");
+        created.quantityProperty().set("4");
+        created.save();
+
+        empty.reloadChoices(null, created.stored());
+
+        assertThat(empty.sparesEmptyProperty().get()).isFalse();
+        assertThat(empty.spareProperty().get().id()).isEqualTo(created.stored());
+        assertThat(empty.parts()).isEmpty();
+    }
+
+    // The price list and the spares catalogue of a new workshop, for the mechanic signed in by the set-up.
+    private WorkItemDialogViewModel emptyChoices(Background background) {
+        return dialog(new PriceListTestWorkflow(workflow.session), new StockTestWorkflow(workflow.session), background);
+    }
+
+    private WorkItemDialogViewModel dialog(
+            PriceListTestWorkflow prices, StockTestWorkflow spares, Background background) {
+        var dialog = new WorkItemDialogViewModel(
+                prices.list,
+                spares.list,
+                workflow.addWorkItem,
+                workflow.proposeExtraWork,
+                workflow.session,
+                workflow.access,
+                background,
+                messages());
+        dialog.prepare(order, WorkItemDialogViewModel.Mode.ESTIMATE);
+        return dialog;
+    }
+
+    private static FxMessages messages() {
+        return new FxMessages(new StaticMessageSource(), Locale.US);
     }
 
     /** The stored orders, where someone else saves first when asked to. */

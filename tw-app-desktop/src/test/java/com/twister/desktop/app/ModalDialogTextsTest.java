@@ -7,13 +7,19 @@ import com.twister.desktop.access.DesktopSession;
 import com.twister.desktop.access.SignInModeDialog;
 import com.twister.desktop.access.UserDialog;
 import com.twister.desktop.intake.IntakeView;
+import com.twister.desktop.order.card.WorkItemDialog;
+import com.twister.desktop.order.card.WorkItemDialogViewModel;
 import com.twister.desktop.print.PrintPreviewDialog;
+import com.twister.desktop.shared.ui.MoneyFormat;
 import com.twister.desktop.stock.SpareDialog;
 import com.twister.domain.access.Actor;
 import com.twister.domain.access.Pin;
 import com.twister.domain.access.Role;
 import com.twister.domain.access.SignInMode;
+import com.twister.domain.access.UserAccount;
 import com.twister.domain.access.UserId;
+import com.twister.domain.order.OrderId;
+import com.twister.domain.shared.Money;
 import com.twister.fx.javafx.dialog.Dialogs;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.theme.ThemeManager;
@@ -22,6 +28,13 @@ import com.twister.workflow.access.CreateUser;
 import com.twister.workflow.access.CreateUserHandler;
 import com.twister.workflow.access.SetUpFirstOwner;
 import com.twister.workflow.access.SetUpFirstOwnerHandler;
+import com.twister.workflow.access.UserAccounts;
+import com.twister.workflow.reference.AddServiceType;
+import com.twister.workflow.reference.AddServiceTypeHandler;
+import com.twister.workflow.reference.ServiceTypeRow;
+import com.twister.workflow.stock.AddSpare;
+import com.twister.workflow.stock.AddSpareHandler;
+import com.twister.workflow.stock.SpareRow;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -34,6 +47,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.stream.Stream;
 import javafx.application.Platform;
 import javafx.geometry.Bounds;
@@ -41,9 +55,13 @@ import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.Labeled;
+import javafx.scene.control.ListView;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
+import javafx.scene.control.skin.ComboBoxListViewSkin;
 import javafx.scene.layout.Region;
 import javafx.scene.text.Text;
 import javafx.stage.Stage;
@@ -51,15 +69,21 @@ import javafx.stage.StageStyle;
 import javafx.stage.Window;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.MethodOrderer;
+import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestMethodOrder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
 import org.springframework.test.annotation.DirtiesContext;
 
 /**
- * Checks that modal dialog content fits in English and Russian, each in its own application context.
+ * Checks that modal dialog content fits in English and Russian, including content that appears after the window
+ * opens. Each language starts on a new installation in its own application context; tests that need it still empty
+ * run first.
  */
+@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 abstract class ModalDialogTextsTest {
 
     private static final long TIMEOUT_SECONDS = 30;
@@ -83,13 +107,9 @@ abstract class ModalDialogTextsTest {
 
     @Test
     void theWarningAboutTurningPinOffIsShownWhole() throws Exception {
-        var session = context.getBean(DesktopSession.class);
         var dialogs = context.getBean(Dialogs.class);
         call(() -> {
-            context.getBean(ThemeManager.class).apply();
-            var owner = context.getBean(SetUpFirstOwnerHandler.class)
-                    .handle(new SetUpFirstOwner("Anna Petrova", new Pin("1357")));
-            session.signIn(owner.actor());
+            applyThemeAndSignInOwner();
             // A second person makes the dialog warn.
             context.getBean(CreateUserHandler.class)
                     .handle(new CreateUser("Ivan Sokolov", Set.of(Role.MECHANIC), new Pin("2468")));
@@ -100,7 +120,7 @@ abstract class ModalDialogTextsTest {
         Platform.runLater(() -> dialogs.showModal(
                 SignInModeDialog.class, "signInMode.off.title", dialog -> dialog.prepare(SignInMode.NAME_PICK)));
 
-        var shown = await(() -> dialogWindow().filter(stage -> {
+        var shown = await(() -> dialogWindow("#warning").filter(stage -> {
             Scene scene = stage.getScene();
             return scene.getRoot().lookup("#warning").isVisible()
                     && cutOff(scene).isEmpty()
@@ -110,6 +130,48 @@ abstract class ModalDialogTextsTest {
         assertThat(call(shown::getStyle)).isEqualTo(StageStyle.DECORATED);
         assertThat(call(() -> visibleWrapped(shown.getScene().getRoot()).size()))
                 .isGreaterThanOrEqualTo(3);
+    }
+
+    // Issue 182: on a new installation the work item dialog showed an empty service list and no way forward.
+    @Test
+    @Order(1)
+    void anEmptyPriceListOffersTheOwnerToCreateAService() throws Exception {
+        var dialogs = context.getBean(Dialogs.class);
+        var messages = context.getBean(FxMessages.class);
+        call(() -> {
+            applyThemeAndSignInOwner();
+            return null;
+        });
+        Platform.runLater(() -> dialogs.showModal(
+                WorkItemDialog.class,
+                "workItemDialog.title",
+                dialog -> dialog.prepare(OrderId.newId(), WorkItemDialogViewModel.Mode.ESTIMATE)));
+
+        Scene shown = await(() -> dialogWindow("#servicesEmpty")
+                .map(Window::getScene)
+                .filter(scene -> scene.getRoot().lookup("#servicesEmpty").isVisible()
+                        && cutOff(scene).isEmpty()
+                        && outside(scene).isEmpty()));
+        call(() -> {
+            Parent root = shown.getRoot();
+            assertThat(root.lookup("#service").isVisible()).isFalse();
+            assertThat(root.lookup("#service").isManaged()).isFalse();
+            var create = (Button) root.lookup("#createService");
+            assertThat(onView(create)).isTrue();
+            assertThat(create.getText()).isEqualTo(messages.get("workItemDialog.services.create"));
+            assertThat(root.lookup("#servicesOwnerAdds").isVisible()).isFalse();
+            assertThat(visibleLabels(root))
+                    .extracting(Labeled::getText)
+                    .contains(
+                            messages.get("workItemDialog.services.empty"),
+                            messages.get("workItemDialog.spares.empty"),
+                            messages.get("workItemDialog.spares.create"));
+            assertThat(root.lookup("#spare").isVisible()).isFalse();
+            assertThat(root.lookup("#addPart").isVisible()).isFalse();
+            assertThat(cutOff(shown)).as("texts cut off in the empty state").isEmpty();
+            assertThat(outside(shown)).as("controls outside in the empty state").isEmpty();
+            return null;
+        });
     }
 
     @Test
@@ -186,12 +248,102 @@ abstract class ModalDialogTextsTest {
         });
     }
 
+    @Test
+    void theWorkItemDialogFitsTheAddButtonAndALongPartName() throws Exception {
+        var dialogs = context.getBean(Dialogs.class);
+        var messages = context.getBean(FxMessages.class);
+        String name = "Stainless steel inner cable for a mechanical rear derailleur";
+        call(() -> {
+            applyThemeAndSignInOwner();
+            context.getBean(AddServiceTypeHandler.class)
+                    .handle(new AddServiceType("Replace cable", null, new Money(15_00)));
+            context.getBean(AddSpareHandler.class).handle(new AddSpare(name, null, null, null, new Money(3_50), 5));
+            return null;
+        });
+        Platform.runLater(() -> dialogs.showModal(
+                WorkItemDialog.class,
+                "workItemDialog.title",
+                dialog -> dialog.prepare(OrderId.newId(), WorkItemDialogViewModel.Mode.ESTIMATE)));
+
+        Scene shown = await(() -> dialogWindow("#addPart").map(Window::getScene).filter(scene -> {
+            var service = (ComboBox<?>) scene.getRoot().lookup("#service");
+            var spare = (ComboBox<?>) scene.getRoot().lookup("#spare");
+            return !service.getItems().isEmpty() && !spare.getItems().isEmpty();
+        }));
+        var popup = call(() -> {
+            Parent root = shown.getRoot();
+            for (String id : List.of("#labourTotal", "#partsTotal", "#total")) {
+                assertThat(((Label) root.lookup(id)).getText()).isEqualTo(messages.get("workItemDialog.amount.none"));
+            }
+            assertThat(((Label) root.lookup("#totalHint")).getText())
+                    .isEqualTo(messages.get("workItemDialog.total.hint.service"));
+            assertThat(root.lookup("#addPart").isDisabled()).isTrue();
+            ComboBox<ServiceTypeRow> service = comboBox(root, "#service");
+            service.getSelectionModel().select(named(service, "Replace cable", ServiceTypeRow::name));
+            ComboBox<SpareRow> spare = comboBox(root, "#spare");
+            spare.show();
+            // Other tests add spares too: the long one may be below the rows on view.
+            @SuppressWarnings("unchecked")
+            var list = (ListView<SpareRow>) ((ComboBoxListViewSkin<?>) spare.getSkin()).getPopupContent();
+            list.scrollTo(named(spare, name, SpareRow::name));
+            return list;
+        });
+        var popupCell = await(() -> popup.lookupAll(".list-cell").stream()
+                .filter(Labeled.class::isInstance)
+                .map(Labeled.class::cast)
+                .filter(cell -> cell.isVisible()
+                        && cell.getText() != null
+                        && cell.getText().startsWith(name))
+                .filter(cell -> cell.lookup(".text") != null)
+                .findFirst());
+        var spare = call(() -> {
+            assertThat(popupCell.isWrapText()).isTrue();
+            assertThat(showsWholeText(popupCell)).isTrue();
+            ComboBox<SpareRow> picker = comboBox(shown.getRoot(), "#spare");
+            picker.getSelectionModel().select(named(picker, name, SpareRow::name));
+            picker.hide();
+            return picker;
+        });
+        // The closed picker shows the picked spare whole as well, on as many lines as it needs.
+        var picked = await(() -> Optional.ofNullable(spare.lookup(".list-cell"))
+                .map(Labeled.class::cast)
+                .filter(cell -> cell.getText() != null && cell.getText().startsWith(name))
+                .filter(cell -> cell.lookup(".text") != null && showsWholeText(cell)));
+        call(() -> {
+            assertThat(picked.isWrapText()).isTrue();
+            var addPart = (Button) shown.getRoot().lookup("#addPart");
+            assertThat(addPart.isDisabled()).isFalse();
+            addPart.fire();
+            return null;
+        });
+
+        var partName = await(() -> visibleWrapped(shown.getRoot()).stream()
+                .filter(label -> name.equals(label.getText()) && label.lookup(".text") != null)
+                .filter(label -> outside(shown).isEmpty())
+                .findFirst());
+        call(() -> {
+            Parent root = shown.getRoot();
+            assertThat(cutOff(shown))
+                    .as("texts cut off in the work item dialog")
+                    .isEmpty();
+            for (Node control : partName.getParent().getChildrenUnmodifiable()) {
+                assertThat(scene(control).getMaxX())
+                        .as("part line fits in the scene")
+                        .isLessThanOrEqualTo(shown.getWidth());
+            }
+            assertThat(((Label) root.lookup("#total")).getText())
+                    .isEqualTo(MoneyFormat.format(new Money(18_50), messages.locale()));
+            assertThat(root.lookup("#totalHint").isVisible()).isFalse();
+            assertThat(root.lookup("#totalHint").isManaged()).isFalse();
+            return null;
+        });
+    }
+
     private void checkFormFits(Class<?> dialogType, String titleKey, Consumer<Scene> checkContent) throws Exception {
         var dialogs = context.getBean(Dialogs.class);
         String title = context.getBean(FxMessages.class).get(titleKey);
         call(() -> {
-            context.getBean(ThemeManager.class).apply();
-            context.getBean(DesktopSession.class).signIn(new Actor(UserId.newId(), "Anna Petrova", Set.of(Role.OWNER)));
+            applyThemeAndSignInOwner();
             return null;
         });
         Platform.runLater(() -> dialogs.showModal(dialogType, titleKey, dialog -> {}));
@@ -207,6 +359,92 @@ abstract class ModalDialogTextsTest {
             checkContent.accept(scene);
             return null;
         });
+    }
+
+    // Review of issue 183: the parts pushed the add button and the actions out of a window as high as the screen.
+    @Test
+    void manyPartsScrollAndKeepThePickerAndTheActionsOnALowWindow() throws Exception {
+        var views = context.getBean(ViewLoader.class);
+        var themes = context.getBean(ThemeManager.class);
+        int count = 20;
+        call(() -> {
+            applyThemeAndSignInOwner();
+            var spares = context.getBean(AddSpareHandler.class);
+            for (int i = 1; i <= count; i++) {
+                spares.handle(new AddSpare("Valve cap %02d".formatted(i), null, null, null, new Money(1_20), 50));
+            }
+            return null;
+        });
+        Region root = call(() -> (Region) views.load(WorkItemDialog.class).root());
+        ComboBox<SpareRow> spare = comboBox(root, "#spare");
+        List<SpareRow> caps = await(() -> {
+            List<SpareRow> found = spare.getItems().stream()
+                    .filter(row -> row.name().startsWith("Valve cap "))
+                    .toList();
+            return found.size() == count ? Optional.of(found) : Optional.empty();
+        });
+
+        record Fit(double height, List<Node> outside, List<String> cutOff, List<String> belowWindow, boolean scrolls) {}
+        List<Fit> fits = call(() -> {
+            var addPart = (Button) root.lookup("#addPart");
+            for (SpareRow cap : caps) {
+                spare.setValue(cap);
+                addPart.fire();
+            }
+            // Laid out once at its own size first: the width it opens at, and the least height it keeps there.
+            var opening = new Scene(root);
+            themes.style(opening);
+            root.applyCss();
+            root.layout();
+            double width = root.prefWidth(-1);
+            double least = root.minHeight(width);
+            opening.setRoot(new Region());
+            List<Fit> measured = new ArrayList<>();
+            // The minimum the window keeps (see ContentFit) and a work area 720 high.
+            for (double height : List.of(least, 690.0)) {
+                var scene = new Scene(root, width, height);
+                themes.style(scene);
+                root.applyCss();
+                root.resize(width, height);
+                for (int pass = 0; pass < 3; pass++) {
+                    root.layout();
+                }
+                var scroll = (ScrollPane) root.lookup("#partsScroll");
+                var parts = (Region) root.lookup("#parts");
+                List<String> belowWindow = Stream.of("#spare", "#addPart", "#total", "#saveButton", "#cancelButton")
+                        .filter(id -> scene(root.lookup(id)).getMaxY() > height + 0.5)
+                        .toList();
+                measured.add(new Fit(
+                        height,
+                        outside(scene),
+                        cutOff(scene),
+                        belowWindow,
+                        scroll.getViewportBounds().getHeight() < parts.getHeight()));
+                scene.setRoot(new Region());
+            }
+            return measured;
+        });
+
+        for (Fit fit : fits) {
+            assertThat(fit.outside()).as("controls outside at %s", fit.height()).isEmpty();
+            assertThat(fit.belowWindow())
+                    .as("below the window at %s", fit.height())
+                    .isEmpty();
+            assertThat(fit.cutOff()).as("texts cut off at %s", fit.height()).isEmpty();
+            assertThat(fit.scrolls()).as("parts scroll at %s", fit.height()).isTrue();
+        }
+    }
+
+    private void applyThemeAndSignInOwner() {
+        context.getBean(ThemeManager.class).apply();
+        var owner = context.getBean(UserAccounts.class).all().stream()
+                .filter(UserAccount::isActiveOwner)
+                .map(UserAccount::toActor)
+                .findFirst()
+                .orElseGet(() -> context.getBean(SetUpFirstOwnerHandler.class)
+                        .handle(new SetUpFirstOwner("Anna Petrova", new Pin("1357")))
+                        .actor());
+        context.getBean(DesktopSession.class).signIn(owner);
     }
 
     // Review of issue 150: with every warning on, the options ran under the print button on a low window, and a print
@@ -276,28 +514,39 @@ abstract class ModalDialogTextsTest {
         return node.localToScene(node.getBoundsInLocal());
     }
 
-    private static Optional<Stage> dialogWindow() {
+    private static Optional<Stage> dialogWindow(String selector) {
         return Window.getWindows().stream()
                 .filter(window -> window instanceof Stage && window.isShowing())
                 .map(Stage.class::cast)
-                .filter(stage -> stage.getScene().getRoot().lookup("#warning") != null)
+                .filter(stage -> stage.getScene().getRoot().lookup(selector) != null)
                 .findFirst();
     }
 
-    /** The wrapped texts on view that the skin shortened with "…". */
+    /** The texts on view that the skin shortened with "…". */
     private static List<String> cutOff(Scene scene) {
-        return visibleWrapped(scene.getRoot()).stream()
-                .filter(labeled -> !(labeled.lookup(".text") instanceof Text text)
-                        || !text.getText().equals(labeled.getText()))
+        return visibleLabels(scene.getRoot()).stream()
+                .filter(labeled -> !showsWholeText(labeled))
                 .map(Labeled::getText)
                 .toList();
     }
 
-    /** The controls on view that do not fit into the window: the confirmation and the buttons below the texts. */
+    // The labeled's own text node, a child of its skin: a lookup would also reach the text of its graphic, such as the
+    // marker of a required field.
+    private static boolean showsWholeText(Labeled labeled) {
+        return labeled.getChildrenUnmodifiable().stream()
+                .anyMatch(
+                        child -> child instanceof Text text && labeled.getText().equals(text.getText()));
+    }
+
+    /**
+     * The controls on view that do not fit into the window on any side: the confirmation and the buttons. Controls in
+     * a scroll pane are reached by scrolling it.
+     */
     private static List<Node> outside(Scene scene) {
         return Stream.concat(
                         scene.getRoot().lookupAll(".check-box").stream(), scene.getRoot().lookupAll(".button").stream())
                 .filter(ModalDialogTextsTest::onView)
+                .filter(control -> !inScrollPane(control))
                 .filter(button -> {
                     Bounds bounds = scene(button);
                     return bounds.getMinX() < 0
@@ -308,23 +557,48 @@ abstract class ModalDialogTextsTest {
                 .toList();
     }
 
+    private static boolean inScrollPane(Node node) {
+        for (Parent at = node.getParent(); at != null; at = at.getParent()) {
+            if (at instanceof ScrollPane) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> ComboBox<T> comboBox(Parent root, String selector) {
+        return (ComboBox<T>) root.lookup(selector);
+    }
+
+    private static <T> T named(ComboBox<T> picker, String name, Function<T, String> nameOf) {
+        return picker.getItems().stream()
+                .filter(row -> name.equals(nameOf.apply(row)))
+                .findFirst()
+                .orElseThrow();
+    }
+
     private static List<Labeled> visibleWrapped(Parent root) {
+        return visibleLabels(root).stream().filter(Labeled::isWrapText).toList();
+    }
+
+    private static List<Labeled> visibleLabels(Parent root) {
         List<Labeled> found = new ArrayList<>();
-        collectWrapped(root, found);
+        collectLabels(root, found);
         return found;
     }
 
-    private static void collectWrapped(Node node, List<Labeled> found) {
+    private static void collectLabels(Node node, List<Labeled> found) {
         if (!node.isVisible()) {
             return;
         }
         if (node instanceof Labeled labeled
-                && labeled.isWrapText()
+                && labeled.getText() != null
                 && !labeled.getText().isEmpty()) {
             found.add(labeled);
         }
         if (node instanceof Parent parent) {
-            parent.getChildrenUnmodifiable().forEach(child -> collectWrapped(child, found));
+            parent.getChildrenUnmodifiable().forEach(child -> collectLabels(child, found));
         }
     }
 

@@ -74,6 +74,7 @@ public class SpareDialogViewModel {
                     quantity.map(text -> SPACES.matcher(text).replaceAll("").isEmpty())
                             .orElse(true)));
     private SpareRow editing;
+    private Long stored;
 
     public SpareDialogViewModel(
             ListSpareChoicesHandler choices,
@@ -142,11 +143,9 @@ public class SpareDialogViewModel {
                 editing,
                 known);
         background.run(
-                () -> {
-                    store(form);
-                    return null;
-                },
-                done -> {
+                () -> store(form),
+                id -> {
+                    stored = id;
                     errorKey.set(null);
                     saved.set(true);
                 },
@@ -157,22 +156,17 @@ public class SpareDialogViewModel {
                 });
     }
 
-    private void store(Form form) {
+    private long store(Form form) {
         Long typeId = idOf(form.typeName(), form.known().types(), typed -> addType.handle(new AddSpareType(typed)));
         Long brandId =
                 idOf(form.brandName(), form.known().brands(), typed -> addBrand.handle(new AddSpareBrand(typed)));
         if (form.editing() == null) {
-            add.handle(new AddSpare(form.name(), typeId, brandId, form.description(), form.price(), form.quantity()));
-        } else {
-            change.handle(new ChangeSpare(
-                    form.editing().id(),
-                    form.name(),
-                    typeId,
-                    brandId,
-                    form.description(),
-                    form.price(),
-                    form.quantity()));
+            return add.handle(
+                    new AddSpare(form.name(), typeId, brandId, form.description(), form.price(), form.quantity()));
         }
+        change.handle(new ChangeSpare(
+                form.editing().id(), form.name(), typeId, brandId, form.description(), form.price(), form.quantity()));
+        return form.editing().id();
     }
 
     // A blank name is no choice; a known name in any case is that choice; any other name is added.
@@ -229,6 +223,11 @@ public class SpareDialogViewModel {
     /** The message key of the last problem, {@code null} if there is none. */
     public StringProperty errorKeyProperty() {
         return errorKey;
+    }
+
+    /** The id of the spare added or changed by {@link #save()}, {@code null} until it is stored. */
+    public Long stored() {
+        return stored;
     }
 
     /** Becomes true once the spare is stored; the dialog closes then. */

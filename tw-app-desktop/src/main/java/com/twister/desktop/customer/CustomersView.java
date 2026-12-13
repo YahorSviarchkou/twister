@@ -9,6 +9,7 @@ import com.twister.desktop.shared.ui.SectionHeader;
 import com.twister.desktop.shared.ui.StatusChip;
 import com.twister.desktop.vehicle.VehicleTypeNames;
 import com.twister.domain.order.OrderId;
+import com.twister.domain.order.OrderStatus;
 import com.twister.domain.order.WorkItemStatus;
 import com.twister.fx.javafx.dialog.Dialogs;
 import com.twister.fx.javafx.dialog.Notifier;
@@ -20,11 +21,15 @@ import com.twister.workflow.customer.CustomerMatch.OwnedVehicle;
 import com.twister.workflow.order.BoardRow;
 import com.twister.workflow.order.OrderCard;
 import com.twister.workflow.vehicle.ServiceRecord;
+import java.text.Collator;
 import java.text.NumberFormat;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -33,9 +38,13 @@ import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.value.ObservableBooleanValue;
+import javafx.collections.ListChangeListener;
+import javafx.event.EventTarget;
 import javafx.fxml.FXML;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
@@ -50,21 +59,26 @@ import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.text.Text;
 import javafx.util.Duration;
 import org.springframework.beans.factory.ObjectProvider;
 
 /**
- * The customers with their card; see {@link CustomersViewModel}. "New order for this customer" goes through the
+ * The customers with their card; see {@link CustomersViewModel}. "New order" goes through the
  * {@link IntakeStarter} bean, if the app has one.
  */
 @FxView
 public class CustomersView {
 
     private static final Duration SEARCH_DELAY = Duration.millis(250);
+    // Both Primer themes use this padding on each side of the horizontal divider.
+    private static final double DIVIDER_PADDING = 2;
 
     private final CustomersViewModel model;
     private final IntakeStarter intake;
@@ -77,8 +91,14 @@ public class CustomersView {
     private final NumberFormat counts;
     // One instance, so that the relay can tell it apart when the screen goes away.
     private final Consumer<Set<OrderId>> ordersChanged;
-    // Where the person left the divider, so that the card opens again at the same width.
-    private double cardDivider;
+    // The card's minimum width beside the list, from the FXML: the window must leave the list and the card at least
+    // that much to show them side by side. Alone, the card takes whatever width there is.
+    private double cardBesideList;
+    // Where the person left the divider. Width changes only move it as far as the panes' minimums require, so that it
+    // comes back when the window grows again.
+    private double preferredDivider;
+    private boolean draggingDivider;
+    private Map<TableColumn<BoardRow, String>, Function<BoardRow, String>> fittedOrderColumns = Map.of();
 
     @FXML
     private VBox root;
@@ -93,19 +113,13 @@ public class CustomersView {
     private TableView<CustomerMatch> customersTable;
 
     @FXML
-    private TableColumn<CustomerMatch, String> nameColumn;
-
-    @FXML
-    private TableColumn<CustomerMatch, String> phoneColumn;
+    private TableColumn<CustomerMatch, CustomerMatch> nameColumn;
 
     @FXML
     private TableColumn<CustomerMatch, String> vehiclesColumn;
 
     @FXML
     private TableColumn<CustomerMatch, String> ordersColumn;
-
-    @FXML
-    private TableColumn<CustomerMatch, String> lastVisitColumn;
 
     @FXML
     private Label customersEmpty;
@@ -126,6 +140,9 @@ public class CustomersView {
     private SplitPane split;
 
     @FXML
+    private VBox listPane;
+
+    @FXML
     private ScrollPane card;
 
     @FXML
@@ -136,6 +153,12 @@ public class CustomersView {
 
     @FXML
     private Button newOrder;
+
+    @FXML
+    private Button close;
+
+    @FXML
+    private Button back;
 
     @FXML
     private Label phone;
@@ -239,8 +262,18 @@ public class CustomersView {
         bookList.getStyleClass().add("striped");
         follow(customersTable, model.selectedProperty());
         customersTable.setRowFactory(view -> customerRow());
-        cardDivider = split.getDividerPositions()[0];
+        close.managedProperty().bind(close.visibleProperty());
+        back.managedProperty().bind(back.visibleProperty());
+        cardBesideList = card.getMinWidth();
+        preferredDivider = split.getDividerPositions()[0];
+        // Otherwise the skin shares each width change equally between the panes and the divider wanders off.
+        SplitPane.setResizableWithParent(listPane, false);
+        SplitPane.setResizableWithParent(card, false);
+        rememberDividerDrags();
         model.cardOpenProperty().addListener((observable, before, open) -> showCard(open));
+        split.widthProperty()
+                .addListener((observable, before, width) ->
+                        showCard(model.cardOpenProperty().get()));
         showCard(model.cardOpenProperty().get());
         follow(vehiclesTable, model.selectedVehicleProperty());
         model.selectedProperty().addListener((observable, before, now) -> fill(now));
@@ -356,12 +389,14 @@ public class CustomersView {
     }
 
     private void customerColumns() {
-        text(nameColumn, CustomerMatch::fullName);
-        // TODO(tw-66): phones are shown as stored; format them by the selected locale's conventions.
-        text(phoneColumn, customer -> orEmpty(customer.phone()), "tw-num");
+        nameColumn.setCellValueFactory(row -> new ReadOnlyObjectWrapper<>(row.getValue()));
+        nameColumn.setComparator(
+                Comparator.comparing(CustomerMatch::fullName, Collator.getInstance(messages.locale())));
+        nameColumn.setCellFactory(column -> new CustomerCell());
         text(vehiclesColumn, customer -> counts.format(customer.vehicles().size()), "tw-num", "tw-count");
         text(ordersColumn, customer -> counts.format(customer.orderCount()), "tw-num", "tw-count");
-        text(lastVisitColumn, customer -> date(customer.lastVisit()), "tw-num");
+        vehiclesColumn.visibleProperty().bind(model.cardOpenProperty().not());
+        ordersColumn.visibleProperty().bind(model.cardOpenProperty().not());
     }
 
     private void vehicleColumns() {
@@ -372,7 +407,10 @@ public class CustomersView {
     }
 
     private void orderColumns() {
-        text(orderNumberColumn, row -> row.number().toString(), "tw-num");
+        Function<BoardRow, String> number = row -> row.number().toString();
+        Function<BoardRow, String> accepted = row -> date(row.acceptedAt());
+        Function<BoardRow, String> estimate = row -> MoneyFormat.format(row.estimateTotal(), messages.locale());
+        text(orderNumberColumn, number, "tw-num");
         orderStatusColumn.setCellValueFactory(row -> new ReadOnlyObjectWrapper<>(row.getValue()));
         orderStatusColumn.setCellFactory(column -> new TableCell<>() {
             private final StatusChip chip = new StatusChip(messages);
@@ -384,9 +422,32 @@ public class CustomersView {
                 setGraphic(empty || row == null ? null : chip);
             }
         });
-        text(orderAcceptedColumn, row -> date(row.acceptedAt()), "tw-num");
+        text(orderAcceptedColumn, accepted, "tw-num");
         text(orderVehicleColumn, row -> orEmpty(row.subjectName()));
-        text(orderTotalColumn, row -> MoneyFormat.format(row.estimateTotal(), messages.locale()), "tw-num", "tw-money");
+        text(orderTotalColumn, estimate, "tw-num", "tw-money");
+        fittedOrderColumns =
+                Map.of(orderNumberColumn, number, orderAcceptedColumn, accepted, orderTotalColumn, estimate);
+        ordersTable.sceneProperty().addListener((observable, before, scene) -> fitOrderColumns(true));
+        model.orders().addListener((ListChangeListener<BoardRow>) change -> fitOrderColumns(false));
+    }
+
+    /**
+     * Makes every column but the subject as wide as its header and its widest content in the selected language, so
+     * that no date or amount is cut; the subject takes the rest. The status column fits every status, so it is fitted
+     * once per scene; the others fit the orders shown.
+     */
+    private void fitOrderColumns(boolean newScene) {
+        Scene scene = ordersTable.getScene();
+        if (scene == null) {
+            return;
+        }
+        var probe = new ColumnProbe(ordersTable, scene);
+        if (newScene) {
+            fix(orderStatusColumn, probe.chipWidth(orderStatusColumn, new StatusChip(messages), OrderStatus.values()));
+        }
+        fittedOrderColumns.forEach((column, text) -> fix(
+                column,
+                probe.textWidth(column, model.orders().stream().map(text).toList())));
     }
 
     // Only a click opens the card: keys move through the list without it.
@@ -403,13 +464,61 @@ public class CustomersView {
 
     private void showCard(boolean open) {
         var items = split.getItems();
-        if (open && !items.contains(card)) {
-            items.add(card);
-            split.setDividerPositions(cardDivider);
-        } else if (!open && items.contains(card)) {
-            cardDivider = split.getDividerPositions()[0];
-            items.remove(card);
+        double paneWidth = split.getWidth() - split.snappedLeftInset() - split.snappedRightInset();
+        double dividerWidth = 2 * split.snapSpaceX(DIVIDER_PADDING);
+        boolean besideList = open && paneWidth >= listPane.getMinWidth() + cardBesideList + dividerWidth;
+        // Alone, the card may be narrower than beside the list: its header wraps and the back button stays in view.
+        card.setMinWidth(besideList ? cardBesideList : 0);
+        close.setVisible(besideList);
+        back.setVisible(open && !besideList);
+
+        if (besideList) {
+            if (items.size() < 2) {
+                if (items.getFirst() == listPane) {
+                    items.add(card);
+                } else {
+                    items.addFirst(listPane);
+                }
+            }
+            split.setDividerPositions(dividerFor(paneWidth, dividerWidth));
+        } else if (items.size() == 2) {
+            items.remove(open ? listPane : card);
+        } else {
+            Region onlyPane = open ? card : listPane;
+            if (items.getFirst() != onlyPane) {
+                items.set(0, onlyPane);
+            }
         }
+    }
+
+    // The person's divider position, moved only as far as the panes' minimums at this width require.
+    private double dividerFor(double paneWidth, double dividerWidth) {
+        double half = dividerWidth / 2;
+        double lowest = (listPane.getMinWidth() + half) / paneWidth;
+        double highest = (paneWidth - cardBesideList - half) / paneWidth;
+        return Math.clamp(preferredDivider, lowest, highest);
+    }
+
+    // Only a drag is the person's choice: layout moves the divider too, to keep the panes at their minimums.
+    private void rememberDividerDrags() {
+        split.addEventFilter(MouseEvent.MOUSE_PRESSED, press -> draggingDivider = onDivider(press.getTarget()));
+        split.addEventFilter(MouseEvent.MOUSE_RELEASED, release -> {
+            if (draggingDivider && split.getItems().size() == 2) {
+                preferredDivider = split.getDividerPositions()[0];
+            }
+            draggingDivider = false;
+        });
+    }
+
+    private boolean onDivider(EventTarget target) {
+        for (Node node = target instanceof Node picked ? picked : null;
+                node != null && node != split;
+                node = node.getParent()) {
+            if (node.getStyleClass().contains("split-pane-divider")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private TableRow<BoardRow> orderRow() {
@@ -468,6 +577,111 @@ public class CustomersView {
     private static <T> void text(TableColumn<T, String> column, Function<T, String> value, String... styles) {
         column.setCellValueFactory(row -> new ReadOnlyStringWrapper(value.apply(row.getValue())));
         column.getStyleClass().addAll(styles);
+    }
+
+    private static void fix(TableColumn<?, ?> column, double width) {
+        column.setMinWidth(width);
+        column.setPrefWidth(width);
+        column.setMaxWidth(width);
+    }
+
+    /** A header and a cell styled like those of a table, to measure what its columns show. */
+    private static final class ColumnProbe {
+
+        private final TableCell<Object, Object> cell = new TableCell<>();
+        private final List<String> cellStyles = List.copyOf(cell.getStyleClass());
+        private final Label title = new Label();
+        private final StackPane header = new StackPane(title);
+
+        ColumnProbe(TableView<?> like, Scene scene) {
+            var row = new VBox(cell);
+            row.getStyleClass().add("table-row-cell");
+            header.getStyleClass().add("column-header");
+            var table = new VBox(header, row);
+            table.getStyleClass().setAll(like.getStyleClass());
+            new Scene(table).getStylesheets().setAll(scene.getStylesheets());
+        }
+
+        // The width the header and every text need in the column's cells without an ellipsis.
+        double textWidth(TableColumn<?, ?> column, List<String> texts) {
+            styleLike(column);
+            var measured = new Text();
+            measured.setFont(cell.getFont());
+            double widest = 0;
+            for (String text : texts) {
+                measured.setText(text);
+                widest = Math.max(widest, measured.getLayoutBounds().getWidth());
+            }
+            Insets padding = cell.getLabelPadding();
+            double cellWidth = widest
+                    + cell.snappedLeftInset()
+                    + cell.snappedRightInset()
+                    + cell.snapSizeX(padding.getLeft())
+                    + cell.snapSizeX(padding.getRight());
+            return Math.ceil(Math.max(headerWidth(), cellWidth));
+        }
+
+        // The width the header and the chip of every status need.
+        double chipWidth(TableColumn<?, ?> column, StatusChip chip, OrderStatus... statuses) {
+            styleLike(column);
+            cell.setGraphic(chip);
+            double widest = 0;
+            for (OrderStatus status : statuses) {
+                chip.show(status);
+                chip.applyCss();
+                widest = Math.max(widest, chip.prefWidth(-1));
+            }
+            cell.setGraphic(null);
+            return Math.ceil(Math.max(headerWidth(), widest + cell.snappedLeftInset() + cell.snappedRightInset()));
+        }
+
+        private void styleLike(TableColumn<?, ?> column) {
+            title.setText(column.getText());
+            cell.getStyleClass().setAll(cellStyles);
+            // Like a table, which gives its cells the style classes of their column.
+            cell.getStyleClass().addAll(column.getStyleClass());
+            header.getParent().applyCss();
+        }
+
+        private double headerWidth() {
+            return title.prefWidth(-1) + header.snappedLeftInset() + header.snappedRightInset();
+        }
+    }
+
+    private static final class CustomerCell extends TableCell<CustomerMatch, CustomerMatch> {
+
+        private final Label name = new Label();
+        private final Label phone = new Label();
+        private final VBox content = new VBox(name, phone);
+
+        CustomerCell() {
+            name.setWrapText(true);
+            phone.setWrapText(true);
+            phone.getStyleClass().addAll("tw-num", "tw-muted");
+            phone.visibleProperty().bind(phone.textProperty().isNotEmpty());
+            phone.managedProperty().bind(phone.visibleProperty());
+            setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+        }
+
+        @Override
+        protected double computePrefHeight(double width) {
+            // TableRow asks for the cell's height without supplying the column width.
+            return super.computePrefHeight(
+                    width < 0 && getTableColumn() != null ? getTableColumn().getWidth() : width);
+        }
+
+        @Override
+        protected void updateItem(CustomerMatch customer, boolean empty) {
+            super.updateItem(customer, empty);
+            if (empty || customer == null) {
+                setGraphic(null);
+                return;
+            }
+            name.setText(customer.fullName());
+            // TODO(tw-66): phones are shown as stored; format them by the selected locale's conventions.
+            phone.setText(orEmpty(customer.phone()));
+            setGraphic(content);
+        }
     }
 
     /** One order of the service book: its header, the complaint and findings, then each job with its parts. */
