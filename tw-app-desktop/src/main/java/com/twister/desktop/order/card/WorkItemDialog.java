@@ -157,7 +157,7 @@ public class WorkItemDialog {
         totalHint.managedProperty().bind(totalHint.visibleProperty());
         MessageLabels.bind(error, model.errorKeyProperty(), messages);
         // One click stores once: the buttons and the window wait while the use case runs.
-        saveButton.disableProperty().bind(model.busyProperty());
+        saveButton.disableProperty().bind(model.saveBlocked());
         cancelButton.disableProperty().bind(model.busyProperty());
         BusyWindow.holdOpenWhile(root, model.busyProperty());
         model.savedProperty().addListener((observable, before, saved) -> {
@@ -194,17 +194,14 @@ public class WorkItemDialog {
     @FXML
     void createService() {
         var dialog = dialogs.showModal(ServiceTypeDialog.class, "serviceTypeDialog.title.new", controller -> {});
-        if (dialog.saved()) {
-            model.reloadChoices(dialog.stored(), null);
-        }
+        // Reloaded even unsaved: a save that finished after the window was closed still fills the list.
+        model.reloadChoices(dialog.saved() ? dialog.stored() : null, null);
     }
 
     @FXML
     void createSpare() {
         var dialog = dialogs.showModal(SpareDialog.class, "spareDialog.title.new", controller -> {});
-        if (dialog.saved()) {
-            model.reloadChoices(null, dialog.stored());
-        }
+        model.reloadChoices(null, dialog.saved() ? dialog.stored() : null);
     }
 
     @FXML
@@ -234,7 +231,7 @@ public class WorkItemDialog {
         }
     }
 
-    /** Shows the action to those allowed to take it, and to the others who takes it. */
+    /** Shows the action to those allowed to take it, and tells everyone else who takes it. */
     private static void showFor(Node action, Node whoActs, ReadOnlyBooleanProperty allowed) {
         shownWhile(action, allowed);
         shownWhile(whoActs, allowed.not());

@@ -386,6 +386,7 @@ class WorkItemDialogViewModelTest {
 
         assertThat(held.waiting()).isOne();
         assertThat(slow.busyProperty().get()).isTrue();
+        assertThat(slow.saveBlocked().get()).isTrue();
         assertThat(told).isEmpty();
 
         held.finishAll();
@@ -433,13 +434,16 @@ class WorkItemDialogViewModelTest {
 
         assertThat(empty.servicesEmptyProperty().get()).isFalse();
         assertThat(empty.sparesEmptyProperty().get()).isFalse();
+        assertThat(empty.saveBlocked().get()).isFalse();
 
         held.finishAll();
 
         assertThat(empty.servicesEmptyProperty().get()).isTrue();
         assertThat(empty.sparesEmptyProperty().get()).isTrue();
+        assertThat(empty.saveBlocked().get()).isTrue();
         assertThat(model.servicesEmptyProperty().get()).isFalse();
         assertThat(model.sparesEmptyProperty().get()).isFalse();
+        assertThat(model.saveBlocked().get()).isFalse();
     }
 
     @Test
@@ -474,6 +478,7 @@ class WorkItemDialogViewModelTest {
         empty.reloadChoices(created.stored(), null);
 
         assertThat(empty.servicesEmptyProperty().get()).isFalse();
+        assertThat(empty.saveBlocked().get()).isFalse();
         assertThat(empty.serviceProperty().get().id()).isEqualTo(created.stored());
         assertThat(empty.labourProperty().get()).isEqualTo("22.50");
         assertThat(empty.totalProperty().get()).isEqualTo(new Money(22_50));

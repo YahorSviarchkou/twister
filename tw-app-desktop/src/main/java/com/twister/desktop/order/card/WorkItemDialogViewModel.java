@@ -26,6 +26,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.ToLongFunction;
+import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
@@ -36,6 +37,7 @@ import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
+import javafx.beans.value.ObservableBooleanValue;
 import javafx.collections.FXCollections;
 import javafx.collections.ListChangeListener;
 import javafx.collections.ObservableList;
@@ -87,6 +89,7 @@ public class WorkItemDialogViewModel {
     private final StringProperty errorKey = new SimpleStringProperty();
     private final ReadOnlyBooleanWrapper saved = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper busy = new ReadOnlyBooleanWrapper();
+    private final BooleanBinding saveBlocked = busy.or(servicesEmpty);
     private Consumer<WorkItemId> onSaved = item -> {};
     private Runnable onChangedMeanwhile = () -> {};
     private OrderId orderId;
@@ -261,6 +264,11 @@ public class WorkItemDialogViewModel {
     /** Whether the item is being stored now; the window keeps open and its buttons wait. */
     public ReadOnlyBooleanProperty busyProperty() {
         return busy.getReadOnlyProperty();
+    }
+
+    /** Whether saving is out of reach: while the item is being stored, or while the price list has nothing to pick. */
+    public ObservableBooleanValue saveBlocked() {
+        return saveBlocked;
     }
 
     public Mode mode() {
