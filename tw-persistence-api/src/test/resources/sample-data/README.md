@@ -15,7 +15,7 @@ English sample data for trying the desktop app by hand (TW-106): `sample-data.sq
 
 Orders have complaints (a few left empty), diagnoses (some long and on several lines), diagnosis fees, estimates with services and parts, approvals in person, by phone, by messenger and automatic ones, items the customer declined, waits for parts and the full status history of every order and work item. Older orders keep the lower prices they were charged before a price rise.
 
-The workshop's details are left empty, so the Workshop screen still shows the first set-up.
+The workshop's details are left empty, so the Settings screen still shows the first set-up.
 
 ## Staff
 
