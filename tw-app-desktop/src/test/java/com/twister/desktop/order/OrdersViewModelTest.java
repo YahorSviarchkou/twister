@@ -5,7 +5,9 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import com.twister.desktop.shared.Background;
 import com.twister.desktop.shared.DirectBackground;
+import com.twister.desktop.shared.EmptyList;
 import com.twister.desktop.shared.HeldBackground;
+import com.twister.desktop.shared.RecordingIntakeStarter;
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.order.ApprovalChannel;
 import com.twister.domain.order.OrderId;
@@ -70,6 +72,112 @@ class OrdersViewModelTest {
 
         assertThat(model.rows()).isEmpty();
         assertThat(model.totalProperty().get()).isZero();
+        assertThat(model.emptyProperty().get()).isEqualTo(EmptyList.FILTERED_OUT);
+    }
+
+    @Test
+    void anEmptyWorkshopOffersTheFirstOrderToWhoMayAcceptIt() {
+        var intake = new RecordingIntakeStarter();
+        model.setIntakeStarter(intake);
+        workflow.session.switchTo(SwitchableActor.FRONT_DESK);
+
+        model.shown();
+
+        assertThat(model.emptyProperty().get()).isEqualTo(EmptyList.NOTHING_YET);
+        assertThat(model.mayStartOrder()).isTrue();
+
+        model.startOrder();
+
+        assertThat(intake.started).containsExactly("new");
+    }
+
+    @Test
+    void mechanicIsNotOfferedANewOrder() {
+        var intake = new RecordingIntakeStarter();
+        model.setIntakeStarter(intake);
+        workflow.session.switchTo(SwitchableActor.MECHANIC);
+
+        model.shown();
+
+        assertThat(model.emptyProperty().get()).isEqualTo(EmptyList.NOTHING_YET);
+        assertThat(model.mayStartOrder()).isFalse();
+
+        model.startOrder();
+
+        assertThat(intake.started).isEmpty();
+    }
+
+    @Test
+    void withoutAnIntakeNobodyIsOfferedANewOrder() {
+        model.shown();
+
+        assertThat(model.mayStartOrder()).isFalse();
+    }
+
+    @Test
+    void noGroupChosenInAnEmptyWorkshopStillSaysThereAreNoOrders() {
+        model.shown();
+
+        for (StatusGroup group : StatusGroup.values()) {
+            model.groupProperty(group).set(false);
+        }
+
+        assertThat(model.emptyProperty().get()).isEqualTo(EmptyList.NOTHING_YET);
+    }
+
+    @Test
+    void groupsHidingEveryOrderOfferAllStatusesReadOnce() {
+        OrderId cancelled = workflow.newOrder();
+        workflow.cancel(cancelled, "Changed their mind");
+        var background = new HeldBackground();
+        var held = model(background);
+        held.shown();
+        background.finishAll();
+
+        assertThat(held.rows()).isEmpty();
+        assertThat(held.emptyProperty().get()).isEqualTo(EmptyList.FILTERED_OUT);
+
+        held.showAllStatuses();
+
+        assertThat(background.waiting()).isEqualTo(1);
+        background.finishAll();
+        for (StatusGroup group : StatusGroup.values()) {
+            assertThat(held.groupProperty(group).get()).as(group.name()).isTrue();
+        }
+        assertThat(held.rows()).extracting(BoardRow::id).containsExactly(cancelled);
+        assertThat(held.emptyProperty().get()).isNull();
+    }
+
+    @Test
+    void aSearchThatMatchesNothingNamesTheTextAndWinsOverTheGroups() {
+        accept("Petrov");
+        model.shown();
+
+        model.search(" Sidorov ");
+
+        assertThat(model.emptyProperty().get()).isEqualTo(EmptyList.notFound("Sidorov"));
+
+        model.groupProperty(StatusGroup.ACTIVE).set(false);
+
+        assertThat(model.emptyProperty().get()).isEqualTo(EmptyList.notFound("Sidorov"));
+    }
+
+    @Test
+    void clearingTheSearchKeepsTheChosenGroups() {
+        accept("Petrov");
+        model.shown();
+        model.groupProperty(StatusGroup.ACTIVE).set(false);
+        model.search("Sidorov");
+
+        model.clearSearch();
+
+        assertThat(model.groupProperty(StatusGroup.ACTIVE).get()).isFalse();
+        assertThat(model.emptyProperty().get()).isEqualTo(EmptyList.FILTERED_OUT);
+
+        model.groupProperty(StatusGroup.ACTIVE).set(true);
+
+        assertThat(model.rows()).hasSize(1);
+        assertThat(model.emptyProperty().get()).isNull();
     }
 
     @Test

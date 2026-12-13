@@ -1,6 +1,8 @@
 package com.twister.desktop.order;
 
 import com.twister.desktop.shared.Background;
+import com.twister.desktop.shared.EmptyList;
+import com.twister.desktop.shared.IntakeStarter;
 import com.twister.domain.access.Permission;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderStatus;
@@ -14,6 +16,7 @@ import com.twister.workflow.order.ShowBoardHandler;
 import com.twister.workflow.shared.CurrentActor;
 import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -24,6 +27,8 @@ import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.IntegerProperty;
+import javafx.beans.property.ReadOnlyObjectProperty;
+import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleIntegerProperty;
 import javafx.beans.property.SimpleStringProperty;
@@ -57,12 +62,16 @@ public class OrdersViewModel {
     private final Map<StatusGroup, BooleanProperty> groups = new EnumMap<>(StatusGroup.class);
     private final StringProperty errorKey = new SimpleStringProperty();
     private final StringProperty doneKey = new SimpleStringProperty();
+    private final ReadOnlyObjectWrapper<EmptyList> empty = new ReadOnlyObjectWrapper<>();
     // A strong reference of its own: the relay is told to forget exactly this object.
     private final Consumer<Set<OrderId>> onChanged = changed -> refresh();
 
     private String text = "";
     private Consumer<OrderId> opener = id -> {};
+    private IntakeStarter intake;
     private boolean started;
+    // Set while several groups change at once, so they are read once at the end.
+    private boolean regrouping;
     // Each request takes the next number; an answer to an older one is stale and dropped.
     private long requests;
     private boolean loading;
@@ -83,7 +92,11 @@ public class OrdersViewModel {
         this.background = background;
         for (StatusGroup group : StatusGroup.values()) {
             var shown = new SimpleBooleanProperty(group == StatusGroup.ACTIVE || group == StatusGroup.READY);
-            shown.addListener((observable, before, now) -> filterChanged());
+            shown.addListener((observable, before, now) -> {
+                if (!regrouping) {
+                    filterChanged();
+                }
+            });
             groups.put(group, shown);
         }
     }
@@ -115,6 +128,22 @@ public class OrdersViewModel {
             return;
         }
         this.text = next;
+        filterChanged();
+    }
+
+    /** Empties the search and keeps the chosen groups. */
+    public void clearSearch() {
+        search("");
+    }
+
+    /** Chooses every status group, read once. */
+    public void showAllStatuses() {
+        regrouping = true;
+        try {
+            groups.values().forEach(shown -> shown.set(true));
+        } finally {
+            regrouping = false;
+        }
         filterChanged();
     }
 
@@ -151,6 +180,25 @@ public class OrdersViewModel {
     /** Whether the signed-in person may cancel orders at all; the menu entry is offered only then. */
     public boolean mayCancel() {
         return access.allows(actor.current(), Permission.ORDER_CANCEL);
+    }
+
+    /**
+     * Where a new order starts; {@code null} while the app has no intake, which hides the button of the empty table.
+     */
+    public void setIntakeStarter(IntakeStarter intake) {
+        this.intake = intake;
+    }
+
+    /** Whether the empty table offers this person a new order: the app has an intake and they may accept orders. */
+    public boolean mayStartOrder() {
+        return intake != null && access.allows(actor.current(), Permission.ORDER_ACCEPT);
+    }
+
+    /** Opens the intake of a new order over the table, if this person may. */
+    public void startOrder() {
+        if (mayStartOrder()) {
+            intake.start();
+        }
     }
 
     /** Whether this order can be cancelled by this person now. */
@@ -209,20 +257,14 @@ public class OrdersViewModel {
     private void request(int limit, int offset, boolean append) {
         long request = ++requests;
         Set<OrderStatus> statuses = chosenStatuses();
-        if (statuses.isEmpty()) {
-            // ShowBoard reads no statuses as every status; no group chosen here means nothing to show.
-            loading = false;
-            rows.clear();
-            total.set(0);
-            return;
-        }
+        String searched = text;
         loading = true;
         errorKey.set(null);
         background.run(
-                () -> showBoard.handle(new ShowBoard(statuses, text, limit, offset)),
-                board -> {
+                () -> read(statuses, searched, limit, offset, append),
+                loaded -> {
                     if (request == requests) {
-                        show(board, append);
+                        show(loaded, append);
                     }
                 },
                 refused -> {
@@ -233,12 +275,30 @@ public class OrdersViewModel {
                 });
     }
 
-    private void show(Board board, boolean append) {
+    private Loaded read(Set<OrderStatus> statuses, String searched, int limit, int offset, boolean append) {
+        // ShowBoard reads no statuses as every status; no group chosen here means no rows.
+        Board board = statuses.isEmpty()
+                ? new Board(List.of(), 0)
+                : showBoard.handle(new ShowBoard(statuses, searched, limit, offset));
+        if (append || board.total() > 0) {
+            return new Loaded(board, null);
+        }
+        if (!searched.isEmpty()) {
+            return new Loaded(board, EmptyList.notFound(searched));
+        }
+        // The groups hid every order, or there is none to hide: one row of any status tells which.
+        boolean anyOrder = showBoard.handle(new ShowBoard(Set.of(), "", 1, 0)).total() > 0;
+        return new Loaded(board, anyOrder ? EmptyList.FILTERED_OUT : EmptyList.NOTHING_YET);
+    }
+
+    private void show(Loaded loaded, boolean append) {
         loading = false;
+        Board board = loaded.board();
         if (append) {
             rows.addAll(board.rows());
         } else {
             rows.setAll(board.rows());
+            empty.set(loaded.empty());
         }
         total.set(board.total());
         if (refreshAfterLoad) {
@@ -275,6 +335,11 @@ public class OrdersViewModel {
         return groups.get(group);
     }
 
+    /** Why the table is empty, {@code null} while it has rows or before the first read. */
+    public ReadOnlyObjectProperty<EmptyList> emptyProperty() {
+        return empty.getReadOnlyProperty();
+    }
+
     /** The message key of the last problem, {@code null} if there is none. */
     public StringProperty errorKeyProperty() {
         return errorKey;
@@ -284,4 +349,6 @@ public class OrdersViewModel {
     public StringProperty doneKeyProperty() {
         return doneKey;
     }
+
+    private record Loaded(Board board, EmptyList empty) {}
 }

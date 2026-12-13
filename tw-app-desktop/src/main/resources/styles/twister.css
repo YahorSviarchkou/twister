@@ -635,8 +635,19 @@
 }
 
 /* AtlantaFX enlarges the text of an empty table; a muted one reads like the other empty states of the page. */
-.table-view .placeholder > .label.tw-muted {
+.table-view .placeholder .label.tw-muted {
     -fx-font-size: 1em;
+}
+
+/* An empty table that says why and offers the way out: a centred column, a long translation wraps. */
+.tw-empty-state {
+    -fx-alignment: CENTER;
+    -fx-spacing: 8px;
+    -fx-padding: 24px;
+}
+
+.tw-empty-state > .label {
+    -fx-text-alignment: CENTER;
 }
 
 .tw-toolbar {
