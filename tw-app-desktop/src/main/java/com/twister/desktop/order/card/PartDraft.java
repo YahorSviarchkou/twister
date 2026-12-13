@@ -48,7 +48,10 @@ public final class PartDraft {
         return unitPrice;
     }
 
-    /** The unit price times the quantity, {@code null} while either is not a valid number. */
+    /**
+     * The unit price times the quantity, {@code null} while either is not a valid number or the product is too large
+     * for {@link Money}.
+     */
     public ReadOnlyObjectProperty<Money> totalProperty() {
         return total.getReadOnlyProperty();
     }
@@ -79,6 +82,14 @@ public final class PartDraft {
     private void recount() {
         Optional<Integer> count = count();
         Optional<Money> price = price();
-        total.set(count.isPresent() && price.isPresent() ? price.get().times(count.get()) : null);
+        if (count.isEmpty() || price.isEmpty()) {
+            total.set(null);
+            return;
+        }
+        try {
+            total.set(price.get().times(count.get()));
+        } catch (ArithmeticException tooLarge) {
+            total.set(null);
+        }
     }
 }

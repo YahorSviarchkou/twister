@@ -3,6 +3,8 @@ package com.twister.desktop.shared.ui;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.twister.domain.shared.Money;
+import java.text.DecimalFormatSymbols;
+import java.util.List;
 import java.util.Locale;
 import org.junit.jupiter.api.Test;
 
@@ -54,5 +56,15 @@ class MoneyFormatTest {
         assertThat(MoneyFormat.parse("-5", Locale.US)).isEmpty();
         assertThat(MoneyFormat.parse("1.005", Locale.US)).isEmpty();
         assertThat(MoneyFormat.parse("99999999999999999999", Locale.US)).isEmpty();
+        assertThat(MoneyFormat.parse("92233720368547758.08", Locale.US)).isEmpty();
+    }
+
+    @Test
+    void notANumberAndInfinityAreNoAmount() {
+        for (Locale locale : List.of(Locale.US, RUSSIAN)) {
+            var symbols = DecimalFormatSymbols.getInstance(locale);
+            assertThat(MoneyFormat.parse(symbols.getNaN(), locale)).isEmpty();
+            assertThat(MoneyFormat.parse(symbols.getInfinity(), locale)).isEmpty();
+        }
     }
 }
