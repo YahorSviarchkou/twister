@@ -6,19 +6,21 @@ import com.twister.desktop.shared.ui.StatusLook;
 import com.twister.domain.order.OrderStatus;
 import com.twister.fx.javafx.i18n.FxMessages;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import javafx.scene.control.Label;
 import javafx.scene.control.OverrunStyle;
 import javafx.scene.control.Tooltip;
-import javafx.scene.layout.HBox;
+import javafx.scene.layout.ColumnConstraints;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import org.kordamp.ikonli.feather.Feather;
 import org.kordamp.ikonli.javafx.FontIcon;
 
-final class OrderStepper extends HBox {
+final class OrderStepper extends GridPane {
 
     private final FxMessages messages;
     private final DateTimeFormatter times;
@@ -31,10 +33,18 @@ final class OrderStepper extends HBox {
     }
 
     void show(List<OrderStep> steps, String cancellationNote) {
-        getChildren()
-                .setAll(steps.stream()
-                        .map(step -> stepNode(step, cancellationNote))
-                        .toList());
+        getChildren().clear();
+        getColumnConstraints().clear();
+        for (int column = 0; column < steps.size(); column++) {
+            // Percentage columns give every step the same share and let the grid measure the wrapped texts at that
+            // width; a box of zero-width children measured them at zero and reported a height of hundreds of pixels.
+            var constraints = new ColumnConstraints();
+            constraints.setPercentWidth(100.0 / steps.size());
+            constraints.setHgrow(Priority.ALWAYS);
+            constraints.setFillWidth(true);
+            getColumnConstraints().add(constraints);
+            add(stepNode(steps.get(column), cancellationNote), column, 0);
+        }
     }
 
     private VBox stepNode(OrderStep step, String cancellationNote) {
@@ -56,33 +66,36 @@ final class OrderStepper extends HBox {
                         "tw-step",
                         "tw-step-" + step.state().name().toLowerCase(Locale.ROOT),
                         look.family().styleClass());
-        // Give each step the same share of the row, regardless of its text's preferred width.
-        node.setPrefWidth(0);
         node.setMinWidth(0);
         node.setMaxWidth(Double.MAX_VALUE);
-        HBox.setHgrow(node, Priority.ALWAYS);
 
-        String accessible = label.getText() + ", " + stateName(step.state());
+        // The step's own label carries what a screen reader says: Windows UI Automation skips plain containers.
+        var accessible = new ArrayList<>(List.of(label.getText(), stateName(step.state())));
         String time = step.at() == null ? null : times.format(step.at());
         if (step.waitingForParts()) {
             var waiting = wrappingLabel(messages.get("order.status.WAITING_FOR_PARTS"), "tw-step-waiting");
             waiting.setGraphic(new FontIcon(Feather.PACKAGE));
             node.getChildren().add(waiting);
-            accessible += ", " + waiting.getText();
+            accessible.add(waiting.getText());
         }
         if (step.state() == State.SKIPPED) {
             node.getChildren().add(wrappingLabel(messages.get("orderCard.step.skipped"), "tw-step-date"));
         } else if (time != null) {
             String date = step.state() == State.CURRENT ? messages.get("orderCard.step.since", time) : time;
             node.getChildren().add(wrappingLabel(date, "tw-step-date"));
-            String details = step.byName() == null ? time : time + " · " + step.byName();
+            accessible.add(date);
+            String details = time;
+            if (step.byName() != null) {
+                details += " · " + step.byName();
+                accessible.add(step.byName());
+            }
             if (step.state() == State.CANCELLED && cancellationNote != null && !cancellationNote.isBlank()) {
                 details += "\n" + cancellationNote;
+                accessible.add(cancellationNote);
             }
             Tooltip.install(node, new Tooltip(details));
-            accessible += ", " + time;
         }
-        node.setAccessibleText(accessible);
+        label.setAccessibleText(String.join(", ", accessible));
         return node;
     }
 

@@ -26,8 +26,17 @@ final class OrderSteps {
     static List<OrderStep> of(OrderCard card) {
         var latest = new EnumMap<OrderStatus, StatusEntry<OrderStatus>>(OrderStatus.class);
         boolean closedWithoutRepair = false;
-        for (var entry : card.history()) {
-            latest.put(stepFor(entry.to()), entry);
+        var history = card.history();
+        for (int i = 0; i < history.size(); i++) {
+            var entry = history.get(i);
+            // A cascade passes through a status within one operation, as WAITING_FOR_PARTS -> IN_PROGRESS -> READY
+            // when the last waiting item is cancelled. Such an entry says nothing about when the step was reached,
+            // so it only counts when the step has no earlier entry, like APPROVAL on an estimate approved at once.
+            boolean passedThrough =
+                    i + 1 < history.size() && history.get(i + 1).at().equals(entry.at());
+            if (!passedThrough || !latest.containsKey(stepFor(entry.to()))) {
+                latest.put(stepFor(entry.to()), entry);
+            }
             closedWithoutRepair |= entry.from() == DIAGNOSIS && entry.to() == READY;
         }
 

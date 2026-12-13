@@ -83,6 +83,44 @@ class OrderStepsTest {
     }
 
     @Test
+    void cancellingTheLastWaitingItemKeepsWhenTheRepairStepWasEntered() {
+        var id = workflow.diagnosedOrder();
+        var done = workflow.addItem(id, 100);
+        var waiting = workflow.addItem(id, 200);
+        advance();
+        workflow.submitEstimate.handle(new SubmitEstimate(id));
+        approve(id);
+        workflow.move(id, done, WorkItemAction.START);
+        workflow.move(id, done, WorkItemAction.FINISH);
+        workflow.session.switchTo(SwitchableActor.MECHANIC);
+        advance();
+        workflow.move(id, waiting, WorkItemAction.WAIT_FOR_PARTS);
+        var waitingSince = workflow.clock.instant();
+        workflow.session.switchTo(SwitchableActor.OWNER);
+        advance();
+        workflow.move(id, waiting, WorkItemAction.CANCEL);
+
+        assertThat(steps(id).subList(3, 5))
+                .containsExactly(
+                        new OrderStep(IN_PROGRESS, DONE, waitingSince, "Mechanic", false),
+                        new OrderStep(READY, CURRENT, workflow.clock.instant(), "Owner", false));
+    }
+
+    @Test
+    void anEstimateApprovedAtOnceShowsTheApprovalStepAtSubmission() {
+        var id = workflow.diagnosedOrder();
+        workflow.addItem(id, 100);
+        workflow.approveWithoutCallBelow(1_000_000);
+        advance();
+        workflow.submitEstimate.handle(new SubmitEstimate(id));
+
+        assertThat(steps(id).subList(2, 4))
+                .containsExactly(
+                        new OrderStep(APPROVAL, DONE, workflow.clock.instant(), "Owner", false),
+                        new OrderStep(IN_PROGRESS, CURRENT, workflow.clock.instant(), "Owner", false));
+    }
+
+    @Test
     void closingWithoutRepairSkipsApprovalAndInProgress() {
         var id = workflow.diagnosedOrder();
         advance();

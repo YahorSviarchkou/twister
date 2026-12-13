@@ -756,7 +756,7 @@
 
 /* Order steps use the same families as status chips. */
 .tw-stepper {
-    -fx-spacing: 8px;
+    -fx-hgap: 8px;
 }
 
 .tw-step {
