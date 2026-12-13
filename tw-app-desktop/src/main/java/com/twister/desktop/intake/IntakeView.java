@@ -200,6 +200,9 @@ public class IntakeView {
     private TextArea complaint;
 
     @FXML
+    private HBox dueRow;
+
+    @FXML
     private DatePicker dueDate;
 
     @FXML
@@ -238,14 +241,16 @@ public class IntakeView {
         bindCustomer();
         bindVehicle();
         bindComplaintAndDueDate();
-        // Problems of accepting concern the order as a whole, so they stay beside the button.
-        var fields = new FormFields(messages, error, model.errorKeyProperty(), key -> null);
+        // Problems of the complaint or the due date show beside the field; the rest concern the order as a whole.
+        var fields = new FormFields(messages, error, model.errorKeyProperty(), this::acceptField);
+        fields.field(complaintLabel, complaint);
+        fields.field(dueLabel, dueDate, dueRow, dueDate.valueProperty());
         fields.required(customerTitle);
         fields.required(vehicleTitle);
         fields.required(complaintLabel);
         fields.required(dueLabel);
         accept.disableProperty().bind(model.canAccept().not());
-        fields.stillNeeded(acceptNeeded, model.missingFieldsProperty());
+        fields.stillNeeded(accept, acceptNeeded, model.missingFieldsProperty());
         root.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
             if (ACCEPT.match(event)) {
                 event.consume();
@@ -327,6 +332,14 @@ public class IntakeView {
         fields.submit(saveCustomer, customerNeeded, customerForm.missingFieldsProperty());
 
         chosen.addListener((observable, before, customer) -> showCustomer(customer));
+    }
+
+    private Node acceptField(String key) {
+        return switch (IntakeViewModel.fieldOf(key)) {
+            case "complaint" -> complaint;
+            case "dueDate" -> dueDate;
+            case null, default -> null;
+        };
     }
 
     private Node customerField(String key) {

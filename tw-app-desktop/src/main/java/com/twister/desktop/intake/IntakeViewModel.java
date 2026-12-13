@@ -89,11 +89,12 @@ public class IntakeViewModel {
         newCustomer = new NewCustomerForm(registerCustomer, show, background);
         newVehicle = new NewVehicleForm(registerVehicle, vehicleChoices, addVehicleBrand, background, clock);
         ObjectBinding<List<String>> lacking = FormFields.missingFields(
-                new RequiredField("intake.customer.title", customer.isNull()),
-                new RequiredField("intake.vehicle.title", vehicle.isNull()),
+                new RequiredField("intake.required.customer", customer.isNull()),
+                new RequiredField("intake.required.vehicle", vehicle.isNull()),
                 new RequiredField(
-                        "intake.complaint", complaint.map(String::isBlank).orElse(true)),
-                new RequiredField("intake.due", dueDate.isNull()));
+                        "intake.required.complaint",
+                        complaint.map(String::isBlank).orElse(true)),
+                new RequiredField("intake.required.due", dueDate.isNull()));
         // Nothing is missing while the order is being accepted or once it is.
         missingFields = Bindings.createObjectBinding(
                 () -> busy.get() || accepted.get() != null ? List.of() : lacking.get(), lacking, busy, accepted);
@@ -313,6 +314,15 @@ public class IntakeViewModel {
      */
     public ObservableValue<List<String>> missingFieldsProperty() {
         return missingFields;
+    }
+
+    /** The field a problem of accepting is about: {@code complaint} or {@code dueDate}; {@code null} if none. */
+    static String fieldOf(String key) {
+        return switch (key) {
+            case String value when value.startsWith("order.complaint.") -> "complaint";
+            case String value when value.startsWith("order.dueDate.") -> "dueDate";
+            case null, default -> null;
+        };
     }
 
     public NewCustomerForm newCustomer() {

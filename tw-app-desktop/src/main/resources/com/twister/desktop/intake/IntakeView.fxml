@@ -171,7 +171,7 @@
                             <Label fx:id="complaintLabel" text="%intake.complaint" styleClass="tw-field-label"/>
                             <TextArea fx:id="complaint" prefRowCount="3" wrapText="true"/>
                             <Label fx:id="dueLabel" text="%intake.due" styleClass="tw-field-label"/>
-                            <HBox spacing="8" alignment="CENTER_LEFT">
+                            <HBox fx:id="dueRow" spacing="8" alignment="CENTER_LEFT">
                                 <DatePicker fx:id="dueDate" styleClass="tw-num"/>
                                 <Button text="%intake.due.in2" onAction="#dueIn2" styleClass="small"/>
                                 <Button text="%intake.due.in4" onAction="#dueIn4" styleClass="small"/>

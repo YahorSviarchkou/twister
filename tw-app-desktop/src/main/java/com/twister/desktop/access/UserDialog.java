@@ -75,7 +75,7 @@ public class UserDialog {
             hint.getStyleClass().add("tw-muted");
             hint.setWrapText(true);
             hint.setMinHeight(Region.USE_PREF_SIZE);
-            hint.visibleProperty().bind(pinFields.visibleProperty());
+            hint.visibleProperty().bind(model.newPersonProperty());
             hint.managedProperty().bind(hint.visibleProperty());
             roles.getChildren().add(new VBox(2, box, hint));
         }

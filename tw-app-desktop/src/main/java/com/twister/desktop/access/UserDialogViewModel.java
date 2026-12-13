@@ -53,6 +53,7 @@ public class UserDialogViewModel {
     private final ReadOnlyBooleanWrapper saved = new ReadOnlyBooleanWrapper();
     private final BooleanBinding pinOptional;
     private final ObjectProperty<UserSummary> editing = new SimpleObjectProperty<>();
+    private final BooleanBinding newPerson = editing.isNull();
     private final BooleanBinding pinRequired;
     private final ObservableValue<List<String>> missingFields;
 
@@ -70,7 +71,7 @@ public class UserDialogViewModel {
                         && !roles.get(Role.OWNER).get(),
                 modes.modeProperty(),
                 roles.get(Role.OWNER));
-        pinRequired = editing.isNull().and(pinOptional.not());
+        pinRequired = newPerson.and(pinOptional.not());
         var rolesMissing = Bindings.createBooleanBinding(
                 () -> roles.values().stream().noneMatch(BooleanProperty::get),
                 roles.values().toArray(BooleanProperty[]::new));
@@ -94,7 +95,12 @@ public class UserDialogViewModel {
     }
 
     public boolean isNew() {
-        return editing.get() == null;
+        return newPerson.get();
+    }
+
+    /** Whether a new person is being added rather than an existing one edited. */
+    public BooleanBinding newPersonProperty() {
+        return newPerson;
     }
 
     public void save() {

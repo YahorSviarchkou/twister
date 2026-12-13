@@ -13,8 +13,6 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import javafx.beans.binding.Bindings;
-import javafx.beans.binding.StringBinding;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleStringProperty;
@@ -38,7 +36,6 @@ public class NewCustomerForm {
     private final StringProperty phone = new SimpleStringProperty("");
     private final StringProperty email = new SimpleStringProperty("");
     private final StringProperty errorKey = new SimpleStringProperty();
-    private final StringBinding errorField = Bindings.createStringBinding(() -> fieldOf(errorKey.get()), errorKey);
     // Intake needs the phone as well as the names the customer record requires; see save.
     private final ObservableValue<List<String>> missingFields = FormFields.missingFields(
             new RequiredField(
@@ -103,7 +100,10 @@ public class NewCustomerForm {
         errorKey.set(null);
     }
 
-    /** The field a problem is about, as {@link #errorField()} names it; {@code null} if none. */
+    /**
+     * The field a problem is about: {@code surname}, {@code name}, {@code patronymic}, {@code phone} or {@code email};
+     * {@code null} if none.
+     */
     static String fieldOf(String key) {
         if (key == null) {
             return null;
@@ -139,14 +139,6 @@ public class NewCustomerForm {
     /** The message key of the last problem, {@code null} if there is none. */
     public StringProperty errorKeyProperty() {
         return errorKey;
-    }
-
-    /**
-     * The field the last problem is about: {@code surname}, {@code name}, {@code phone} or {@code email}; {@code null}
-     * if none.
-     */
-    public StringBinding errorField() {
-        return errorField;
     }
 
     /** Message keys of the required fields still blank, in the order of the form. */

@@ -169,13 +169,13 @@ class IntakeViewModelTest {
         model.saveNewCustomer();
 
         assertThat(form.errorKeyProperty().get()).isEqualTo("intake.customer.phone.missing");
-        assertThat(form.errorField().get()).isEqualTo("phone");
+        assertThat(NewCustomerForm.fieldOf(form.errorKeyProperty().get())).isEqualTo("phone");
 
         form.phoneProperty().set("+375 29 123-45-67");
         model.saveNewCustomer();
 
         assertThat(form.errorKeyProperty().get()).isEqualTo("customer.name.missing");
-        assertThat(form.errorField().get()).isEqualTo("name");
+        assertThat(NewCustomerForm.fieldOf(form.errorKeyProperty().get())).isEqualTo("name");
 
         form.nameProperty().set("Denis");
         model.saveNewCustomer();
@@ -314,15 +314,20 @@ class IntakeViewModelTest {
     @Test
     void listsWhatAcceptingStillNeedsInTheOrderOfTheForm() {
         assertThat(model.missingFieldsProperty().getValue())
-                .containsExactly("intake.customer.title", "intake.vehicle.title", "intake.complaint", "intake.due");
+                .containsExactly(
+                        "intake.required.customer",
+                        "intake.required.vehicle",
+                        "intake.required.complaint",
+                        "intake.required.due");
 
         chooseIvanova();
 
-        assertThat(model.missingFieldsProperty().getValue()).containsExactly("intake.complaint", "intake.due");
+        assertThat(model.missingFieldsProperty().getValue())
+                .containsExactly("intake.required.complaint", "intake.required.due");
 
         model.dueInDays(2);
 
-        assertThat(model.missingFieldsProperty().getValue()).containsExactly("intake.complaint");
+        assertThat(model.missingFieldsProperty().getValue()).containsExactly("intake.required.complaint");
         assertThat(model.canAccept().get()).isFalse();
 
         model.complaintProperty().set("Brakes squeal");
@@ -333,7 +338,7 @@ class IntakeViewModelTest {
         model.changeCustomer();
 
         assertThat(model.missingFieldsProperty().getValue())
-                .containsExactly("intake.customer.title", "intake.vehicle.title");
+                .containsExactly("intake.required.customer", "intake.required.vehicle");
         assertThat(model.canAccept().get()).isFalse();
     }
 
@@ -352,7 +357,11 @@ class IntakeViewModelTest {
         model.newIntake();
 
         assertThat(model.missingFieldsProperty().getValue())
-                .containsExactly("intake.customer.title", "intake.vehicle.title", "intake.complaint", "intake.due");
+                .containsExactly(
+                        "intake.required.customer",
+                        "intake.required.vehicle",
+                        "intake.required.complaint",
+                        "intake.required.due");
     }
 
     @Test
@@ -400,7 +409,7 @@ class IntakeViewModelTest {
         model.accept();
 
         assertThat(model.canAccept().get()).isFalse();
-        assertThat(model.missingFieldsProperty().getValue()).containsExactly("intake.complaint");
+        assertThat(model.missingFieldsProperty().getValue()).containsExactly("intake.required.complaint");
         assertThat(model.acceptedProperty().get()).isNull();
         assertThat(orders.orders.all()).isEmpty();
     }
@@ -414,8 +423,15 @@ class IntakeViewModelTest {
         model.accept();
 
         assertThat(model.errorKeyProperty().get()).isEqualTo("order.dueDate.past");
+        assertThat(IntakeViewModel.fieldOf(model.errorKeyProperty().get())).isEqualTo("dueDate");
         assertThat(model.acceptedProperty().get()).isNull();
         assertThat(model.canAccept().get()).isTrue();
+    }
+
+    @Test
+    void complaintProblemsPointAtTheComplaintAndOthersAtNoField() {
+        assertThat(IntakeViewModel.fieldOf("order.complaint.missing")).isEqualTo("complaint");
+        assertThat(IntakeViewModel.fieldOf("order.vehicle.busy")).isNull();
     }
 
     @Test

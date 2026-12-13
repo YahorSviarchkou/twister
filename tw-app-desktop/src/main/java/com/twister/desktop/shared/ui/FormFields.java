@@ -46,13 +46,18 @@ public final class FormFields {
 
     /** The control sits in a VBox so its error can appear directly below it. */
     public void field(Label label, Node control, ObservableValue<?>... edits) {
+        field(label, control, control, edits);
+    }
+
+    /** For a control that shares a row with others: the row sits in a VBox and the error appears below the row. */
+    public void field(Label label, Node control, Node row, ObservableValue<?>... edits) {
         label.setLabelFor(control);
         var error = new Label();
         error.getStyleClass().add("tw-error");
         error.setWrapText(true);
         error.setMinHeight(Region.USE_PREF_SIZE);
-        var parent = (VBox) control.getParent();
-        parent.getChildren().add(parent.getChildren().indexOf(control) + 1, error);
+        var parent = (VBox) row.getParent();
+        parent.getChildren().add(parent.getChildren().indexOf(row) + 1, error);
         MessageLabels.bind(
                 error,
                 Bindings.createStringBinding(() -> errorField() == control ? errorKey.get() : null, errorKey),
@@ -103,11 +108,14 @@ public final class FormFields {
 
     public void submit(Button button, Label stillNeeded, ObservableValue<List<String>> missingFields) {
         button.disableProperty().bind(missingFields.map(keys -> !keys.isEmpty()));
-        stillNeeded(stillNeeded, missingFields);
+        stillNeeded(button, stillNeeded, missingFields);
     }
 
-    /** Lists the missing fields only, for a button that other states disable as well. */
-    public void stillNeeded(Label stillNeeded, ObservableValue<List<String>> missingFields) {
+    /**
+     * Lists the missing fields only, for a button that other states disable as well. The button's accessible help
+     * repeats the list, so a screen reader tells why the button is disabled.
+     */
+    public void stillNeeded(Button button, Label stillNeeded, ObservableValue<List<String>> missingFields) {
         stillNeeded.textProperty().bind(missingFields.map(keys -> {
             if (keys.isEmpty()) {
                 return "";
@@ -115,6 +123,7 @@ public final class FormFields {
             String names = keys.stream().map(messages::get).collect(Collectors.joining(", "));
             return messages.get("form.stillNeeded", names);
         }));
+        button.accessibleHelpProperty().bind(stillNeeded.textProperty().map(text -> text.isEmpty() ? null : text));
         collapseWhenEmpty(stillNeeded);
     }
 

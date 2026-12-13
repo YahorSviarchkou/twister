@@ -172,10 +172,10 @@ abstract class ModalDialogTextsTest {
                             "form.stillNeeded",
                             String.join(
                                     ", ",
-                                    messages.get("intake.customer.title"),
-                                    messages.get("intake.vehicle.title"),
-                                    messages.get("intake.complaint"),
-                                    messages.get("intake.due"))));
+                                    messages.get("intake.required.customer"),
+                                    messages.get("intake.required.vehicle"),
+                                    messages.get("intake.required.complaint"),
+                                    messages.get("intake.required.due"))));
             assertThat(accept.isDisabled()).isTrue();
             assertThat(cutOff(scene)).isEmpty();
             assertThat(scene(needed).getMaxX())
