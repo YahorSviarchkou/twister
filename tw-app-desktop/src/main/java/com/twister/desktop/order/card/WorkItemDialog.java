@@ -1,11 +1,14 @@
 package com.twister.desktop.order.card;
 
+import com.twister.desktop.reference.ServiceTypeDialog;
 import com.twister.desktop.shared.MessageLabels;
 import com.twister.desktop.shared.ui.BusyWindow;
 import com.twister.desktop.shared.ui.MoneyFormat;
+import com.twister.desktop.stock.SpareDialog;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.WorkItemId;
 import com.twister.domain.shared.Money;
+import com.twister.fx.javafx.dialog.Dialogs;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
 import com.twister.workflow.reference.ServiceTypeRow;
@@ -14,6 +17,8 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
+import javafx.beans.property.ReadOnlyBooleanProperty;
+import javafx.beans.value.ObservableBooleanValue;
 import javafx.beans.value.ObservableValue;
 import javafx.collections.ListChangeListener;
 import javafx.fxml.FXML;
@@ -45,12 +50,22 @@ public class WorkItemDialog {
 
     private final WorkItemDialogViewModel model;
     private final FxMessages messages;
+    private final Dialogs dialogs;
 
     @FXML
     private VBox root;
 
     @FXML
     private ComboBox<ServiceTypeRow> service;
+
+    @FXML
+    private VBox servicesEmpty;
+
+    @FXML
+    private Button createService;
+
+    @FXML
+    private Label servicesOwnerAdds;
 
     @FXML
     private TextField labour;
@@ -66,6 +81,15 @@ public class WorkItemDialog {
 
     @FXML
     private Button addPart;
+
+    @FXML
+    private VBox sparesEmpty;
+
+    @FXML
+    private Button createSpare;
+
+    @FXML
+    private Label sparesOwnerAdds;
 
     @FXML
     private Label labourTotal;
@@ -91,9 +115,10 @@ public class WorkItemDialog {
     @FXML
     private Button cancelButton;
 
-    public WorkItemDialog(WorkItemDialogViewModel model, FxMessages messages) {
+    public WorkItemDialog(WorkItemDialogViewModel model, FxMessages messages, Dialogs dialogs) {
         this.model = model;
         this.messages = messages;
+        this.dialogs = dialogs;
     }
 
     @FXML
@@ -112,7 +137,13 @@ public class WorkItemDialog {
                 row.stockQuantity())));
         spare.setCellFactory(list -> new SpareCell());
         spare.setButtonCell(new SpareCell());
+        spare.valueProperty().bindBidirectional(model.spareProperty());
         addPart.disableProperty().bind(spare.valueProperty().isNull());
+        // An empty price list or catalogue shows the way to fill it instead of a picker with nothing to pick.
+        showInstead(servicesEmpty, model.servicesEmptyProperty(), service);
+        showFor(createService, servicesOwnerAdds, model.mayCreateServiceProperty());
+        showInstead(sparesEmpty, model.sparesEmptyProperty(), spare, addPart);
+        showFor(createSpare, sparesOwnerAdds, model.mayCreateSpareProperty());
         model.parts().addListener((ListChangeListener<PartDraft>) change -> showParts());
         partsScroll.visibleProperty().bind(Bindings.isNotEmpty(model.parts()));
         partsScroll.managedProperty().bind(partsScroll.visibleProperty());
@@ -161,6 +192,22 @@ public class WorkItemDialog {
     }
 
     @FXML
+    void createService() {
+        var dialog = dialogs.showModal(ServiceTypeDialog.class, "serviceTypeDialog.title.new", controller -> {});
+        if (dialog.saved()) {
+            model.reloadChoices(dialog.stored(), null);
+        }
+    }
+
+    @FXML
+    void createSpare() {
+        var dialog = dialogs.showModal(SpareDialog.class, "spareDialog.title.new", controller -> {});
+        if (dialog.saved()) {
+            model.reloadChoices(null, dialog.stored());
+        }
+    }
+
+    @FXML
     void addPart() {
         model.addPart(spare.getValue());
         spare.setValue(null);
@@ -177,6 +224,25 @@ public class WorkItemDialog {
             return;
         }
         root.getScene().getWindow().hide();
+    }
+
+    /** Shows the empty state in place of the picker while the list behind it is empty. */
+    private static void showInstead(Node emptyState, ReadOnlyBooleanProperty empty, Node... picker) {
+        shownWhile(emptyState, empty);
+        for (Node node : picker) {
+            shownWhile(node, empty.not());
+        }
+    }
+
+    /** Shows the action to those allowed to take it, and to the others who takes it. */
+    private static void showFor(Node action, Node whoActs, ReadOnlyBooleanProperty allowed) {
+        shownWhile(action, allowed);
+        shownWhile(whoActs, allowed.not());
+    }
+
+    private static void shownWhile(Node node, ObservableBooleanValue condition) {
+        node.visibleProperty().bind(condition);
+        node.managedProperty().bind(node.visibleProperty());
     }
 
     private void showParts() {

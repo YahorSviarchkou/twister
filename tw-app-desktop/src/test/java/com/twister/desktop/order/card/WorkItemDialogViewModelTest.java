@@ -2,9 +2,12 @@ package com.twister.desktop.order.card;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.twister.desktop.reference.ServiceTypeDialogViewModel;
+import com.twister.desktop.shared.Background;
 import com.twister.desktop.shared.DirectBackground;
 import com.twister.desktop.shared.HeldBackground;
 import com.twister.desktop.shared.ui.MoneyFormat;
+import com.twister.desktop.stock.SpareDialogViewModel;
 import com.twister.domain.order.ApprovalChannel;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderNumber;
@@ -48,6 +51,8 @@ class WorkItemDialogViewModelTest {
             stock.list,
             workflow.addWorkItem,
             workflow.proposeExtraWork,
+            workflow.session,
+            workflow.access,
             new DirectBackground(),
             new FxMessages(new StaticMessageSource(), Locale.US));
     private OrderId order;
@@ -278,6 +283,8 @@ class WorkItemDialogViewModelTest {
                 stock.list,
                 other.addWorkItem,
                 other.proposeExtraWork,
+                other.session,
+                other.access,
                 new DirectBackground(),
                 new FxMessages(new StaticMessageSource(), Locale.US));
         List<String> refreshed = new ArrayList<>();
@@ -359,6 +366,8 @@ class WorkItemDialogViewModelTest {
                 stock.list,
                 workflow.addWorkItem,
                 workflow.proposeExtraWork,
+                workflow.session,
+                workflow.access,
                 held,
                 new FxMessages(new StaticMessageSource(), Locale.US));
         List<WorkItemId> told = new ArrayList<>();
@@ -397,6 +406,8 @@ class WorkItemDialogViewModelTest {
                 stock.list,
                 workflow.addWorkItem,
                 workflow.proposeExtraWork,
+                workflow.session,
+                workflow.access,
                 held,
                 new FxMessages(new StaticMessageSource(), Locale.US));
         slow.prepare(order, WorkItemDialogViewModel.Mode.EXTRA_WORK);
@@ -411,6 +422,112 @@ class WorkItemDialogViewModelTest {
         assertThat(slow.errorKeyProperty().get()).isEqualTo("order.extraWork.notInWork");
         slow.save();
         assertThat(held.waiting()).isOne();
+    }
+
+    @Test
+    void anEmptyPriceListAndCatalogueShowOnlyOnceTheyAreLoaded() {
+        var held = new HeldBackground();
+        var empty = emptyChoices(held);
+
+        empty.load();
+
+        assertThat(empty.servicesEmptyProperty().get()).isFalse();
+        assertThat(empty.sparesEmptyProperty().get()).isFalse();
+
+        held.finishAll();
+
+        assertThat(empty.servicesEmptyProperty().get()).isTrue();
+        assertThat(empty.sparesEmptyProperty().get()).isTrue();
+        assertThat(model.servicesEmptyProperty().get()).isFalse();
+        assertThat(model.sparesEmptyProperty().get()).isFalse();
+    }
+
+    @Test
+    void onlyThoseWhoManageThePriceListAndTheSparesMayCreateThemFromHere() {
+        var empty = emptyChoices(new DirectBackground());
+        empty.load();
+        assertThat(empty.mayCreateServiceProperty().get()).isFalse();
+        assertThat(empty.mayCreateSpareProperty().get()).isFalse();
+
+        workflow.session.switchTo(SwitchableActor.FRONT_DESK);
+        empty.load();
+        assertThat(empty.mayCreateServiceProperty().get()).isFalse();
+        assertThat(empty.mayCreateSpareProperty().get()).isFalse();
+
+        workflow.session.switchTo(SwitchableActor.OWNER);
+        empty.load();
+        assertThat(empty.mayCreateServiceProperty().get()).isTrue();
+        assertThat(empty.mayCreateSpareProperty().get()).isTrue();
+    }
+
+    @Test
+    void aServiceCreatedFromTheEmptyPriceListIsPickedWithItsPrice() {
+        var prices = new PriceListTestWorkflow(workflow.session);
+        var empty = dialog(prices, new StockTestWorkflow(workflow.session), new DirectBackground());
+        workflow.session.switchTo(SwitchableActor.OWNER);
+        empty.load();
+        var created = new ServiceTypeDialogViewModel(prices.add, prices.change, new DirectBackground(), messages());
+        created.nameProperty().set("Brake bleed");
+        created.priceProperty().set("22.50");
+        created.save();
+
+        empty.reloadChoices(created.stored(), null);
+
+        assertThat(empty.servicesEmptyProperty().get()).isFalse();
+        assertThat(empty.serviceProperty().get().id()).isEqualTo(created.stored());
+        assertThat(empty.labourProperty().get()).isEqualTo("22.50");
+        assertThat(empty.totalProperty().get()).isEqualTo(new Money(22_50));
+    }
+
+    @Test
+    void aSpareCreatedFromTheEmptyCatalogueIsPickedButNotAdded() {
+        var spares = new StockTestWorkflow(workflow.session);
+        var empty = dialog(priceList, spares, new DirectBackground());
+        workflow.session.switchTo(SwitchableActor.OWNER);
+        empty.load();
+        assertThat(empty.sparesEmptyProperty().get()).isTrue();
+        var created = new SpareDialogViewModel(
+                spares.choices,
+                spares.add,
+                spares.change,
+                spares.addType,
+                spares.addBrand,
+                new DirectBackground(),
+                messages());
+        created.nameProperty().set("Brake pads");
+        created.priceProperty().set("8");
+        created.quantityProperty().set("4");
+        created.save();
+
+        empty.reloadChoices(null, created.stored());
+
+        assertThat(empty.sparesEmptyProperty().get()).isFalse();
+        assertThat(empty.spareProperty().get().id()).isEqualTo(created.stored());
+        assertThat(empty.parts()).isEmpty();
+    }
+
+    // The price list and the spares catalogue of a new workshop, for the mechanic signed in by the set-up.
+    private WorkItemDialogViewModel emptyChoices(Background background) {
+        return dialog(new PriceListTestWorkflow(workflow.session), new StockTestWorkflow(workflow.session), background);
+    }
+
+    private WorkItemDialogViewModel dialog(
+            PriceListTestWorkflow prices, StockTestWorkflow spares, Background background) {
+        var dialog = new WorkItemDialogViewModel(
+                prices.list,
+                spares.list,
+                workflow.addWorkItem,
+                workflow.proposeExtraWork,
+                workflow.session,
+                workflow.access,
+                background,
+                messages());
+        dialog.prepare(order, WorkItemDialogViewModel.Mode.ESTIMATE);
+        return dialog;
+    }
+
+    private static FxMessages messages() {
+        return new FxMessages(new StaticMessageSource(), Locale.US);
     }
 
     /** The stored orders, where someone else saves first when asked to. */

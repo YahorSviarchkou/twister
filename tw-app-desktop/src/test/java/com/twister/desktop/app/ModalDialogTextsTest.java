@@ -62,7 +62,10 @@ import javafx.stage.StageStyle;
 import javafx.stage.Window;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.MethodOrderer;
+import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestMethodOrder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
@@ -70,7 +73,9 @@ import org.springframework.test.annotation.DirtiesContext;
 
 /**
  * Checks that modal dialog text fits in English and Russian, including content that appears after the window opens.
+ * Each language starts on a new installation; tests that need it still empty run first.
  */
+@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 abstract class ModalDialogTextsTest {
 
     private static final long TIMEOUT_SECONDS = 30;
@@ -117,6 +122,48 @@ abstract class ModalDialogTextsTest {
         assertThat(call(shown::getStyle)).isEqualTo(StageStyle.DECORATED);
         assertThat(call(() -> visibleWrapped(shown.getScene().getRoot()).size()))
                 .isGreaterThanOrEqualTo(3);
+    }
+
+    // Issue 182: on a new installation the work item dialog showed an empty service list and no way forward.
+    @Test
+    @Order(1)
+    void anEmptyPriceListOffersTheOwnerToCreateAService() throws Exception {
+        var dialogs = context.getBean(Dialogs.class);
+        var messages = context.getBean(FxMessages.class);
+        call(() -> {
+            applyThemeAndSignInOwner();
+            return null;
+        });
+        Platform.runLater(() -> dialogs.showModal(
+                WorkItemDialog.class,
+                "workItemDialog.title",
+                dialog -> dialog.prepare(OrderId.newId(), WorkItemDialogViewModel.Mode.ESTIMATE)));
+
+        Scene shown = await(() -> dialogWindow("#servicesEmpty")
+                .map(Window::getScene)
+                .filter(scene -> scene.getRoot().lookup("#servicesEmpty").isVisible()
+                        && cutOff(scene).isEmpty()
+                        && outside(scene).isEmpty()));
+        call(() -> {
+            Parent root = shown.getRoot();
+            assertThat(root.lookup("#service").isVisible()).isFalse();
+            assertThat(root.lookup("#service").isManaged()).isFalse();
+            var create = (Button) root.lookup("#createService");
+            assertThat(onView(create)).isTrue();
+            assertThat(create.getText()).isEqualTo(messages.get("workItemDialog.services.create"));
+            assertThat(root.lookup("#servicesOwnerAdds").isVisible()).isFalse();
+            assertThat(visibleLabels(root))
+                    .extracting(Labeled::getText)
+                    .contains(
+                            messages.get("workItemDialog.services.empty"),
+                            messages.get("workItemDialog.spares.empty"),
+                            messages.get("workItemDialog.spares.create"));
+            assertThat(root.lookup("#spare").isVisible()).isFalse();
+            assertThat(root.lookup("#addPart").isVisible()).isFalse();
+            assertThat(cutOff(shown)).as("texts cut off in the empty state").isEmpty();
+            assertThat(outside(shown)).as("controls outside in the empty state").isEmpty();
+            return null;
+        });
     }
 
     @Test

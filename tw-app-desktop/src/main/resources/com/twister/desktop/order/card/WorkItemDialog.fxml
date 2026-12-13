@@ -17,6 +17,13 @@
     </padding>
     <Label text="%workItemDialog.service" styleClass="tw-field-label"/>
     <ComboBox fx:id="service" maxWidth="Infinity" promptText="%workItemDialog.service.pick"/>
+    <VBox fx:id="servicesEmpty" spacing="8" visible="false" managed="false">
+        <Label text="%workItemDialog.services.empty" styleClass="tw-muted" wrapText="true" minHeight="-Infinity"/>
+        <Button fx:id="createService" text="%workItemDialog.services.create" onAction="#createService"
+                minWidth="-Infinity"/>
+        <Label fx:id="servicesOwnerAdds" text="%workItemDialog.services.ownerAdds" styleClass="tw-muted"
+               wrapText="true" minHeight="-Infinity"/>
+    </VBox>
     <Label text="%workItemDialog.labour" styleClass="tw-field-label"/>
     <TextField fx:id="labour" prefColumnCount="10" maxWidth="-Infinity" styleClass="tw-num"/>
     <Label text="%workItemDialog.parts" styleClass="tw-field-label"/>
@@ -26,6 +33,13 @@
     </ScrollPane>
     <ComboBox fx:id="spare" maxWidth="Infinity" minHeight="-Infinity" promptText="%workItemDialog.spare.pick"/>
     <Button fx:id="addPart" text="%workItemDialog.addPart" onAction="#addPart" minWidth="-Infinity"/>
+    <VBox fx:id="sparesEmpty" spacing="8" visible="false" managed="false">
+        <Label text="%workItemDialog.spares.empty" styleClass="tw-muted" wrapText="true" minHeight="-Infinity"/>
+        <Button fx:id="createSpare" text="%workItemDialog.spares.create" onAction="#createSpare"
+                minWidth="-Infinity"/>
+        <Label fx:id="sparesOwnerAdds" text="%workItemDialog.spares.ownerAdds" styleClass="tw-muted"
+               wrapText="true" minHeight="-Infinity"/>
+    </VBox>
     <VBox spacing="4">
         <HBox spacing="8" alignment="CENTER_RIGHT">
             <Label text="%workItemDialog.labour" styleClass="tw-field-label"/>

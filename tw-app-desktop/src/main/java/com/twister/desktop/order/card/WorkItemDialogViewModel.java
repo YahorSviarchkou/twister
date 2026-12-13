@@ -2,11 +2,13 @@ package com.twister.desktop.order.card;
 
 import com.twister.desktop.shared.Background;
 import com.twister.desktop.shared.ui.MoneyFormat;
+import com.twister.domain.access.Permission;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.PartLine;
 import com.twister.domain.order.WorkItemId;
 import com.twister.domain.shared.Money;
 import com.twister.fx.javafx.i18n.FxMessages;
+import com.twister.workflow.access.AccessPolicy;
 import com.twister.workflow.order.AddWorkItem;
 import com.twister.workflow.order.AddWorkItemHandler;
 import com.twister.workflow.order.ProposeExtraWork;
@@ -14,6 +16,7 @@ import com.twister.workflow.order.ProposeExtraWorkHandler;
 import com.twister.workflow.reference.ListServiceTypes;
 import com.twister.workflow.reference.ListServiceTypesHandler;
 import com.twister.workflow.reference.ServiceTypeRow;
+import com.twister.workflow.shared.CurrentActor;
 import com.twister.workflow.stock.ListSpares;
 import com.twister.workflow.stock.ListSparesHandler;
 import com.twister.workflow.stock.SpareRow;
@@ -22,6 +25,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.function.ToLongFunction;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
@@ -42,7 +46,8 @@ import org.springframework.stereotype.Component;
 /**
  * Adds a job to the estimate during the diagnosis, or proposes extra work found during the repair, as the {@link Mode}
  * the card chose says. Picking a service fills the labour from the price list and adding a spare fills its unit price;
- * staff may change both, and the item keeps them from then on.
+ * staff may change both, and the item keeps them from then on. An empty price list or spares catalogue shows how to
+ * fill it: the owner creates a service or a spare from here, the others learn who does.
  */
 @Component
 @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
@@ -60,12 +65,19 @@ public class WorkItemDialogViewModel {
     private final ListSparesHandler spares;
     private final AddWorkItemHandler add;
     private final ProposeExtraWorkHandler propose;
+    private final CurrentActor actor;
+    private final AccessPolicy access;
     private final Background background;
     private final Locale locale;
 
     private final ObservableList<ServiceTypeRow> serviceChoices = FXCollections.observableArrayList();
     private final ObservableList<SpareRow> spareChoices = FXCollections.observableArrayList();
     private final ObjectProperty<ServiceTypeRow> service = new SimpleObjectProperty<>();
+    private final ObjectProperty<SpareRow> spare = new SimpleObjectProperty<>();
+    private final ReadOnlyBooleanWrapper servicesEmpty = new ReadOnlyBooleanWrapper();
+    private final ReadOnlyBooleanWrapper sparesEmpty = new ReadOnlyBooleanWrapper();
+    private final ReadOnlyBooleanWrapper mayCreateService = new ReadOnlyBooleanWrapper();
+    private final ReadOnlyBooleanWrapper mayCreateSpare = new ReadOnlyBooleanWrapper();
     private final StringProperty labour = new SimpleStringProperty("");
     private final ObservableList<PartDraft> parts = FXCollections.observableArrayList();
     private final ReadOnlyObjectWrapper<Money> labourTotal = new ReadOnlyObjectWrapper<>();
@@ -86,12 +98,16 @@ public class WorkItemDialogViewModel {
             ListSparesHandler spares,
             AddWorkItemHandler add,
             ProposeExtraWorkHandler propose,
+            CurrentActor actor,
+            AccessPolicy access,
             Background background,
             FxMessages messages) {
         this.services = services;
         this.spares = spares;
         this.add = add;
         this.propose = propose;
+        this.actor = actor;
+        this.access = access;
         this.background = background;
         this.locale = messages.locale();
         service.addListener((observable, before, picked) -> {
@@ -120,13 +136,38 @@ public class WorkItemDialogViewModel {
 
     /** Loads the price list and the spares to pick from. */
     public void load() {
+        reloadChoices(null, null);
+    }
+
+    /**
+     * Loads the price list and the spares again, as after a service or a spare was created from the empty state, and
+     * picks the ones with these ids; {@code null} keeps the pick as it is.
+     */
+    public void reloadChoices(Long selectService, Long selectSpare) {
         background.run(
-                () -> new Choices(services.handle(new ListServiceTypes("")), spares.handle(new ListSpares(""))),
+                () -> new Choices(
+                        services.handle(new ListServiceTypes("")),
+                        spares.handle(new ListSpares("")),
+                        access.allows(actor.current(), Permission.REFERENCES_MANAGE)),
                 loaded -> {
                     serviceChoices.setAll(loaded.services());
                     spareChoices.setAll(loaded.spares());
+                    // The same permission guards adding services and spares, so both follow it.
+                    mayCreateService.set(loaded.mayManageReferences());
+                    mayCreateSpare.set(loaded.mayManageReferences());
+                    servicesEmpty.set(loaded.services().isEmpty());
+                    sparesEmpty.set(loaded.spares().isEmpty());
+                    pick(service, loaded.services(), selectService, ServiceTypeRow::id);
+                    pick(spare, loaded.spares(), selectSpare, SpareRow::id);
                 },
                 refused -> errorKey.set(refused.messageKey()));
+    }
+
+    private static <T> void pick(ObjectProperty<T> picked, List<T> rows, Long id, ToLongFunction<T> idOf) {
+        if (id == null) {
+            return;
+        }
+        rows.stream().filter(row -> idOf.applyAsLong(row) == id).findFirst().ifPresent(picked::set);
     }
 
     /** Adds the spare as a new part line, or one more of it if it is on the item already. */
@@ -239,6 +280,31 @@ public class WorkItemDialogViewModel {
         return spareChoices;
     }
 
+    /** The spare picked to add as a part next. */
+    public ObjectProperty<SpareRow> spareProperty() {
+        return spare;
+    }
+
+    /** Whether the price list turned out empty; {@code false} until the first load finished. */
+    public ReadOnlyBooleanProperty servicesEmptyProperty() {
+        return servicesEmpty.getReadOnlyProperty();
+    }
+
+    /** Whether the spares catalogue turned out empty; {@code false} until the first load finished. */
+    public ReadOnlyBooleanProperty sparesEmptyProperty() {
+        return sparesEmpty.getReadOnlyProperty();
+    }
+
+    /** Whether the signed-in person may add a service to the price list, known after the first load. */
+    public ReadOnlyBooleanProperty mayCreateServiceProperty() {
+        return mayCreateService.getReadOnlyProperty();
+    }
+
+    /** Whether the signed-in person may add a spare to the catalogue, known after the first load. */
+    public ReadOnlyBooleanProperty mayCreateSpareProperty() {
+        return mayCreateSpare.getReadOnlyProperty();
+    }
+
     /** The service picked from the price list. */
     public ObjectProperty<ServiceTypeRow> serviceProperty() {
         return service;
@@ -317,5 +383,5 @@ public class WorkItemDialogViewModel {
         }
     }
 
-    private record Choices(List<ServiceTypeRow> services, List<SpareRow> spares) {}
+    private record Choices(List<ServiceTypeRow> services, List<SpareRow> spares, boolean mayManageReferences) {}
 }

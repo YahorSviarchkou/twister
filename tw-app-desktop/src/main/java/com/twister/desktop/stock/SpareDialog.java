@@ -71,6 +71,11 @@ public class SpareDialog {
         return model.savedProperty().get();
     }
 
+    /** The id of the stored spare, {@code null} unless it was {@linkplain #saved() saved}. */
+    public Long stored() {
+        return model.stored();
+    }
+
     @FXML
     void save() {
         model.save();

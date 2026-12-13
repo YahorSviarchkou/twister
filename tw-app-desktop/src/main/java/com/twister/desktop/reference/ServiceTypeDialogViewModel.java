@@ -11,6 +11,7 @@ import com.twister.workflow.reference.ChangeServiceTypeHandler;
 import com.twister.workflow.reference.ServiceTypeRow;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.function.Supplier;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
 import javafx.beans.property.SimpleStringProperty;
@@ -35,6 +36,7 @@ public class ServiceTypeDialogViewModel {
     private final StringProperty errorKey = new SimpleStringProperty();
     private final ReadOnlyBooleanWrapper saved = new ReadOnlyBooleanWrapper();
     private ServiceTypeRow editing;
+    private Long stored;
 
     public ServiceTypeDialogViewModel(
             AddServiceTypeHandler add, ChangeServiceTypeHandler change, Background background, FxMessages messages) {
@@ -63,27 +65,33 @@ public class ServiceTypeDialogViewModel {
             amount = parsed.get();
         }
         // A blank price goes on as missing, so the use case names the problem.
-        Runnable action = editing == null ? addWith(amount) : changeWith(editing.id(), amount);
+        Supplier<Long> action = editing == null ? addWith(amount) : changeWith(editing.id(), amount);
         background.run(
-                () -> {
-                    action.run();
-                    return null;
-                },
-                done -> {
+                action,
+                id -> {
+                    stored = id;
                     errorKey.set(null);
                     saved.set(true);
                 },
                 refused -> errorKey.set(refused.messageKey()));
     }
 
-    private Runnable addWith(Money amount) {
+    private Supplier<Long> addWith(Money amount) {
         var command = new AddServiceType(name.get(), description.get(), amount);
         return () -> add.handle(command);
     }
 
-    private Runnable changeWith(long id, Money amount) {
+    private Supplier<Long> changeWith(long id, Money amount) {
         var command = new ChangeServiceType(id, name.get(), description.get(), amount);
-        return () -> change.handle(command);
+        return () -> {
+            change.handle(command);
+            return id;
+        };
+    }
+
+    /** The id of the service added or changed by {@link #save()}, {@code null} until it is stored. */
+    public Long stored() {
+        return stored;
     }
 
     public StringProperty nameProperty() {

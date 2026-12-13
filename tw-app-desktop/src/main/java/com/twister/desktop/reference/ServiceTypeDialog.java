@@ -55,6 +55,11 @@ public class ServiceTypeDialog {
         return model.savedProperty().get();
     }
 
+    /** The id of the stored service, {@code null} unless it was {@linkplain #saved() saved}. */
+    public Long stored() {
+        return model.stored();
+    }
+
     @FXML
     void save() {
         model.save();

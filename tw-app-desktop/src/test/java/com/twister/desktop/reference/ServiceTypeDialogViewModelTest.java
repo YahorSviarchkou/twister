@@ -42,6 +42,7 @@ class ServiceTypeDialogViewModelTest {
         model.save();
 
         assertThat(model.savedProperty().get()).isTrue();
+        assertThat(model.stored()).isOne();
         assertThat(services()).containsExactly(new ServiceTypeRow(1, "Замена цепи", null, new Money(130_050)));
     }
 
@@ -61,6 +62,7 @@ class ServiceTypeDialogViewModelTest {
         model.save();
 
         assertThat(model.savedProperty().get()).isTrue();
+        assertThat(model.stored()).isEqualTo(chain.id());
         assertThat(services()).containsExactly(new ServiceTypeRow(chain.id(), "Chain", null, new Money(1_250_000)));
     }
 
