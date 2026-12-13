@@ -692,6 +692,12 @@
 
 /* Status chips: always colour, icon and text. */
 .tw-status-chip {
+    -tw-status-fg: -tw-status-neutral-fg;
+    -tw-status-bg: -tw-status-neutral-bg;
+    -tw-status-border: -tw-status-neutral-border;
+    -fx-text-fill: -tw-status-fg;
+    -fx-background-color: -tw-status-bg;
+    -fx-border-color: -tw-status-border;
     -fx-padding: 2px 8px 2px 6px;
     -fx-graphic-text-gap: 4px;
     -fx-font-family: "IBM Plex Sans Medm";
@@ -703,76 +709,126 @@
 
 .tw-status-chip .ikonli-font-icon {
     -fx-icon-size: 14px;
+    -fx-icon-color: -tw-status-fg;
 }
 
 .tw-status-neutral {
-    -fx-text-fill: -tw-status-neutral-fg;
-    -fx-background-color: -tw-status-neutral-bg;
-    -fx-border-color: -tw-status-neutral-border;
-}
-
-.tw-status-neutral .ikonli-font-icon {
-    -fx-icon-color: -tw-status-neutral-fg;
+    -tw-status-fg: -tw-status-neutral-fg;
+    -tw-status-bg: -tw-status-neutral-bg;
+    -tw-status-border: -tw-status-neutral-border;
 }
 
 .tw-status-blue {
-    -fx-text-fill: -tw-status-blue-fg;
-    -fx-background-color: -tw-status-blue-bg;
-    -fx-border-color: -tw-status-blue-border;
-}
-
-.tw-status-blue .ikonli-font-icon {
-    -fx-icon-color: -tw-status-blue-fg;
+    -tw-status-fg: -tw-status-blue-fg;
+    -tw-status-bg: -tw-status-blue-bg;
+    -tw-status-border: -tw-status-blue-border;
 }
 
 .tw-status-violet {
-    -fx-text-fill: -tw-status-violet-fg;
-    -fx-background-color: -tw-status-violet-bg;
-    -fx-border-color: -tw-status-violet-border;
-}
-
-.tw-status-violet .ikonli-font-icon {
-    -fx-icon-color: -tw-status-violet-fg;
+    -tw-status-fg: -tw-status-violet-fg;
+    -tw-status-bg: -tw-status-violet-bg;
+    -tw-status-border: -tw-status-violet-border;
 }
 
 .tw-status-amber {
-    -fx-text-fill: -tw-status-amber-fg;
-    -fx-background-color: -tw-status-amber-bg;
-    -fx-border-color: -tw-status-amber-border;
-}
-
-.tw-status-amber .ikonli-font-icon {
-    -fx-icon-color: -tw-status-amber-fg;
+    -tw-status-fg: -tw-status-amber-fg;
+    -tw-status-bg: -tw-status-amber-bg;
+    -tw-status-border: -tw-status-amber-border;
 }
 
 .tw-status-green {
-    -fx-text-fill: -tw-status-green-fg;
-    -fx-background-color: -tw-status-green-bg;
-    -fx-border-color: -tw-status-green-border;
-}
-
-.tw-status-green .ikonli-font-icon {
-    -fx-icon-color: -tw-status-green-fg;
+    -tw-status-fg: -tw-status-green-fg;
+    -tw-status-bg: -tw-status-green-bg;
+    -tw-status-border: -tw-status-green-border;
 }
 
 .tw-status-graphite {
-    -fx-text-fill: -tw-status-graphite-fg;
-    -fx-background-color: -tw-status-graphite-bg;
-    -fx-border-color: -tw-status-graphite-border;
-}
-
-.tw-status-graphite .ikonli-font-icon {
-    -fx-icon-color: -tw-status-graphite-fg;
+    -tw-status-fg: -tw-status-graphite-fg;
+    -tw-status-bg: -tw-status-graphite-bg;
+    -tw-status-border: -tw-status-graphite-border;
 }
 
 .tw-status-red {
-    -fx-text-fill: -tw-status-red-fg;
-    -fx-background-color: -tw-status-red-bg;
-    -fx-border-color: -tw-status-red-border;
+    -tw-status-fg: -tw-status-red-fg;
+    -tw-status-bg: -tw-status-red-bg;
+    -tw-status-border: -tw-status-red-border;
 }
 
-.tw-status-red .ikonli-font-icon {
-    -fx-icon-color: -tw-status-red-fg;
+/* Order steps use the same families as status chips. */
+.tw-stepper {
+    -fx-hgap: 8px;
+}
+
+.tw-step {
+    -fx-spacing: 4px;
+}
+
+.tw-step-bar {
+    -fx-border-width: 3px 0 0 0;
+    -fx-border-color: -tw-border;
+}
+
+.tw-step-done .tw-step-bar,
+.tw-step-current .tw-step-bar,
+.tw-step-cancelled .tw-step-bar {
+    -fx-border-color: -tw-status-border;
+}
+
+.tw-step-skipped .tw-step-bar {
+    -fx-border-style: dashed;
+}
+
+.tw-step-label {
+    -fx-padding: 2px 4px;
+    -fx-graphic-text-gap: 4px;
+    -fx-text-fill: -tw-text;
+}
+
+.tw-step .ikonli-font-icon {
+    -fx-icon-size: 14px;
+    -fx-icon-color: -tw-text-2;
+}
+
+.tw-step-current .tw-step-label,
+.tw-step-cancelled .tw-step-label {
+    -fx-background-color: -tw-status-bg;
+    -fx-background-radius: 3px;
+    -fx-text-fill: -tw-status-fg;
+}
+
+.tw-step-current .tw-step-label {
+    -fx-font-weight: bold;
+}
+
+.tw-step-current .tw-step-label .ikonli-font-icon,
+.tw-step-cancelled .tw-step-label .ikonli-font-icon {
+    -fx-icon-color: -tw-status-fg;
+}
+
+.tw-step-future .tw-step-label,
+.tw-step-skipped .tw-step-label,
+.tw-step-date {
+    -fx-text-fill: -tw-text-3;
+}
+
+.tw-step-future .ikonli-font-icon,
+.tw-step-skipped .ikonli-font-icon {
+    -fx-icon-color: -tw-text-3;
+}
+
+.tw-step-date,
+.tw-step-waiting {
+    -fx-padding: 0 4px;
+    -fx-font-size: 12px;
+}
+
+.tw-step-waiting {
+    -fx-text-fill: -tw-status-amber-fg;
+}
+
+.tw-step-waiting .ikonli-font-icon {
+    -fx-icon-size: 12px;
+    -fx-icon-color: -tw-status-amber-fg;
 }
 
 /* Order card: the header is a card on the page, facts are label over value. */
