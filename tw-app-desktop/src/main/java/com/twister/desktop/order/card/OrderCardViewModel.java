@@ -345,6 +345,12 @@ public class OrderCardViewModel {
         return card.items().stream().filter(item -> !isExtraWork(item)).toList();
     }
 
+    static List<OrderCard.Item> activeItems(OrderCard card) {
+        return card.items().stream()
+                .filter(item -> ACTIVE.contains(item.status()))
+                .toList();
+    }
+
     /**
      * The amounts of the card's header. Before the approval, the estimate as it stands. Once approved, the amount the
      * customer approved, and when extra work was approved on top, the repair total with it.

@@ -2,7 +2,9 @@ package com.twister.desktop.order.card;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.twister.desktop.shared.Background;
 import com.twister.desktop.shared.DirectBackground;
+import com.twister.desktop.shared.FailingBackground;
 import com.twister.desktop.shared.HeldBackground;
 import com.twister.domain.order.ApprovalChannel;
 import com.twister.domain.order.OrderAction;
@@ -11,6 +13,7 @@ import com.twister.domain.order.OrderStatus;
 import com.twister.domain.order.WorkItemAction;
 import com.twister.domain.order.WorkItemId;
 import com.twister.domain.order.WorkItemStatus;
+import com.twister.domain.shared.DomainException;
 import com.twister.domain.shared.Money;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.workflow.order.ApproveEstimate;
@@ -19,6 +22,7 @@ import com.twister.workflow.order.ChangeDueDate;
 import com.twister.workflow.order.DeclineExtraWork;
 import com.twister.workflow.order.OpenOrder;
 import com.twister.workflow.order.OrderCard;
+import com.twister.workflow.order.RecordDiagnosis;
 import com.twister.workflow.order.StartDiagnosis;
 import com.twister.workflow.order.SubmitEstimate;
 import com.twister.workflow.order.support.SwitchableActor;
@@ -29,6 +33,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.StaticMessageSource;
 
@@ -194,7 +200,15 @@ class OrderCardViewModelTest {
         assertThat(dialog.extraWorkProperty().get()).isNull();
         assertThat(dialog.approvedByProperty().get()).isEqualTo("Ivanova Anna Petrovna");
         assertThat(dialog.totalProperty().get()).isEqualTo(new Money(50_00));
-        assertThat(dialog.channels()).doesNotContain(ApprovalChannel.AUTOMATIC);
+        assertThat(dialog.channels())
+                .containsExactly(ApprovalChannel.IN_PERSON, ApprovalChannel.PHONE, ApprovalChannel.MESSENGER);
+        assertThat(dialog.channelProperty().get()).isNull();
+        dialog.save();
+        assertThat(dialog.savedProperty().get()).isFalse();
+        assertThat(dialog.errorKeyProperty().get()).isEqualTo("approveDialog.channel.missing");
+        assertThat(workflow.stored(id).approval()).isEmpty();
+
+        dialog.channelProperty().set(ApprovalChannel.PHONE);
         dialog.approvedByProperty().set("Pavel, her husband");
         dialog.save();
         assertThat(dialog.savedProperty().get()).isTrue();
@@ -208,6 +222,40 @@ class OrderCardViewModelTest {
     }
 
     @Test
+    void theApprovalListsTheItemsInTheTotalAndShowsTheDiagnosisFeeSeparately() {
+        OrderId id = workflow.diagnosedOrder();
+        WorkItemId first = workflow.addItem(id, 50_00);
+        WorkItemId cancelled = workflow.addItem(id, 20_00);
+        WorkItemId second = workflow.addItem(id, 30_00);
+        workflow.submitEstimate.handle(new SubmitEstimate(id));
+        workflow.move(id, cancelled, WorkItemAction.CANCEL);
+        model.open(id);
+        var dialog = approveDialog();
+
+        dialog.prepare(card());
+
+        List<OrderCard.Item> listed = dialog.itemsProperty().get();
+        assertThat(listed).containsExactly(item(first), item(second));
+        Money listedTotal = listed.stream().map(OrderCard.Item::total).reduce(Money.ZERO, Money::plus);
+        assertThat(dialog.totalProperty().get()).isEqualTo(listedTotal).isEqualTo(new Money(80_00));
+        assertThat(dialog.feeProperty().get()).isEqualTo(new Money(5_00));
+    }
+
+    @Test
+    void theApprovalOmitsTheFeeWhenThereIsNoDiagnosisOrItsFeeIsZero() {
+        var dialog = approveDialog();
+        dialog.prepare(card(workflow.newOrder()));
+        assertThat(dialog.feeProperty().get()).isNull();
+
+        OrderId id = workflow.diagnosedOrder();
+        workflow.recordDiagnosis.handle(new RecordDiagnosis(id, "Worn chain", Money.ZERO));
+        workflow.addItem(id, 50_00);
+        workflow.submitEstimate.handle(new SubmitEstimate(id));
+        dialog.prepare(card(id));
+        assertThat(dialog.feeProperty().get()).isNull();
+    }
+
+    @Test
     void anApprovalNeedsTheNameOfWhoApproved() {
         OrderId id = workflow.diagnosedOrder();
         workflow.addItem(id, 50_00);
@@ -216,6 +264,7 @@ class OrderCardViewModelTest {
         var dialog = approveDialog();
         dialog.prepare(card());
 
+        dialog.channelProperty().set(ApprovalChannel.PHONE);
         dialog.approvedByProperty().set(" ");
         dialog.save();
 
@@ -450,9 +499,9 @@ class OrderCardViewModelTest {
     }
 
     @Test
-    void anApprovalOpenedBeforeAnItemWasCancelledShowsTheStoredTotalAndKeepsTheInput() {
+    void anApprovalOpenedBeforeAnItemWasCancelledShowsTheStoredEstimateAndKeepsTheInput() {
         OrderId id = workflow.diagnosedOrder();
-        workflow.addItem(id, 50_00);
+        WorkItemId kept = workflow.addItem(id, 50_00);
         WorkItemId dropped = workflow.addItem(id, 20_00);
         workflow.submitEstimate.handle(new SubmitEstimate(id));
         model.open(id);
@@ -463,6 +512,7 @@ class OrderCardViewModelTest {
             model.changedMeanwhile(id);
         });
         dialog.prepare(card());
+        assertThat(dialog.itemsProperty().get()).containsExactly(item(kept), item(dropped));
         assertThat(dialog.totalProperty().get()).isEqualTo(new Money(70_00));
         dialog.channelProperty().set(ApprovalChannel.IN_PERSON);
         dialog.approvedByProperty().set("Pavel, her husband");
@@ -473,12 +523,75 @@ class OrderCardViewModelTest {
         assertThat(dialog.savedProperty().get()).isFalse();
         assertThat(dialog.busyProperty().get()).isFalse();
         assertThat(dialog.errorKeyProperty().get()).isEqualTo("order.stale");
+        assertThat(dialog.itemsProperty().get()).containsExactly(item(kept));
         assertThat(dialog.totalProperty().get()).isEqualTo(new Money(50_00));
         assertThat(dialog.channelProperty().get()).isEqualTo(ApprovalChannel.IN_PERSON);
         assertThat(dialog.approvedByProperty().get()).isEqualTo("Pavel, her husband");
         assertThat(refreshed).containsExactly("card");
         assertThat(workflow.stored(id).approval()).isEmpty();
         assertThat(card().order().estimateTotal()).isEqualTo(new Money(50_00));
+
+        dialog.save();
+
+        assertThat(dialog.savedProperty().get()).isTrue();
+        assertThat(workflow.stored(id).approval().orElseThrow().total()).isEqualTo(new Money(50_00));
+    }
+
+    @Test
+    void anApprovalThatFailsUnexpectedlyLetsThePersonTryAgainOrLeave() {
+        OrderId id = workflow.diagnosedOrder();
+        workflow.addItem(id, 50_00);
+        workflow.submitEstimate.handle(new SubmitEstimate(id));
+        model.open(id);
+        var dialog = new ApproveEstimateDialogViewModel(
+                workflow.approveEstimate, workflow.approveExtraWork, workflow.openOrder, new BreakingBackground(1));
+        dialog.prepare(card());
+        dialog.channelProperty().set(ApprovalChannel.PHONE);
+
+        dialog.save();
+
+        assertThat(dialog.busyProperty().get()).isFalse();
+        assertThat(dialog.savedProperty().get()).isFalse();
+        assertThat(workflow.stored(id).approval()).isEmpty();
+
+        dialog.save();
+
+        assertThat(dialog.savedProperty().get()).isTrue();
+    }
+
+    @Test
+    void aFailedReadOfTheChangedEstimateFreesTheWindowAndTheNextTryReadsAgainBeforeApproving() {
+        OrderId id = workflow.diagnosedOrder();
+        WorkItemId kept = workflow.addItem(id, 50_00);
+        WorkItemId dropped = workflow.addItem(id, 20_00);
+        workflow.submitEstimate.handle(new SubmitEstimate(id));
+        model.open(id);
+        // The first try is refused as stale and the read of the stored estimate after it fails.
+        var dialog = new ApproveEstimateDialogViewModel(
+                workflow.approveEstimate, workflow.approveExtraWork, workflow.openOrder, new BreakingBackground(2));
+        List<String> refreshed = new ArrayList<>();
+        dialog.whenChangedMeanwhile(() -> refreshed.add("card"));
+        dialog.prepare(card());
+        dialog.channelProperty().set(ApprovalChannel.IN_PERSON);
+        workflow.move(id, dropped, WorkItemAction.CANCEL);
+
+        dialog.save();
+
+        assertThat(dialog.busyProperty().get()).isFalse();
+        assertThat(dialog.savedProperty().get()).isFalse();
+        assertThat(dialog.errorKeyProperty().get()).isEqualTo("order.stale");
+        assertThat(dialog.itemsProperty().get()).hasSize(2);
+        assertThat(refreshed).isEmpty();
+        assertThat(workflow.stored(id).approval()).isEmpty();
+
+        // The window still holds the old version: the next try is refused again and shows the stored estimate.
+        dialog.save();
+
+        assertThat(dialog.savedProperty().get()).isFalse();
+        assertThat(dialog.itemsProperty().get()).containsExactly(item(kept));
+        assertThat(dialog.totalProperty().get()).isEqualTo(new Money(50_00));
+        assertThat(refreshed).containsExactly("card");
+        assertThat(workflow.stored(id).approval()).isEmpty();
 
         dialog.save();
 
@@ -747,6 +860,7 @@ class OrderCardViewModelTest {
                 workflow.approveEstimate, workflow.approveExtraWork, workflow.openOrder, held);
         approve.whenSaved(() -> told.add("approved"));
         approve.prepareExtraWork(card(), item(first));
+        approve.channelProperty().set(ApprovalChannel.PHONE);
         approve.save();
         approve.save();
         assertThat(held.waiting()).isOne();
@@ -804,8 +918,17 @@ class OrderCardViewModelTest {
         dialog.prepareExtraWork(card(), item(proposed));
 
         assertThat(dialog.extraWorkProperty().get()).isEqualTo(item(proposed));
+        assertThat(dialog.itemsProperty().get()).containsExactly(item(proposed));
         assertThat(dialog.totalProperty().get()).isEqualTo(new Money(20_00));
+        assertThat(card().diagnosis().fee()).isNotEqualTo(Money.ZERO);
+        assertThat(dialog.feeProperty().get()).isNull();
         assertThat(dialog.approvedByProperty().get()).isEqualTo("Ivanova Anna Petrovna");
+        assertThat(dialog.channelProperty().get()).isNull();
+
+        dialog.save();
+        assertThat(dialog.savedProperty().get()).isFalse();
+        assertThat(dialog.errorKeyProperty().get()).isEqualTo("approveDialog.channel.missing");
+        assertThat(workflow.stored(id).item(proposed).status()).isEqualTo(WorkItemStatus.PROPOSED);
 
         dialog.channelProperty().set(ApprovalChannel.MESSENGER);
         dialog.save();
@@ -832,6 +955,7 @@ class OrderCardViewModelTest {
         dialog.prepareExtraWork(card(), item(proposed));
         workflow.move(id, proposed, WorkItemAction.CANCEL);
 
+        dialog.channelProperty().set(ApprovalChannel.PHONE);
         dialog.save();
 
         assertThat(dialog.savedProperty().get()).isFalse();
@@ -967,5 +1091,38 @@ class OrderCardViewModelTest {
     // Each step of its own minute, so the history has an order beyond the one of the steps.
     private void later() {
         workflow.clock.advance(Duration.ofMinutes(1));
+    }
+
+    /**
+     * Runs like {@link DirectBackground}, except the run with the given number, which fails with an error that is not a
+     * business rule after the unexpected-error dialog would show, as {@link FailingBackground} does.
+     */
+    private static final class BreakingBackground implements Background {
+
+        private final int failing;
+        private int runs;
+
+        BreakingBackground(int failing) {
+            this.failing = failing;
+        }
+
+        @Override
+        public <T> void run(
+                Supplier<? extends T> work, Consumer<? super T> onDone, Consumer<? super DomainException> onRefused) {
+            run(work, onDone, onRefused, () -> {});
+        }
+
+        @Override
+        public <T> void run(
+                Supplier<? extends T> work,
+                Consumer<? super T> onDone,
+                Consumer<? super DomainException> onRefused,
+                Runnable onFailed) {
+            if (++runs == failing) {
+                onFailed.run();
+            } else {
+                new DirectBackground().run(work, onDone, onRefused, onFailed);
+            }
+        }
     }
 }
