@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.twister.desktop.shared.DirectBackground;
 import com.twister.desktop.shared.HeldBackground;
+import com.twister.desktop.shared.ui.MoneyFormat;
 import com.twister.domain.order.ApprovalChannel;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderNumber;
@@ -108,6 +109,51 @@ class WorkItemDialogViewModelTest {
         assertThat(model.partsTotalProperty().get()).isEqualTo(new Money(21_50));
         assertThat(model.totalProperty().get()).isEqualTo(new Money(36_50));
         assertThat(model.totalHintKeyProperty().get()).isNull();
+    }
+
+    @Test
+    void aServiceWithoutAPriceLeavesTheLabourToBeTyped() {
+        model.serviceProperty().set(service(chainReplacement));
+        assertThat(model.labourProperty().get()).isEqualTo("15.00");
+
+        model.serviceProperty().set(new ServiceTypeRow(98, "Custom work", null, null));
+
+        assertThat(model.labourProperty().get()).isEmpty();
+        assertThat(model.totalProperty().get()).isNull();
+        assertThat(model.totalHintKeyProperty().get()).isEqualTo("workItemDialog.total.hint.invalid");
+    }
+
+    @Test
+    void aTotalTooLargeForMoneyIsNoTotalAndIsNotAdded() {
+        model.serviceProperty().set(service(chainReplacement));
+        model.addPart(spare(chain));
+        model.parts().getFirst().unitPriceProperty().set(MoneyFormat.format(new Money(Long.MAX_VALUE), Locale.US));
+        assertThat(model.partsTotalProperty().get()).isEqualTo(new Money(Long.MAX_VALUE));
+        assertThat(model.totalProperty().get()).isNull();
+        assertThat(model.totalHintKeyProperty().get()).isEqualTo("workItemDialog.total.hint.invalid");
+
+        model.save();
+
+        assertThat(model.errorKeyProperty().get()).isEqualTo("money.invalid");
+        assertThat(workflow.stored(order).items()).isEmpty();
+
+        model.parts().getFirst().quantityProperty().set("2");
+        assertThat(model.parts().getFirst().totalProperty().get()).isNull();
+        assertThat(model.partsTotalProperty().get()).isNull();
+        assertThat(model.totalHintKeyProperty().get()).isEqualTo("workItemDialog.total.hint.invalid");
+    }
+
+    @Test
+    void partsThatTogetherAreTooLargeForMoneyAreNoTotal() {
+        model.serviceProperty().set(service(chainReplacement));
+        model.labourProperty().set("0");
+        model.addPart(spare(chain));
+        model.addPart(new SpareRow(99, "Connecting link", null, null, null, new Money(3_25), 5));
+        model.parts().getFirst().unitPriceProperty().set(MoneyFormat.format(new Money(Long.MAX_VALUE), Locale.US));
+
+        assertThat(model.partsTotalProperty().get()).isNull();
+        assertThat(model.totalProperty().get()).isNull();
+        assertThat(model.totalHintKeyProperty().get()).isEqualTo("workItemDialog.total.hint.invalid");
     }
 
     @Test

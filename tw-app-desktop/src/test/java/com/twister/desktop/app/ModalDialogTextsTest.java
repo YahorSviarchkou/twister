@@ -26,8 +26,10 @@ import com.twister.workflow.access.SetUpFirstOwnerHandler;
 import com.twister.workflow.access.UserAccounts;
 import com.twister.workflow.reference.AddServiceType;
 import com.twister.workflow.reference.AddServiceTypeHandler;
+import com.twister.workflow.reference.ServiceTypeRow;
 import com.twister.workflow.stock.AddSpare;
 import com.twister.workflow.stock.AddSpareHandler;
+import com.twister.workflow.stock.SpareRow;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -39,6 +41,7 @@ import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 import java.util.stream.Stream;
 import javafx.application.Platform;
 import javafx.geometry.Bounds;
@@ -49,6 +52,8 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.Labeled;
+import javafx.scene.control.ListView;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.skin.ComboBoxListViewSkin;
 import javafx.scene.layout.Region;
 import javafx.scene.text.Text;
@@ -138,10 +143,15 @@ abstract class ModalDialogTextsTest {
             assertThat(((Label) root.lookup("#totalHint")).getText())
                     .isEqualTo(messages.get("workItemDialog.total.hint.service"));
             assertThat(root.lookup("#addPart").isDisabled()).isTrue();
-            ((ComboBox<?>) root.lookup("#service")).getSelectionModel().selectFirst();
-            var spare = (ComboBox<?>) root.lookup("#spare");
+            ComboBox<ServiceTypeRow> service = comboBox(root, "#service");
+            service.getSelectionModel().select(named(service, "Replace cable", ServiceTypeRow::name));
+            ComboBox<SpareRow> spare = comboBox(root, "#spare");
             spare.show();
-            return ((ComboBoxListViewSkin<?>) spare.getSkin()).getPopupContent();
+            // Other tests add spares too: the long one may be below the rows on view.
+            @SuppressWarnings("unchecked")
+            var list = (ListView<SpareRow>) ((ComboBoxListViewSkin<?>) spare.getSkin()).getPopupContent();
+            list.scrollTo(named(spare, name, SpareRow::name));
+            return list;
         });
         var popupCell = await(() -> popup.lookupAll(".list-cell").stream()
                 .filter(Labeled.class::isInstance)
@@ -151,14 +161,22 @@ abstract class ModalDialogTextsTest {
                         && cell.getText().startsWith(name))
                 .filter(cell -> cell.lookup(".text") != null)
                 .findFirst());
-        call(() -> {
+        var spare = call(() -> {
             assertThat(popupCell.isWrapText()).isTrue();
             assertThat(showsWholeText(popupCell)).isTrue();
-            Parent root = shown.getRoot();
-            var spare = (ComboBox<?>) root.lookup("#spare");
-            spare.getSelectionModel().selectFirst();
-            spare.hide();
-            var addPart = (Button) root.lookup("#addPart");
+            ComboBox<SpareRow> picker = comboBox(shown.getRoot(), "#spare");
+            picker.getSelectionModel().select(named(picker, name, SpareRow::name));
+            picker.hide();
+            return picker;
+        });
+        // The closed picker shows the picked spare whole as well, on as many lines as it needs.
+        var picked = await(() -> Optional.ofNullable(spare.lookup(".list-cell"))
+                .map(Labeled.class::cast)
+                .filter(cell -> cell.getText() != null && cell.getText().startsWith(name))
+                .filter(cell -> cell.lookup(".text") != null && showsWholeText(cell)));
+        call(() -> {
+            assertThat(picked.isWrapText()).isTrue();
+            var addPart = (Button) shown.getRoot().lookup("#addPart");
             assertThat(addPart.isDisabled()).isFalse();
             addPart.fire();
             return null;
@@ -184,6 +202,80 @@ abstract class ModalDialogTextsTest {
             assertThat(root.lookup("#totalHint").isManaged()).isFalse();
             return null;
         });
+    }
+
+    // Review of issue 183: the parts pushed the add button and the actions out of a window as high as the screen.
+    @Test
+    void manyPartsScrollAndKeepThePickerAndTheActionsOnALowWindow() throws Exception {
+        var views = context.getBean(ViewLoader.class);
+        var themes = context.getBean(ThemeManager.class);
+        int count = 20;
+        call(() -> {
+            applyThemeAndSignInOwner();
+            var spares = context.getBean(AddSpareHandler.class);
+            for (int i = 1; i <= count; i++) {
+                spares.handle(new AddSpare("Valve cap %02d".formatted(i), null, null, null, new Money(1_20), 50));
+            }
+            return null;
+        });
+        Region root = call(() -> (Region) views.load(WorkItemDialog.class).root());
+        ComboBox<SpareRow> spare = comboBox(root, "#spare");
+        List<SpareRow> caps = await(() -> {
+            List<SpareRow> found = spare.getItems().stream()
+                    .filter(row -> row.name().startsWith("Valve cap "))
+                    .toList();
+            return found.size() == count ? Optional.of(found) : Optional.empty();
+        });
+
+        record Fit(double height, List<Node> outside, List<String> cutOff, List<String> belowWindow, boolean scrolls) {}
+        List<Fit> fits = call(() -> {
+            var addPart = (Button) root.lookup("#addPart");
+            for (SpareRow cap : caps) {
+                spare.setValue(cap);
+                addPart.fire();
+            }
+            // Laid out once at its own size first: the width it opens at, and the least height it keeps there.
+            var opening = new Scene(root);
+            themes.style(opening);
+            root.applyCss();
+            root.layout();
+            double width = root.prefWidth(-1);
+            double least = root.minHeight(width);
+            opening.setRoot(new Region());
+            List<Fit> measured = new ArrayList<>();
+            // The minimum the window keeps (see ContentFit) and a work area 720 high.
+            for (double height : List.of(least, 690.0)) {
+                var scene = new Scene(root, width, height);
+                themes.style(scene);
+                root.applyCss();
+                root.resize(width, height);
+                for (int pass = 0; pass < 3; pass++) {
+                    root.layout();
+                }
+                var scroll = (ScrollPane) root.lookup("#partsScroll");
+                var parts = (Region) root.lookup("#parts");
+                List<String> belowWindow = Stream.of("#spare", "#addPart", "#total", "#saveButton", "#cancelButton")
+                        .filter(id -> scene(root.lookup(id)).getMaxY() > height + 0.5)
+                        .toList();
+                measured.add(new Fit(
+                        height,
+                        outside(scene),
+                        cutOff(scene),
+                        belowWindow,
+                        scroll.getViewportBounds().getHeight() < parts.getHeight()));
+                scene.setRoot(new Region());
+            }
+            return measured;
+        });
+
+        for (Fit fit : fits) {
+            assertThat(fit.outside()).as("controls outside at %s", fit.height()).isEmpty();
+            assertThat(fit.belowWindow())
+                    .as("below the window at %s", fit.height())
+                    .isEmpty();
+            assertThat(fit.cutOff()).as("texts cut off at %s", fit.height()).isEmpty();
+            assertThat(fit.scrolls()).as("parts scroll at %s", fit.height()).isTrue();
+        }
     }
 
     private void applyThemeAndSignInOwner() {
@@ -285,13 +377,38 @@ abstract class ModalDialogTextsTest {
         return labeled.lookup(".text") instanceof Text text && labeled.getText().equals(text.getText());
     }
 
-    /** The controls on view that do not fit into the window: the confirmation and the buttons below the texts. */
+    /**
+     * The controls on view that do not fit into the window: the confirmation and the buttons below the texts. Controls
+     * in a scroll pane are reached by scrolling it.
+     */
     private static List<Node> outside(Scene scene) {
         return Stream.concat(
                         scene.getRoot().lookupAll(".check-box").stream(), scene.getRoot().lookupAll(".button").stream())
                 .filter(ModalDialogTextsTest::onView)
+                .filter(control -> !inScrollPane(control))
                 .filter(button -> button.localToScene(button.getBoundsInLocal()).getMaxY() > scene.getHeight())
                 .toList();
+    }
+
+    private static boolean inScrollPane(Node node) {
+        for (Parent at = node.getParent(); at != null; at = at.getParent()) {
+            if (at instanceof ScrollPane) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> ComboBox<T> comboBox(Parent root, String selector) {
+        return (ComboBox<T>) root.lookup(selector);
+    }
+
+    private static <T> T named(ComboBox<T> picker, String name, Function<T, String> nameOf) {
+        return picker.getItems().stream()
+                .filter(row -> name.equals(nameOf.apply(row)))
+                .findFirst()
+                .orElseThrow();
     }
 
     private static List<Labeled> visibleWrapped(Parent root) {

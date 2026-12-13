@@ -12,6 +12,7 @@ import com.twister.workflow.reference.ServiceTypeRow;
 import com.twister.workflow.stock.SpareRow;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
 import javafx.beans.value.ObservableValue;
 import javafx.collections.ListChangeListener;
@@ -22,6 +23,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
@@ -39,6 +41,8 @@ import org.kordamp.ikonli.javafx.FontIcon;
 @FxView
 public class WorkItemDialog {
 
+    private static final double PARTS_HEIGHT = 240;
+
     private final WorkItemDialogViewModel model;
     private final FxMessages messages;
 
@@ -50,6 +54,9 @@ public class WorkItemDialog {
 
     @FXML
     private TextField labour;
+
+    @FXML
+    private ScrollPane partsScroll;
 
     @FXML
     private VBox parts;
@@ -103,21 +110,14 @@ public class WorkItemDialog {
                 row.name(),
                 row.price() == null ? "" : money(row.price()),
                 row.stockQuantity())));
-        spare.setCellFactory(list -> new ListCell<>() {
-            {
-                setWrapText(true);
-                // Let the picker width size the popup instead of measuring the longest spare on one line.
-                setPrefWidth(0);
-            }
-
-            @Override
-            protected void updateItem(SpareRow row, boolean empty) {
-                super.updateItem(row, empty);
-                setText(empty ? null : spare.getConverter().toString(row));
-            }
-        });
+        spare.setCellFactory(list -> new SpareCell());
+        spare.setButtonCell(new SpareCell());
         addPart.disableProperty().bind(spare.valueProperty().isNull());
         model.parts().addListener((ListChangeListener<PartDraft>) change -> showParts());
+        partsScroll.visibleProperty().bind(Bindings.isNotEmpty(model.parts()));
+        partsScroll.managedProperty().bind(partsScroll.visibleProperty());
+        // The parts take the height they need up to a bound, then scroll; the window follows (see ContentFit).
+        partsScroll.prefViewportHeightProperty().bind(Bindings.min(PARTS_HEIGHT, parts.heightProperty()));
         bindAmount(labourTotal, model.labourTotalProperty());
         bindAmount(partsTotal, model.partsTotalProperty());
         bindAmount(total, model.totalProperty());
@@ -228,6 +228,34 @@ public class WorkItemDialog {
 
     private String money(Money amount) {
         return MoneyFormat.format(amount, messages.locale());
+    }
+
+    /**
+     * A spare on as many lines as its text needs, in the list and in the closed picker alike, so that a long name is
+     * not cut off.
+     */
+    private final class SpareCell extends ListCell<SpareRow> {
+
+        SpareCell() {
+            setWrapText(true);
+            // Let the picker width size the cell instead of measuring the spare on one line.
+            setPrefWidth(0);
+            // The closed picker asks the height before it gives the width (see computePrefHeight). A layout asked
+            // for while the picker lays out the cell does not reach the window, so it is asked for after that.
+            widthProperty().addListener((observable, before, width) -> Platform.runLater(this::requestLayout));
+        }
+
+        @Override
+        protected void updateItem(SpareRow row, boolean empty) {
+            super.updateItem(row, empty);
+            setText(empty || row == null ? null : spare.getConverter().toString(row));
+        }
+
+        // A picker has no width bias and asks without a width: the cell then wraps at the width it was last given.
+        @Override
+        protected double computePrefHeight(double width) {
+            return super.computePrefHeight(width < 0 && getWidth() > 0 ? getWidth() : width);
+        }
     }
 
     private static <T> StringConverter<T> picked(Function<T, String> text) {

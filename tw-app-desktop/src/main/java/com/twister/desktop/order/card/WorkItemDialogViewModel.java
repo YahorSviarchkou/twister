@@ -95,8 +95,9 @@ public class WorkItemDialogViewModel {
         this.background = background;
         this.locale = messages.locale();
         service.addListener((observable, before, picked) -> {
-            if (picked != null && picked.price() != null) {
-                labour.set(MoneyFormat.format(picked.price(), locale));
+            // A service without a price leaves the labour to be typed, not the one of the service picked before.
+            if (picked != null) {
+                labour.set(picked.price() == null ? "" : MoneyFormat.format(picked.price(), locale));
             }
             recount();
         });
@@ -165,6 +166,13 @@ public class WorkItemDialogViewModel {
             return;
         }
         if (parts.stream().anyMatch(part -> part.price().isEmpty())) {
+            errorKey.set("money.invalid");
+            return;
+        }
+        // TODO(discuss): only this dialog refuses an item whose total is too large for Money; tw-core accepts one
+        //  (WorkItem.create does not check that its total fits), and items that each fit are still stored when the
+        //  order's estimate total overflows, which then fails later as an unexpected error, not as a refusal.
+        if (total.get() == null) {
             errorKey.set("money.invalid");
             return;
         }
@@ -281,7 +289,7 @@ public class WorkItemDialogViewModel {
         }
         Money labourAmount = MoneyFormat.parse(labour.get(), locale).orElse(null);
         Money partsAmount = sumParts();
-        Money itemAmount = labourAmount == null || partsAmount == null ? null : labourAmount.plus(partsAmount);
+        Money itemAmount = labourAmount == null || partsAmount == null ? null : plus(labourAmount, partsAmount);
         labourTotal.set(labourAmount);
         partsTotal.set(partsAmount);
         total.set(itemAmount);
@@ -292,12 +300,21 @@ public class WorkItemDialogViewModel {
         Money sum = Money.ZERO;
         for (PartDraft part : parts) {
             Money line = part.totalProperty().get();
-            if (line == null) {
+            sum = line == null ? null : plus(sum, line);
+            if (sum == null) {
                 return null;
             }
-            sum = sum.plus(line);
         }
         return sum;
+    }
+
+    /** The sum, {@code null} when it is too large for {@link Money}: such an amount is no valid total either. */
+    private static Money plus(Money left, Money right) {
+        try {
+            return left.plus(right);
+        } catch (ArithmeticException tooLarge) {
+            return null;
+        }
     }
 
     private record Choices(List<ServiceTypeRow> services, List<SpareRow> spares) {}
