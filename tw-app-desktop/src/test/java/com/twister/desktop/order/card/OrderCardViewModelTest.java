@@ -19,6 +19,7 @@ import com.twister.workflow.order.ChangeDueDate;
 import com.twister.workflow.order.DeclineExtraWork;
 import com.twister.workflow.order.OpenOrder;
 import com.twister.workflow.order.OrderCard;
+import com.twister.workflow.order.RecordDiagnosis;
 import com.twister.workflow.order.StartDiagnosis;
 import com.twister.workflow.order.SubmitEstimate;
 import com.twister.workflow.order.support.SwitchableActor;
@@ -194,7 +195,15 @@ class OrderCardViewModelTest {
         assertThat(dialog.extraWorkProperty().get()).isNull();
         assertThat(dialog.approvedByProperty().get()).isEqualTo("Ivanova Anna Petrovna");
         assertThat(dialog.totalProperty().get()).isEqualTo(new Money(50_00));
-        assertThat(dialog.channels()).doesNotContain(ApprovalChannel.AUTOMATIC);
+        assertThat(dialog.channels())
+                .containsExactly(ApprovalChannel.IN_PERSON, ApprovalChannel.PHONE, ApprovalChannel.MESSENGER);
+        assertThat(dialog.channelProperty().get()).isNull();
+        dialog.save();
+        assertThat(dialog.savedProperty().get()).isFalse();
+        assertThat(dialog.errorKeyProperty().get()).isEqualTo("approveDialog.channel.missing");
+        assertThat(workflow.stored(id).approval()).isEmpty();
+
+        dialog.channelProperty().set(ApprovalChannel.PHONE);
         dialog.approvedByProperty().set("Pavel, her husband");
         dialog.save();
         assertThat(dialog.savedProperty().get()).isTrue();
@@ -208,6 +217,40 @@ class OrderCardViewModelTest {
     }
 
     @Test
+    void theApprovalListsTheItemsInTheTotalAndShowsTheDiagnosisFeeSeparately() {
+        OrderId id = workflow.diagnosedOrder();
+        WorkItemId first = workflow.addItem(id, 50_00);
+        WorkItemId cancelled = workflow.addItem(id, 20_00);
+        WorkItemId second = workflow.addItem(id, 30_00);
+        workflow.submitEstimate.handle(new SubmitEstimate(id));
+        workflow.move(id, cancelled, WorkItemAction.CANCEL);
+        model.open(id);
+        var dialog = approveDialog();
+
+        dialog.prepare(card());
+
+        List<OrderCard.Item> listed = dialog.itemsProperty().get();
+        assertThat(listed).containsExactly(item(first), item(second));
+        Money listedTotal = listed.stream().map(OrderCard.Item::total).reduce(Money.ZERO, Money::plus);
+        assertThat(dialog.totalProperty().get()).isEqualTo(listedTotal).isEqualTo(new Money(80_00));
+        assertThat(dialog.feeProperty().get()).isEqualTo(new Money(5_00));
+    }
+
+    @Test
+    void theApprovalOmitsTheFeeWhenThereIsNoDiagnosisOrItsFeeIsZero() {
+        var dialog = approveDialog();
+        dialog.prepare(card(workflow.newOrder()));
+        assertThat(dialog.feeProperty().get()).isNull();
+
+        OrderId id = workflow.diagnosedOrder();
+        workflow.recordDiagnosis.handle(new RecordDiagnosis(id, "Worn chain", Money.ZERO));
+        workflow.addItem(id, 50_00);
+        workflow.submitEstimate.handle(new SubmitEstimate(id));
+        dialog.prepare(card(id));
+        assertThat(dialog.feeProperty().get()).isNull();
+    }
+
+    @Test
     void anApprovalNeedsTheNameOfWhoApproved() {
         OrderId id = workflow.diagnosedOrder();
         workflow.addItem(id, 50_00);
@@ -216,6 +259,7 @@ class OrderCardViewModelTest {
         var dialog = approveDialog();
         dialog.prepare(card());
 
+        dialog.channelProperty().set(ApprovalChannel.PHONE);
         dialog.approvedByProperty().set(" ");
         dialog.save();
 
@@ -450,9 +494,9 @@ class OrderCardViewModelTest {
     }
 
     @Test
-    void anApprovalOpenedBeforeAnItemWasCancelledShowsTheStoredTotalAndKeepsTheInput() {
+    void anApprovalOpenedBeforeAnItemWasCancelledShowsTheStoredEstimateAndKeepsTheInput() {
         OrderId id = workflow.diagnosedOrder();
-        workflow.addItem(id, 50_00);
+        WorkItemId kept = workflow.addItem(id, 50_00);
         WorkItemId dropped = workflow.addItem(id, 20_00);
         workflow.submitEstimate.handle(new SubmitEstimate(id));
         model.open(id);
@@ -463,6 +507,7 @@ class OrderCardViewModelTest {
             model.changedMeanwhile(id);
         });
         dialog.prepare(card());
+        assertThat(dialog.itemsProperty().get()).containsExactly(item(kept), item(dropped));
         assertThat(dialog.totalProperty().get()).isEqualTo(new Money(70_00));
         dialog.channelProperty().set(ApprovalChannel.IN_PERSON);
         dialog.approvedByProperty().set("Pavel, her husband");
@@ -473,6 +518,7 @@ class OrderCardViewModelTest {
         assertThat(dialog.savedProperty().get()).isFalse();
         assertThat(dialog.busyProperty().get()).isFalse();
         assertThat(dialog.errorKeyProperty().get()).isEqualTo("order.stale");
+        assertThat(dialog.itemsProperty().get()).containsExactly(item(kept));
         assertThat(dialog.totalProperty().get()).isEqualTo(new Money(50_00));
         assertThat(dialog.channelProperty().get()).isEqualTo(ApprovalChannel.IN_PERSON);
         assertThat(dialog.approvedByProperty().get()).isEqualTo("Pavel, her husband");
@@ -747,6 +793,7 @@ class OrderCardViewModelTest {
                 workflow.approveEstimate, workflow.approveExtraWork, workflow.openOrder, held);
         approve.whenSaved(() -> told.add("approved"));
         approve.prepareExtraWork(card(), item(first));
+        approve.channelProperty().set(ApprovalChannel.PHONE);
         approve.save();
         approve.save();
         assertThat(held.waiting()).isOne();
@@ -804,8 +851,17 @@ class OrderCardViewModelTest {
         dialog.prepareExtraWork(card(), item(proposed));
 
         assertThat(dialog.extraWorkProperty().get()).isEqualTo(item(proposed));
+        assertThat(dialog.itemsProperty().get()).containsExactly(item(proposed));
         assertThat(dialog.totalProperty().get()).isEqualTo(new Money(20_00));
+        assertThat(card().diagnosis().fee()).isNotEqualTo(Money.ZERO);
+        assertThat(dialog.feeProperty().get()).isNull();
         assertThat(dialog.approvedByProperty().get()).isEqualTo("Ivanova Anna Petrovna");
+        assertThat(dialog.channelProperty().get()).isNull();
+
+        dialog.save();
+        assertThat(dialog.savedProperty().get()).isFalse();
+        assertThat(dialog.errorKeyProperty().get()).isEqualTo("approveDialog.channel.missing");
+        assertThat(workflow.stored(id).item(proposed).status()).isEqualTo(WorkItemStatus.PROPOSED);
 
         dialog.channelProperty().set(ApprovalChannel.MESSENGER);
         dialog.save();
@@ -832,6 +888,7 @@ class OrderCardViewModelTest {
         dialog.prepareExtraWork(card(), item(proposed));
         workflow.move(id, proposed, WorkItemAction.CANCEL);
 
+        dialog.channelProperty().set(ApprovalChannel.PHONE);
         dialog.save();
 
         assertThat(dialog.savedProperty().get()).isFalse();

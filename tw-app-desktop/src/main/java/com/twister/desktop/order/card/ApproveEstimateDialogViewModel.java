@@ -13,6 +13,7 @@ import com.twister.workflow.order.OpenOrder;
 import com.twister.workflow.order.OpenOrderHandler;
 import com.twister.workflow.order.OrderCard;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Objects;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyBooleanProperty;
@@ -22,8 +23,6 @@ import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
-import javafx.collections.FXCollections;
-import javafx.collections.ObservableList;
 import org.springframework.beans.factory.config.ConfigurableBeanFactory;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
@@ -31,25 +30,27 @@ import org.springframework.stereotype.Component;
 /**
  * Records that the customer approved the estimate, or one item of extra work proposed during the repair: how they did
  * it and who it was. The estimate approval names the card version its total came from; if the order changed
- * meanwhile, the window keeps the input, shows the stored total and lets the user confirm that one.
+ * meanwhile, the window keeps the input and shows the stored scope, total and fee for confirmation.
  */
 @Component
 @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
 public class ApproveEstimateDialogViewModel {
+
+    // Automatic approvals come only from the threshold, never from staff.
+    private static final List<ApprovalChannel> CHANNELS = Arrays.stream(ApprovalChannel.values())
+            .filter(channel -> channel != ApprovalChannel.AUTOMATIC)
+            .toList();
 
     private final ApproveEstimateHandler approve;
     private final ApproveExtraWorkHandler approveExtraWork;
     private final OpenOrderHandler open;
     private final Background background;
 
-    // Automatic approvals come only from the threshold, never from staff.
-    private final ObservableList<ApprovalChannel> channels =
-            FXCollections.observableArrayList(Arrays.stream(ApprovalChannel.values())
-                    .filter(channel -> channel != ApprovalChannel.AUTOMATIC)
-                    .toList());
-    private final ObjectProperty<ApprovalChannel> channel = new SimpleObjectProperty<>(ApprovalChannel.PHONE);
+    private final ObjectProperty<ApprovalChannel> channel = new SimpleObjectProperty<>();
     private final StringProperty approvedBy = new SimpleStringProperty("");
+    private final ReadOnlyObjectWrapper<List<OrderCard.Item>> items = new ReadOnlyObjectWrapper<>(List.of());
     private final ReadOnlyObjectWrapper<Money> total = new ReadOnlyObjectWrapper<>();
+    private final ReadOnlyObjectWrapper<Money> fee = new ReadOnlyObjectWrapper<>();
     private final ReadOnlyObjectWrapper<OrderCard.Item> extraWork = new ReadOnlyObjectWrapper<>();
     private final StringProperty errorKey = new SimpleStringProperty();
     private final ReadOnlyBooleanWrapper saved = new ReadOnlyBooleanWrapper();
@@ -73,17 +74,20 @@ public class ApproveEstimateDialogViewModel {
     /** The order to approve; the customer is the one who usually approves. */
     public void prepare(OrderCard card) {
         orderId = card.order().id();
-        expectedVersion = card.order().version();
+        channel.set(null);
         approvedBy.set(OrderCardViewModel.customerName(card.order()));
-        total.set(card.order().estimateTotal());
         extraWork.set(null);
+        showEstimate(card);
     }
 
     /** The proposed extra work item of the order to approve instead of the estimate. */
     public void prepareExtraWork(OrderCard card, OrderCard.Item item) {
         orderId = card.order().id();
+        channel.set(null);
         approvedBy.set(OrderCardViewModel.customerName(card.order()));
+        items.set(List.of(item));
         total.set(item.total());
+        fee.set(null);
         extraWork.set(item);
     }
 
@@ -128,15 +132,13 @@ public class ApproveEstimateDialogViewModel {
     }
 
     /**
-     * Reads the order once and takes its total and version together, so the next confirmation sends the version of
-     * the total in sight. The buttons wait until it is shown.
+     * Reads the order once so the next confirmation sends the version of the estimate in sight.
      */
     private void showStoredEstimate(OrderId id) {
         background.run(
-                () -> open.handle(new OpenOrder(id)).order(),
+                () -> open.handle(new OpenOrder(id)),
                 stored -> {
-                    total.set(stored.estimateTotal());
-                    expectedVersion = stored.version();
+                    showEstimate(stored);
                     busy.set(false);
                     onChangedMeanwhile.run();
                 },
@@ -144,6 +146,14 @@ public class ApproveEstimateDialogViewModel {
                     busy.set(false);
                     errorKey.set(refused.messageKey());
                 });
+    }
+
+    private void showEstimate(OrderCard card) {
+        expectedVersion = card.order().version();
+        items.set(OrderCardViewModel.activeItems(card));
+        total.set(card.order().estimateTotal());
+        Money diagnosisFee = card.diagnosis() == null ? null : card.diagnosis().fee();
+        fee.set(Money.ZERO.equals(diagnosisFee) ? null : diagnosisFee);
     }
 
     /** Called when the approval was refused because the order changed meanwhile, so that the card shows it too. */
@@ -161,8 +171,8 @@ public class ApproveEstimateDialogViewModel {
         return busy.getReadOnlyProperty();
     }
 
-    public ObservableList<ApprovalChannel> channels() {
-        return channels;
+    public List<ApprovalChannel> channels() {
+        return CHANNELS;
     }
 
     public ObjectProperty<ApprovalChannel> channelProperty() {
@@ -174,9 +184,18 @@ public class ApproveEstimateDialogViewModel {
         return approvedBy;
     }
 
+    public ReadOnlyObjectProperty<List<OrderCard.Item>> itemsProperty() {
+        return items.getReadOnlyProperty();
+    }
+
     /** The estimate total or the extra work item's total being approved. */
     public ReadOnlyObjectProperty<Money> totalProperty() {
         return total.getReadOnlyProperty();
+    }
+
+    /** The separate diagnosis charge, or {@code null} when the dialog omits it. */
+    public ReadOnlyObjectProperty<Money> feeProperty() {
+        return fee.getReadOnlyProperty();
     }
 
     /** The extra work item being approved, {@code null} when the estimate is. */
