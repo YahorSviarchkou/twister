@@ -10,7 +10,17 @@
       "Bash(git add:*)",
       "Bash(git commit:*)",
       "Bash(git switch:*)",
-      "Bash(git branch:*)",
+      "Bash(git branch)",
+      "Bash(git branch --list:*)",
+      "Bash(git branch -a:*)",
+      "Bash(git branch -r:*)",
+      "Bash(git branch -v:*)",
+      "Bash(git branch -vv:*)",
+      "Bash(git branch --show-current)",
+      "Bash(git branch --merged:*)",
+      "Bash(git branch --no-merged:*)",
+      "Bash(git branch --contains:*)",
+      "Bash(git branch -d:*)",
       "Bash(bash .claude/scripts/codex-run.sh *)",
       "Bash(bash .claude/scripts/codex-usage.sh)"
     ],
@@ -25,12 +35,7 @@
       "Bash(git commit --amend:*)",
       "Bash(git switch --discard-changes:*)",
       "Bash(git switch -f:*)",
-      "Bash(git switch --force:*)",
-      "Bash(git branch -D:*)",
-      "Bash(git branch -m:*)",
-      "Bash(git branch -M:*)",
-      "Bash(git push --delete:*)",
-      "Bash(git push * --delete*)"
+      "Bash(git switch --force:*)"
     ],
     "deny": [
       "Bash(git push --force:*)",
