@@ -32,7 +32,8 @@ public final class MoneyFormat {
      * spaces are ignored. Where the language groups with something else than a point, a point is also taken as the
      * decimal separator, as the numeric keypad may type one.
      *
-     * @return empty for blank text, text that is not a number, a negative amount and more than two decimals
+     * @return empty for blank text, text that is not a number (not-a-number and infinity included), a negative amount,
+     *     more than two decimals and an amount too large for {@link Money}
      */
     public static Optional<Money> parse(String text, Locale locale) {
         if (text == null || !(NumberFormat.getNumberInstance(locale) instanceof DecimalFormat format)) {
@@ -46,10 +47,10 @@ public final class MoneyFormat {
         format.setParseBigDecimal(true);
         var position = new ParsePosition(0);
         Number parsed = format.parse(compact, position);
-        if (parsed == null || position.getIndex() != compact.length()) {
+        // Not-a-number and infinity come back as a Double even when parsing to BigDecimal.
+        if (!(parsed instanceof BigDecimal amount) || position.getIndex() != compact.length()) {
             return Optional.empty();
         }
-        BigDecimal amount = (BigDecimal) parsed;
         if (amount.signum() < 0 || amount.stripTrailingZeros().scale() > DECIMALS) {
             return Optional.empty();
         }

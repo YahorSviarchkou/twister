@@ -27,6 +27,8 @@ import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.beans.property.ReadOnlyStringProperty;
+import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
@@ -66,7 +68,10 @@ public class WorkItemDialogViewModel {
     private final ObjectProperty<ServiceTypeRow> service = new SimpleObjectProperty<>();
     private final StringProperty labour = new SimpleStringProperty("");
     private final ObservableList<PartDraft> parts = FXCollections.observableArrayList();
+    private final ReadOnlyObjectWrapper<Money> labourTotal = new ReadOnlyObjectWrapper<>();
+    private final ReadOnlyObjectWrapper<Money> partsTotal = new ReadOnlyObjectWrapper<>();
     private final ReadOnlyObjectWrapper<Money> total = new ReadOnlyObjectWrapper<>();
+    private final ReadOnlyStringWrapper totalHintKey = new ReadOnlyStringWrapper();
     private final StringProperty errorKey = new SimpleStringProperty();
     private final ReadOnlyBooleanWrapper saved = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper busy = new ReadOnlyBooleanWrapper();
@@ -90,9 +95,11 @@ public class WorkItemDialogViewModel {
         this.background = background;
         this.locale = messages.locale();
         service.addListener((observable, before, picked) -> {
-            if (picked != null && picked.price() != null) {
-                labour.set(MoneyFormat.format(picked.price(), locale));
+            // A service without a price leaves the labour to be typed, not the one of the service picked before.
+            if (picked != null) {
+                labour.set(picked.price() == null ? "" : MoneyFormat.format(picked.price(), locale));
             }
+            recount();
         });
         labour.addListener((observable, before, now) -> recount());
         parts.addListener((ListChangeListener<PartDraft>) change -> {
@@ -159,6 +166,13 @@ public class WorkItemDialogViewModel {
             return;
         }
         if (parts.stream().anyMatch(part -> part.price().isEmpty())) {
+            errorKey.set("money.invalid");
+            return;
+        }
+        // TODO(discuss): only this dialog refuses an item whose total is too large for Money; tw-core accepts one
+        //  (WorkItem.create does not check that its total fits), and items that each fit are still stored when the
+        //  order's estimate total overflows, which then fails later as an unexpected error, not as a refusal.
+        if (total.get() == null) {
             errorKey.set("money.invalid");
             return;
         }
@@ -239,9 +253,20 @@ public class WorkItemDialogViewModel {
         return parts;
     }
 
-    /** Labour and all parts, {@code null} while any amount is not a valid number. */
+    public ReadOnlyObjectProperty<Money> labourTotalProperty() {
+        return labourTotal.getReadOnlyProperty();
+    }
+
+    public ReadOnlyObjectProperty<Money> partsTotalProperty() {
+        return partsTotal.getReadOnlyProperty();
+    }
+
     public ReadOnlyObjectProperty<Money> totalProperty() {
         return total.getReadOnlyProperty();
+    }
+
+    public ReadOnlyStringProperty totalHintKeyProperty() {
+        return totalHintKey.getReadOnlyProperty();
     }
 
     /** The message key of the last problem, {@code null} if there is none. */
@@ -255,12 +280,41 @@ public class WorkItemDialogViewModel {
     }
 
     private void recount() {
-        Optional<Money> sum = MoneyFormat.parse(labour.get(), locale);
+        if (service.get() == null) {
+            labourTotal.set(null);
+            partsTotal.set(null);
+            total.set(null);
+            totalHintKey.set("workItemDialog.total.hint.service");
+            return;
+        }
+        Money labourAmount = MoneyFormat.parse(labour.get(), locale).orElse(null);
+        Money partsAmount = sumParts();
+        Money itemAmount = labourAmount == null || partsAmount == null ? null : plus(labourAmount, partsAmount);
+        labourTotal.set(labourAmount);
+        partsTotal.set(partsAmount);
+        total.set(itemAmount);
+        totalHintKey.set(itemAmount == null ? "workItemDialog.total.hint.invalid" : null);
+    }
+
+    private Money sumParts() {
+        Money sum = Money.ZERO;
         for (PartDraft part : parts) {
             Money line = part.totalProperty().get();
-            sum = line == null ? Optional.empty() : sum.map(amount -> amount.plus(line));
+            sum = line == null ? null : plus(sum, line);
+            if (sum == null) {
+                return null;
+            }
         }
-        total.set(sum.orElse(null));
+        return sum;
+    }
+
+    /** The sum, {@code null} when it is too large for {@link Money}: such an amount is no valid total either. */
+    private static Money plus(Money left, Money right) {
+        try {
+            return left.plus(right);
+        } catch (ArithmeticException tooLarge) {
+            return null;
+        }
     }
 
     private record Choices(List<ServiceTypeRow> services, List<SpareRow> spares) {}
