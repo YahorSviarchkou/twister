@@ -65,6 +65,52 @@ class WorkItemDialogViewModelTest {
     }
 
     @Test
+    void totalsWaitForAServiceAndShowAnInvalidAmountHintWhenNeeded() {
+        model.labourProperty().set("10");
+        assertThat(model.labourTotalProperty().get()).isNull();
+        assertThat(model.partsTotalProperty().get()).isNull();
+        assertThat(model.totalProperty().get()).isNull();
+        assertThat(model.totalHintKeyProperty().get()).isEqualTo("workItemDialog.total.hint.service");
+
+        model.serviceProperty().set(service(chainReplacement));
+        assertThat(model.labourTotalProperty().get()).isEqualTo(new Money(15_00));
+        assertThat(model.partsTotalProperty().get()).isEqualTo(Money.ZERO);
+        assertThat(model.totalProperty().get()).isEqualTo(new Money(15_00));
+        assertThat(model.totalHintKeyProperty().get()).isNull();
+
+        model.labourProperty().set("invalid");
+        assertThat(model.labourTotalProperty().get()).isNull();
+        assertThat(model.partsTotalProperty().get()).isEqualTo(Money.ZERO);
+        assertThat(model.totalProperty().get()).isNull();
+        assertThat(model.totalHintKeyProperty().get()).isEqualTo("workItemDialog.total.hint.invalid");
+
+        model.serviceProperty().set(null);
+        assertThat(model.partsTotalProperty().get()).isNull();
+        assertThat(model.totalHintKeyProperty().get()).isEqualTo("workItemDialog.total.hint.service");
+    }
+
+    @Test
+    void partsTotalSumsEachLineAndRecoversAfterAnInvalidPrice() {
+        model.serviceProperty().set(service(chainReplacement));
+        model.addPart(spare(chain));
+        model.addPart(new SpareRow(99, "Connecting link", null, null, null, new Money(3_25), 5));
+        assertThat(model.partsTotalProperty().get()).isEqualTo(new Money(20_75));
+        assertThat(model.totalProperty().get()).isEqualTo(new Money(35_75));
+
+        var link = model.parts().getLast();
+        link.unitPriceProperty().set("invalid");
+        assertThat(model.labourTotalProperty().get()).isEqualTo(new Money(15_00));
+        assertThat(model.partsTotalProperty().get()).isNull();
+        assertThat(model.totalProperty().get()).isNull();
+        assertThat(model.totalHintKeyProperty().get()).isEqualTo("workItemDialog.total.hint.invalid");
+
+        link.unitPriceProperty().set("4");
+        assertThat(model.partsTotalProperty().get()).isEqualTo(new Money(21_50));
+        assertThat(model.totalProperty().get()).isEqualTo(new Money(36_50));
+        assertThat(model.totalHintKeyProperty().get()).isNull();
+    }
+
+    @Test
     void picksAServiceAndPartsAtTheirPricesAndAddsTheItem() {
         model.serviceProperty().set(service(chainReplacement));
         assertThat(model.labourProperty().get()).isEqualTo("15.00");

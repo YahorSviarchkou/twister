@@ -3,7 +3,6 @@ package com.twister.desktop.order.card;
 import com.twister.desktop.shared.MessageLabels;
 import com.twister.desktop.shared.ui.BusyWindow;
 import com.twister.desktop.shared.ui.MoneyFormat;
-import com.twister.desktop.shared.ui.MoneyLabel;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.WorkItemId;
 import com.twister.domain.shared.Money;
@@ -14,6 +13,7 @@ import com.twister.workflow.stock.SpareRow;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import javafx.beans.binding.Bindings;
+import javafx.beans.value.ObservableValue;
 import javafx.collections.ListChangeListener;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
@@ -21,10 +21,12 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
 import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.util.StringConverter;
 import org.kordamp.ikonli.feather.Feather;
@@ -59,7 +61,16 @@ public class WorkItemDialog {
     private Button addPart;
 
     @FXML
+    private Label labourTotal;
+
+    @FXML
+    private Label partsTotal;
+
+    @FXML
     private Label total;
+
+    @FXML
+    private Label totalHint;
 
     @FXML
     private Label extraWorkHint;
@@ -92,14 +103,27 @@ public class WorkItemDialog {
                 row.name(),
                 row.price() == null ? "" : money(row.price()),
                 row.stockQuantity())));
+        spare.setCellFactory(list -> new ListCell<>() {
+            {
+                setWrapText(true);
+                // Let the picker width size the popup instead of measuring the longest spare on one line.
+                setPrefWidth(0);
+            }
+
+            @Override
+            protected void updateItem(SpareRow row, boolean empty) {
+                super.updateItem(row, empty);
+                setText(empty ? null : spare.getConverter().toString(row));
+            }
+        });
         addPart.disableProperty().bind(spare.valueProperty().isNull());
         model.parts().addListener((ListChangeListener<PartDraft>) change -> showParts());
-        total.textProperty()
-                .bind(Bindings.createStringBinding(
-                        () -> model.totalProperty().get() == null
-                                ? ""
-                                : money(model.totalProperty().get()),
-                        model.totalProperty()));
+        bindAmount(labourTotal, model.labourTotalProperty());
+        bindAmount(partsTotal, model.partsTotalProperty());
+        bindAmount(total, model.totalProperty());
+        MessageLabels.bind(totalHint, model.totalHintKeyProperty(), messages);
+        totalHint.visibleProperty().bind(model.totalHintKeyProperty().isNotNull());
+        totalHint.managedProperty().bind(totalHint.visibleProperty());
         MessageLabels.bind(error, model.errorKeyProperty(), messages);
         // One click stores once: the buttons and the window wait while the use case runs.
         saveButton.disableProperty().bind(model.busyProperty());
@@ -161,6 +185,9 @@ public class WorkItemDialog {
 
     private Node partLine(PartDraft part) {
         var name = new Label(part.spare().name());
+        name.setWrapText(true);
+        name.setMinWidth(0);
+        name.setMinHeight(Region.USE_PREF_SIZE);
         name.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(name, Priority.ALWAYS);
         var quantity = new TextField();
@@ -175,8 +202,9 @@ public class WorkItemDialog {
         price.setPromptText(messages.get("workItemDialog.unitPrice"));
         price.setTooltip(new Tooltip(messages.get("workItemDialog.unitPrice")));
         price.textProperty().bindBidirectional(part.unitPriceProperty());
-        var lineTotal = new MoneyLabel(messages.locale());
-        lineTotal.moneyProperty().bind(part.totalProperty());
+        var lineTotal = new Label();
+        lineTotal.getStyleClass().addAll("tw-num", "tw-money");
+        bindAmount(lineTotal, part.totalProperty());
         var remove = new Button(null, new FontIcon(Feather.X));
         remove.getStyleClass().add("flat");
         remove.setTooltip(new Tooltip(messages.get("workItemDialog.removePart")));
@@ -185,6 +213,17 @@ public class WorkItemDialog {
         var line = new HBox(8, name, quantity, price, lineTotal, remove);
         line.setAlignment(Pos.CENTER_LEFT);
         return line;
+    }
+
+    private void bindAmount(Label label, ObservableValue<Money> amount) {
+        label.setMinWidth(Region.USE_PREF_SIZE);
+        label.textProperty()
+                .bind(Bindings.createStringBinding(
+                        () -> {
+                            Money value = amount.getValue();
+                            return value == null ? messages.get("workItemDialog.amount.none") : money(value);
+                        },
+                        amount));
     }
 
     private String money(Money amount) {

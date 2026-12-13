@@ -20,14 +20,23 @@
     <TextField fx:id="labour" prefColumnCount="10" maxWidth="-Infinity" styleClass="tw-num"/>
     <Label text="%workItemDialog.parts" styleClass="tw-field-label"/>
     <VBox fx:id="parts" spacing="6"/>
-    <HBox spacing="8" alignment="CENTER_LEFT">
-        <ComboBox fx:id="spare" maxWidth="Infinity" HBox.hgrow="ALWAYS" promptText="%workItemDialog.spare.pick"/>
-        <Button fx:id="addPart" text="%workItemDialog.addPart" onAction="#addPart"/>
-    </HBox>
-    <HBox spacing="8" alignment="CENTER_RIGHT">
-        <Label text="%workItemDialog.total" styleClass="tw-field-label"/>
-        <Label fx:id="total" styleClass="tw-num, tw-title"/>
-    </HBox>
+    <ComboBox fx:id="spare" maxWidth="Infinity" promptText="%workItemDialog.spare.pick"/>
+    <Button fx:id="addPart" text="%workItemDialog.addPart" onAction="#addPart" minWidth="-Infinity"/>
+    <VBox spacing="4">
+        <HBox spacing="8" alignment="CENTER_RIGHT">
+            <Label text="%workItemDialog.labour" styleClass="tw-field-label"/>
+            <Label fx:id="labourTotal" styleClass="tw-num"/>
+        </HBox>
+        <HBox spacing="8" alignment="CENTER_RIGHT">
+            <Label text="%workItemDialog.parts" styleClass="tw-field-label"/>
+            <Label fx:id="partsTotal" styleClass="tw-num"/>
+        </HBox>
+        <HBox spacing="8" alignment="CENTER_RIGHT">
+            <Label text="%workItemDialog.total" styleClass="tw-field-label"/>
+            <Label fx:id="total" styleClass="tw-num, tw-title"/>
+        </HBox>
+    </VBox>
+    <Label fx:id="totalHint" styleClass="tw-muted" wrapText="true" minHeight="-Infinity"/>
     <Label fx:id="extraWorkHint" text="%workItemDialog.extraWork.hint" styleClass="tw-muted" wrapText="true"
            minHeight="-Infinity" visible="false" managed="false"/>
     <Label fx:id="error" styleClass="tw-error" wrapText="true" minHeight="-Infinity"/>
