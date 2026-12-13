@@ -2,7 +2,7 @@ package com.twister.desktop.intake;
 
 import com.twister.desktop.order.card.OrderCardView;
 import com.twister.desktop.print.PrintPreview;
-import com.twister.desktop.shared.MessageLabels;
+import com.twister.desktop.shared.ui.FormFields;
 import com.twister.desktop.vehicle.TypeAndBrandFields;
 import com.twister.desktop.vehicle.VehicleTypeNames;
 import com.twister.domain.customer.CustomerId;
@@ -20,7 +20,6 @@ import java.time.format.FormatStyle;
 import java.time.format.TextStyle;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -28,7 +27,6 @@ import javafx.animation.PauseTransition;
 import javafx.beans.binding.Bindings;
 import javafx.beans.value.ObservableValue;
 import javafx.collections.ListChangeListener;
-import javafx.css.PseudoClass;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -62,7 +60,6 @@ public class IntakeView {
     // Long enough to skip the searches of a number typed digit by digit, short enough to feel immediate.
     private static final Duration SEARCH_PAUSE = Duration.millis(250);
     private static final KeyCombination ACCEPT = new KeyCodeCombination(KeyCode.S, KeyCombination.SHORTCUT_DOWN);
-    private static final PseudoClass DANGER = PseudoClass.getPseudoClass("danger");
 
     private final IntakeViewModel model;
     private final FxMessages messages;
@@ -80,6 +77,9 @@ public class IntakeView {
     private VBox customerSearch;
 
     @FXML
+    private Label customerTitle;
+
+    @FXML
     private TextField query;
 
     @FXML
@@ -90,6 +90,21 @@ public class IntakeView {
 
     @FXML
     private VBox newCustomer;
+
+    @FXML
+    private Label surnameLabel;
+
+    @FXML
+    private Label nameLabel;
+
+    @FXML
+    private Label patronymicLabel;
+
+    @FXML
+    private Label phoneLabel;
+
+    @FXML
+    private Label emailLabel;
 
     @FXML
     private TextField surname;
@@ -110,6 +125,12 @@ public class IntakeView {
     private Label customerError;
 
     @FXML
+    private Button saveCustomer;
+
+    @FXML
+    private Label customerNeeded;
+
+    @FXML
     private HBox customerCard;
 
     @FXML
@@ -125,6 +146,9 @@ public class IntakeView {
     private HBox vehicleStep;
 
     @FXML
+    private Label vehicleTitle;
+
+    @FXML
     private Label vehicleWaits;
 
     @FXML
@@ -132,6 +156,15 @@ public class IntakeView {
 
     @FXML
     private VBox newVehicle;
+
+    @FXML
+    private Label vehicleNameLabel;
+
+    @FXML
+    private Label vehicleBrandLabel;
+
+    @FXML
+    private Label vehicleYearLabel;
 
     @FXML
     private TextField vehicleName;
@@ -152,6 +185,18 @@ public class IntakeView {
     private Label vehicleError;
 
     @FXML
+    private Button saveVehicle;
+
+    @FXML
+    private Label vehicleNeeded;
+
+    @FXML
+    private Label complaintLabel;
+
+    @FXML
+    private Label dueLabel;
+
+    @FXML
     private TextArea complaint;
 
     @FXML
@@ -162,6 +207,9 @@ public class IntakeView {
 
     @FXML
     private Label error;
+
+    @FXML
+    private Label acceptNeeded;
 
     @FXML
     private Button accept;
@@ -190,8 +238,14 @@ public class IntakeView {
         bindCustomer();
         bindVehicle();
         bindComplaintAndDueDate();
-        MessageLabels.bind(error, model.errorKeyProperty(), messages);
+        // Problems of accepting concern the order as a whole, so they stay beside the button.
+        var fields = new FormFields(messages, error, model.errorKeyProperty(), key -> null);
+        fields.required(customerTitle);
+        fields.required(vehicleTitle);
+        fields.required(complaintLabel);
+        fields.required(dueLabel);
         accept.disableProperty().bind(model.canAccept().not());
+        fields.stillNeeded(acceptNeeded, model.missingFieldsProperty());
         root.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
             if (ACCEPT.match(event)) {
                 event.consume();
@@ -261,14 +315,30 @@ public class IntakeView {
         patronymic.textProperty().bindBidirectional(customerForm.patronymicProperty());
         phone.textProperty().bindBidirectional(customerForm.phoneProperty());
         email.textProperty().bindBidirectional(customerForm.emailProperty());
-        MessageLabels.bind(customerError, customerForm.errorKeyProperty(), messages);
-        var fields = Map.of("surname", surname, "name", name, "phone", phone, "email", email);
-        customerForm
-                .errorField()
-                .addListener((observable, before, field) ->
-                        fields.forEach((key, input) -> input.pseudoClassStateChanged(DANGER, key.equals(field))));
+        var fields = new FormFields(messages, customerError, customerForm.errorKeyProperty(), this::customerField);
+        fields.field(surnameLabel, surname);
+        fields.field(nameLabel, name);
+        fields.field(patronymicLabel, patronymic);
+        fields.field(phoneLabel, phone);
+        fields.field(emailLabel, email);
+        fields.required(surnameLabel);
+        fields.required(nameLabel);
+        fields.required(phoneLabel);
+        fields.submit(saveCustomer, customerNeeded, customerForm.missingFieldsProperty());
 
         chosen.addListener((observable, before, customer) -> showCustomer(customer));
+    }
+
+    private Node customerField(String key) {
+        String field = NewCustomerForm.fieldOf(key);
+        return switch (field) {
+            case "surname" -> surname;
+            case "name" -> name;
+            case "patronymic" -> patronymic;
+            case "phone" -> phone;
+            case "email" -> email;
+            case null, default -> null;
+        };
     }
 
     private void showCustomer(CustomerMatch customer) {
@@ -294,7 +364,12 @@ public class IntakeView {
         TypeAndBrandFields.bind(vehicleType, vehicleBrand, vehicleForm.typeAndBrand(), messages);
         vehicleModel.textProperty().bindBidirectional(vehicleForm.modelProperty());
         vehicleYear.textProperty().bindBidirectional(vehicleForm.yearProperty());
-        MessageLabels.bind(vehicleError, vehicleForm.errorKeyProperty(), messages);
+        var fields = new FormFields(messages, vehicleError, vehicleForm.errorKeyProperty(), this::vehicleField);
+        fields.field(vehicleNameLabel, vehicleName);
+        fields.field(vehicleBrandLabel, vehicleBrand, vehicleForm.typeAndBrand().brandNameProperty());
+        fields.field(vehicleYearLabel, vehicleYear);
+        fields.required(vehicleNameLabel);
+        fields.submit(saveVehicle, vehicleNeeded, vehicleForm.missingFieldsProperty());
 
         model.vehicles().addListener((ListChangeListener<OwnedVehicle>) change -> showVehicles());
         model.vehicleProperty().addListener((observable, before, now) -> markVehicle(now));
@@ -304,6 +379,15 @@ public class IntakeView {
             }
         });
         showVehicles();
+    }
+
+    private Node vehicleField(String key) {
+        return switch (key) {
+            case String value when value.startsWith("vehicle.name.") -> vehicleName;
+            case String value when value.startsWith("vehicleBrand.name.") -> vehicleBrand;
+            case "intake.vehicle.year.invalid" -> vehicleYear;
+            default -> null;
+        };
     }
 
     private void showVehicles() {

@@ -1,6 +1,8 @@
 package com.twister.desktop.access;
 
 import com.twister.desktop.shared.Background;
+import com.twister.desktop.shared.ui.FormFields;
+import com.twister.desktop.shared.ui.FormFields.RequiredField;
 import com.twister.domain.access.Pin;
 import com.twister.domain.access.Role;
 import com.twister.domain.access.SignInMode;
@@ -12,16 +14,20 @@ import com.twister.workflow.access.UpdateUserHandler;
 import com.twister.workflow.access.UserSummary;
 import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
+import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
+import javafx.beans.value.ObservableValue;
 import org.springframework.beans.factory.config.ConfigurableBeanFactory;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
@@ -46,7 +52,9 @@ public class UserDialogViewModel {
     private final StringProperty errorKey = new SimpleStringProperty();
     private final ReadOnlyBooleanWrapper saved = new ReadOnlyBooleanWrapper();
     private final BooleanBinding pinOptional;
-    private UserSummary editing;
+    private final ObjectProperty<UserSummary> editing = new SimpleObjectProperty<>();
+    private final BooleanBinding pinRequired;
+    private final ObservableValue<List<String>> missingFields;
 
     public UserDialogViewModel(
             CreateUserHandler create, UpdateUserHandler update, SignInModeState modes, Background background) {
@@ -62,17 +70,31 @@ public class UserDialogViewModel {
                         && !roles.get(Role.OWNER).get(),
                 modes.modeProperty(),
                 roles.get(Role.OWNER));
+        pinRequired = editing.isNull().and(pinOptional.not());
+        var rolesMissing = Bindings.createBooleanBinding(
+                () -> roles.values().stream().noneMatch(BooleanProperty::get),
+                roles.values().toArray(BooleanProperty[]::new));
+        missingFields = FormFields.missingFields(
+                new RequiredField("userDialog.name", name.map(String::isBlank).orElse(true)),
+                new RequiredField("userDialog.roles", rolesMissing),
+                new RequiredField("userDialog.required.pin", pinMissing(pin)),
+                new RequiredField("userDialog.required.pinRepeat", pinMissing(pinRepeat)));
+    }
+
+    private BooleanBinding pinMissing(StringProperty entry) {
+        return Bindings.createBooleanBinding(
+                () -> pinRequired.get() && (entry.get() == null || entry.get().isBlank()), pinRequired, entry);
     }
 
     /** Edits this person instead of adding a new one. */
     public void edit(UserSummary user) {
-        editing = user;
+        editing.set(user);
         name.set(user.displayName());
         roles.forEach((role, chosen) -> chosen.set(user.roles().contains(role)));
     }
 
     public boolean isNew() {
-        return editing == null;
+        return editing.get() == null;
     }
 
     public void save() {
@@ -99,7 +121,7 @@ public class UserDialogViewModel {
             }
             action = () -> create.handle(command);
         } else {
-            var command = new UpdateUser(editing.userId(), name.get(), chosen);
+            var command = new UpdateUser(editing.get().userId(), name.get(), chosen);
             action = () -> update.handle(command);
         }
         background.run(
@@ -125,6 +147,14 @@ public class UserDialogViewModel {
     /** Whether the new person may go without a PIN: name-pick mode, and not an owner. */
     public BooleanBinding pinOptional() {
         return pinOptional;
+    }
+
+    public BooleanBinding pinRequired() {
+        return pinRequired;
+    }
+
+    public ObservableValue<List<String>> missingFieldsProperty() {
+        return missingFields;
     }
 
     public StringProperty pinProperty() {

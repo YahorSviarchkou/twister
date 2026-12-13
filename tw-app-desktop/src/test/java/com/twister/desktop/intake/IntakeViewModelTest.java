@@ -131,6 +131,36 @@ class IntakeViewModelTest {
     }
 
     @Test
+    void theNewCustomerFormListsItsBlankRequiredFields() {
+        model.openNewCustomer();
+        var form = model.newCustomer();
+
+        assertThat(form.missingFieldsProperty().getValue())
+                .containsExactly("intake.customer.surname", "intake.customer.name", "intake.customer.phone");
+
+        form.surnameProperty().set("Kravtsov");
+        form.nameProperty().set("  ");
+        form.emailProperty().set("denis@example.com");
+
+        assertThat(form.missingFieldsProperty().getValue())
+                .containsExactly("intake.customer.name", "intake.customer.phone");
+
+        form.nameProperty().set("Denis");
+        form.phoneProperty().set("+375 33 765-43-21");
+
+        assertThat(form.missingFieldsProperty().getValue()).isEmpty();
+    }
+
+    @Test
+    void aNewCustomerOpenedFromATypedPhoneStillNeedsTheNames() {
+        search("+375 33 765-43-21");
+        model.openNewCustomer();
+
+        assertThat(model.newCustomer().missingFieldsProperty().getValue())
+                .containsExactly("intake.customer.surname", "intake.customer.name");
+    }
+
+    @Test
     void newCustomerProblemsPointAtTheirField() {
         model.openNewCustomer();
         var form = model.newCustomer();
@@ -185,6 +215,24 @@ class IntakeViewModelTest {
         assertThat(fields.typeProperty().get()).isNull();
         assertThat(fields.brandNameProperty().get()).isEmpty();
         assertThat(people.vehicleBrands.count()).isOne();
+    }
+
+    @Test
+    void theNewVehicleFormNeedsOnlyTheName() {
+        chooseIvanova();
+        model.openNewVehicle();
+        var form = model.newVehicle();
+
+        assertThat(form.missingFieldsProperty().getValue()).containsExactly("intake.required.vehicleName");
+
+        form.nameProperty().set(" ");
+        form.yearProperty().set("2021");
+
+        assertThat(form.missingFieldsProperty().getValue()).containsExactly("intake.required.vehicleName");
+
+        form.nameProperty().set("Red Merida");
+
+        assertThat(form.missingFieldsProperty().getValue()).isEmpty();
     }
 
     @Test
@@ -264,6 +312,50 @@ class IntakeViewModelTest {
     }
 
     @Test
+    void listsWhatAcceptingStillNeedsInTheOrderOfTheForm() {
+        assertThat(model.missingFieldsProperty().getValue())
+                .containsExactly("intake.customer.title", "intake.vehicle.title", "intake.complaint", "intake.due");
+
+        chooseIvanova();
+
+        assertThat(model.missingFieldsProperty().getValue()).containsExactly("intake.complaint", "intake.due");
+
+        model.dueInDays(2);
+
+        assertThat(model.missingFieldsProperty().getValue()).containsExactly("intake.complaint");
+        assertThat(model.canAccept().get()).isFalse();
+
+        model.complaintProperty().set("Brakes squeal");
+
+        assertThat(model.missingFieldsProperty().getValue()).isEmpty();
+        assertThat(model.canAccept().get()).isTrue();
+
+        model.changeCustomer();
+
+        assertThat(model.missingFieldsProperty().getValue())
+                .containsExactly("intake.customer.title", "intake.vehicle.title");
+        assertThat(model.canAccept().get()).isFalse();
+    }
+
+    @Test
+    void anAcceptedOrderListsNothingMissing() {
+        chooseIvanova();
+        model.complaintProperty().set("Brakes squeal");
+        model.dueInDays(4);
+
+        model.accept();
+
+        assertThat(model.acceptedProperty().get()).isNotNull();
+        assertThat(model.missingFieldsProperty().getValue()).isEmpty();
+        assertThat(model.canAccept().get()).isFalse();
+
+        model.newIntake();
+
+        assertThat(model.missingFieldsProperty().getValue())
+                .containsExactly("intake.customer.title", "intake.vehicle.title", "intake.complaint", "intake.due");
+    }
+
+    @Test
     void nextIntakeStartsEmpty() {
         chooseIvanova();
         model.complaintProperty().set("Brakes squeal");
@@ -308,6 +400,7 @@ class IntakeViewModelTest {
         model.accept();
 
         assertThat(model.canAccept().get()).isFalse();
+        assertThat(model.missingFieldsProperty().getValue()).containsExactly("intake.complaint");
         assertThat(model.acceptedProperty().get()).isNull();
         assertThat(orders.orders.all()).isEmpty();
     }

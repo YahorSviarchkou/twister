@@ -1,6 +1,8 @@
 package com.twister.desktop.intake;
 
 import com.twister.desktop.shared.Background;
+import com.twister.desktop.shared.ui.FormFields;
+import com.twister.desktop.shared.ui.FormFields.RequiredField;
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.vehicle.VehicleId;
 import com.twister.workflow.customer.CustomerMatch;
@@ -19,14 +21,17 @@ import com.twister.workflow.vehicle.RegisterVehicleHandler;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
+import javafx.beans.binding.ObjectBinding;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
+import javafx.beans.value.ObservableValue;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import org.springframework.beans.factory.config.ConfigurableBeanFactory;
@@ -63,6 +68,7 @@ public class IntakeViewModel {
     private final BooleanProperty busy = new SimpleBooleanProperty();
     private final ObjectProperty<AcceptedOrder> accepted = new SimpleObjectProperty<>();
     private final StringProperty errorKey = new SimpleStringProperty();
+    private final ObjectBinding<List<String>> missingFields;
     private final BooleanBinding canAccept;
 
     public IntakeViewModel(
@@ -82,19 +88,17 @@ public class IntakeViewModel {
         this.background = background;
         newCustomer = new NewCustomerForm(registerCustomer, show, background);
         newVehicle = new NewVehicleForm(registerVehicle, vehicleChoices, addVehicleBrand, background, clock);
+        ObjectBinding<List<String>> lacking = FormFields.missingFields(
+                new RequiredField("intake.customer.title", customer.isNull()),
+                new RequiredField("intake.vehicle.title", vehicle.isNull()),
+                new RequiredField(
+                        "intake.complaint", complaint.map(String::isBlank).orElse(true)),
+                new RequiredField("intake.due", dueDate.isNull()));
+        // Nothing is missing while the order is being accepted or once it is.
+        missingFields = Bindings.createObjectBinding(
+                () -> busy.get() || accepted.get() != null ? List.of() : lacking.get(), lacking, busy, accepted);
         canAccept = Bindings.createBooleanBinding(
-                () -> customer.get() != null
-                        && vehicle.get() != null
-                        && !complaint.get().isBlank()
-                        && dueDate.get() != null
-                        && accepted.get() == null
-                        && !busy.get(),
-                customer,
-                vehicle,
-                complaint,
-                dueDate,
-                accepted,
-                busy);
+                () -> lacking.get().isEmpty() && accepted.get() == null && !busy.get(), lacking, accepted, busy);
     }
 
     /** Loads the vehicle types and brands the new vehicle form offers. */
@@ -301,6 +305,14 @@ public class IntakeViewModel {
     /** Customer, vehicle, complaint and due date are given, and the order is not accepted yet. */
     public BooleanBinding canAccept() {
         return canAccept;
+    }
+
+    /**
+     * Message keys of what accepting still lacks, in the order of the form; empty while the order is being accepted
+     * and once it is.
+     */
+    public ObservableValue<List<String>> missingFieldsProperty() {
+        return missingFields;
     }
 
     public NewCustomerForm newCustomer() {

@@ -27,6 +27,24 @@ class UserDialogViewModelTest {
     }
 
     @Test
+    void tracksMissingFieldsInFormOrder() {
+        assertThat(model.missingFieldsProperty().getValue())
+                .containsExactly(
+                        "userDialog.name",
+                        "userDialog.roles",
+                        "userDialog.required.pin",
+                        "userDialog.required.pinRepeat");
+
+        model.nameProperty().set("Anna");
+        model.roleProperty(Role.FRONT_DESK).set(true);
+        model.pinProperty().set("2468");
+        assertThat(model.missingFieldsProperty().getValue()).containsExactly("userDialog.required.pinRepeat");
+
+        model.pinRepeatProperty().set("2468");
+        assertThat(model.missingFieldsProperty().getValue()).isEmpty();
+    }
+
+    @Test
     void addsAPersonWithRolesAndAFirstPin() {
         assertThat(model.isNew()).isTrue();
         model.nameProperty().set("Anna");
@@ -87,6 +105,7 @@ class UserDialogViewModelTest {
         UserAccount anna = workflow.person("Anna", "2468", Role.FRONT_DESK);
         model.edit(new UserSummary(anna.id(), "Anna", anna.roles(), true));
         assertThat(model.isNew()).isFalse();
+        assertThat(model.missingFieldsProperty().getValue()).isEmpty();
         assertThat(model.roleProperty(Role.FRONT_DESK).get()).isTrue();
 
         model.nameProperty().set("Anna K.");
@@ -107,6 +126,14 @@ class UserDialogViewModelTest {
         model.nameProperty().set("Anna");
         model.roleProperty(Role.FRONT_DESK).set(true);
         assertThat(model.pinOptional().get()).isTrue();
+        assertThat(model.missingFieldsProperty().getValue()).isEmpty();
+
+        model.roleProperty(Role.OWNER).set(true);
+        assertThat(model.pinOptional().get()).isFalse();
+        assertThat(model.missingFieldsProperty().getValue())
+                .containsExactly("userDialog.required.pin", "userDialog.required.pinRepeat");
+        model.roleProperty(Role.OWNER).set(false);
+        assertThat(model.missingFieldsProperty().getValue()).isEmpty();
 
         model.save();
 

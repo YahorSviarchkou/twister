@@ -1,12 +1,15 @@
 package com.twister.desktop.intake;
 
 import com.twister.desktop.shared.Background;
+import com.twister.desktop.shared.ui.FormFields;
+import com.twister.desktop.shared.ui.FormFields.RequiredField;
 import com.twister.domain.customer.CustomerId;
 import com.twister.workflow.customer.CustomerMatch;
 import com.twister.workflow.customer.RegisterCustomer;
 import com.twister.workflow.customer.RegisterCustomerHandler;
 import com.twister.workflow.customer.ShowCustomer;
 import com.twister.workflow.customer.ShowCustomerHandler;
+import java.util.List;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -16,6 +19,7 @@ import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
+import javafx.beans.value.ObservableValue;
 
 /** The inline form of the intake screen that registers a customer the search did not find. */
 public class NewCustomerForm {
@@ -35,6 +39,13 @@ public class NewCustomerForm {
     private final StringProperty email = new SimpleStringProperty("");
     private final StringProperty errorKey = new SimpleStringProperty();
     private final StringBinding errorField = Bindings.createStringBinding(() -> fieldOf(errorKey.get()), errorKey);
+    // Intake needs the phone as well as the names the customer record requires; see save.
+    private final ObservableValue<List<String>> missingFields = FormFields.missingFields(
+            new RequiredField(
+                    "intake.customer.surname", surname.map(String::isBlank).orElse(true)),
+            new RequiredField("intake.customer.name", name.map(String::isBlank).orElse(true)),
+            new RequiredField(
+                    "intake.customer.phone", phone.map(String::isBlank).orElse(true)));
 
     NewCustomerForm(RegisterCustomerHandler register, ShowCustomerHandler show, Background background) {
         this.register = register;
@@ -92,7 +103,8 @@ public class NewCustomerForm {
         errorKey.set(null);
     }
 
-    private static String fieldOf(String key) {
+    /** The field a problem is about, as {@link #errorField()} names it; {@code null} if none. */
+    static String fieldOf(String key) {
         if (key == null) {
             return null;
         }
@@ -135,5 +147,10 @@ public class NewCustomerForm {
      */
     public StringBinding errorField() {
         return errorField;
+    }
+
+    /** Message keys of the required fields still blank, in the order of the form. */
+    public ObservableValue<List<String>> missingFieldsProperty() {
+        return missingFields;
     }
 }

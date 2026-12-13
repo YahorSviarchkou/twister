@@ -1,6 +1,6 @@
 package com.twister.desktop.customer;
 
-import com.twister.desktop.shared.MessageLabels;
+import com.twister.desktop.shared.ui.FormFields;
 import com.twister.desktop.vehicle.TypeAndBrandFields;
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.vehicle.VehicleId;
@@ -9,6 +9,8 @@ import com.twister.fx.javafx.view.FxView;
 import com.twister.workflow.vehicle.VehicleTypeChoice;
 import java.util.Optional;
 import javafx.fxml.FXML;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
@@ -45,6 +47,30 @@ public class VehicleDialog {
     @FXML
     private Label error;
 
+    @FXML
+    private Label nameLabel;
+
+    @FXML
+    private Label typeLabel;
+
+    @FXML
+    private Label brandLabel;
+
+    @FXML
+    private Label vehicleModelLabel;
+
+    @FXML
+    private Label yearLabel;
+
+    @FXML
+    private Label descriptionLabel;
+
+    @FXML
+    private Label stillNeeded;
+
+    @FXML
+    private Button submit;
+
     public VehicleDialog(VehicleDialogViewModel model, FxMessages messages) {
         this.model = model;
         this.messages = messages;
@@ -57,7 +83,15 @@ public class VehicleDialog {
         vehicleModel.textProperty().bindBidirectional(model.modelProperty());
         year.textProperty().bindBidirectional(model.yearProperty());
         description.textProperty().bindBidirectional(model.descriptionProperty());
-        MessageLabels.bind(error, model.errorKeyProperty(), messages);
+        var fields = new FormFields(messages, error, model.errorKeyProperty(), this::errorField);
+        fields.field(nameLabel, name);
+        fields.field(typeLabel, type, type.valueProperty());
+        fields.field(brandLabel, brand, model.typeAndBrand().brandNameProperty());
+        fields.field(vehicleModelLabel, vehicleModel);
+        fields.field(yearLabel, year);
+        fields.field(descriptionLabel, description);
+        fields.required(nameLabel);
+        fields.submit(submit, stillNeeded, model.missingFieldsProperty());
         model.savedProperty().addListener((observable, before, saved) -> {
             if (saved != null) {
                 close();
@@ -83,5 +117,14 @@ public class VehicleDialog {
     @FXML
     void close() {
         root.getScene().getWindow().hide();
+    }
+
+    private Node errorField(String key) {
+        return switch (key) {
+            case String value when value.startsWith("vehicle.name.") -> name;
+            case String value when value.startsWith("vehicleBrand.name.") -> brand;
+            case "vehicleDialog.year.invalid" -> year;
+            default -> null;
+        };
     }
 }

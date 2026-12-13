@@ -1,15 +1,20 @@
 package com.twister.desktop.access;
 
-import com.twister.desktop.shared.MessageLabels;
+import com.twister.desktop.shared.ui.FormFields;
 import com.twister.domain.access.Role;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
 import com.twister.workflow.access.UserSummary;
+import java.util.Arrays;
+import javafx.beans.value.ObservableValue;
 import javafx.fxml.FXML;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import lombok.RequiredArgsConstructor;
 
@@ -46,19 +51,52 @@ public class UserDialog {
     private Label error;
 
     @FXML
+    private Label nameLabel;
+
+    @FXML
+    private Label rolesLabel;
+
+    @FXML
+    private Label pinRepeatLabel;
+
+    @FXML
+    private Label stillNeeded;
+
+    @FXML
+    private Button submit;
+
+    @FXML
     void initialize() {
         name.textProperty().bindBidirectional(model.nameProperty());
         for (Role role : Role.values()) {
             var box = new CheckBox(messages.get("access.role." + role.name()));
             box.selectedProperty().bindBidirectional(model.roleProperty(role));
-            roles.getChildren().add(box);
+            var hint = new Label(messages.get("userDialog.role." + role.name() + ".hint"));
+            hint.getStyleClass().add("tw-muted");
+            hint.setWrapText(true);
+            hint.setMinHeight(Region.USE_PREF_SIZE);
+            hint.visibleProperty().bind(pinFields.visibleProperty());
+            hint.managedProperty().bind(hint.visibleProperty());
+            roles.getChildren().add(new VBox(2, box, hint));
         }
         pinLabel.textProperty()
                 .bind(model.pinOptional()
                         .map(optional -> messages.get(optional ? "userDialog.pin.optional" : "userDialog.pin")));
         pin.textProperty().bindBidirectional(model.pinProperty());
         pinRepeat.textProperty().bindBidirectional(model.pinRepeatProperty());
-        MessageLabels.bind(error, model.errorKeyProperty(), messages);
+        var fields = new FormFields(messages, error, model.errorKeyProperty(), this::errorField);
+        fields.field(nameLabel, name);
+        fields.field(
+                rolesLabel,
+                roles,
+                Arrays.stream(Role.values()).map(model::roleProperty).toArray(ObservableValue<?>[]::new));
+        fields.field(pinLabel, pin, pin.textProperty(), pinRepeat.textProperty());
+        fields.field(pinRepeatLabel, pinRepeat);
+        fields.required(nameLabel);
+        fields.required(pinLabel, model.pinRequired());
+        fields.required(pinRepeatLabel, model.pinRequired());
+        fields.required(rolesLabel);
+        fields.submit(submit, stillNeeded, model.missingFieldsProperty());
         model.savedProperty().addListener((observable, before, saved) -> {
             if (saved) {
                 close();
@@ -69,6 +107,7 @@ public class UserDialog {
     /** Edits this person; a PIN is reset separately. */
     public void edit(UserSummary user) {
         model.edit(user);
+        submit.setText(messages.get("form.saveChanges"));
         pinFields.setVisible(false);
         pinFields.setManaged(false);
     }
@@ -86,5 +125,18 @@ public class UserDialog {
     @FXML
     void close() {
         root.getScene().getWindow().hide();
+    }
+
+    private Node errorField(String key) {
+        return switch (key) {
+            case String value
+            when value.equals("access.user.nameTaken") || value.startsWith("access.user.name.") -> name;
+            case "access.user.roles.empty" -> roles;
+            case String value
+            when value.startsWith("access.pin.")
+                    || value.equals("pin.mismatch")
+                    || value.equals("access.owner.pinRequired") -> pin;
+            default -> null;
+        };
     }
 }

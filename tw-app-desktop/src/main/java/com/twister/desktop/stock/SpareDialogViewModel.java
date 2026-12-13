@@ -1,6 +1,8 @@
 package com.twister.desktop.stock;
 
 import com.twister.desktop.shared.Background;
+import com.twister.desktop.shared.ui.FormFields;
+import com.twister.desktop.shared.ui.FormFields.RequiredField;
 import com.twister.desktop.shared.ui.MoneyFormat;
 import com.twister.domain.shared.Money;
 import com.twister.fx.javafx.i18n.FxMessages;
@@ -26,6 +28,7 @@ import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
+import javafx.beans.value.ObservableValue;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import org.springframework.beans.factory.config.ConfigurableBeanFactory;
@@ -63,6 +66,13 @@ public class SpareDialogViewModel {
     private final StringProperty errorKey = new SimpleStringProperty();
     private final ReadOnlyBooleanWrapper saved = new ReadOnlyBooleanWrapper();
     private SpareChoices known = new SpareChoices(List.of(), List.of());
+    private final ObservableValue<List<String>> missingFields = FormFields.missingFields(
+            new RequiredField("spareDialog.name", name.map(String::isBlank).orElse(true)),
+            new RequiredField("spareDialog.price", price.map(String::isBlank).orElse(true)),
+            new RequiredField(
+                    "spareDialog.required.quantity",
+                    quantity.map(text -> SPACES.matcher(text).replaceAll("").isEmpty())
+                            .orElse(true)));
     private SpareRow editing;
 
     public SpareDialogViewModel(
@@ -180,6 +190,10 @@ public class SpareDialogViewModel {
 
     public StringProperty nameProperty() {
         return name;
+    }
+
+    public ObservableValue<List<String>> missingFieldsProperty() {
+        return missingFields;
     }
 
     /** The type as picked or typed. */

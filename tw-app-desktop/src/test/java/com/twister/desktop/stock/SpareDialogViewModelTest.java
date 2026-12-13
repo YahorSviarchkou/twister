@@ -46,6 +46,23 @@ class SpareDialogViewModelTest {
     }
 
     @Test
+    void tracksMissingFieldsInFormOrder() {
+        assertThat(model.missingFieldsProperty().getValue()).containsExactly("spareDialog.name", "spareDialog.price");
+
+        model.quantityProperty().set(" ");
+        assertThat(model.missingFieldsProperty().getValue())
+                .containsExactly("spareDialog.name", "spareDialog.price", "spareDialog.required.quantity");
+
+        model.nameProperty().set("Brake cable");
+        model.priceProperty().set("0");
+        model.quantityProperty().set("0");
+        assertThat(model.missingFieldsProperty().getValue()).isEmpty();
+
+        model.quantityProperty().set("-1");
+        assertThat(model.missingFieldsProperty().getValue()).isEmpty();
+    }
+
+    @Test
     void picksAKnownTypeInAnyCaseAndAddsANewBrand() {
         model.load();
         assertThat(model.typeNames()).containsExactly("Chains");

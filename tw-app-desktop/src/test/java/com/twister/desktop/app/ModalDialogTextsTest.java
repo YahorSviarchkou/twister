@@ -5,10 +5,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.twister.desktop.TwisterDesktopApplication;
 import com.twister.desktop.access.DesktopSession;
 import com.twister.desktop.access.SignInModeDialog;
+import com.twister.desktop.access.UserDialog;
+import com.twister.desktop.intake.IntakeView;
 import com.twister.desktop.print.PrintPreviewDialog;
+import com.twister.desktop.stock.SpareDialog;
+import com.twister.domain.access.Actor;
 import com.twister.domain.access.Pin;
 import com.twister.domain.access.Role;
 import com.twister.domain.access.SignInMode;
+import com.twister.domain.access.UserId;
 import com.twister.fx.javafx.dialog.Dialogs;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.theme.ThemeManager;
@@ -28,14 +33,17 @@ import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 import javafx.application.Platform;
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.Labeled;
+import javafx.scene.control.TextField;
 import javafx.scene.layout.Region;
 import javafx.scene.text.Text;
 import javafx.stage.Stage;
@@ -50,9 +58,7 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.test.annotation.DirtiesContext;
 
 /**
- * Issue 150: the texts of "Turn PIN sign-in off" ended in "…". Its warning appears after the window has opened, once
- * the people are counted; the window has to grow for it, in English and in the longer Russian. In contexts of their
- * own: the language is a property of the context, and the owner signs in.
+ * Checks that modal dialog content fits in English and Russian, each in its own application context.
  */
 abstract class ModalDialogTextsTest {
 
@@ -104,6 +110,103 @@ abstract class ModalDialogTextsTest {
         assertThat(call(shown::getStyle)).isEqualTo(StageStyle.DECORATED);
         assertThat(call(() -> visibleWrapped(shown.getScene().getRoot()).size()))
                 .isGreaterThanOrEqualTo(3);
+    }
+
+    @Test
+    void theNewPersonDialogFitsWithAllRoleHints() throws Exception {
+        checkFormFits(UserDialog.class, "userDialog.title.new", scene -> {
+            var messages = context.getBean(FxMessages.class);
+            assertThat(visibleWrapped(scene.getRoot()))
+                    .extracting(Labeled::getText)
+                    .contains(
+                            messages.get("userDialog.role.OWNER.hint"),
+                            messages.get("userDialog.role.FRONT_DESK.hint"),
+                            messages.get("userDialog.role.MECHANIC.hint"));
+        });
+    }
+
+    @Test
+    void theNewSpareDialogFitsWithTheMissingFieldsSummary() throws Exception {
+        checkFormFits(SpareDialog.class, "spareDialog.title.new", scene -> {
+            var messages = context.getBean(FxMessages.class);
+            Parent root = scene.getRoot();
+            var needed = (Label) root.lookup("#stillNeeded");
+            var submit = (Button) root.lookup("#submit");
+            assertThat(needed.isVisible()).isTrue();
+            assertThat(submit.isDisabled()).isTrue();
+            assertThat(needed.getText())
+                    .isEqualTo(messages.get(
+                            "form.stillNeeded",
+                            messages.get("spareDialog.name") + ", " + messages.get("spareDialog.price")));
+
+            ((TextField) root.lookup("#name")).setText("Brake cable");
+            ((TextField) root.lookup("#price")).setText("0");
+
+            assertThat(submit.isDisabled()).isFalse();
+            assertThat(needed.isManaged()).isFalse();
+        });
+    }
+
+    // The intake is a screen, not a dialog, but its footer has to fit the same way: 860 wide is the content area of the
+    // smallest window the shell tests use, next to the expanded side panel.
+    @Test
+    void theIntakeFooterListsEverythingStillNeededWhole() throws Exception {
+        var views = context.getBean(ViewLoader.class);
+        var themes = context.getBean(ThemeManager.class);
+        var messages = context.getBean(FxMessages.class);
+        call(() -> {
+            themes.apply();
+            context.getBean(DesktopSession.class)
+                    .signIn(new Actor(UserId.newId(), "Anna Petrova", Set.of(Role.FRONT_DESK)));
+            var root = (Region) views.load(IntakeView.class).root();
+            var scene = new Scene(root, 860, 760);
+            themes.style(scene);
+            root.applyCss();
+            root.layout();
+            root.layout();
+            var needed = (Label) root.lookup("#acceptNeeded");
+            var accept = (Button) root.lookup("#accept");
+
+            assertThat(needed.getText())
+                    .isEqualTo(messages.get(
+                            "form.stillNeeded",
+                            String.join(
+                                    ", ",
+                                    messages.get("intake.customer.title"),
+                                    messages.get("intake.vehicle.title"),
+                                    messages.get("intake.complaint"),
+                                    messages.get("intake.due"))));
+            assertThat(accept.isDisabled()).isTrue();
+            assertThat(cutOff(scene)).isEmpty();
+            assertThat(scene(needed).getMaxX())
+                    .isLessThanOrEqualTo(scene(accept).getMinX());
+            assertThat(scene(accept).getMaxX()).isLessThanOrEqualTo(scene.getWidth());
+            scene.setRoot(new Region());
+            return null;
+        });
+    }
+
+    private void checkFormFits(Class<?> dialogType, String titleKey, Consumer<Scene> checkContent) throws Exception {
+        var dialogs = context.getBean(Dialogs.class);
+        String title = context.getBean(FxMessages.class).get(titleKey);
+        call(() -> {
+            context.getBean(ThemeManager.class).apply();
+            context.getBean(DesktopSession.class).signIn(new Actor(UserId.newId(), "Anna Petrova", Set.of(Role.OWNER)));
+            return null;
+        });
+        Platform.runLater(() -> dialogs.showModal(dialogType, titleKey, dialog -> {}));
+        Stage shown = await(() -> Window.getWindows().stream()
+                .filter(window -> window instanceof Stage && window.isShowing())
+                .map(Stage.class::cast)
+                .filter(stage -> title.equals(stage.getTitle()))
+                .findFirst());
+        call(() -> {
+            Scene scene = shown.getScene();
+            assertThat(cutOff(scene)).isEmpty();
+            assertThat(outside(scene)).isEmpty();
+            checkContent.accept(scene);
+            return null;
+        });
     }
 
     // Review of issue 150: with every warning on, the options ran under the print button on a low window, and a print
@@ -195,7 +298,13 @@ abstract class ModalDialogTextsTest {
         return Stream.concat(
                         scene.getRoot().lookupAll(".check-box").stream(), scene.getRoot().lookupAll(".button").stream())
                 .filter(ModalDialogTextsTest::onView)
-                .filter(button -> button.localToScene(button.getBoundsInLocal()).getMaxY() > scene.getHeight())
+                .filter(button -> {
+                    Bounds bounds = scene(button);
+                    return bounds.getMinX() < 0
+                            || bounds.getMaxX() > scene.getWidth()
+                            || bounds.getMinY() < 0
+                            || bounds.getMaxY() > scene.getHeight();
+                })
                 .toList();
     }
 
