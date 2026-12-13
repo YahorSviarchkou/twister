@@ -11,6 +11,7 @@
 <?import javafx.scene.control.TextField?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 <?import com.twister.desktop.shared.ui.GrowingTextArea?>
 <?import com.twister.desktop.shared.ui.SectionHeader?>
@@ -62,6 +63,7 @@
                 <Label fx:id="repairTotal" styleClass="tw-strong"/>
             </VBox>
         </HBox>
+        <StackPane fx:id="stepsBox"/>
         <!-- Shown on every tab: a pending proposal keeps the order from becoming ready. -->
         <Label fx:id="pendingProposals" styleClass="tw-extra-work-pending" wrapText="true">
             <graphic>

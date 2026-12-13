@@ -10,8 +10,8 @@
 <?import javafx.scene.control.TableView?>
 <?import javafx.scene.control.TextField?>
 <?import javafx.scene.control.Tooltip?>
+<?import javafx.scene.layout.FlowPane?>
 <?import javafx.scene.layout.HBox?>
-<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 <?import com.twister.desktop.shared.ui.SectionHeader?>
@@ -25,8 +25,8 @@
         <TextField fx:id="search" promptText="%customers.search" prefColumnCount="22"/>
         <Button fx:id="newCustomer" text="%customers.new" onAction="#newCustomer" styleClass="accent"/>
     </SectionHeader>
-    <SplitPane fx:id="split" VBox.vgrow="ALWAYS" dividerPositions="0.4">
-        <VBox spacing="8">
+    <SplitPane fx:id="split" VBox.vgrow="ALWAYS" dividerPositions="0.4" minWidth="0">
+        <VBox fx:id="listPane" minWidth="240" spacing="8">
             <TableView fx:id="customersTable" VBox.vgrow="ALWAYS">
                 <placeholder>
                     <Label fx:id="customersEmpty" styleClass="tw-muted" wrapText="true"/>
@@ -36,10 +36,8 @@
                 </columnResizePolicy>
                 <columns>
                     <TableColumn fx:id="nameColumn" text="%customers.column.name"/>
-                    <TableColumn fx:id="phoneColumn" text="%customers.column.phone"/>
                     <TableColumn fx:id="vehiclesColumn" text="%customers.column.vehicles"/>
                     <TableColumn fx:id="ordersColumn" text="%customers.column.orders"/>
-                    <TableColumn fx:id="lastVisitColumn" text="%customers.column.lastVisit"/>
                 </columns>
             </TableView>
             <HBox fx:id="pager" spacing="8" alignment="CENTER_RIGHT">
@@ -57,29 +55,37 @@
                 </Button>
             </HBox>
         </VBox>
-        <ScrollPane fx:id="card" fitToWidth="true">
+        <ScrollPane fx:id="card" minWidth="420" fitToWidth="true">
             <VBox spacing="12">
                 <padding>
                     <Insets topRightBottomLeft="16"/>
                 </padding>
                 <VBox spacing="16" styleClass="tw-card-header">
-                    <HBox spacing="12" alignment="CENTER_LEFT">
-                        <Label fx:id="fullName" styleClass="tw-title" wrapText="true"/>
-                        <Region HBox.hgrow="ALWAYS"/>
-                        <Button fx:id="edit" text="%customers.edit" onAction="#edit"/>
-                        <Button fx:id="newOrder" text="%customers.newOrder" onAction="#newOrder"
-                                styleClass="accent"/>
-                        <Button onAction="#closeCard" styleClass="flat"
-                                accessibleText="%customers.card.close">
+                    <VBox spacing="8">
+                        <Button fx:id="back" text="%customers.back" onAction="#closeCard" styleClass="flat"
+                                minWidth="-Infinity">
                             <graphic>
-                                <FontIcon iconLiteral="fth-x"/>
+                                <FontIcon iconLiteral="fth-arrow-left"/>
                             </graphic>
-                            <tooltip>
-                                <Tooltip text="%customers.card.close"/>
-                            </tooltip>
                         </Button>
-                    </HBox>
-                    <HBox spacing="32">
+                        <HBox spacing="12" alignment="CENTER_LEFT">
+                            <Label fx:id="fullName" styleClass="tw-title" wrapText="true"
+                                   minWidth="0" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                            <Button fx:id="edit" text="%customers.edit" onAction="#edit" minWidth="-Infinity"/>
+                            <Button fx:id="newOrder" text="%customers.newOrder" onAction="#newOrder"
+                                    styleClass="accent" minWidth="-Infinity"/>
+                            <Button fx:id="close" onAction="#closeCard" styleClass="flat"
+                                    accessibleText="%customers.card.close">
+                                <graphic>
+                                    <FontIcon iconLiteral="fth-x"/>
+                                </graphic>
+                                <tooltip>
+                                    <Tooltip text="%customers.card.close"/>
+                                </tooltip>
+                            </Button>
+                        </HBox>
+                    </VBox>
+                    <FlowPane hgap="32" vgap="8">
                         <VBox spacing="2">
                             <Label text="%customers.contacts" styleClass="tw-field-label"/>
                             <Label fx:id="phone" styleClass="tw-num"/>
@@ -97,7 +103,7 @@
                             <Label text="%customers.lastVisit" styleClass="tw-field-label"/>
                             <Label fx:id="lastVisit" styleClass="tw-num, tw-strong"/>
                         </VBox>
-                    </HBox>
+                    </FlowPane>
                 </VBox>
                 <SectionHeader text="%customers.vehicles">
                     <Button fx:id="addVehicle" text="%customers.vehicle.add" onAction="#addVehicle"/>
