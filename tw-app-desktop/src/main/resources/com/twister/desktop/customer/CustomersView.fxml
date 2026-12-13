@@ -61,28 +61,30 @@
                     <Insets topRightBottomLeft="16"/>
                 </padding>
                 <VBox spacing="16" styleClass="tw-card-header">
-                    <HBox spacing="12" alignment="CENTER_LEFT">
-                        <Label fx:id="fullName" styleClass="tw-title" wrapText="true"
-                               minWidth="0" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
-                        <Button fx:id="edit" text="%customers.edit" onAction="#edit" minWidth="-Infinity"/>
-                        <Button fx:id="newOrder" text="%customers.newOrder" onAction="#newOrder"
-                                styleClass="accent" minWidth="-Infinity"/>
-                        <Button fx:id="close" onAction="#closeCard" styleClass="flat"
-                                accessibleText="%customers.card.close">
-                            <graphic>
-                                <FontIcon iconLiteral="fth-x"/>
-                            </graphic>
-                            <tooltip>
-                                <Tooltip text="%customers.card.close"/>
-                            </tooltip>
-                        </Button>
+                    <VBox spacing="8">
                         <Button fx:id="back" text="%customers.back" onAction="#closeCard" styleClass="flat"
                                 minWidth="-Infinity">
                             <graphic>
                                 <FontIcon iconLiteral="fth-arrow-left"/>
                             </graphic>
                         </Button>
-                    </HBox>
+                        <HBox spacing="12" alignment="CENTER_LEFT">
+                            <Label fx:id="fullName" styleClass="tw-title" wrapText="true"
+                                   minWidth="0" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                            <Button fx:id="edit" text="%customers.edit" onAction="#edit" minWidth="-Infinity"/>
+                            <Button fx:id="newOrder" text="%customers.newOrder" onAction="#newOrder"
+                                    styleClass="accent" minWidth="-Infinity"/>
+                            <Button fx:id="close" onAction="#closeCard" styleClass="flat"
+                                    accessibleText="%customers.card.close">
+                                <graphic>
+                                    <FontIcon iconLiteral="fth-x"/>
+                                </graphic>
+                                <tooltip>
+                                    <Tooltip text="%customers.card.close"/>
+                                </tooltip>
+                            </Button>
+                        </HBox>
+                    </VBox>
                     <FlowPane hgap="32" vgap="8">
                         <VBox spacing="2">
                             <Label text="%customers.contacts" styleClass="tw-field-label"/>

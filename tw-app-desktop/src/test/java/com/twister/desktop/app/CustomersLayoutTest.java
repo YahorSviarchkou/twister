@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.within;
 import com.twister.desktop.TwisterDesktopApplication;
 import com.twister.desktop.access.DesktopSession;
 import com.twister.desktop.customer.CustomersView;
+import com.twister.desktop.shared.ui.MoneyFormat;
 import com.twister.desktop.shared.ui.StatusChip;
 import com.twister.domain.access.Pin;
 import com.twister.domain.shared.Money;
@@ -14,6 +15,11 @@ import com.twister.fx.javafx.theme.ThemeManager;
 import com.twister.fx.javafx.view.ViewLoader;
 import com.twister.workflow.access.SetUpFirstOwner;
 import com.twister.workflow.access.SetUpFirstOwnerHandler;
+import com.twister.workflow.access.SignIn;
+import com.twister.workflow.access.SignInChoices;
+import com.twister.workflow.access.SignInChoicesHandler;
+import com.twister.workflow.access.SignInHandler;
+import com.twister.workflow.access.SignInResult;
 import com.twister.workflow.customer.RegisterCustomer;
 import com.twister.workflow.customer.RegisterCustomerHandler;
 import com.twister.workflow.order.AcceptOrder;
@@ -34,7 +40,12 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.FormatStyle;
 import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -43,6 +54,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
 import javafx.application.Platform;
+import javafx.event.Event;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
@@ -66,7 +78,9 @@ import org.kordamp.ikonli.feather.Feather;
 import org.kordamp.ikonli.javafx.FontIcon;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.ApplicationContext;
+import org.springframework.context.annotation.Bean;
 import org.springframework.test.annotation.DirtiesContext;
 
 abstract class CustomersLayoutTest {
@@ -74,7 +88,14 @@ abstract class CustomersLayoutTest {
     private static final long TIMEOUT_SECONDS = 30;
     private static final String NAME = "Montgomery-Wellington Alexandra Constantinovna";
     private static final String PHONE = "+375290000000";
+    private static final String PIN = "1357";
     private static final double DIVIDER_POSITION = 0.24;
+    private static final double WIDE = 1100;
+    // The card area of a 640 px window beside the expanded side panel, plus the screen's padding of 24 on each side.
+    private static final double NARROW = 360 + 2 * 24;
+    // Accepted on a two-digit day, for an estimate with a thousands separator: the widest dates and amounts.
+    private static final LocalDateTime ACCEPTED = LocalDateTime.of(2026, 12, 13, 12, 0);
+    private static final Money ESTIMATE = new Money(1_000_000);
 
     private final ApplicationContext context;
     private Stage stage;
@@ -102,18 +123,7 @@ abstract class CustomersLayoutTest {
 
     @Test
     void customerTextsFitAndTheCardAdaptsToTheWindow() throws Exception {
-        var scene = onFx(() -> {
-            seedCustomerAndOrder();
-            var themes = context.getBean(ThemeManager.class);
-            themes.apply();
-            var loaded = context.getBean(ViewLoader.class).load(CustomersView.class);
-            var shown = new Scene(loaded.root(), 1100, 900);
-            themes.style(shown);
-            stage = new Stage(StageStyle.UNDECORATED);
-            stage.setScene(shown);
-            stage.show();
-            return shown;
-        });
+        var scene = showCustomers();
         Parent root = scene.getRoot();
         var split = onFx(() -> (SplitPane) root.lookup("#split"));
         var list = onFx(() -> (Region) root.lookup("#listPane"));
@@ -158,7 +168,15 @@ abstract class CustomersLayoutTest {
             assertThat(chip.getWidth()).isGreaterThanOrEqualTo(chip.prefWidth(-1));
             var subject = orders.getColumns().get(3);
             assertThat(subject.getWidth()).isGreaterThan(subject.getPrefWidth());
-            split.setDividerPosition(0, DIVIDER_POSITION);
+            var orderTexts = visibleTexts(orders).toList();
+            var accepted = DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT)
+                    .withLocale(messages.locale())
+                    .format(ACCEPTED);
+            assertThat(orderTexts)
+                    .extracting(Labeled::getText)
+                    .contains(accepted, MoneyFormat.format(ESTIMATE, messages.locale()));
+            orderTexts.forEach(CustomersLayoutTest::assertWholeText);
+            dragDivider(split, DIVIDER_POSITION);
             root.layout();
             assertThat(split.getDividerPositions()[0]).isCloseTo(DIVIDER_POSITION, within(0.002));
             var name = listTexts.stream()
@@ -170,11 +188,11 @@ abstract class CustomersLayoutTest {
             oneLine.setFont(name.getFont());
             assertThat(name.lookup(".text").getLayoutBounds().getHeight())
                     .isGreaterThan(oneLine.getLayoutBounds().getHeight());
-            stage.setWidth(640);
+            stage.setWidth(NARROW);
             return null;
         });
 
-        await(() -> scene.getWidth() == 640 && split.getItems().size() == 1);
+        await(() -> scene.getWidth() == NARROW && split.getItems().size() == 1);
         onFx(() -> {
             var card = (ScrollPane) root.lookup("#card");
             assertThat(split.getItems()).containsExactly(card);
@@ -184,22 +202,36 @@ abstract class CustomersLayoutTest {
             assertThat(back.getText()).isEqualTo(messages.get("customers.back"));
             assertThat(((FontIcon) back.getGraphic()).getIconCode()).isEqualTo(Feather.ARROW_LEFT);
             assertWholeText(back);
-            assertWholeText((Labeled) card.lookup("#fullName"));
+            var header = (Parent) card.lookup(".tw-card-header");
+            var viewport = card.localToScene(card.getLayoutBounds());
+            assertThat(visibleTexts(header).toList())
+                    .extracting(Labeled::getText)
+                    .contains(messages.get("customers.back"), NAME, messages.get("customers.edit"));
+            visibleTexts(header).forEach(text -> {
+                assertWholeText(text);
+                var bounds = text.localToScene(text.getLayoutBounds());
+                assertThat(bounds.getMinX())
+                        .as("left edge of %s", text.getText())
+                        .isGreaterThanOrEqualTo(Math.max(0, viewport.getMinX()));
+                assertThat(bounds.getMaxX())
+                        .as("right edge of %s", text.getText())
+                        .isLessThanOrEqualTo(Math.min(scene.getWidth(), viewport.getMaxX()));
+            });
             assertThat(card.lookup("#close").isVisible()).isFalse();
-            stage.setWidth(1100);
+            stage.setWidth(WIDE);
             return null;
         });
 
-        await(() -> scene.getWidth() == 1100 && split.getItems().size() == 2);
+        await(() -> scene.getWidth() == WIDE && split.getItems().size() == 2);
         onFx(() -> {
             root.layout();
             assertThat(split.getItems().getFirst()).isSameAs(list);
             assertThat(split.getDividerPositions()[0]).isCloseTo(DIVIDER_POSITION, within(0.002));
-            stage.setWidth(640);
+            stage.setWidth(NARROW);
             return null;
         });
 
-        await(() -> scene.getWidth() == 640 && split.getItems().size() == 1);
+        await(() -> scene.getWidth() == NARROW && split.getItems().size() == 1);
         onFx(() -> {
             ((Button) root.lookup("#back")).fire();
             root.layout();
@@ -211,9 +243,78 @@ abstract class CustomersLayoutTest {
         });
     }
 
+    @Test
+    void theDividerComesBackAfterTheWindowShrinksAndGrowsStepByStep() throws Exception {
+        var scene = showCustomers();
+        Parent root = scene.getRoot();
+        var split = onFx(() -> (SplitPane) root.lookup("#split"));
+        var table = onFx(() -> (TableView<?>) root.lookup("#customersTable"));
+        await(() -> !table.getItems().isEmpty() && table.lookup(".table-row-cell:filled") != null);
+        onFx(() -> {
+            openFirstCustomer(table);
+            return null;
+        });
+        await(() -> split.getItems().size() == 2 && root.lookup("#ordersTable .tw-status-chip") != null);
+        var card = onFx(() -> (Region) root.lookup("#card"));
+        double chosen = onFx(() -> {
+            dragDivider(split, 0.55);
+            root.layout();
+            return split.getDividerPositions()[0];
+        });
+        assertThat(chosen).isCloseTo(0.55, within(0.002));
+
+        // On the way the card is pushed to its minimum, and below 712 it shows alone.
+        double narrowestCard = Double.MAX_VALUE;
+        for (double width : new double[] {1000, 900, 800, 700, 640, 700, 800, 900, 1000, WIDE}) {
+            onFx(() -> {
+                stage.setWidth(width);
+                return null;
+            });
+            await(() -> scene.getWidth() == width);
+            double cardWidth = onFx(() -> {
+                root.layout();
+                assertThat(split.getItems()).hasSize(width <= 700 ? 1 : 2);
+                return split.getItems().size() == 2 ? card.getWidth() : Double.MAX_VALUE;
+            });
+            narrowestCard = Math.min(narrowestCard, cardWidth);
+        }
+
+        assertThat(onFx(() -> split.getDividerPositions()[0])).isCloseTo(chosen, within(0.002));
+        assertThat(narrowestCard).isCloseTo(420, within(1.0));
+    }
+
+    private Scene showCustomers() throws Exception {
+        return onFx(() -> {
+            signInAndSeedOnce();
+            var themes = context.getBean(ThemeManager.class);
+            themes.apply();
+            var loaded = context.getBean(ViewLoader.class).load(CustomersView.class);
+            var shown = new Scene(loaded.root(), WIDE, 900);
+            themes.style(shown);
+            stage = new Stage(StageStyle.UNDECORATED);
+            stage.setScene(shown);
+            stage.show();
+            return shown;
+        });
+    }
+
+    // The tests of a class share the installation, and each ends signed out.
+    private void signInAndSeedOnce() {
+        var people = context.getBean(SignInChoicesHandler.class)
+                .handle(new SignInChoices())
+                .people();
+        if (people.isEmpty()) {
+            seedCustomerAndOrder();
+            return;
+        }
+        var signedIn = (SignInResult.SignedIn) context.getBean(SignInHandler.class)
+                .handle(new SignIn(people.getFirst().userId(), new Pin(PIN)));
+        context.getBean(DesktopSession.class).signIn(signedIn.actor());
+    }
+
     private void seedCustomerAndOrder() {
-        var owner = context.getBean(SetUpFirstOwnerHandler.class)
-                .handle(new SetUpFirstOwner("Anna Petrova", new Pin("1357")));
+        var owner =
+                context.getBean(SetUpFirstOwnerHandler.class).handle(new SetUpFirstOwner("Anna Petrova", new Pin(PIN)));
         context.getBean(DesktopSession.class).signIn(owner.actor());
         var customer = context.getBean(RegisterCustomerHandler.class)
                 .handle(new RegisterCustomer(
@@ -226,10 +327,9 @@ abstract class CustomersLayoutTest {
                 .id();
         context.getBean(StartDiagnosisHandler.class).handle(new StartDiagnosis(order));
         context.getBean(RecordDiagnosisHandler.class).handle(new RecordDiagnosis(order, "Worn pads", Money.ZERO));
-        var labour = new Money(100_000);
-        var service =
-                context.getBean(AddServiceTypeHandler.class).handle(new AddServiceType("Brake service", null, labour));
-        context.getBean(AddWorkItemHandler.class).handle(new AddWorkItem(order, service, labour, List.of()));
+        var service = context.getBean(AddServiceTypeHandler.class)
+                .handle(new AddServiceType("Brake service", null, ESTIMATE));
+        context.getBean(AddWorkItemHandler.class).handle(new AddWorkItem(order, service, ESTIMATE, List.of()));
         context.getBean(SubmitEstimateHandler.class).handle(new SubmitEstimate(order));
     }
 
@@ -259,6 +359,43 @@ abstract class CustomersLayoutTest {
                 false,
                 true,
                 null));
+    }
+
+    // Drags the divider the way a person does, so that the screen takes the position as the person's choice.
+    private static void dragDivider(SplitPane split, double position) {
+        Parent root = split.getScene().getRoot();
+        root.applyCss();
+        root.layout();
+        var divider = (Region) split.lookup(".split-pane-divider");
+        var bounds = divider.localToScene(divider.getLayoutBounds());
+        double from = bounds.getCenterX();
+        double y = bounds.getCenterY();
+        double paneWidth = split.getWidth() - split.snappedLeftInset() - split.snappedRightInset();
+        double to = split.localToScene(split.snappedLeftInset(), 0).getX() + position * paneWidth;
+        for (var type : List.of(MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_DRAGGED, MouseEvent.MOUSE_RELEASED)) {
+            double x = type == MouseEvent.MOUSE_PRESSED ? from : to;
+            Event.fireEvent(
+                    divider,
+                    new MouseEvent(
+                            type,
+                            x,
+                            y,
+                            x,
+                            y,
+                            MouseButton.PRIMARY,
+                            1,
+                            false,
+                            false,
+                            false,
+                            false,
+                            true,
+                            false,
+                            false,
+                            false,
+                            false,
+                            true,
+                            null));
+        }
     }
 
     private static Stream<Labeled> visibleTexts(Node node) {
@@ -309,8 +446,20 @@ abstract class CustomersLayoutTest {
         }
     }
 
+    /** Puts the workshop on the day {@link #ACCEPTED}, as orders are accepted at the time of the clock. */
+    @TestConfiguration(proxyBeanMethods = false)
+    static class OnAcceptedDay {
+
+        @Bean
+        Clock clock() {
+            Clock system = Clock.systemDefaultZone();
+            Instant accepted = ACCEPTED.atZone(system.getZone()).toInstant();
+            return Clock.offset(system, Duration.between(system.instant(), accepted));
+        }
+    }
+
     @SpringBootTest(
-            classes = TwisterDesktopApplication.class,
+            classes = {TwisterDesktopApplication.class, OnAcceptedDay.class},
             properties = {"twister.data-dir=${user.dir}/" + English.DATA_DIR, "twister.javafx.locale=en_US"})
     @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
     static class English extends CustomersLayoutTest {
@@ -329,7 +478,7 @@ abstract class CustomersLayoutTest {
     }
 
     @SpringBootTest(
-            classes = TwisterDesktopApplication.class,
+            classes = {TwisterDesktopApplication.class, OnAcceptedDay.class},
             properties = {"twister.data-dir=${user.dir}/" + Russian.DATA_DIR, "twister.javafx.locale=ru_RU"})
     @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
     static class Russian extends CustomersLayoutTest {
