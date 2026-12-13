@@ -9,6 +9,7 @@ import com.twister.desktop.shared.ui.SectionHeader;
 import com.twister.desktop.shared.ui.StatusChip;
 import com.twister.desktop.vehicle.VehicleTypeNames;
 import com.twister.domain.order.OrderId;
+import com.twister.domain.order.OrderStatus;
 import com.twister.domain.order.WorkItemStatus;
 import com.twister.fx.javafx.dialog.Dialogs;
 import com.twister.fx.javafx.dialog.Notifier;
@@ -20,11 +21,14 @@ import com.twister.workflow.customer.CustomerMatch.OwnedVehicle;
 import com.twister.workflow.order.BoardRow;
 import com.twister.workflow.order.OrderCard;
 import com.twister.workflow.vehicle.ServiceRecord;
+import java.text.Collator;
 import java.text.NumberFormat;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -36,6 +40,7 @@ import javafx.beans.value.ObservableBooleanValue;
 import javafx.fxml.FXML;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
@@ -58,13 +63,15 @@ import javafx.util.Duration;
 import org.springframework.beans.factory.ObjectProvider;
 
 /**
- * The customers with their card; see {@link CustomersViewModel}. "New order for this customer" goes through the
+ * The customers with their card; see {@link CustomersViewModel}. "New order" goes through the
  * {@link IntakeStarter} bean, if the app has one.
  */
 @FxView
 public class CustomersView {
 
     private static final Duration SEARCH_DELAY = Duration.millis(250);
+    // Both Primer themes use this padding on each side of the horizontal divider.
+    private static final double DIVIDER_PADDING = 2;
 
     private final CustomersViewModel model;
     private final IntakeStarter intake;
@@ -93,19 +100,13 @@ public class CustomersView {
     private TableView<CustomerMatch> customersTable;
 
     @FXML
-    private TableColumn<CustomerMatch, String> nameColumn;
-
-    @FXML
-    private TableColumn<CustomerMatch, String> phoneColumn;
+    private TableColumn<CustomerMatch, CustomerMatch> nameColumn;
 
     @FXML
     private TableColumn<CustomerMatch, String> vehiclesColumn;
 
     @FXML
     private TableColumn<CustomerMatch, String> ordersColumn;
-
-    @FXML
-    private TableColumn<CustomerMatch, String> lastVisitColumn;
 
     @FXML
     private Label customersEmpty;
@@ -126,6 +127,9 @@ public class CustomersView {
     private SplitPane split;
 
     @FXML
+    private VBox listPane;
+
+    @FXML
     private ScrollPane card;
 
     @FXML
@@ -136,6 +140,12 @@ public class CustomersView {
 
     @FXML
     private Button newOrder;
+
+    @FXML
+    private Button close;
+
+    @FXML
+    private Button back;
 
     @FXML
     private Label phone;
@@ -239,8 +249,13 @@ public class CustomersView {
         bookList.getStyleClass().add("striped");
         follow(customersTable, model.selectedProperty());
         customersTable.setRowFactory(view -> customerRow());
+        close.managedProperty().bind(close.visibleProperty());
+        back.managedProperty().bind(back.visibleProperty());
         cardDivider = split.getDividerPositions()[0];
         model.cardOpenProperty().addListener((observable, before, open) -> showCard(open));
+        split.widthProperty()
+                .addListener((observable, before, width) ->
+                        showCard(model.cardOpenProperty().get()));
         showCard(model.cardOpenProperty().get());
         follow(vehiclesTable, model.selectedVehicleProperty());
         model.selectedProperty().addListener((observable, before, now) -> fill(now));
@@ -356,12 +371,14 @@ public class CustomersView {
     }
 
     private void customerColumns() {
-        text(nameColumn, CustomerMatch::fullName);
-        // TODO(tw-66): phones are shown as stored; format them by the selected locale's conventions.
-        text(phoneColumn, customer -> orEmpty(customer.phone()), "tw-num");
+        nameColumn.setCellValueFactory(row -> new ReadOnlyObjectWrapper<>(row.getValue()));
+        nameColumn.setComparator(
+                Comparator.comparing(CustomerMatch::fullName, Collator.getInstance(messages.locale())));
+        nameColumn.setCellFactory(column -> new CustomerCell());
         text(vehiclesColumn, customer -> counts.format(customer.vehicles().size()), "tw-num", "tw-count");
         text(ordersColumn, customer -> counts.format(customer.orderCount()), "tw-num", "tw-count");
-        text(lastVisitColumn, customer -> date(customer.lastVisit()), "tw-num");
+        vehiclesColumn.visibleProperty().bind(model.cardOpenProperty().not());
+        ordersColumn.visibleProperty().bind(model.cardOpenProperty().not());
     }
 
     private void vehicleColumns() {
@@ -387,6 +404,39 @@ public class CustomersView {
         text(orderAcceptedColumn, row -> date(row.acceptedAt()), "tw-num");
         text(orderVehicleColumn, row -> orEmpty(row.subjectName()));
         text(orderTotalColumn, row -> MoneyFormat.format(row.estimateTotal(), messages.locale()), "tw-num", "tw-money");
+        // Once the other columns reach their preferred widths, the subject takes the remaining space.
+        for (var column : List.of(orderNumberColumn, orderAcceptedColumn, orderTotalColumn)) {
+            column.setMaxWidth(column.getPrefWidth());
+        }
+        ordersTable.sceneProperty().addListener((observable, before, scene) -> {
+            if (scene != null) {
+                fitOrderStatusColumn(scene);
+            }
+        });
+    }
+
+    private void fitOrderStatusColumn(Scene scene) {
+        var chip = new StatusChip(messages);
+        var cell = new TableCell<>();
+        cell.setGraphic(chip);
+        var row = new VBox(cell);
+        row.getStyleClass().add("table-row-cell");
+        var table = new VBox(row);
+        table.getStyleClass().add("table-view");
+        var probe = new Scene(table);
+        probe.getStylesheets().setAll(scene.getStylesheets());
+        table.applyCss();
+
+        double widest = 0;
+        for (OrderStatus status : OrderStatus.values()) {
+            chip.show(status);
+            chip.applyCss();
+            widest = Math.max(widest, chip.prefWidth(-1));
+        }
+        double width = Math.ceil(widest + cell.snappedLeftInset() + cell.snappedRightInset());
+        orderStatusColumn.setMinWidth(width);
+        orderStatusColumn.setPrefWidth(width);
+        orderStatusColumn.setMaxWidth(width);
     }
 
     // Only a click opens the card: keys move through the list without it.
@@ -403,12 +453,32 @@ public class CustomersView {
 
     private void showCard(boolean open) {
         var items = split.getItems();
-        if (open && !items.contains(card)) {
-            items.add(card);
-            split.setDividerPositions(cardDivider);
-        } else if (!open && items.contains(card)) {
+        double paneWidth = split.getWidth() - split.snappedLeftInset() - split.snappedRightInset();
+        double dividerWidth = 2 * split.snapSpaceX(DIVIDER_PADDING);
+        boolean besideList = open && paneWidth >= listPane.getMinWidth() + card.getMinWidth() + dividerWidth;
+        boolean wasSplit = items.size() == 2;
+        if (wasSplit && !besideList) {
             cardDivider = split.getDividerPositions()[0];
-            items.remove(card);
+        }
+        close.setVisible(besideList);
+        back.setVisible(open && !besideList);
+
+        if (besideList && !wasSplit) {
+            if (items.getFirst() == listPane) {
+                items.add(card);
+            } else {
+                items.addFirst(listPane);
+            }
+            split.setDividerPositions(cardDivider);
+        } else if (!besideList) {
+            if (wasSplit) {
+                items.remove(open ? listPane : card);
+            } else {
+                Region onlyPane = open ? card : listPane;
+                if (items.getFirst() != onlyPane) {
+                    items.set(0, onlyPane);
+                }
+            }
         }
     }
 
@@ -468,6 +538,42 @@ public class CustomersView {
     private static <T> void text(TableColumn<T, String> column, Function<T, String> value, String... styles) {
         column.setCellValueFactory(row -> new ReadOnlyStringWrapper(value.apply(row.getValue())));
         column.getStyleClass().addAll(styles);
+    }
+
+    private static final class CustomerCell extends TableCell<CustomerMatch, CustomerMatch> {
+
+        private final Label name = new Label();
+        private final Label phone = new Label();
+        private final VBox content = new VBox(name, phone);
+
+        CustomerCell() {
+            name.setWrapText(true);
+            phone.setWrapText(true);
+            phone.getStyleClass().addAll("tw-num", "tw-muted");
+            phone.visibleProperty().bind(phone.textProperty().isNotEmpty());
+            phone.managedProperty().bind(phone.visibleProperty());
+            setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+        }
+
+        @Override
+        protected double computePrefHeight(double width) {
+            // TableRow asks for the cell's height without supplying the column width.
+            return super.computePrefHeight(
+                    width < 0 && getTableColumn() != null ? getTableColumn().getWidth() : width);
+        }
+
+        @Override
+        protected void updateItem(CustomerMatch customer, boolean empty) {
+            super.updateItem(customer, empty);
+            if (empty || customer == null) {
+                setGraphic(null);
+                return;
+            }
+            name.setText(customer.fullName());
+            // TODO(tw-66): phones are shown as stored; format them by the selected locale's conventions.
+            phone.setText(orEmpty(customer.phone()));
+            setGraphic(content);
+        }
     }
 
     /** One order of the service book: its header, the complaint and findings, then each job with its parts. */
