@@ -1,0 +1,27 @@
+%% Автомат состояний заказа (ADR 0005). Реализация: OrderTransitions в tw-core.
+%% Автоматические переходы RepairOrder выводит из состояний работ.
+stateDiagram-v2
+  state "Принят" as Accepted
+  state "Диагностика" as Diagnosis
+  state "Согласование" as Approval
+  state "В работе" as InProgress
+  state "Ожидает запчастей" as WaitingForParts
+  state "Готов" as Ready
+  state "Выдан" as HandedOver
+  state "Отменён" as Cancelled
+  [*] --> Accepted: приёмка
+  Accepted --> Diagnosis: начать диагностику
+  Diagnosis --> Approval: смета готова (диагностика и хотя бы одна работа)
+  Diagnosis --> Ready: ремонт не нужен (диагностика, работ нет)
+  Approval --> InProgress: клиент согласовал / сумма ниже порога
+  InProgress --> WaitingForParts: все открытые работы ждут запчастей (автоматически)
+  WaitingForParts --> InProgress: открытых работ нет или часть уже не ждёт (автоматически)
+  InProgress --> Ready: все активные работы выполнены и нет ожидающих предложений (автоматически)
+  Ready --> HandedOver: выдача (проверка оплаты запланирована)
+  Accepted --> Cancelled
+  Diagnosis --> Cancelled
+  Approval --> Cancelled: клиент отказался
+  InProgress --> Cancelled
+  WaitingForParts --> Cancelled
+  HandedOver --> [*]
+  Cancelled --> [*]

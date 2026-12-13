@@ -1,0 +1,19 @@
+%% Сценарий 5: выдача и оплата с фискальным чеком.
+sequenceDiagram
+  actor Desk as Приёмщик
+  participant Shell as Оболочка JavaFX
+  participant Kernel as Ядро
+  participant Store as Хранилище
+  participant Fiscal as Фискальный плагин
+  participant Register as Касса
+
+  Desk->>Shell: выдать, оплата картой
+  Shell->>Kernel: выдать заказ
+  Kernel->>Fiscal: TransitionGuard: можно выдать заказ?
+  Fiscal->>Register: напечатать чек
+  Register-->>Fiscal: фискальный признак
+  Fiscal-->>Kernel: разрешено
+  Kernel->>Store: оплата, заказ выдан
+  Kernel-->>Shell: готово
+  Shell-->>Desk: чек, гарантия
+  Note over Kernel,Register: Если касса не отвечает, переход блокируется:<br/>заказ остаётся готовым, приёмщик видит ошибку.

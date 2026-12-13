@@ -20,7 +20,7 @@
     },
     {
       "id": "artifacts",
-      "title": "Artifacts"
+      "title": "Archive"
     }
   ],
   "docs": [
@@ -36,6 +36,18 @@
       ]
     },
     {
+      "id": "current-overview",
+      "title": "Twister today",
+      "type": "md",
+      "section": "start",
+      "path": "overview.md",
+      "date": "2026-12-13",
+      "tags": [
+        "mvp",
+        "modules"
+      ]
+    },
+    {
       "id": "note-codebase-analysis",
       "title": "Codebase analysis",
       "type": "md",
@@ -46,7 +58,8 @@
         "analysis",
         "modules",
         "bugs"
-      ]
+      ],
+      "status": "Historical"
     },
     {
       "id": "note-product-rethink",
@@ -85,7 +98,8 @@
       "tags": [
         "ui",
         "design"
-      ]
+      ],
+      "status": "Historical"
     },
     {
       "id": "adr-index",
@@ -224,7 +238,7 @@
       "type": "mermaid",
       "section": "diagrams",
       "path": "diagrams/modules-current.mmd",
-      "date": "2026-11-22",
+      "date": "2026-12-13",
       "description": "Gradle module graph",
       "tags": [
         "modules"
@@ -237,7 +251,7 @@
       "section": "diagrams",
       "path": "diagrams/modules-target.mmd",
       "date": "2026-11-21",
-      "status": "Proposed",
+      "status": "Planned",
       "description": "Layers from ADR 0004",
       "tags": [
         "modules",
@@ -253,7 +267,8 @@
       "date": "2026-11-15",
       "tags": [
         "c4"
-      ]
+      ],
+      "status": "Planned"
     },
     {
       "id": "dia-c4-2",
@@ -264,7 +279,8 @@
       "date": "2026-11-15",
       "tags": [
         "c4"
-      ]
+      ],
+      "status": "Planned"
     },
     {
       "id": "dia-c4-3",
@@ -275,7 +291,8 @@
       "date": "2026-11-15",
       "tags": [
         "c4"
-      ]
+      ],
+      "status": "Planned"
     },
     {
       "id": "dia-state-order",
@@ -307,8 +324,8 @@
       "type": "mermaid",
       "section": "diagrams",
       "path": "diagrams/db-schema.mmd",
-      "date": "2026-12-05",
-      "description": "SQLite tables after migrations V1 to V5",
+      "date": "2026-12-13",
+      "description": "Main SQLite tables and changes through V14",
       "tags": [
         "persistence"
       ]
@@ -322,7 +339,8 @@
       "date": "2026-11-15",
       "tags": [
         "sequence"
-      ]
+      ],
+      "status": "Planned"
     },
     {
       "id": "dia-seq-2",
@@ -334,7 +352,8 @@
       "tags": [
         "sequence",
         "wifi"
-      ]
+      ],
+      "status": "Planned"
     },
     {
       "id": "dia-seq-3",
@@ -345,7 +364,8 @@
       "date": "2026-11-15",
       "tags": [
         "sequence"
-      ]
+      ],
+      "status": "Planned"
     },
     {
       "id": "dia-seq-4",
@@ -356,7 +376,8 @@
       "date": "2026-11-15",
       "tags": [
         "sequence"
-      ]
+      ],
+      "status": "Planned"
     },
     {
       "id": "dia-seq-5",
@@ -368,7 +389,8 @@
       "tags": [
         "sequence",
         "fiscal"
-      ]
+      ],
+      "status": "Planned"
     },
     {
       "id": "art-project-map",
@@ -382,7 +404,8 @@
       "description": "Interactive analysis of the codebase",
       "tags": [
         "analysis"
-      ]
+      ],
+      "status": "Historical"
     },
     {
       "id": "art-rethink-board",
@@ -397,7 +420,8 @@
       "tags": [
         "product",
         "architecture"
-      ]
+      ],
+      "status": "Historical"
     },
     {
       "id": "art-ui-design-v1",
@@ -406,12 +430,13 @@
       "section": "artifacts",
       "path": "artifacts/2026-11-15-ui-design-v1/README.md",
       "date": "2026-11-15",
-      "lang": "ru",
+      "lang": "en",
       "source": "https://claude.ai/artifact/AJTesZt4JMRCbm2r5AYeK7",
       "tags": [
         "ui",
         "design"
-      ]
+      ],
+      "status": "Historical"
     },
     {
       "id": "art-mvp-architecture",
@@ -421,7 +446,7 @@
       "path": "artifacts/2026-11-21-mvp-architecture/index.html",
       "date": "2026-11-21",
       "lang": "ru",
-      "status": "Proposal",
+      "status": "Historical",
       "source": "https://claude.ai/artifact/HY9dB9bSekPYmw9aELQB1J",
       "description": "Target modules, technologies, JavaFX starter review, code per layer, patterns, roles",
       "tags": [
@@ -452,12 +477,13 @@
       "section": "notes",
       "path": "research/tw-41-owner-recovery/03-synthesis.md",
       "date": "2026-12-12",
-      "description": "Moderator's summary of a four-role debate; the rounds sit next to it in the same folder",
+      "description": "Intermediate debate summary. The agreed plan supersedes its proposals",
       "tags": [
         "access",
         "security",
         "research"
-      ]
+      ],
+      "status": "Historical"
     }
   ]
 }

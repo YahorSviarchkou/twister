@@ -137,10 +137,10 @@
     el("polyline", { points: pts.join(" "), fill: "none", stroke: color(e.color, INK, "var(--b-lifeline)"), "stroke-width": e.width || 2, "stroke-linecap": "round" }, g);
   }
 
-  function drawLink(g, e) {
+  function drawLink(g, e, messages) {
     const a = el("a", { href: e.href, target: "_blank", class: "board-link" }, g);
     el("rect", { x: e.x, y: e.y, width: 320, height: 56, rx: 10, fill: "var(--b-white)", stroke: "var(--b-stroke)" }, a);
-    foreign(a, e.x, e.y, 320, 56, `<b>${esc(e.title || e.href)}</b><div style="font-size:12px;color:var(--muted)">${esc(e.kind || "link")} · opens the live artifact</div>`,
+    foreign(a, e.x, e.y, 320, 56, `<b>${esc(e.title || e.href)}</b><div style="font-size:12px;color:var(--muted)">${esc(messages.liveArtifact)}</div>`,
       "bt", "font-size:14px;align-items:flex-start");
   }
 
@@ -210,7 +210,7 @@
   }
 
   // ---------- main ----------
-  function render(host, data) {
+  function render(host, data, messages, contentLanguage) {
     const order = data.order || Object.keys(data.elements);
     const els = order.map((id) => ({ id, ...data.elements[id] })).filter((e) => e.type);
     const boxes = {};
@@ -226,17 +226,18 @@
     const sections = els.filter((e) => e.type === "container" && e.text);
     host.innerHTML = `<div class="board">
       <div class="board-tools">
-        <button class="btn" type="button" data-a="fit">Fit</button>
-        <button class="btn" type="button" data-a="out">−</button>
-        <button class="btn" type="button" data-a="in">+</button>
-        <label><span class="visually-hidden">Jump to section</span>
-          <select data-a="jump"><option value="">Jump to section…</option>
-          ${sections.map((s) => `<option value="${esc(s.id)}">${esc(s.text)}</option>`).join("")}</select></label>
-        <span class="hint">Drag to pan, scroll to zoom. ${esc(data.source && data.source.note ? data.source.note : "")}</span>
+        <button class="btn" type="button" data-a="fit">${esc(messages.fit)}</button>
+        <button class="btn" type="button" data-a="out" aria-label="${esc(messages.zoomOut)}">−</button>
+        <button class="btn" type="button" data-a="in" aria-label="${esc(messages.zoomIn)}">+</button>
+        <label><span class="visually-hidden">${esc(messages.jump)}</span>
+          <select data-a="jump"><option value="">${esc(messages.jump)}</option>
+          ${sections.map((s) => `<option value="${esc(s.id)}" lang="${contentLanguage}">${esc(s.text)}</option>`).join("")}</select></label>
+        <span class="hint">${esc(messages.hint)}</span>
       </div>
       <div class="board-canvas"></div></div>`;
     const canvas = host.querySelector(".board-canvas");
-    const svg = el("svg", { role: "img", "aria-label": data.title || "Whiteboard" }, canvas);
+    canvas.lang = contentLanguage;
+    const svg = el("svg", { role: "img", "aria-label": data.title || messages.name }, canvas);
     const defs = markers(svg);
     const g = el("g", {}, svg);
 
@@ -246,7 +247,7 @@
         else if (e.type === "shape") drawShape(g, e);
         else if (e.type === "text") drawText(g, e);
         else if (e.type === "stroke") drawStroke(g, e);
-        else if (e.type === "link") drawLink(g, e);
+        else if (e.type === "link") drawLink(g, e, messages);
         else if (e.type === "arrow") drawArrow(g, e, boxes, defs);
       } catch (err) {
         console.warn("board: cannot draw", e.id, err);

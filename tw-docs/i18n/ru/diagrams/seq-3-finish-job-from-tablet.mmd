@@ -1,0 +1,26 @@
+%% Сценарий 3: механик завершает работу с планшета.
+sequenceDiagram
+  actor Mech as Механик
+  participant Tablet as Планшет
+  participant Shell as Оболочка JavaFX
+  participant API
+  participant Kernel as Ядро
+  participant Store as Хранилище
+  participant Bus as Шина событий
+  participant TgPlugin as Плагин Telegram
+  participant Telegram
+
+  Mech->>Tablet: «Готово» у работы
+  Tablet->>API: POST /items/{id}/finish
+  API->>Kernel: finishWorkItem
+  Kernel->>Store: работа выполнена, запись в историю
+  opt все работы выполнены
+    Kernel->>Store: заказ готов
+  end
+  Kernel->>Bus: WorkItemFinished, OrderReady (после фиксации)
+  Bus->>Shell: обновить доску заказов
+  Bus->>API: разослать изменения
+  API-->>Tablet: обновление через WebSocket
+  Bus->>TgPlugin: OrderReady
+  TgPlugin->>Telegram: «Ваш велосипед готов»
+  Note over Kernel,Store: Операции ядра выполняются в одной транзакции, события публикуются после фиксации.

@@ -1,0 +1,25 @@
+%% Автомат состояний работы (ADR 0005). Реализация: WorkItemTransitions в tw-core.
+stateDiagram-v2
+  state "Создана" as Created
+  state "Предложена" as Proposed
+  state "Отклонена" as Declined
+  state "Отменена" as Cancelled
+  state "В работе" as InProgress
+  state "Ожидает запчастей" as WaitingForParts
+  state "Выполнена" as Done
+  [*] --> Created: добавлена при диагностике
+  [*] --> Proposed: дополнительная работа при ремонте
+  Proposed --> Created: согласована клиентом или сумма ниже порога
+  Proposed --> Declined: клиент отказывается
+  Proposed --> Cancelled: отозвать предложение
+  Created --> InProgress: начать работу
+  Created --> WaitingForParts: детали нет в наличии
+  InProgress --> WaitingForParts: в ходе работы выяснилось, что детали нет
+  WaitingForParts --> InProgress: запчасти поступили
+  InProgress --> Done: завершить работу
+  Created --> Cancelled
+  WaitingForParts --> Cancelled
+  InProgress --> Cancelled
+  Done --> [*]
+  Cancelled --> [*]
+  Declined --> [*]

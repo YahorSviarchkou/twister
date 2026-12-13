@@ -1,0 +1,51 @@
+{
+  "siteTitle": "Twister docs",
+  "language": "Documentation language",
+  "sectionsLabel": "Document sections",
+  "searchLabel": "Search documents",
+  "searchPlaceholder": "Search docs",
+  "searchHint": "Search titles, tags and text. Shortcut: /",
+  "theme": "Theme",
+  "themeHint": "Toggle light or dark theme",
+  "noResults": "Nothing matches “{query}”.",
+  "documentError": "Could not open the document.",
+  "diagramError": "Could not render the diagram.",
+  "originalLanguage": "Original in {lang}",
+  "translatedFrom": "Translated from {lang}",
+  "availableLanguage": "Available in {lang}",
+  "liveOriginal": "Live original",
+  "openFile": "Open file",
+  "zoomOut": "Zoom out",
+  "zoomIn": "Zoom in",
+  "resetZoom": "Reset zoom",
+  "diagramSource": "Source",
+  "types": {
+    "md": "Note",
+    "html": "Page",
+    "mermaid": "Diagram",
+    "board": "Whiteboard"
+  },
+  "sections": {},
+  "statuses": {},
+  "tags": {},
+  "board": {
+    "name": "Whiteboard",
+    "fit": "Fit",
+    "zoomOut": "Zoom out",
+    "zoomIn": "Zoom in",
+    "jump": "Jump to section…",
+    "hint": "Drag to pan. Scroll to zoom.",
+    "liveArtifact": "Open live artifact"
+  },
+  "documents": {
+    "art-project-map": {
+      "path": "i18n/en/artifacts/2026-11-15-project-map/index.html"
+    },
+    "art-rethink-board": {
+      "path": "i18n/en/artifacts/2026-11-15-rethink-board/board.json"
+    },
+    "art-mvp-architecture": {
+      "path": "i18n/en/artifacts/2026-11-21-mvp-architecture/index.html"
+    }
+  }
+}

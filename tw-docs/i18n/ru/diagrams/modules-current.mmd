@@ -1,0 +1,25 @@
+%% Текущая схема модулей Gradle (2026-12-13). Пунктиром показаны папки вне сборки.
+flowchart TB
+  desktop["tw-app-desktop<br/>настольные экраны, SQLite в папке данных"]
+  starter["tw-fx-javafx-starter<br/>жизненный цикл, FXML, локализация, задачи, диалоги, тема"]
+  wf["tw-workflow<br/>сценарии, сервисы, порты"]
+  per["tw-persistence-api<br/>адаптеры JPA и JDBC, миграции Flyway"]
+  core["tw-core<br/>доменная модель, агрегат заказа, автоматы состояний"]
+  legacy["legacy/ (отдельная сборка)<br/>JavaFX 17, SQLite, Flyway"]
+  ci["release.yml<br/>JDK 17"]
+
+  desktop --> wf
+  desktop -- "runtimeOnly" --> per
+  desktop --> starter
+  wf --> core
+  per --> core
+  per -- "реализует порты сценариев" --> wf
+  ci --> legacy
+
+  web["tw-app-web<br/>отложен, вне сборки"]
+  papi["tw-fx-plugin-api<br/>отложен, вне сборки"]
+  pexcel["tw-fx-plugin-excel<br/>отложен, вне сборки"]
+  psync["tw-fx-plugin-web-sync<br/>отложен, вне сборки"]
+
+  classDef parked stroke-dasharray: 5 4,fill:transparent
+  class web,papi,pexcel,psync parked

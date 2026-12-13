@@ -1,6 +1,6 @@
 # Product rethink and phases
 
-Status: **proposal**, waiting for answers to the open questions below. Discussed on 2026-11-15; the original whiteboard is in [artifacts](../artifacts/2026-11-15-rethink-board/board.json) (in Russian).
+Proposal discussed on 2026-11-15. Initial assumptions and open questions are recorded below. See [Twister today](../overview.md) for current progress and the [archived whiteboard](../artifacts/2026-11-15-rethink-board/board.json) for the discussion.
 
 ## The main fork
 

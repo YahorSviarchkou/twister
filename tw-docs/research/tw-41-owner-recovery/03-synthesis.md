@@ -1,5 +1,7 @@
 # Owner access recovery: moderator's synthesis (TW-41)
 
+This is an intermediate research record. See the [owner's agreed plan](04-plan.md) and [ADR 0010](../../adr/0010-users-roles-and-pin-sign-in.md) for the decision and implementation.
+
 Inputs: `00-brief.md`, four position papers (`01-*`), four rebuttals (`02-*`). Where the fact-check (`02-industry-researcher-rebuttal.md`) corrects a paper, its correction is used.
 
 ## 1. The question and the owner's starting idea
