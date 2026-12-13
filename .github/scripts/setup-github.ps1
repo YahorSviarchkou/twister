@@ -27,6 +27,9 @@ $labels = @(
     @{ n = "module:ci";                   c = "64748b"; d = "GitHub Actions, packaging" },
     @{ n = "module:claude";               c = "c2410c"; d = "CLAUDE.md and .claude" },
 
+    @{ n = "layer:ui";    c = "DB2777"; d = "Visible UI: screens, dialogs, FXML, CSS, UI texts" },
+    @{ n = "layer:logic"; c = "1F2937"; d = "No visible UI change: domain, use cases, persistence, build" },
+
     @{ n = "needs-discussion"; c = "eab308"; d = "Needs a decision from the owner" },
     @{ n = "blocked";          c = "b91c1c"; d = "Waiting on another issue" }
 )
