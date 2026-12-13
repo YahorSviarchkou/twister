@@ -39,6 +39,7 @@ import javafx.scene.control.Labeled;
 import javafx.scene.layout.Region;
 import javafx.scene.text.Text;
 import javafx.stage.Stage;
+import javafx.stage.StageStyle;
 import javafx.stage.Window;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -93,11 +94,16 @@ abstract class ModalDialogTextsTest {
         Platform.runLater(() -> dialogs.showModal(
                 SignInModeDialog.class, "signInMode.off.title", dialog -> dialog.prepare(SignInMode.NAME_PICK)));
 
-        var shown = await(() -> dialogWindow()
-                .map(Window::getScene)
-                .filter(scene -> scene.getRoot().lookup("#warning").isVisible())
-                .filter(scene -> cutOff(scene).isEmpty() && outside(scene).isEmpty()));
-        assertThat(call(() -> visibleWrapped(shown.getRoot()).size())).isGreaterThanOrEqualTo(3);
+        var shown = await(() -> dialogWindow().filter(stage -> {
+            Scene scene = stage.getScene();
+            return scene.getRoot().lookup("#warning").isVisible()
+                    && cutOff(scene).isEmpty()
+                    && outside(scene).isEmpty();
+        }));
+        assertThat(call(shown::getOwner)).isNull();
+        assertThat(call(shown::getStyle)).isEqualTo(StageStyle.DECORATED);
+        assertThat(call(() -> visibleWrapped(shown.getScene().getRoot()).size()))
+                .isGreaterThanOrEqualTo(3);
     }
 
     // Review of issue 150: with every warning on, the options ran under the print button on a low window, and a print
