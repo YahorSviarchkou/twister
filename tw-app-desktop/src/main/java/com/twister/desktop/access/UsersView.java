@@ -1,49 +1,38 @@
 package com.twister.desktop.access;
 
+import com.twister.desktop.workshop.WorkshopView;
 import com.twister.domain.access.Role;
-import com.twister.domain.access.SignInMode;
 import com.twister.fx.javafx.dialog.Dialogs;
 import com.twister.fx.javafx.dialog.Notifier;
 import com.twister.fx.javafx.i18n.FxMessages;
+import com.twister.fx.javafx.navigation.Navigator;
 import com.twister.fx.javafx.view.FxView;
 import com.twister.workflow.access.UserSummary;
 import java.util.stream.Collectors;
 import javafx.beans.property.ReadOnlyStringWrapper;
-import javafx.css.PseudoClass;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
-import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.layout.HBox;
 import lombok.RequiredArgsConstructor;
-import org.kordamp.ikonli.feather.Feather;
-import org.kordamp.ikonli.javafx.FontIcon;
 
 /**
- * The staff screen of the owner; see {@link UsersViewModel}. The sign-in setting sits above the staff list, as it
- * decides who can act under which name.
+ * The staff screen of the owner; see {@link UsersViewModel}. While PIN sign-in is off, a line above the list says so
+ * and leads to the setting, as it decides who can act under which name (tw-docs/adr/0010).
  */
 @FxView
 @RequiredArgsConstructor
 public class UsersView {
 
-    private static final PseudoClass OFF = PseudoClass.getPseudoClass("off");
-
     private final UsersViewModel model;
-    private final DesktopSession session;
     private final Dialogs dialogs;
+    private final Navigator navigator;
     private final Notifier notifier;
     private final FxMessages messages;
 
     @FXML
-    private HBox signInPanel;
-
-    @FXML
-    private Label signInState;
-
-    @FXML
-    private Button signInSwitch;
+    private HBox pinOffNotice;
 
     @FXML
     private TableView<UserSummary> table;
@@ -104,33 +93,14 @@ public class UsersView {
                 notifier.success(key);
             }
         });
-        model.pinSignInOff().addListener((observable, before, off) -> showSignInMode(off));
-        showSignInMode(model.pinSignInOff().get());
+        pinOffNotice.visibleProperty().bind(model.pinSignInOff());
+        pinOffNotice.managedProperty().bind(pinOffNotice.visibleProperty());
         model.load();
     }
 
-    private void showSignInMode(boolean off) {
-        signInPanel.pseudoClassStateChanged(OFF, off);
-        signInState.setText(messages.get(off ? "users.signIn.off" : "users.signIn.pin"));
-        signInState.setGraphic(off ? new FontIcon(Feather.ALERT_TRIANGLE) : null);
-        signInSwitch.setText(messages.get(off ? "users.signIn.turnOn" : "users.signIn.turnOff"));
-    }
-
     @FXML
-    void switchSignInMode() {
-        SignInMode target = model.switchTarget();
-        long generation = session.generation();
-        var owner = session.current().userId();
-        var dialog = target == SignInMode.NAME_PICK
-                ? dialogs.showModal(
-                        SignInModeDialog.class, "signInMode.off.title", controller -> controller.prepare(target))
-                : dialogs.showModal(
-                        SignInModeDialog.class, "signInMode.on.title", controller -> controller.prepare(target));
-        dialog.issued()
-                // Not after a lock while the dialog was open: the code is only for its owner.
-                .filter(code -> session.isCurrent(generation))
-                .ifPresent(code -> dialogs.showModal(
-                        RecoveryCodeDialog.class, "recoveryCode.title", controller -> controller.show(owner, code)));
+    void openSettings() {
+        navigator.switchTo(WorkshopView.class);
     }
 
     @FXML

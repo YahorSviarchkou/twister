@@ -14,7 +14,8 @@
 <?import com.twister.desktop.shared.ui.SectionHeader?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
-<!-- The workshop section of the settings design (Settings.dc.html): details for documents, then print. -->
+<!-- The settings screen (design Settings.dc.html): the workshop's details for documents, print, then the sign-in
+     section, which the view adds from the access package. Each section shows only for those who may use it. -->
 <VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml" fx:id="root"
       fx:controller="com.twister.desktop.workshop.WorkshopView" spacing="12" styleClass="tw-page"
       stylesheets="@WorkshopView.css">
@@ -25,8 +26,8 @@
         <Button fx:id="save" text="%workshopScreen.save" onAction="#save" styleClass="accent"/>
     </SectionHeader>
     <ScrollPane fitToWidth="true" VBox.vgrow="ALWAYS" styleClass="tw-workshop-scroll">
-        <VBox styleClass="tw-workshop-sections">
-            <VBox styleClass="tw-workshop-panel">
+        <VBox fx:id="sections" styleClass="tw-workshop-sections">
+            <VBox fx:id="detailsPanel" styleClass="tw-workshop-panel">
                 <HBox styleClass="tw-workshop-panel-head">
                     <FontIcon iconLiteral="fth-home" styleClass="tw-workshop-panel-icon"/>
                     <Label text="%workshopScreen.details" styleClass="tw-workshop-panel-title"/>
@@ -68,7 +69,7 @@
                     <Label text="%workshopScreen.intakeTerms.hint" styleClass="tw-workshop-hint" wrapText="true"/>
                 </VBox>
             </VBox>
-            <VBox styleClass="tw-workshop-panel">
+            <VBox fx:id="printPanel" styleClass="tw-workshop-panel">
                 <HBox styleClass="tw-workshop-panel-head">
                     <FontIcon iconLiteral="fth-printer" styleClass="tw-workshop-panel-icon"/>
                     <Label text="%workshopScreen.print" styleClass="tw-workshop-panel-title"/>

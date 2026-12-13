@@ -587,22 +587,36 @@
     -fx-max-width: 28em;
 }
 
-/* The sign-in setting on the Staff screen: a card, amber with an icon while PIN sign-in is off, so it reads without
-   colour. */
-.tw-sign-in-mode {
-    -fx-padding: 12px 16px;
-    -fx-background-color: -tw-border, -tw-surface;
+/* The sign-in section of the settings: the state beside the switch, amber with an icon while PIN sign-in is off, so
+   it reads without colour. */
+.tw-sign-in-settings-row {
+    -fx-padding: 0 16px 0 16px;
+    -fx-spacing: 16px;
+    -fx-alignment: CENTER_LEFT;
+}
+
+.tw-sign-in-settings:off .tw-sign-in-state {
+    -fx-text-fill: -tw-status-amber-fg;
+    -fx-graphic-text-gap: 6px;
+}
+
+/* The one line on the Staff screen while PIN sign-in is off, with the way to the setting. */
+.tw-pin-off-notice {
+    -fx-padding: 8px 12px;
+    -fx-spacing: 6px;
+    -fx-alignment: CENTER_LEFT;
+    -fx-background-color: -tw-status-amber-border, -tw-status-amber-bg;
     -fx-background-insets: 0, 1px;
     -fx-background-radius: 4px;
 }
 
-.tw-sign-in-mode:off {
-    -fx-background-color: -tw-status-amber-border, -tw-status-amber-bg;
-}
-
-.tw-sign-in-mode:off .tw-sign-in-state {
+.tw-pin-off-notice > .label {
     -fx-text-fill: -tw-status-amber-fg;
     -fx-graphic-text-gap: 6px;
+}
+
+.tw-pin-off-notice > .hyperlink {
+    -fx-padding: 0;
 }
 
 /* The warning before PIN sign-in is switched off. */
@@ -617,7 +631,8 @@
     -fx-text-fill: -tw-status-amber-fg;
 }
 
-.tw-sign-in-mode .ikonli-font-icon,
+.tw-sign-in-state .ikonli-font-icon,
+.tw-pin-off-notice .ikonli-font-icon,
 .tw-sign-in-warning .ikonli-font-icon {
     -fx-icon-color: -tw-status-amber-fg;
     -fx-icon-size: 16px;

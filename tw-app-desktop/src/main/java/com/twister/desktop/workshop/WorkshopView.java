@@ -1,13 +1,18 @@
 package com.twister.desktop.workshop;
 
+import com.twister.desktop.access.SignInSettingsView;
 import com.twister.desktop.shared.MessageLabels;
 import com.twister.domain.workshop.PaperFormat;
 import com.twister.fx.javafx.dialog.Notifier;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
+import com.twister.fx.javafx.view.ViewLoader;
+import java.util.List;
 import java.util.Map;
+import javafx.beans.value.ObservableBooleanValue;
 import javafx.css.PseudoClass;
 import javafx.fxml.FXML;
+import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextArea;
@@ -20,7 +25,10 @@ import javafx.scene.input.KeyCombination;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.VBox;
 
-/** The owner's screen of the workshop's details and print settings; see {@link WorkshopViewModel}. */
+/**
+ * The settings screen: the workshop's details and print settings (see {@link WorkshopViewModel}), then the sign-in
+ * section of the access package ({@link SignInSettingsView}). Each section shows only for those who may use it.
+ */
 @FxView
 public class WorkshopView {
 
@@ -28,12 +36,22 @@ public class WorkshopView {
     private static final PseudoClass DANGER = PseudoClass.getPseudoClass("danger");
 
     private final WorkshopViewModel model;
+    private final ViewLoader views;
     private final Notifier notifier;
     private final FxMessages messages;
     private final ToggleGroup paperFormats = new ToggleGroup();
 
     @FXML
     private VBox root;
+
+    @FXML
+    private VBox sections;
+
+    @FXML
+    private VBox detailsPanel;
+
+    @FXML
+    private VBox printPanel;
 
     @FXML
     private Button save;
@@ -68,8 +86,9 @@ public class WorkshopView {
     @FXML
     private Label error;
 
-    public WorkshopView(WorkshopViewModel model, Notifier notifier, FxMessages messages) {
+    public WorkshopView(WorkshopViewModel model, ViewLoader views, Notifier notifier, FxMessages messages) {
         this.model = model;
+        this.views = views;
         this.notifier = notifier;
         this.messages = messages;
     }
@@ -85,6 +104,11 @@ public class WorkshopView {
         intakeTerms.textProperty().bindBidirectional(model.intakeTermsProperty());
         bindPaperFormat();
         MessageLabels.bind(error, model.errorKeyProperty(), messages);
+        for (Node workshopPart : List.of(detailsPanel, printPanel, save)) {
+            shownWhile(workshopPart, model.mayManageProperty());
+        }
+        // Takes no room while empty, so it leaves no gap above the sign-in section.
+        shownWhile(error, model.mayManageProperty().and(error.textProperty().isNotEmpty()));
         var fields = Map.of(
                 "name", name,
                 "taxId", taxId,
@@ -101,14 +125,21 @@ public class WorkshopView {
                 notifier.success(key);
             }
         });
-        save.disableProperty().bind(model.loadedProperty().not());
+        save.disableProperty()
+                .bind(model.loadedProperty().not().or(model.mayManageProperty().not()));
         root.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
             if (SAVE.match(event)) {
                 event.consume();
                 save();
             }
         });
+        sections.getChildren().add(views.load(SignInSettingsView.class).root());
         model.load();
+    }
+
+    private static void shownWhile(Node node, ObservableBooleanValue shown) {
+        node.visibleProperty().bind(shown);
+        node.managedProperty().bind(node.visibleProperty());
     }
 
     private void bindPaperFormat() {

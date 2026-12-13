@@ -22,7 +22,7 @@ import org.springframework.beans.factory.config.ConfigurableBeanFactory;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
 
-/** The staff list of the owner: who works here, with which roles, and who has left. */
+/** The staff list of the owner: who works here, with which roles, and who has left; and whether PIN sign-in is off. */
 @Component
 @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
 public class UsersViewModel {
@@ -138,14 +138,12 @@ public class UsersViewModel {
                 session.actorProperty());
     }
 
-    /** Whether people sign in by picking their name: the screen says so for as long as it lasts (tw-docs/adr/0010). */
+    /**
+     * Whether people sign in by picking their name: the screen says so for as long as it lasts and leads to the
+     * setting, which {@link SignInSettingsViewModel} shows (tw-docs/adr/0010).
+     */
     public BooleanBinding pinSignInOff() {
         return pinSignInOff;
-    }
-
-    /** The mode the owner's switch leads to from the current one. */
-    public SignInMode switchTarget() {
-        return modes.mode() == SignInMode.PIN ? SignInMode.NAME_PICK : SignInMode.PIN;
     }
 
     /** The message key of the last problem, {@code null} if there is none. */
