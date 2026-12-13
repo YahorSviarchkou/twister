@@ -17,6 +17,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import javafx.beans.property.ReadOnlyStringProperty;
@@ -45,7 +46,8 @@ public class ShellViewModel {
     private final SideMenuState sideMenu;
     private final Background background;
     private final ReadOnlyStringWrapper workshopName = new ReadOnlyStringWrapper("");
-    private Runnable pinDialog = () -> {};
+    private Runnable changePinDialog = () -> {};
+    private BooleanSupplier setPinDialog = () -> false;
     private Runnable recoveryCodeDialog = () -> {};
     private IntakeStarter intake;
     private UserId lastSignedIn;
@@ -152,16 +154,41 @@ public class ShellViewModel {
                 .toUpperCase(locale);
     }
 
-    /** Opens the dialog to change the signed-in person's PIN, through what {@link #setPinDialog} gave. */
-    public void changePin() {
-        if (session.signedIn().isPresent()) {
-            pinDialog.run();
+    /**
+     * The message key of the person menu's PIN entry: someone who signed in by name without having a PIN sets their
+     * first one, everyone else changes theirs.
+     */
+    public String pinMenuKey() {
+        return session.hasPin() ? "shell.user.changePin" : "shell.user.setPin";
+    }
+
+    /**
+     * Opens the dialog for the signed-in person's PIN, through what {@link #setPinDialogs} gave: the change of their
+     * PIN, or the first PIN if they have none. Once that is stored, the entry changes the PIN from then on.
+     */
+    public void openPinDialog() {
+        if (session.signedIn().isEmpty()) {
+            return;
+        }
+        if (session.hasPin()) {
+            changePinDialog.run();
+            return;
+        }
+        long generation = session.generation();
+        if (setPinDialog.getAsBoolean()) {
+            session.pinSet(generation);
         }
     }
 
-    /** What changing the PIN opens: the view knows its dialogs. */
-    public void setPinDialog(Runnable pinDialog) {
-        this.pinDialog = Objects.requireNonNull(pinDialog);
+    /**
+     * What the PIN entry opens: the view knows its dialogs.
+     *
+     * @param setPin opens the dialog for a first PIN and tells whether the person has a PIN afterwards, stored there or
+     *     set before
+     */
+    public void setPinDialogs(Runnable changePin, BooleanSupplier setPin) {
+        this.changePinDialog = Objects.requireNonNull(changePin);
+        this.setPinDialog = Objects.requireNonNull(setPin);
     }
 
     /** Whether the person's menu offers a new recovery code: only owners have one (tw-docs/adr/0010). */

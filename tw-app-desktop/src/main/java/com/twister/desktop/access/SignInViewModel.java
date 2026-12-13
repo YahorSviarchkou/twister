@@ -129,7 +129,7 @@ public class SignInViewModel {
             return;
         }
         modes.update(new AccessSettings(SignInMode.NAME_PICK, result.settingsVersion()));
-        session.signInByName(result.signedIn().actor());
+        session.signInByName(result.signedIn().actor(), result.signedIn().hasPin());
     }
 
     public void submit() {

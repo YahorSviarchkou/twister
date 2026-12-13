@@ -233,7 +233,7 @@ class SignInModeViewModelTest {
         racing.submit();
 
         session.lock();
-        session.signInByName(anna.toActor());
+        session.signInByName(anna.toActor(), true);
         deferred.deliverAll();
 
         assertThat(session.signedIn()).isEmpty();

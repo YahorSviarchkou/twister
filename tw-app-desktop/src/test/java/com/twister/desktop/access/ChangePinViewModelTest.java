@@ -2,11 +2,15 @@ package com.twister.desktop.access;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.twister.desktop.shared.Background;
 import com.twister.desktop.shared.DirectBackground;
+import com.twister.desktop.shared.HeldBackground;
 import com.twister.domain.access.Pin;
 import com.twister.domain.access.Role;
 import com.twister.domain.access.UserAccount;
+import com.twister.domain.access.UserId;
 import com.twister.workflow.access.AccessTestWorkflow;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -14,8 +18,7 @@ class ChangePinViewModelTest {
 
     private final DesktopSession session = new DesktopSession(Runnable::run);
     private final AccessTestWorkflow workflow = new AccessTestWorkflow(session);
-    private final ChangePinViewModel model =
-            new ChangePinViewModel(workflow.changeOwnPin, workflow.resetPin, new DirectBackground());
+    private final ChangePinViewModel model = model(new DirectBackground());
     private UserAccount owner;
 
     @BeforeEach
@@ -34,6 +37,7 @@ class ChangePinViewModelTest {
         model.save();
 
         assertThat(model.savedProperty().get()).isTrue();
+        assertThat(model.savedNoteKey()).isEqualTo("pin.changed");
         assertThat(workflow.users.get(owner.id()).pinHash()).isEqualTo(workflow.hasher.hash(new Pin("864200")));
     }
 
@@ -74,6 +78,115 @@ class ChangePinViewModelTest {
         model.save();
 
         assertThat(model.savedProperty().get()).isTrue();
+        assertThat(model.savedNoteKey()).as("the staff screen tells").isNull();
         assertThat(workflow.users.get(anna.id()).pinHash()).isEqualTo(workflow.hasher.hash(new Pin("1111")));
+    }
+
+    @Test
+    void someoneWithoutAPinSetsTheFirstOneWithoutACurrentOne() {
+        UserAccount oleg = signedInWithoutPin();
+        model.setMissing();
+        assertThat(model.asksCurrent()).isFalse();
+        model.nextProperty().set("2468");
+        model.repeatProperty().set("2468");
+
+        model.save();
+
+        assertThat(model.savedProperty().get()).isTrue();
+        assertThat(model.errorKeyProperty().get()).isNull();
+        assertThat(model.savedNoteKey()).isEqualTo("pin.set");
+        assertThat(model.accountHasPin()).isTrue();
+        assertThat(workflow.users.get(oleg.id()).pinHash()).isEqualTo(workflow.hasher.hash(new Pin("2468")));
+    }
+
+    @Test
+    void aFirstPinMustBeTypedTwiceAndBeValid() {
+        UserAccount oleg = signedInWithoutPin();
+        model.setMissing();
+
+        model.save();
+        assertThat(model.errorKeyProperty().get()).as("nothing typed").isEqualTo("access.pin.format");
+
+        model.nextProperty().set("2468");
+        model.repeatProperty().set("2469");
+        model.save();
+        assertThat(model.errorKeyProperty().get()).isEqualTo("pin.mismatch");
+
+        model.nextProperty().set("24a8");
+        model.repeatProperty().set("24a8");
+        model.save();
+        assertThat(model.errorKeyProperty().get()).isEqualTo("access.pin.format");
+
+        assertThat(model.savedProperty().get()).isFalse();
+        assertThat(workflow.users.get(oleg.id()).hasPin()).isFalse();
+    }
+
+    @Test
+    void someoneWhoHasAPinMeanwhileIsToldToChangeItAndTheMenuLearnsIt() {
+        model.setMissing();
+        assertThat(model.accountHasPin()).isFalse();
+        model.nextProperty().set("2468");
+        model.repeatProperty().set("2468");
+
+        model.save();
+
+        assertThat(model.errorKeyProperty().get()).isEqualTo("pin.setMissing.alreadySet");
+        assertThat(model.savedProperty().get())
+                .as("the dialog stays open with the hint")
+                .isFalse();
+        assertThat(model.accountHasPin()).isTrue();
+        assertThat(workflow.users.get(owner.id()).pinHash()).isEqualTo(workflow.hasher.hash(new Pin("1357")));
+    }
+
+    @Test
+    void aFirstPinIsNotSavedForSomeoneWhoSignedInAfterTheDialogOpened() {
+        UserAccount oleg = signedInWithoutPin("Oleg");
+        model.setMissing();
+        UserAccount boris = signedInWithoutPin("Boris");
+        model.nextProperty().set("2468");
+        model.repeatProperty().set("2468");
+
+        model.save();
+
+        assertThat(model.savedProperty().get()).isFalse();
+        assertThat(model.accountHasPin()).isFalse();
+        assertThat(workflow.users.get(oleg.id()).hasPin()).isFalse();
+        assertThat(workflow.users.get(boris.id()).hasPin()).isFalse();
+    }
+
+    @Test
+    void aQueuedFirstPinIsDroppedOnceSomeoneElseSignedIn() {
+        var held = new HeldBackground();
+        var queued = model(held);
+        UserAccount oleg = signedInWithoutPin("Oleg");
+        queued.setMissing();
+        queued.nextProperty().set("2468");
+        queued.repeatProperty().set("2468");
+        queued.save();
+        UserAccount boris = signedInWithoutPin("Boris");
+
+        held.finishAll();
+
+        assertThat(queued.savedProperty().get()).isFalse();
+        assertThat(queued.accountHasPin()).isFalse();
+        assertThat(workflow.users.get(oleg.id()).hasPin()).isFalse();
+        assertThat(workflow.users.get(boris.id()).hasPin()).isFalse();
+    }
+
+    private UserAccount signedInWithoutPin() {
+        return signedInWithoutPin("Oleg");
+    }
+
+    private UserAccount signedInWithoutPin(String name) {
+        var person =
+                UserAccount.createWithoutPin(UserId.newId(), name, Set.of(Role.MECHANIC), workflow.hasher.hashRandom());
+        workflow.users.save(person);
+        session.signInByName(person.toActor(), false);
+        return person;
+    }
+
+    private ChangePinViewModel model(Background background) {
+        return new ChangePinViewModel(
+                workflow.changeOwnPin, workflow.setMissingOwnPin, workflow.resetPin, background, session);
     }
 }

@@ -40,6 +40,7 @@ public class AccessTestWorkflow {
     public final SetOwnPinHandler setOwnPin;
     public final PeopleWithoutPinHandler peopleWithoutPin;
     public final ChangeOwnPinHandler changeOwnPin;
+    public final SetMissingOwnPinHandler setMissingOwnPin;
     public final ListUsersHandler listUsers;
     public final CreateUserHandler createUser;
     public final UpdateUserHandler updateUser;
@@ -70,6 +71,7 @@ public class AccessTestWorkflow {
         signInByName = new SignInByNameHandler(accessSettings, users);
         setOwnPin = new SetOwnPinHandler(accessSettings, users, hasher);
         changeOwnPin = new ChangeOwnPinHandler(users, hasher, actor);
+        setMissingOwnPin = new SetMissingOwnPinHandler(users, hasher, actor);
         var userChanges = new UserChanges(users, actor, access, accessEvents);
         peopleWithoutPin = new PeopleWithoutPinHandler(users, userChanges);
         listUsers = new ListUsersHandler(users, userChanges);

@@ -30,6 +30,7 @@ import org.springframework.context.annotation.Import;
     AcknowledgeAccessNoticesHandler.class,
     RecoveryCodes.class,
     ChangeOwnPinHandler.class,
+    SetMissingOwnPinHandler.class,
     UserChanges.class,
     ListUsersHandler.class,
     CreateUserHandler.class,

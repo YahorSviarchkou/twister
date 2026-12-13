@@ -24,7 +24,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class DesktopSession implements CurrentActor {
 
-    private final AtomicReference<State> state = new AtomicReference<>(new State(null, 0, false));
+    private final AtomicReference<State> state = new AtomicReference<>(new State(null, 0, false, false));
     private final ReadOnlyObjectWrapper<Actor> actorProperty = new ReadOnlyObjectWrapper<>();
     private final ReadOnlyLongWrapper generationProperty = new ReadOnlyLongWrapper();
     private final Consumer<Runnable> onFxThread;
@@ -48,13 +48,34 @@ public class DesktopSession implements CurrentActor {
         return current;
     }
 
+    /** Someone signed in with their PIN, or set one while signing in. */
     public void signIn(Actor signedIn) {
-        publish(state.updateAndGet(previous -> new State(signedIn, previous.generation() + 1, false)));
+        publish(state.updateAndGet(previous -> new State(signedIn, previous.generation() + 1, false, true)));
     }
 
-    /** Someone picked their name without a PIN; such a session ends once PIN sign-in is back on. */
-    public void signInByName(Actor signedIn) {
-        publish(state.updateAndGet(previous -> new State(signedIn, previous.generation() + 1, true)));
+    /**
+     * Someone picked their name without a PIN; such a session ends once PIN sign-in is back on.
+     *
+     * @param hasPin whether the person has a PIN at all, so that the shell offers to set one if not
+     */
+    public void signInByName(Actor signedIn, boolean hasPin) {
+        publish(state.updateAndGet(previous -> new State(signedIn, previous.generation() + 1, true, hasPin)));
+    }
+
+    /** Whether the signed-in person has a PIN; false while locked. */
+    public boolean hasPin() {
+        State now = state.get();
+        return now.actor() != null && now.hasPin();
+    }
+
+    /**
+     * Notes that the signed-in person has set their first PIN, unless someone signed in or out since {@code
+     * generation}: the PIN is not the next person's.
+     */
+    public void pinSet(long generation) {
+        state.updateAndGet(now -> now.generation() == generation && now.actor() != null
+                ? new State(now.actor(), now.generation(), now.byName(), true)
+                : now);
     }
 
     /** Whether the person at the PC got in by picking their name, without proving who they are. */
@@ -65,7 +86,7 @@ public class DesktopSession implements CurrentActor {
 
     /** Hides everything behind the sign-in screen until someone signs in again. */
     public void lock() {
-        publish(state.updateAndGet(previous -> new State(null, previous.generation() + 1, false)));
+        publish(state.updateAndGet(previous -> new State(null, previous.generation() + 1, false, false)));
     }
 
     public Optional<Actor> signedIn() {
@@ -99,5 +120,5 @@ public class DesktopSession implements CurrentActor {
         });
     }
 
-    private record State(Actor actor, long generation, boolean byName) {}
+    private record State(Actor actor, long generation, boolean byName, boolean hasPin) {}
 }

@@ -197,7 +197,22 @@ class SignInViewModelTest {
         assertThat(session.signedIn())
                 .hasValueSatisfying(actor -> assertThat(actor.userId()).isEqualTo(anna.id()));
         assertThat(session.signedInByName()).isTrue();
+        assertThat(session.hasPin()).isTrue();
         assertThat(model.errorKeyProperty().get()).isNull();
+    }
+
+    @Test
+    void aNamePickOfSomeoneWithoutAPinTellsTheSessionSo() {
+        workflow.accessSettings.save(new AccessSettings(SignInMode.NAME_PICK, 0));
+        UserAccount oleg = withoutPin("Oleg");
+        var choices = workflow.choices.handle(new SignInChoices());
+        model.show(choices.mode(), choices.people());
+
+        model.pick(model.people().getFirst());
+
+        assertThat(session.signedIn())
+                .hasValueSatisfying(actor -> assertThat(actor.userId()).isEqualTo(oleg.id()));
+        assertThat(session.hasPin()).isFalse();
     }
 
     @Test

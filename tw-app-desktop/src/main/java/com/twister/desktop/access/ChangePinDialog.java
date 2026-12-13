@@ -30,7 +30,13 @@ public class ChangePinDialog {
     private PasswordField current;
 
     @FXML
+    private Label nextLabel;
+
+    @FXML
     private PasswordField next;
+
+    @FXML
+    private Label repeatLabel;
 
     @FXML
     private PasswordField repeat;
@@ -46,8 +52,9 @@ public class ChangePinDialog {
         MessageLabels.bind(error, model.errorKeyProperty(), messages);
         model.savedProperty().addListener((observable, before, saved) -> {
             if (saved) {
-                if (model.asksCurrent()) {
-                    notifier.success("pin.changed");
+                String note = model.savedNoteKey();
+                if (note != null) {
+                    notifier.success(note);
                 }
                 close();
             }
@@ -57,8 +64,16 @@ public class ChangePinDialog {
     /** Sets a new PIN for this person without the current one. */
     public void resetFor(UserId user) {
         model.resetFor(user);
-        currentFields.setVisible(false);
-        currentFields.setManaged(false);
+        hideCurrent();
+    }
+
+    /** Sets the first PIN of the signed-in person, who has none yet. */
+    public void setMissing() {
+        model.setMissing();
+        hideCurrent();
+        // The words of the first PIN at sign-in, so both places read the same.
+        nextLabel.setText(messages.get("signIn.setPin.pin"));
+        repeatLabel.setText(messages.get("signIn.setPin.repeat"));
     }
 
     /** Whether the PIN was stored before the window closed. */
@@ -66,9 +81,19 @@ public class ChangePinDialog {
         return model.savedProperty().get();
     }
 
+    /** After {@link #setMissing}: whether the person has a PIN now, stored here or already set before. */
+    public boolean accountHasPin() {
+        return model.accountHasPin();
+    }
+
     @FXML
     void save() {
         model.save();
+    }
+
+    private void hideCurrent() {
+        currentFields.setVisible(false);
+        currentFields.setManaged(false);
     }
 
     @FXML

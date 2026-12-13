@@ -16,9 +16,9 @@
         <Label text="%pinDialog.current" styleClass="tw-field-label"/>
         <PasswordField fx:id="current" prefColumnCount="8"/>
     </VBox>
-    <Label text="%pinDialog.new" styleClass="tw-field-label"/>
+    <Label fx:id="nextLabel" text="%pinDialog.new" styleClass="tw-field-label"/>
     <PasswordField fx:id="next" prefColumnCount="8"/>
-    <Label text="%pinDialog.repeat" styleClass="tw-field-label"/>
+    <Label fx:id="repeatLabel" text="%pinDialog.repeat" styleClass="tw-field-label"/>
     <PasswordField fx:id="repeat" prefColumnCount="8"/>
     <Label fx:id="error" styleClass="tw-error" wrapText="true" minHeight="-Infinity"/>
     <HBox spacing="8" alignment="CENTER_RIGHT">
