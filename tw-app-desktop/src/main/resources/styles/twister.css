@@ -542,16 +542,30 @@
     -fx-background-color: -tw-surface;
 }
 
-/* A recovery code is read back from paper: big monospaced symbols, so 8 and B or 5 and S stay apart. */
-.tw-recovery-code {
+/*
+ * A recovery code is read back from paper: big monospaced symbols, so 8 and B or 5 and S stay apart. It is a read-only
+ * field, so it can be selected, drawn as a panel rather than as an input; the frame shows keyboard focus.
+ */
+.text-field.tw-recovery-code {
     -fx-font-family: "IBM Plex Mono Medm";
     -fx-font-size: 32px;
     -fx-alignment: CENTER;
     -fx-padding: 12px 16px;
-    -fx-background-color: -tw-surface-2;
-    -fx-border-color: -tw-border;
-    -fx-border-radius: 6px;
-    -fx-background-radius: 6px;
+    -fx-background-color: -tw-border, -tw-surface-2;
+    -fx-background-insets: 0, 1px;
+    -fx-background-radius: 6px, 5px;
+    -fx-border-width: 0;
+}
+
+/* The tick that confirms the code was copied. */
+.button .ikonli-font-icon.tw-copied-icon {
+    -fx-icon-color: -tw-ok;
+}
+
+.text-field.tw-recovery-code:focused {
+    -fx-background-color: -tw-focus, -tw-surface-2;
+    -fx-background-insets: 0, 2px;
+    -fx-background-radius: 6px, 4px;
 }
 
 .tw-recovery-code-input {
