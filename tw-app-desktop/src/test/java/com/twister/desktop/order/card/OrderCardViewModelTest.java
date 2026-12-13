@@ -2,7 +2,9 @@ package com.twister.desktop.order.card;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.twister.desktop.shared.Background;
 import com.twister.desktop.shared.DirectBackground;
+import com.twister.desktop.shared.FailingBackground;
 import com.twister.desktop.shared.HeldBackground;
 import com.twister.domain.order.ApprovalChannel;
 import com.twister.domain.order.OrderAction;
@@ -11,6 +13,7 @@ import com.twister.domain.order.OrderStatus;
 import com.twister.domain.order.WorkItemAction;
 import com.twister.domain.order.WorkItemId;
 import com.twister.domain.order.WorkItemStatus;
+import com.twister.domain.shared.DomainException;
 import com.twister.domain.shared.Money;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.workflow.order.ApproveEstimate;
@@ -30,6 +33,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.StaticMessageSource;
 
@@ -533,6 +538,68 @@ class OrderCardViewModelTest {
     }
 
     @Test
+    void anApprovalThatFailsUnexpectedlyLetsThePersonTryAgainOrLeave() {
+        OrderId id = workflow.diagnosedOrder();
+        workflow.addItem(id, 50_00);
+        workflow.submitEstimate.handle(new SubmitEstimate(id));
+        model.open(id);
+        var dialog = new ApproveEstimateDialogViewModel(
+                workflow.approveEstimate, workflow.approveExtraWork, workflow.openOrder, new BreakingBackground(1));
+        dialog.prepare(card());
+        dialog.channelProperty().set(ApprovalChannel.PHONE);
+
+        dialog.save();
+
+        assertThat(dialog.busyProperty().get()).isFalse();
+        assertThat(dialog.savedProperty().get()).isFalse();
+        assertThat(workflow.stored(id).approval()).isEmpty();
+
+        dialog.save();
+
+        assertThat(dialog.savedProperty().get()).isTrue();
+    }
+
+    @Test
+    void aFailedReadOfTheChangedEstimateFreesTheWindowAndTheNextTryReadsAgainBeforeApproving() {
+        OrderId id = workflow.diagnosedOrder();
+        WorkItemId kept = workflow.addItem(id, 50_00);
+        WorkItemId dropped = workflow.addItem(id, 20_00);
+        workflow.submitEstimate.handle(new SubmitEstimate(id));
+        model.open(id);
+        // The first try is refused as stale and the read of the stored estimate after it fails.
+        var dialog = new ApproveEstimateDialogViewModel(
+                workflow.approveEstimate, workflow.approveExtraWork, workflow.openOrder, new BreakingBackground(2));
+        List<String> refreshed = new ArrayList<>();
+        dialog.whenChangedMeanwhile(() -> refreshed.add("card"));
+        dialog.prepare(card());
+        dialog.channelProperty().set(ApprovalChannel.IN_PERSON);
+        workflow.move(id, dropped, WorkItemAction.CANCEL);
+
+        dialog.save();
+
+        assertThat(dialog.busyProperty().get()).isFalse();
+        assertThat(dialog.savedProperty().get()).isFalse();
+        assertThat(dialog.errorKeyProperty().get()).isEqualTo("order.stale");
+        assertThat(dialog.itemsProperty().get()).hasSize(2);
+        assertThat(refreshed).isEmpty();
+        assertThat(workflow.stored(id).approval()).isEmpty();
+
+        // The window still holds the old version: the next try is refused again and shows the stored estimate.
+        dialog.save();
+
+        assertThat(dialog.savedProperty().get()).isFalse();
+        assertThat(dialog.itemsProperty().get()).containsExactly(item(kept));
+        assertThat(dialog.totalProperty().get()).isEqualTo(new Money(50_00));
+        assertThat(refreshed).containsExactly("card");
+        assertThat(workflow.stored(id).approval()).isEmpty();
+
+        dialog.save();
+
+        assertThat(dialog.savedProperty().get()).isTrue();
+        assertThat(workflow.stored(id).approval().orElseThrow().total()).isEqualTo(new Money(50_00));
+    }
+
+    @Test
     void anItemMenuActsWithTheVersionOfTheCardItWasRenderedFrom() {
         OrderId id = inRepair();
         WorkItemId extra = workflow.proposeExtraWork(id, 20_00);
@@ -1024,5 +1091,38 @@ class OrderCardViewModelTest {
     // Each step of its own minute, so the history has an order beyond the one of the steps.
     private void later() {
         workflow.clock.advance(Duration.ofMinutes(1));
+    }
+
+    /**
+     * Runs like {@link DirectBackground}, except the run with the given number, which fails with an error that is not a
+     * business rule after the unexpected-error dialog would show, as {@link FailingBackground} does.
+     */
+    private static final class BreakingBackground implements Background {
+
+        private final int failing;
+        private int runs;
+
+        BreakingBackground(int failing) {
+            this.failing = failing;
+        }
+
+        @Override
+        public <T> void run(
+                Supplier<? extends T> work, Consumer<? super T> onDone, Consumer<? super DomainException> onRefused) {
+            run(work, onDone, onRefused, () -> {});
+        }
+
+        @Override
+        public <T> void run(
+                Supplier<? extends T> work,
+                Consumer<? super T> onDone,
+                Consumer<? super DomainException> onRefused,
+                Runnable onFailed) {
+            if (++runs == failing) {
+                onFailed.run();
+            } else {
+                new DirectBackground().run(work, onDone, onRefused, onFailed);
+            }
+        }
     }
 }

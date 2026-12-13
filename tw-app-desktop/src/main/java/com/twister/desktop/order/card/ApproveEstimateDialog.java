@@ -104,20 +104,31 @@ public class ApproveEstimateDialog {
         });
     }
 
+    // The parts under the service tell apart two jobs of the same service and price.
     private HBox itemRow(OrderCard.Item item) {
         var name =
                 new Label(item.serviceTypeName() == null ? messages.get("orderCard.unknown") : item.serviceTypeName());
         name.setWrapText(true);
         name.setMinHeight(Region.USE_PREF_SIZE);
         name.setMaxWidth(Double.MAX_VALUE);
-        HBox.setHgrow(name, Priority.ALWAYS);
+        var text = new VBox(2, name);
+        if (!item.parts().isEmpty()) {
+            var parts = new Label(ItemParts.text(item, messages));
+            parts.getStyleClass().add("tw-muted");
+            parts.setWrapText(true);
+            parts.setMinHeight(Region.USE_PREF_SIZE);
+            parts.setMaxWidth(Double.MAX_VALUE);
+            text.getChildren().add(parts);
+        }
+        text.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(text, Priority.ALWAYS);
 
         var amount = new MoneyLabel(messages.locale());
         amount.setMoney(item.total());
         amount.setMinWidth(Region.USE_PREF_SIZE);
 
-        var row = new HBox(8, name, amount);
-        row.setAlignment(Pos.CENTER_LEFT);
+        var row = new HBox(8, text, amount);
+        row.setAlignment(Pos.BASELINE_LEFT);
         return row;
     }
 
@@ -154,7 +165,7 @@ public class ApproveEstimateDialog {
         model.whenSaved(action);
     }
 
-    /** For one proposed extra work item instead of the estimate: shows the item's service and total. */
+    /** For one proposed extra work item instead of the estimate: shows the item's service, parts and total. */
     public void prepareExtraWork(OrderCard card, OrderCard.Item item) {
         model.prepareExtraWork(card, item);
     }

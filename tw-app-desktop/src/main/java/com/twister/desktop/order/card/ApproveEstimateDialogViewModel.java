@@ -128,11 +128,14 @@ public class ApproveEstimateDialogViewModel {
                     } else {
                         busy.set(false);
                     }
-                });
+                },
+                () -> busy.set(false));
     }
 
     /**
-     * Reads the order once so the next confirmation sends the version of the estimate in sight.
+     * Reads the order once so the next confirmation sends the version of the estimate in sight. If the read fails, the
+     * old version stays: the next confirmation is refused as stale again and reads once more, so it never approves an
+     * estimate the window does not show.
      */
     private void showStoredEstimate(OrderId id) {
         background.run(
@@ -145,7 +148,8 @@ public class ApproveEstimateDialogViewModel {
                 refused -> {
                     busy.set(false);
                     errorKey.set(refused.messageKey());
-                });
+                },
+                () -> busy.set(false));
     }
 
     private void showEstimate(OrderCard card) {
