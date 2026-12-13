@@ -11,7 +11,8 @@ import javafx.scene.text.Text;
  * A text area as high as its text, wrapped lines included: at least {@code minRowCount} rows, at most {@code
  * maxRowCount}, then it scrolls. Layouts cannot squeeze it below that height. In FXML: {@code <GrowingTextArea
  * minRowCount="3" maxRowCount="10" wrapText="true"/>}; it ignores {@code prefRowCount} and sets {@code minHeight}
- * itself.
+ * itself. With equal counts it keeps that many rows whatever the text, as a plain text area with {@code prefRowCount}
+ * would if layouts could not squeeze it.
  */
 public class GrowingTextArea extends TextArea {
 
@@ -27,8 +28,8 @@ public class GrowingTextArea extends TextArea {
     private Region content;
 
     public GrowingTextArea() {
-        // Bound, as a stylesheet overrides values set in code: the theme gives every text input a one-line minimum,
-        // down to which a VBox short of height squeezes its children.
+        // The skin's minimum is one line, down to which a VBox short of height squeezes its children. Bound, as a
+        // stylesheet would override a value set in code.
         minHeightProperty().bind(new SimpleDoubleProperty(USE_PREF_SIZE));
         textProperty().addListener(fit);
         fontProperty().addListener(fit);

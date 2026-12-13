@@ -85,7 +85,6 @@ import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Label;
-import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
@@ -349,23 +348,63 @@ class DesktopContextTest {
             // The rows follow the width the first pass gives the text, which the second pass applies.
             root.layout();
             root.layout();
-            // From the text node: the skin settles the size of its content region only on the next pulse.
-            var pane = (ScrollPane) findings.lookup(".scroll-pane");
-            var content = (Region) pane.getContent();
             var table = (Region) root.lookup("#estimateTable");
-            return new Diagnosis(
-                    content.lookup(".text").getLayoutBounds().getHeight()
-                            + content.snappedTopInset()
-                            + content.snappedBottomInset()
-                            - pane.getViewportBounds().getHeight(),
-                    table.getHeight(),
-                    table.minHeight(-1));
+            return new Diagnosis(TextAreas.hiddenText(findings), table.getHeight(), table.minHeight(-1));
         });
         Platform.runLater(task);
         var diagnosis = task.get(30, TimeUnit.SECONDS);
 
         assertThat(diagnosis.hiddenFindings()).isLessThanOrEqualTo(0.5);
         assertThat(diagnosis.table()).isGreaterThanOrEqualTo(diagnosis.tableMinimum());
+    }
+
+    // Issue 86: the complaint kept three rows and scrolled a longer text out of sight.
+    @Test
+    void theIntakeShowsTheWholeComplaintOnALowWindow() throws Exception {
+        FxPlatform.start();
+        double hidden = hiddenTextOnALowWindow(
+                IntakeView.class,
+                "#complaint",
+                "Brakes squeal\nGears skip\nFront light dead\nBell missing\nSaddle loose");
+
+        assertThat(hidden).isLessThanOrEqualTo(0.5);
+    }
+
+    // Issue 86: the terms got a few pixels short of their six rows.
+    @Test
+    void theSettingsShowSixRowsOfIntakeTermsOnALowWindow() throws Exception {
+        FxPlatform.start();
+        double hidden = hiddenTextOnALowWindow(
+                WorkshopView.class,
+                "#intakeTerms",
+                "Free diagnosis\nPayment on pickup\nStorage after 30 days\nParts kept\nNo warranty on used parts\nCash");
+
+        assertThat(hidden).isLessThanOrEqualTo(0.5);
+    }
+
+    /** Lays the screen out in a window lower than its content, with the text in the area, as the shell shows it. */
+    private double hiddenTextOnALowWindow(Class<?> screen, String selector, String text) throws Exception {
+        var themes = context.getBean(ThemeManager.class);
+        var views = context.getBean(ViewLoader.class);
+        var task = new FutureTask<>(() -> {
+            themes.apply();
+            // The content area beside the expanded side panel of the smallest window the shell tests use.
+            var scene = new Scene(views.load(screen).root(), 860, 400);
+            themes.style(scene);
+            Parent root = scene.getRoot();
+            root.applyCss();
+            root.layout();
+            var area = (TextArea) root.lookup(selector);
+            area.setText(text);
+            // The rows follow the width the first pass gives the text, which the second pass applies.
+            root.layout();
+            root.layout();
+            double hidden = TextAreas.hiddenText(area);
+            scene.setRoot(new Region());
+            return hidden;
+        });
+        Platform.runLater(task);
+        return task.get(30, TimeUnit.SECONDS);
     }
 
     // The starter loads it before the context exists, from the properties: a wrong key, id or style shows up here.

@@ -4,13 +4,13 @@
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ScrollPane?>
-<?import javafx.scene.control.TextArea?>
 <?import javafx.scene.control.TextField?>
 <?import javafx.scene.control.ToggleButton?>
 <?import javafx.scene.layout.ColumnConstraints?>
 <?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
+<?import com.twister.desktop.shared.ui.GrowingTextArea?>
 <?import com.twister.desktop.shared.ui.SectionHeader?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
@@ -64,7 +64,7 @@
                 </GridPane>
                 <VBox styleClass="tw-workshop-field">
                     <Label text="%workshopScreen.intakeTerms" styleClass="tw-field-label" labelFor="$intakeTerms"/>
-                    <TextArea fx:id="intakeTerms" prefRowCount="6" wrapText="true"/>
+                    <GrowingTextArea fx:id="intakeTerms" minRowCount="6" maxRowCount="6" wrapText="true"/>
                     <Label text="%workshopScreen.intakeTerms.hint" styleClass="tw-workshop-hint" wrapText="true"/>
                 </VBox>
             </VBox>
