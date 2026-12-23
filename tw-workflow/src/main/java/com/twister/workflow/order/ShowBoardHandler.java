@@ -1,17 +1,14 @@
 package com.twister.workflow.order;
 
 import com.twister.domain.access.Permission;
-import com.twister.domain.order.SubjectId;
 import com.twister.workflow.access.AccessPolicy;
 import com.twister.workflow.customer.Phones;
 import com.twister.workflow.shared.CurrentActor;
 import com.twister.workflow.shared.UseCase;
 import java.time.Clock;
 import java.time.LocalDate;
-import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 import org.springframework.transaction.annotation.Transactional;
 
 @UseCase
@@ -46,13 +43,8 @@ public class ShowBoardHandler {
     public Board handle(ShowBoard command) {
         access.require(actor.current(), Permission.ORDER_VIEW);
         Board board = queries.board(filter(command, LocalDate.now(clock)));
-        Map<SubjectId, String> names =
-                subjects.namesOf(board.rows().stream().map(BoardRow::subjectId).collect(Collectors.toSet()));
-        return new Board(
-                board.rows().stream()
-                        .map(row -> row.withSubjectName(names.get(row.subjectId())))
-                        .toList(),
-                board.total());
+        BoardRowNames names = new BoardRowNames(subjects, board.rows().stream());
+        return new Board(names.fill(board.rows()), board.total());
     }
 
     private static BoardFilter filter(ShowBoard command, LocalDate today) {
@@ -79,6 +71,14 @@ public class ShowBoardHandler {
             }
         }
         return new BoardFilter(
-                command.statuses(), words, year, sequence, phone, today, command.limit(), command.offset());
+                command.statuses(),
+                words,
+                year,
+                sequence,
+                phone,
+                today,
+                command.limit(),
+                command.offset(),
+                command.due());
     }
 }

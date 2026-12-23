@@ -33,6 +33,7 @@ import com.twister.workflow.order.RecordDiagnosis;
 import com.twister.workflow.order.RecordDiagnosisHandler;
 import com.twister.workflow.order.ShowBoardHandler;
 import com.twister.workflow.order.ShowCustomerOrdersHandler;
+import com.twister.workflow.order.ShowSummaryHandler;
 import com.twister.workflow.order.StartDiagnosis;
 import com.twister.workflow.order.StartDiagnosisHandler;
 import com.twister.workflow.order.SubmitEstimateHandler;
@@ -81,6 +82,7 @@ public class TestWorkflow {
     public final HandOverOrderHandler handOver;
     public final ChangeDueDateHandler changeDueDate;
     public final ShowBoardHandler showBoard;
+    public final ShowSummaryHandler showSummary;
     public final OpenOrderHandler openOrder;
     public final ShowCustomerOrdersHandler customerOrders;
 
@@ -107,6 +109,7 @@ public class TestWorkflow {
         handOver = new HandOverOrderHandler(changes);
         changeDueDate = new ChangeDueDateHandler(changes, clock);
         showBoard = new ShowBoardHandler(queries, subjects, session, access, clock);
+        showSummary = new ShowSummaryHandler(queries, subjects, session, access, clock);
         openOrder = new OpenOrderHandler(queries, store, subjects, session, access, clock);
         customerOrders = new ShowCustomerOrdersHandler(queries, subjects, session, access, clock);
         for (var actor : List.of(SwitchableActor.OWNER, SwitchableActor.FRONT_DESK, SwitchableActor.MECHANIC)) {

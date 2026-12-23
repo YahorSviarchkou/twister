@@ -12,6 +12,7 @@ import com.twister.domain.access.Role;
 import com.twister.domain.access.UserId;
 import com.twister.domain.order.ApprovalChannel;
 import com.twister.domain.order.OrderId;
+import com.twister.domain.order.OrderStatus;
 import com.twister.domain.order.RepairOrder;
 import com.twister.domain.order.WorkItemAction;
 import com.twister.domain.order.WorkItemId;
@@ -195,7 +196,7 @@ class PermissionMatrixTest {
                 Arguments.of("mechanic", MECHANIC));
     }
 
-    @ParameterizedTest(name = "{0} sees the board and opens an order")
+    @ParameterizedTest(name = "{0} sees the board and summary and opens an order")
     @MethodSource("everyRole")
     void everyRoleMayReadOrders(String who, Actor actor) {
         var workflow = new TestWorkflow();
@@ -208,6 +209,8 @@ class PermissionMatrixTest {
                         .rows())
                 .extracting(BoardRow::id)
                 .containsExactly(id);
+        assertThat(workflow.showSummary.handle(new ShowSummary(10)).counts().byStatus())
+                .containsEntry(OrderStatus.ACCEPTED, 1);
         assertThat(workflow.openOrder.handle(new OpenOrder(id)).order().id()).isEqualTo(id);
     }
 

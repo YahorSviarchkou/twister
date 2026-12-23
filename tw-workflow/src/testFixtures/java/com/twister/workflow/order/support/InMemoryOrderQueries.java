@@ -6,6 +6,7 @@ import com.twister.domain.order.Approval;
 import com.twister.domain.order.DiagnosticReport;
 import com.twister.domain.order.DueDateMoved;
 import com.twister.domain.order.OrderId;
+import com.twister.domain.order.OrderStatus;
 import com.twister.domain.order.PartLine;
 import com.twister.domain.order.RepairOrder;
 import com.twister.domain.order.WorkItem;
@@ -15,13 +16,16 @@ import com.twister.workflow.dao.CustomerDao;
 import com.twister.workflow.order.Board;
 import com.twister.workflow.order.BoardFilter;
 import com.twister.workflow.order.BoardRow;
+import com.twister.workflow.order.DueFilter;
 import com.twister.workflow.order.OrderCard;
+import com.twister.workflow.order.OrderCounts;
 import com.twister.workflow.order.OrderQueries;
 import com.twister.workflow.order.StatusEntry;
 import com.twister.workflow.shared.TextFolding;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -68,6 +72,7 @@ public class InMemoryOrderQueries implements OrderQueries {
                         filter.statuses().isEmpty() || filter.statuses().contains(order.status()))
                 .filter(order -> filter.customer() == null || filter.customer().equals(order.customerId()))
                 .filter(order -> filter.subject() == null || filter.subject().equals(order.subjectId()))
+                .filter(order -> matchesDue(order, today, filter.due()))
                 .map(order -> row(order, today))
                 .filter(row -> matchesName(row, filter.nameWords()))
                 .filter(row -> matchesNumberOrPhone(row, filter))
@@ -82,8 +87,41 @@ public class InMemoryOrderQueries implements OrderQueries {
     }
 
     @Override
+    public OrderCounts counts(LocalDate today) {
+        Map<OrderStatus, Integer> byStatus = new EnumMap<>(OrderStatus.class);
+        int overdue = 0;
+        int dueToday = 0;
+        for (RepairOrder order : orders.all()) {
+            byStatus.merge(order.status(), 1, Integer::sum);
+            if (order.isOverdue(today)) {
+                overdue++;
+            } else if (isDueToday(order, today)) {
+                dueToday++;
+            }
+        }
+        return new OrderCounts(byStatus, overdue, dueToday);
+    }
+
+    @Override
     public Optional<OrderCard> details(OrderId id, LocalDate today) {
         return orders.find(id).map(order -> card(order, today));
+    }
+
+    private static boolean matchesDue(RepairOrder order, LocalDate today, DueFilter due) {
+        return switch (due) {
+            case null -> true;
+            case OVERDUE -> order.isOverdue(today);
+            case TODAY -> isDueToday(order, today);
+            case TODAY_OR_OVERDUE -> order.isOverdue(today) || isDueToday(order, today);
+        };
+    }
+
+    private static boolean isDueToday(RepairOrder order, LocalDate today) {
+        return today.equals(order.dueDate())
+                && switch (order.status()) {
+                    case READY, HANDED_OVER, CANCELLED -> false;
+                    default -> true;
+                };
     }
 
     private BoardRow row(RepairOrder order, LocalDate today) {
