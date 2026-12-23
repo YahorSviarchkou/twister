@@ -14,7 +14,16 @@ public class HeldBackground implements Background {
     @Override
     public <T> void run(
             Supplier<? extends T> work, Consumer<? super T> onDone, Consumer<? super DomainException> onRefused) {
-        held.add(() -> new DirectBackground().run(work, onDone, onRefused));
+        run(work, onDone, onRefused, () -> {});
+    }
+
+    @Override
+    public <T> void run(
+            Supplier<? extends T> work,
+            Consumer<? super T> onDone,
+            Consumer<? super DomainException> onRefused,
+            Runnable onFailed) {
+        held.add(() -> new DirectBackground().run(work, onDone, onRefused, onFailed));
     }
 
     public int waiting() {

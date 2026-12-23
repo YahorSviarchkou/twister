@@ -38,7 +38,10 @@
             <TableView fx:constant="CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS"/>
         </columnResizePolicy>
         <placeholder>
-            <Label text="%orders.empty" styleClass="tw-muted"/>
+            <VBox styleClass="tw-empty-state">
+                <Label fx:id="emptyText" styleClass="tw-muted" wrapText="true"/>
+                <Button fx:id="emptyAction" minWidth="-Infinity"/>
+            </VBox>
         </placeholder>
         <columns>
             <TableColumn fx:id="numberColumn" text="%orders.column.number" minWidth="96" sortable="false"/>

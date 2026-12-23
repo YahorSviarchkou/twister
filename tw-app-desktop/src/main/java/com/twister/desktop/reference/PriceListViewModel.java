@@ -1,6 +1,7 @@
 package com.twister.desktop.reference;
 
 import com.twister.desktop.shared.Background;
+import com.twister.desktop.shared.EmptyList;
 import com.twister.domain.access.Permission;
 import com.twister.workflow.access.AccessPolicy;
 import com.twister.workflow.reference.ListServiceTypes;
@@ -12,6 +13,8 @@ import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
+import javafx.beans.property.ReadOnlyObjectProperty;
+import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
@@ -37,6 +40,7 @@ public class PriceListViewModel {
     private final ReadOnlyBooleanWrapper mayManage = new ReadOnlyBooleanWrapper();
     private final StringProperty errorKey = new SimpleStringProperty();
     private final StringProperty doneKey = new SimpleStringProperty();
+    private final ReadOnlyObjectWrapper<EmptyList> empty = new ReadOnlyObjectWrapper<>();
     // Searches run in parallel as the user types; only the answer to the latest one is shown.
     private int latestLoad;
 
@@ -54,6 +58,7 @@ public class PriceListViewModel {
         String text = query.get();
         background.run(
                 () -> new Loaded(
+                        text,
                         list.handle(new ListServiceTypes(text)),
                         access.allows(actor.current(), Permission.REFERENCES_MANAGE)),
                 loaded -> {
@@ -71,8 +76,18 @@ public class PriceListViewModel {
         load();
     }
 
+    /** Empties the search, which shows the whole list again. */
+    public void clearSearch() {
+        query.set("");
+    }
+
     private void show(Loaded loaded) {
         mayManage.set(loaded.mayManage());
+        String searched = loaded.query() == null ? "" : loaded.query().strip();
+        empty.set(
+                !loaded.services().isEmpty()
+                        ? null
+                        : searched.isEmpty() ? EmptyList.NOTHING_YET : EmptyList.notFound(searched));
         ServiceTypeRow before = selected.get();
         services.setAll(loaded.services());
         selected.set(
@@ -106,6 +121,11 @@ public class PriceListViewModel {
         return mayManage.getReadOnlyProperty();
     }
 
+    /** Why the list is empty, {@code null} while it has rows or before the first load. */
+    public ReadOnlyObjectProperty<EmptyList> emptyProperty() {
+        return empty.getReadOnlyProperty();
+    }
+
     /** The message key of the last problem, {@code null} if there is none. */
     public StringProperty errorKeyProperty() {
         return errorKey;
@@ -116,5 +136,5 @@ public class PriceListViewModel {
         return doneKey;
     }
 
-    private record Loaded(List<ServiceTypeRow> services, boolean mayManage) {}
+    private record Loaded(String query, List<ServiceTypeRow> services, boolean mayManage) {}
 }

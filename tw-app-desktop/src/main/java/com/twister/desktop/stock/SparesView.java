@@ -1,5 +1,6 @@
 package com.twister.desktop.stock;
 
+import com.twister.desktop.shared.EmptyList;
 import com.twister.desktop.shared.ui.MoneyFormat;
 import com.twister.fx.javafx.dialog.Dialogs;
 import com.twister.fx.javafx.dialog.Notifier;
@@ -10,7 +11,9 @@ import com.twister.workflow.stock.SpareRow;
 import java.text.NumberFormat;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.fxml.FXML;
+import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
@@ -38,6 +41,18 @@ public class SparesView {
 
     @FXML
     private TableView<SpareRow> table;
+
+    @FXML
+    private Label emptyText;
+
+    @FXML
+    private Label emptyHint;
+
+    @FXML
+    private Button emptyAdd;
+
+    @FXML
+    private Button emptyClear;
 
     @FXML
     private TableColumn<SpareRow, String> nameColumn;
@@ -102,6 +117,11 @@ public class SparesView {
         edit.visibleProperty().bind(model.mayManageProperty());
         edit.managedProperty().bind(edit.visibleProperty());
         edit.disableProperty().bind(model.nothingSelected());
+        model.emptyProperty().addListener((observable, before, now) -> showEmpty(now));
+        model.mayManageProperty()
+                .addListener((observable, before, now) ->
+                        showEmpty(model.emptyProperty().get()));
+        showEmpty(model.emptyProperty().get());
         model.errorKeyProperty().addListener((observable, before, key) -> {
             if (key != null) {
                 notifier.error(key);
@@ -121,6 +141,30 @@ public class SparesView {
         if (dialog.saved()) {
             model.saved();
         }
+    }
+
+    @FXML
+    void clearSearch() {
+        model.clearSearch();
+    }
+
+    // The placeholder says why the list is empty and offers the one step that changes it.
+    private void showEmpty(EmptyList empty) {
+        boolean nothingYet = empty != null && empty.reason() == EmptyList.Reason.NOTHING_YET;
+        boolean notFound = empty != null && empty.reason() == EmptyList.Reason.NOT_FOUND;
+        emptyText.setText(
+                nothingYet
+                        ? messages.get("spares.empty")
+                        : notFound ? messages.get("list.empty.notFound", empty.query()) : "");
+        boolean mayManage = model.mayManageProperty().get();
+        show(emptyAdd, nothingYet && mayManage);
+        show(emptyHint, nothingYet && !mayManage);
+        show(emptyClear, notFound);
+    }
+
+    private static void show(Node node, boolean shown) {
+        node.setVisible(shown);
+        node.setManaged(shown);
     }
 
     @FXML
