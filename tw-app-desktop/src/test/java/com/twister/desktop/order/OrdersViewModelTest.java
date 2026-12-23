@@ -22,6 +22,7 @@ import com.twister.workflow.order.Board;
 import com.twister.workflow.order.BoardRow;
 import com.twister.workflow.order.ChangeDueDate;
 import com.twister.workflow.order.CloseWithoutRepair;
+import com.twister.workflow.order.DueFilter;
 import com.twister.workflow.order.HandOverOrder;
 import com.twister.workflow.order.OrdersChanged;
 import com.twister.workflow.order.ShowBoard;
@@ -31,6 +32,7 @@ import com.twister.workflow.order.SubmitEstimate;
 import com.twister.workflow.order.support.SwitchableActor;
 import com.twister.workflow.order.support.TestWorkflow;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -38,6 +40,8 @@ import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 
 class OrdersViewModelTest {
+
+    private static final OrdersPreset OVERDUE = OrdersPreset.of(DueFilter.OVERDUE);
 
     private final TestWorkflow workflow = new TestWorkflow();
     private final OrdersChangedRelay relay = new OrdersChangedRelay(Runnable::run);
@@ -191,16 +195,7 @@ class OrdersViewModelTest {
     @Test
     void aSearchThatMatchesNothingChecksOtherStatusesOnlyWhenNeeded() {
         List<ShowBoard> reads = new ArrayList<>();
-        var board =
-                new ShowBoardHandler(
-                        workflow.queries, workflow.subjects, workflow.session, workflow.access, workflow.clock) {
-                    @Override
-                    public Board handle(ShowBoard command) {
-                        reads.add(command);
-                        return super.handle(command);
-                    }
-                };
-        var observed = model(new DirectBackground(), board);
+        var observed = model(new DirectBackground(), recording(reads));
         var petrov = accept("Petrov");
         workflow.cancel(petrov.id(), "Changed their mind");
         observed.shown();
@@ -234,6 +229,146 @@ class OrdersViewModelTest {
         model.groupProperty(StatusGroup.ACTIVE).set(true);
 
         assertThat(model.rows()).hasSize(1);
+        assertThat(model.emptyProperty().get()).isNull();
+    }
+
+    @Test
+    void aPresetReplacesTheGroupsWithOneReadFromTheFirstPage() {
+        accept("Petrov", TestWorkflow.TODAY);
+        accept("Sidorov");
+        workflow.clock.advance(Duration.ofDays(1));
+        List<ShowBoard> reads = new ArrayList<>();
+        var opened = model(new DirectBackground(), recording(reads));
+
+        opened.show(OVERDUE);
+        assertThat(reads).as("before the table is shown").isEmpty();
+        opened.shown();
+
+        assertThat(reads).containsExactly(new ShowBoard(Set.of(), "", OrdersViewModel.PAGE, 0, DueFilter.OVERDUE));
+        assertThat(opened.presetProperty().get()).isEqualTo(OVERDUE);
+        assertThat(opened.rows()).extracting(BoardRow::customerSurname).containsExactly("Petrov");
+        assertThat(opened.totalProperty().get()).isEqualTo(1);
+        assertThat(StatusGroup.values())
+                .noneMatch(group -> opened.groupProperty(group).get());
+    }
+
+    @Test
+    void aPresetOnATableInUseDropsTheSearchAndReadsOnce() {
+        accept("Petrov");
+        List<ShowBoard> reads = new ArrayList<>();
+        var used = model(new DirectBackground(), recording(reads));
+        used.shown();
+        used.search("Petrov");
+        reads.clear();
+
+        used.show(OrdersPreset.of(OrderStatus.ACCEPTED));
+
+        assertThat(reads)
+                .containsExactly(new ShowBoard(Set.of(OrderStatus.ACCEPTED), "", OrdersViewModel.PAGE, 0, null));
+        // The cleared search field reports its empty text a moment later.
+        used.search("");
+        assertThat(reads).hasSize(1);
+    }
+
+    @Test
+    void aPresetStaysForMoreRowsAndRefreshes() {
+        int matching = OrdersViewModel.PAGE + 5;
+        IntStream.range(0, matching).forEach(order -> accept("Petrov", TestWorkflow.TODAY));
+        workflow.newOrder();
+        List<ShowBoard> reads = new ArrayList<>();
+        var opened = model(new DirectBackground(), recording(reads));
+        opened.show(OrdersPreset.of(DueFilter.TODAY_OR_OVERDUE));
+        opened.shown();
+
+        opened.showMore();
+        assertThat(opened.rows()).hasSize(matching);
+        relay.on(new OrdersChanged(Set.of(OrderId.newId())));
+        opened.hidden();
+        opened.shown();
+
+        assertThat(opened.rows()).hasSize(matching);
+        assertThat(opened.totalProperty().get()).isEqualTo(matching);
+        assertThat(reads).hasSize(4).extracting(ShowBoard::due).containsOnly(DueFilter.TODAY_OR_OVERDUE);
+    }
+
+    @Test
+    void removingThePresetReturnsToTheGroupsChosenBeforeReadOnce() {
+        OrderId active = workflow.newOrder();
+        OrderId ready = readyOrder();
+        List<ShowBoard> reads = new ArrayList<>();
+        var used = model(new DirectBackground(), recording(reads));
+        used.groupProperty(StatusGroup.ACTIVE).set(false);
+        used.shown();
+        used.show(OrdersPreset.of(OrderStatus.ACCEPTED));
+        assertThat(used.rows()).extracting(BoardRow::id).containsExactly(active);
+        // Another preset over the first still returns to the groups.
+        used.show(OrdersPreset.of(OrderStatus.DIAGNOSIS));
+        reads.clear();
+
+        used.clearPreset();
+        used.clearPreset();
+
+        assertThat(reads).hasSize(1);
+        assertThat(used.presetProperty().get()).isNull();
+        assertThat(used.groupProperty(StatusGroup.ACTIVE).get()).isFalse();
+        assertThat(used.groupProperty(StatusGroup.READY).get()).isTrue();
+        assertThat(used.rows()).extracting(BoardRow::id).containsExactly(ready);
+    }
+
+    @Test
+    void choosingAGroupDropsThePresetForThatGroupReadOnce() {
+        workflow.newOrder();
+        OrderId ready = readyOrder();
+        List<ShowBoard> reads = new ArrayList<>();
+        var opened = model(new DirectBackground(), recording(reads));
+        opened.show(OrdersPreset.of(OrderStatus.ACCEPTED));
+        opened.shown();
+        reads.clear();
+
+        opened.groupProperty(StatusGroup.READY).set(true);
+
+        assertThat(reads).hasSize(1);
+        assertThat(opened.presetProperty().get()).isNull();
+        assertThat(opened.groupProperty(StatusGroup.ACTIVE).get()).isFalse();
+        assertThat(opened.rows()).extracting(BoardRow::id).containsExactly(ready);
+    }
+
+    @Test
+    void theSearchLooksWithinThePreset() {
+        accept("Sidorov");
+        AcceptedOrder late = accept("Sidorov", TestWorkflow.TODAY);
+        accept("Petrov", TestWorkflow.TODAY);
+        workflow.clock.advance(Duration.ofDays(1));
+        model.show(OVERDUE);
+        model.shown();
+
+        model.search("Sidorov");
+        assertThat(ids()).containsExactly(late.id());
+
+        model.clearSearch();
+        assertThat(model.rows()).hasSize(2);
+        assertThat(model.presetProperty().get()).isEqualTo(OVERDUE);
+    }
+
+    @Test
+    void anEmptyPresetTellsHiddenOrdersFromNoneAndUnknownNames() {
+        model.show(OVERDUE);
+        model.shown();
+        assertThat(model.emptyProperty().get()).as("an empty workshop").isEqualTo(EmptyList.NOTHING_YET);
+
+        OrderId order = accept("Petrov").id();
+        model.refresh();
+        assertThat(model.emptyProperty().get()).isEqualTo(EmptyList.FILTERED_OUT);
+
+        model.search("Petrov");
+        assertThat(model.emptyProperty().get()).as("a match the preset hides").isEqualTo(EmptyList.FILTERED_OUT);
+
+        model.search("Sidorov");
+        assertThat(model.emptyProperty().get()).isEqualTo(EmptyList.notFound("Sidorov"));
+
+        model.search("Petrov");
+        model.clearPreset();
+        assertThat(ids()).containsExactly(order);
         assertThat(model.emptyProperty().get()).isNull();
     }
 
@@ -556,9 +691,24 @@ class OrdersViewModelTest {
         return model.rows().stream().map(BoardRow::id).toList();
     }
 
+    private ShowBoardHandler recording(List<ShowBoard> reads) {
+        return new ShowBoardHandler(
+                workflow.queries, workflow.subjects, workflow.session, workflow.access, workflow.clock) {
+            @Override
+            public Board handle(ShowBoard command) {
+                reads.add(command);
+                return super.handle(command);
+            }
+        };
+    }
+
     private AcceptedOrder accept(String surname) {
-        return workflow.accept.handle(new AcceptOrder(
-                workflow.customers.register(surname), workflow.subjects.register(), "Noise", TestWorkflow.DUE));
+        return accept(surname, TestWorkflow.DUE);
+    }
+
+    private AcceptedOrder accept(String surname, LocalDate due) {
+        return workflow.accept.handle(
+                new AcceptOrder(workflow.customers.register(surname), workflow.subjects.register(), "Noise", due));
     }
 
     private OrderId readyOrder() {

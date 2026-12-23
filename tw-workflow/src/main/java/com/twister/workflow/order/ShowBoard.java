@@ -13,7 +13,13 @@ import java.util.Set;
  *     customer's surname, name or patronymic.
  * @param limit the most rows to return, positive
  * @param offset how many rows to skip, for the next page; not negative
+ * @param due only orders with unfinished work and a matching due date; {@code null} shows any due date
  */
 // TODO(tw-63): plain digits also match phones, so "12" lists order 12 among every customer whose phone contains 12;
 //  should a number match rank first, or should short digit strings search numbers only?
-public record ShowBoard(Set<OrderStatus> statuses, String text, int limit, int offset) {}
+public record ShowBoard(Set<OrderStatus> statuses, String text, int limit, int offset, DueFilter due) {
+
+    public ShowBoard(Set<OrderStatus> statuses, String text, int limit, int offset) {
+        this(statuses, text, limit, offset, null);
+    }
+}

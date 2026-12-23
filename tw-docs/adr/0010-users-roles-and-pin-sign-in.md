@@ -13,6 +13,7 @@
 - **Amended:** 2026-12-12 for #154: the recovery code window has a "Copy" button and shows the code in a selectable read-only field, so the owner can keep it in a password manager; closing the window clears the clipboard if it still holds exactly the code. The owner accepts that other programs can read the clipboard and that Windows clipboard history (Win+V) and cloud clipboard sync keep a copy the app cannot remove. Only an exact match of the code is cleared: a partial selection or a reformatted copy stays. The clear runs on every close of the window, including a normal exit of the app, but not when the process is killed. This supersedes the earlier "no copy button" reasoning (the clipboard is shared and Windows keeps its history).
 - **Amended:** 2026-12-13 while implementing #143: a person without a PIN can set their first PIN from the shell, in either sign-in mode (see "Sign-in mode" below).
 - **Amended:** 2026-12-13 for #153: the sign-in mode is shown and switched in Settings, in its Sign-in section; the Staff screen shows only a short notice with a link to Settings while PIN sign-in is off (see "Sign-in mode" below).
+- **Amended:** 2026-12-24 while implementing #159: the summary of the orders (ShowSummary) joins the matrix with `ORDER_VIEW` (every role); it is the first allowed screen of every role.
 
 ## Context
 
@@ -27,7 +28,7 @@ We will have staff accounts with fixed roles, sign-in by PIN and a role-based pe
 
   | Use case | Permission | Owner | Front desk | Mechanic |
   |---|---|---|---|---|
-  | ShowBoard, OpenOrder | `ORDER_VIEW` | yes | yes | yes |
+  | ShowBoard, ShowSummary, OpenOrder | `ORDER_VIEW` | yes | yes | yes |
   | AcceptOrder, ChangeDueDate | `ORDER_ACCEPT` | yes | yes | no |
   | StartDiagnosis, RecordDiagnosis, AddWorkItem, SubmitEstimate, CloseWithoutRepair | `ORDER_DIAGNOSE` | yes | no | yes |
   | ApproveEstimate | `ORDER_APPROVE_ESTIMATE` | yes | yes | no |

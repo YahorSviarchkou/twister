@@ -11,6 +11,7 @@ import com.twister.workflow.order.Board;
 import com.twister.workflow.order.BoardRow;
 import com.twister.workflow.order.CancelOrder;
 import com.twister.workflow.order.CancelOrderHandler;
+import com.twister.workflow.order.DueFilter;
 import com.twister.workflow.order.ShowBoard;
 import com.twister.workflow.order.ShowBoardHandler;
 import com.twister.workflow.shared.CurrentActor;
@@ -42,8 +43,8 @@ import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
 
 /**
- * The orders table: the orders of the chosen status groups that match the search, a page at a time, read again
- * whenever orders change while the table is on the screen.
+ * The orders table: the orders of the chosen status groups, or of the {@link OrdersPreset} another screen opened it
+ * with, that match the search, a page at a time, read again whenever orders change while the table is on the screen.
  */
 @Component
 @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
@@ -62,6 +63,7 @@ public class OrdersViewModel {
     private final ObservableList<BoardRow> rows = FXCollections.observableArrayList();
     private final IntegerProperty total = new SimpleIntegerProperty();
     private final Map<StatusGroup, BooleanProperty> groups = new EnumMap<>(StatusGroup.class);
+    private final ReadOnlyObjectWrapper<OrdersPreset> preset = new ReadOnlyObjectWrapper<>();
     private final StringProperty errorKey = new SimpleStringProperty();
     private final StringProperty doneKey = new SimpleStringProperty();
     private final ReadOnlyBooleanWrapper mayStartOrder = new ReadOnlyBooleanWrapper();
@@ -70,6 +72,8 @@ public class OrdersViewModel {
     private final Consumer<Set<OrderId>> onChanged = changed -> refresh();
 
     private String text = "";
+    // The groups to return to when the preset is removed; while it is active none is chosen.
+    private Set<StatusGroup> groupsBeforePreset = Set.of();
     private Consumer<OrderId> opener = id -> {};
     private IntakeStarter intake;
     private boolean started;
@@ -97,6 +101,8 @@ public class OrdersViewModel {
             var shown = new SimpleBooleanProperty(group == StatusGroup.ACTIVE || group == StatusGroup.READY);
             shown.addListener((observable, before, now) -> {
                 if (!regrouping) {
+                    // Choosing a group drops the preset, so exactly that group is shown.
+                    preset.set(null);
                     filterChanged();
                 }
             });
@@ -123,7 +129,7 @@ public class OrdersViewModel {
     /**
      * Searches from the first page. Parsing is left to {@link ShowBoard}: a number, phone digits or name words.
      *
-     * @param text blank for every order of the chosen groups
+     * @param text blank for every order of the chosen groups or the preset
      */
     public void search(String text) {
         String next = text == null ? "" : text.strip();
@@ -134,19 +140,37 @@ public class OrdersViewModel {
         filterChanged();
     }
 
-    /** Empties the search and keeps the chosen groups. */
+    /** Empties the search and keeps the chosen groups or the preset. */
     public void clearSearch() {
         search("");
     }
 
     /** Chooses every status group, read once. */
     public void showAllStatuses() {
-        regrouping = true;
-        try {
-            groups.values().forEach(shown -> shown.set(true));
-        } finally {
-            regrouping = false;
+        preset.set(null);
+        choose(EnumSet.allOf(StatusGroup.class));
+        filterChanged();
+    }
+
+    /** Shows the orders of the preset instead of the chosen groups, from the first page and without a search. */
+    public void show(OrdersPreset preset) {
+        Objects.requireNonNull(preset);
+        if (this.preset.get() == null) {
+            groupsBeforePreset = chosenGroups();
         }
+        choose(Set.of());
+        this.preset.set(preset);
+        text = "";
+        filterChanged();
+    }
+
+    /** Removes the preset and returns to the groups chosen before it; the search stays. */
+    public void clearPreset() {
+        if (preset.get() == null) {
+            return;
+        }
+        preset.set(null);
+        choose(groupsBeforePreset);
         filterChanged();
     }
 
@@ -254,12 +278,12 @@ public class OrdersViewModel {
 
     private void request(int limit, int offset, boolean append) {
         long request = ++requests;
-        Set<OrderStatus> statuses = chosenStatuses();
+        Filter filter = filter();
         String searched = text;
         loading = true;
         errorKey.set(null);
         background.run(
-                () -> read(statuses, searched, limit, offset, append),
+                () -> read(filter, searched, limit, offset, append),
                 loaded -> {
                     if (request == requests) {
                         show(loaded, append);
@@ -280,23 +304,25 @@ public class OrdersViewModel {
                 });
     }
 
-    private Loaded read(Set<OrderStatus> statuses, String searched, int limit, int offset, boolean append) {
-        // ShowBoard reads no statuses as every status; no group chosen here means no rows.
-        Board board = statuses.isEmpty()
+    private Loaded read(Filter filter, String searched, int limit, int offset, boolean append) {
+        Board board = filter.nothing()
                 ? new Board(List.of(), 0)
-                : showBoard.handle(new ShowBoard(statuses, searched, limit, offset));
+                : showBoard.handle(new ShowBoard(filter.statuses(), searched, limit, offset, filter.due()));
         boolean mayAccept = access.allows(actor.current(), Permission.ORDER_ACCEPT);
         if (append || board.total() > 0) {
             return new Loaded(board, null, mayAccept);
         }
         if (!searched.isEmpty()) {
-            boolean hiddenMatch = statuses.size() < OrderStatus.values().length
-                    && showBoard.handle(new ShowBoard(Set.of(), searched, 1, 0)).total() > 0;
+            boolean hiddenMatch = !filter.everything() && anyOrder(searched);
             return new Loaded(board, hiddenMatch ? EmptyList.FILTERED_OUT : EmptyList.notFound(searched), mayAccept);
         }
-        // The groups hid every order, or there is none to hide: one row of any status tells which.
-        boolean anyOrder = showBoard.handle(new ShowBoard(Set.of(), "", 1, 0)).total() > 0;
-        return new Loaded(board, anyOrder ? EmptyList.FILTERED_OUT : EmptyList.NOTHING_YET, mayAccept);
+        // The filter hid every order, or there is none to hide.
+        return new Loaded(board, anyOrder("") ? EmptyList.FILTERED_OUT : EmptyList.NOTHING_YET, mayAccept);
+    }
+
+    // One row of any status and due date tells whether there is an order that matches the search.
+    private boolean anyOrder(String searched) {
+        return showBoard.handle(new ShowBoard(Set.of(), searched, 1, 0)).total() > 0;
     }
 
     private void show(Loaded loaded, boolean append) {
@@ -320,14 +346,34 @@ public class OrdersViewModel {
         }
     }
 
-    private Set<OrderStatus> chosenStatuses() {
+    private Filter filter() {
+        OrdersPreset active = preset.get();
+        if (active != null) {
+            return new Filter(active.statuses(), active.due(), false);
+        }
         Set<OrderStatus> statuses = EnumSet.noneOf(OrderStatus.class);
+        chosenGroups().forEach(group -> statuses.addAll(group.statuses()));
+        // ShowBoard reads no statuses as every status; no group chosen here means no rows.
+        return new Filter(statuses, null, statuses.isEmpty());
+    }
+
+    private Set<StatusGroup> chosenGroups() {
+        Set<StatusGroup> chosen = EnumSet.noneOf(StatusGroup.class);
         groups.forEach((group, shown) -> {
             if (shown.get()) {
-                statuses.addAll(group.statuses());
+                chosen.add(group);
             }
         });
-        return statuses;
+        return chosen;
+    }
+
+    private void choose(Set<StatusGroup> chosen) {
+        regrouping = true;
+        try {
+            groups.forEach((group, shown) -> shown.set(chosen.contains(group)));
+        } finally {
+            regrouping = false;
+        }
     }
 
     public ObservableList<BoardRow> rows() {
@@ -343,7 +389,15 @@ public class OrdersViewModel {
         return Bindings.createBooleanBinding(() -> rows.size() < total.get(), rows, total);
     }
 
-    /** Whether the orders of this group are shown; Active and Ready at first. */
+    /** The preset the table shows instead of the groups, {@code null} without one. */
+    public ReadOnlyObjectProperty<OrdersPreset> presetProperty() {
+        return preset.getReadOnlyProperty();
+    }
+
+    /**
+     * Whether the orders of this group are shown; Active and Ready at first, none while a preset is active. Setting one
+     * then drops the preset.
+     */
     public BooleanProperty groupProperty(StatusGroup group) {
         return groups.get(group);
     }
@@ -366,6 +420,14 @@ public class OrdersViewModel {
     /** The message key of the last success, set again for each one. */
     public StringProperty doneKeyProperty() {
         return doneKey;
+    }
+
+    /** @param nothing no group is chosen, so there is nothing to read */
+    private record Filter(Set<OrderStatus> statuses, DueFilter due, boolean nothing) {
+
+        boolean everything() {
+            return due == null && !nothing && (statuses.isEmpty() || statuses.size() == OrderStatus.values().length);
+        }
     }
 
     private record Loaded(Board board, EmptyList empty, boolean mayAccept) {}

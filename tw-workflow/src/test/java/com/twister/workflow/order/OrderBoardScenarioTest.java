@@ -67,6 +67,19 @@ class OrderBoardScenarioTest {
     }
 
     @Test
+    void dueFilterNarrowsTheBoardAlongWithTheSearchText() {
+        OrderId late = intake("Ivanova", "Blue Cube", DUE);
+        intake("Orlova", "Red Kugoo", DUE);
+        intake("Ivanova", "Green Trek", DUE.plusDays(1));
+        workflow.clock.advance(Duration.ofDays(5));
+
+        Board board = workflow.showBoard.handle(new ShowBoard(Set.of(), "Ivanova", 10, 0, DueFilter.OVERDUE));
+
+        assertThat(board.rows()).extracting(BoardRow::id).containsExactly(late);
+        assertThat(board.total()).isOne();
+    }
+
+    @Test
     void cardOffersWhatTheOrderAndEachItemAllowNow() {
         OrderId id = intake("Ivanova", "Blue Cube", DUE);
         workflow.startDiagnosis.handle(new StartDiagnosis(id));

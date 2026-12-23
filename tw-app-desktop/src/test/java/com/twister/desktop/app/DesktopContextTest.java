@@ -35,6 +35,7 @@ import com.twister.desktop.shell.ShellView;
 import com.twister.desktop.shell.ShellViewModel;
 import com.twister.desktop.stock.SpareDialog;
 import com.twister.desktop.stock.SparesView;
+import com.twister.desktop.summary.SummaryView;
 import com.twister.desktop.workshop.WorkshopView;
 import com.twister.domain.access.Actor;
 import com.twister.domain.access.Role;
@@ -192,12 +193,12 @@ class DesktopContextTest {
         }
     }
 
-    // Everyone lands on the orders; administration, at the bottom, is the owner's alone.
+    // Everyone lands on the summary, the first entry; administration, at the bottom, is the owner's alone.
     @Test
     void theMenuGroupsTheScreensInSectionsForEachRole() {
         var shell = context.getBean(ShellViewModel.class);
         Map<String, List<Class<?>>> everyone = new LinkedHashMap<>();
-        everyone.put(NavigationSection.WORK, List.of(OrdersView.class, CustomersView.class));
+        everyone.put(NavigationSection.WORK, List.of(SummaryView.class, OrdersView.class, CustomersView.class));
         everyone.put(NavigationSection.CATALOGUES, List.of(PriceListView.class, SparesView.class));
         Map<String, List<Class<?>>> owner = new LinkedHashMap<>(everyone);
         owner.put(NavigationSection.ADMINISTRATION, List.of(UsersView.class, WorkshopView.class));
@@ -228,6 +229,7 @@ class DesktopContextTest {
                 UsersView.class,
                 UserDialog.class,
                 ChangePinDialog.class,
+                SummaryView.class,
                 OrdersView.class,
                 CancelOrderDialog.class,
                 PriceListView.class,
@@ -272,6 +274,7 @@ class DesktopContextTest {
             List<Node> samples = new ArrayList<>();
             samples.add(views.load(ShellView.class).root());
             samples.add(views.load(UsersView.class).root());
+            samples.add(views.load(SummaryView.class).root());
             samples.add(views.load(OrdersView.class).root());
             samples.add(views.load(PriceListView.class).root());
             samples.add(views.load(SparesView.class).root());

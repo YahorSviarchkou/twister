@@ -1,6 +1,8 @@
 package com.twister.workflow.order;
 
+import static java.util.Map.entry;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 import com.twister.domain.access.UserId;
@@ -27,6 +29,8 @@ import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 /**
  * The {@link OrderQueries} contract. Every implementation extends this class, so the in-memory fake and the storage
@@ -248,11 +252,7 @@ public abstract class OrderQueriesContract {
     @Test
     void overdueOrdersComeFirstThenByDueDateAndNumber() {
         RepairOrder lateLonger = accepted(ANNA, MONDAY, LocalDate.of(2026, 12, 5));
-        RepairOrder readyAfterDue = accepted(ANNA, MONDAY, LocalDate.of(2026, 12, 3));
-        readyAfterDue.startDiagnosis(MECHANIC, MONDAY.plusSeconds(60));
-        readyAfterDue.recordDiagnosis("Nothing wrong", Money.ZERO, MECHANIC, MONDAY.plusSeconds(90));
-        readyAfterDue.closeWithoutRepair(MECHANIC, MONDAY.plusSeconds(120));
-        orders().save(readyAfterDue);
+        RepairOrder readyAfterDue = readyOrder(LocalDate.of(2026, 12, 3));
         RepairOrder dueLatest = accepted(MARIA, MONDAY, LocalDate.of(2026, 12, 12));
         RepairOrder dueSoon = accepted(MARIA, MONDAY, LocalDate.of(2026, 12, 11));
         RepairOrder dueSoonToo = accepted(ANNA, MONDAY, LocalDate.of(2026, 12, 11));
@@ -274,6 +274,100 @@ public abstract class OrderQueriesContract {
         assertThat(board.rows())
                 .extracting(BoardRow::overdue)
                 .containsExactly(true, true, false, false, false, false, false);
+    }
+
+    @Test
+    void emptyStoreHasZeroCountsInStatusOrder() {
+        OrderCounts counts = queries().counts(TODAY);
+
+        assertThat(counts.byStatus())
+                .containsExactly(
+                        entry(OrderStatus.ACCEPTED, 0),
+                        entry(OrderStatus.DIAGNOSIS, 0),
+                        entry(OrderStatus.APPROVAL, 0),
+                        entry(OrderStatus.IN_PROGRESS, 0),
+                        entry(OrderStatus.WAITING_FOR_PARTS, 0),
+                        entry(OrderStatus.READY, 0));
+        assertThat(counts.overdue()).isZero();
+        assertThat(counts.dueToday()).isZero();
+        assertThatThrownBy(() -> counts.byStatus().put(OrderStatus.ACCEPTED, 1))
+                .isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    void countsMatchBoardTotalsAndExcludeFinishedWorkFromDueCounts() {
+        LocalDate yesterday = TODAY.minusDays(1);
+        LocalDate tomorrow = TODAY.plusDays(1);
+        accepted(ANNA, MONDAY, yesterday);
+        accepted(ANNA, MONDAY, TODAY);
+        accepted(ANNA, MONDAY, tomorrow);
+        inDiagnosis(yesterday);
+        estimated(accepted(MARIA, MONDAY, tomorrow));
+        for (LocalDate dueDate : List.of(yesterday, TODAY)) {
+            readyOrder(dueDate);
+            RepairOrder handedOver = readyOrder(dueDate);
+            handedOver.handOver(FRONT_DESK, MONDAY.plusSeconds(180));
+            orders().save(handedOver);
+            RepairOrder cancelled = accepted(ANNA, MONDAY, dueDate);
+            cancelled.cancel(cancelled.version(), "Changed their mind", FRONT_DESK, MONDAY.plusSeconds(60));
+            orders().save(cancelled);
+        }
+
+        OrderCounts counts = queries().counts(TODAY);
+
+        assertThat(counts.byStatus())
+                .containsExactly(
+                        entry(OrderStatus.ACCEPTED, 3),
+                        entry(OrderStatus.DIAGNOSIS, 1),
+                        entry(OrderStatus.APPROVAL, 1),
+                        entry(OrderStatus.IN_PROGRESS, 0),
+                        entry(OrderStatus.WAITING_FOR_PARTS, 0),
+                        entry(OrderStatus.READY, 2));
+        assertThat(counts.overdue()).isEqualTo(2);
+        assertThat(counts.dueToday()).isOne();
+        counts.byStatus()
+                .forEach((status, count) -> assertThat(queries()
+                                .board(dueFilter(Set.of(status), null, 1, 0))
+                                .total())
+                        .as("board total for %s", status)
+                        .isEqualTo(count));
+        assertThat(queries().board(dueFilter(Set.of(), DueFilter.OVERDUE, 1, 0)).total())
+                .isEqualTo(counts.overdue());
+        assertThat(queries().board(dueFilter(Set.of(), DueFilter.TODAY, 1, 0)).total())
+                .isEqualTo(counts.dueToday());
+        assertThat(queries()
+                        .board(dueFilter(Set.of(), DueFilter.TODAY_OR_OVERDUE, 1, 0))
+                        .total())
+                .isEqualTo(counts.overdue() + counts.dueToday());
+    }
+
+    @ParameterizedTest
+    @EnumSource(DueFilter.class)
+    void dueFilterCombinesWithStatusAndPaging(DueFilter due) {
+        LocalDate yesterday = TODAY.minusDays(1);
+        OrderId todayFirst = accepted(ANNA, MONDAY, TODAY).id();
+        OrderId todaySecond = accepted(MARIA, MONDAY, TODAY).id();
+        OrderId overdueFirst = accepted(MARIA, MONDAY, yesterday).id();
+        OrderId overdueSecond = accepted(ANNA, MONDAY, yesterday).id();
+        OrderId overdueInDiagnosis = inDiagnosis(yesterday);
+        OrderId todayInDiagnosis = inDiagnosis(TODAY);
+        accepted(ANNA, MONDAY, TODAY.plusDays(1));
+
+        Board all = queries().board(dueFilter(Set.of(), due, 10, 0));
+        Board page = queries().board(dueFilter(Set.of(OrderStatus.ACCEPTED), due, 1, 1));
+
+        List<OrderId> expected = switch (due) {
+            case OVERDUE -> List.of(overdueFirst, overdueSecond, overdueInDiagnosis);
+            case TODAY -> List.of(todayFirst, todaySecond, todayInDiagnosis);
+            case TODAY_OR_OVERDUE ->
+                List.of(overdueFirst, overdueSecond, overdueInDiagnosis, todayFirst, todaySecond, todayInDiagnosis);
+        };
+        assertThat(all.rows()).extracting(BoardRow::id).containsExactlyElementsOf(expected);
+        assertThat(all.total()).isEqualTo(expected.size());
+        assertThat(page.rows())
+                .extracting(BoardRow::id)
+                .containsExactly(due == DueFilter.TODAY ? todaySecond : overdueSecond);
+        assertThat(page.total()).isEqualTo(due == DueFilter.TODAY_OR_OVERDUE ? 4 : 2);
     }
 
     @Test
@@ -506,6 +600,22 @@ public abstract class OrderQueriesContract {
         return accepted(customer, new SubjectId(UUID.randomUUID()), at, dueDate);
     }
 
+    private OrderId inDiagnosis(LocalDate dueDate) {
+        RepairOrder order = accepted(MARIA, MONDAY, dueDate);
+        order.startDiagnosis(MECHANIC, MONDAY.plusSeconds(60));
+        orders().save(order);
+        return order.id();
+    }
+
+    private RepairOrder readyOrder(LocalDate dueDate) {
+        RepairOrder order = accepted(ANNA, MONDAY, dueDate);
+        order.startDiagnosis(MECHANIC, MONDAY.plusSeconds(60));
+        order.recordDiagnosis("Nothing wrong", Money.ZERO, MECHANIC, MONDAY.plusSeconds(90));
+        order.closeWithoutRepair(MECHANIC, MONDAY.plusSeconds(120));
+        orders().save(order);
+        return orders().get(order.id());
+    }
+
     /** A stored order of the customer, accepted by the front desk; later changes are saved over the stored version. */
     private RepairOrder accepted(Customer customer, SubjectId subject, Instant at, LocalDate dueDate) {
         RepairOrder order = RepairOrder.accept(
@@ -523,6 +633,10 @@ public abstract class OrderQueriesContract {
 
     private BoardFilter filter(Set<OrderStatus> statuses, String words, Integer sequence, String phone) {
         return new BoardFilter(statuses, words, null, sequence, phone, TODAY, 10, 0);
+    }
+
+    private BoardFilter dueFilter(Set<OrderStatus> statuses, DueFilter due, int limit, int offset) {
+        return new BoardFilter(statuses, null, null, null, null, TODAY, limit, offset, due);
     }
 
     private BoardFilter numberFilter(Integer year, int sequence) {

@@ -16,12 +16,14 @@ import com.twister.workflow.order.Board;
 import com.twister.workflow.order.BoardFilter;
 import com.twister.workflow.order.BoardRow;
 import com.twister.workflow.order.OrderCard;
+import com.twister.workflow.order.OrderCounts;
 import com.twister.workflow.order.OrderQueries;
 import com.twister.workflow.order.StatusEntry;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -48,6 +50,10 @@ import org.springframework.transaction.annotation.Transactional;
  */
 public class JdbcOrderQueries implements OrderQueries {
 
+    private static final String UNFINISHED = "o.status NOT IN ('READY', 'HANDED_OVER', 'CANCELLED')";
+    private static final String OVERDUE = UNFINISHED + " AND o.due_date < :today";
+    private static final String DUE_TODAY = UNFINISHED + " AND o.due_date = :today";
+
     private static final String ROW_COLUMNS =
             "o.id, o.number_year, o.number_sequence, o.status, o.customer_id, c.surname, c.name, c.patronymic,"
                     + " c.phone, o.subject_id, o.complaint, o.due_date, o.version,"
@@ -62,7 +68,7 @@ public class JdbcOrderQueries implements OrderQueries {
                     + " (SELECT count(*) FROM work_items w WHERE w.order_id = o.id"
                     + " AND (SELECT s.to_status FROM work_item_status_changes s WHERE s.work_item_id = w.id"
                     + " ORDER BY s.position DESC LIMIT 1) = 'PROPOSED') AS pending_proposals,"
-                    + " (o.status NOT IN ('READY', 'HANDED_OVER', 'CANCELLED') AND o.due_date < :today) AS overdue";
+                    + " (" + OVERDUE + ") AS overdue";
     private static final String FROM = " FROM repair_orders o JOIN customers c ON c.id = o.customer_id";
 
     private final JdbcClient jdbc;
@@ -80,7 +86,7 @@ public class JdbcOrderQueries implements OrderQueries {
                 .params(params)
                 .query(Integer.class)
                 .single();
-        params.put("today", filter.today().toString());
+        params.putIfAbsent("today", filter.today().toString());
         params.put("limit", filter.limit());
         params.put("offset", filter.offset());
         List<BoardRow> rows = jdbc.sql("SELECT " + ROW_COLUMNS + FROM + where
@@ -90,6 +96,27 @@ public class JdbcOrderQueries implements OrderQueries {
                 .query(JdbcOrderQueries::row)
                 .list();
         return new Board(rows, total);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public OrderCounts counts(LocalDate today) {
+        return jdbc.sql("SELECT o.status, count(*) AS total,"
+                        + " SUM(CASE WHEN " + OVERDUE + " THEN 1 ELSE 0 END) AS overdue,"
+                        + " SUM(CASE WHEN " + DUE_TODAY + " THEN 1 ELSE 0 END) AS due_today"
+                        + " FROM repair_orders o GROUP BY o.status")
+                .param("today", today.toString())
+                .query(rows -> {
+                    Map<OrderStatus, Integer> byStatus = new EnumMap<>(OrderStatus.class);
+                    int overdue = 0;
+                    int dueToday = 0;
+                    while (rows.next()) {
+                        byStatus.put(OrderStatus.valueOf(rows.getString("status")), rows.getInt("total"));
+                        overdue += rows.getInt("overdue");
+                        dueToday += rows.getInt("due_today");
+                    }
+                    return new OrderCounts(byStatus, overdue, dueToday);
+                });
     }
 
     @Override
@@ -129,6 +156,15 @@ public class JdbcOrderQueries implements OrderQueries {
             params.put(
                     "statuses",
                     filter.statuses().stream().map(OrderStatus::name).toList());
+        }
+        if (filter.due() != null) {
+            conditions.add(
+                    switch (filter.due()) {
+                        case OVERDUE -> OVERDUE;
+                        case TODAY -> DUE_TODAY;
+                        case TODAY_OR_OVERDUE -> "(" + OVERDUE + " OR " + DUE_TODAY + ")";
+                    });
+            params.put("today", filter.today().toString());
         }
         if (filter.customer() != null) {
             conditions.add("o.customer_id = :customer");

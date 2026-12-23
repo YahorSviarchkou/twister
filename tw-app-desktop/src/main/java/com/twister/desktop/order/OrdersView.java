@@ -44,8 +44,9 @@ import org.kordamp.ikonli.javafx.FontIcon;
 import org.springframework.beans.factory.ObjectProvider;
 
 /**
- * The orders table; see {@link OrdersViewModel}. A new order starts from the top bar of the shell, and from the empty
- * table while there are no orders, through the {@link IntakeStarter} bean, if the app has one.
+ * The orders table; see {@link OrdersViewModel}. Another screen may open it with a filter of its own through {@link
+ * #show}; the menu loads a new table, which starts without one. A new order starts from the top bar of the shell, and
+ * from the empty table while there are no orders, through the {@link IntakeStarter} bean, if the app has one.
  */
 @FxView
 public class OrdersView {
@@ -79,6 +80,9 @@ public class OrdersView {
 
     @FXML
     private ToggleButton cancelledGroup;
+
+    @FXML
+    private Button presetChip;
 
     @FXML
     private Label count;
@@ -152,6 +156,12 @@ public class OrdersView {
                         handedOverGroup, StatusGroup.HANDED_OVER,
                         cancelledGroup, StatusGroup.CANCELLED)
                 .forEach((toggle, group) -> toggle.selectedProperty().bindBidirectional(model.groupProperty(group)));
+        presetChip.visibleProperty().bind(model.presetProperty().isNotNull());
+        presetChip.managedProperty().bind(presetChip.visibleProperty());
+        model.presetProperty().addListener((observable, before, preset) -> {
+            showPreset(preset);
+            showEmpty(model.emptyProperty().get());
+        });
         searchAsYouType();
         columns();
         table.setItems(model.rows());
@@ -194,6 +204,17 @@ public class OrdersView {
         });
     }
 
+    /** Shows only the orders of this preset, until the user removes its chip or chooses a status group. */
+    public void show(OrdersPreset preset) {
+        search.clear();
+        model.show(preset);
+    }
+
+    @FXML
+    void clearPreset() {
+        model.clearPreset();
+    }
+
     @FXML
     void showMore() {
         model.showMore();
@@ -225,15 +246,27 @@ public class OrdersView {
         dialog.reason().ifPresent(reason -> model.cancel(row, reason));
     }
 
+    private void showPreset(OrdersPreset preset) {
+        if (preset != null) {
+            String name = messages.get(preset.nameKey());
+            presetChip.setText(name);
+            presetChip.setAccessibleText(messages.get("orders.preset.remove", name));
+        }
+    }
+
     // The placeholder says why the table is empty and offers the one step that changes it.
     private void showEmpty(EmptyList empty) {
         EmptyList.Reason reason = empty == null ? null : empty.reason();
+        OrdersPreset preset = model.presetProperty().get();
         emptyText.setText(
                 reason == null
                         ? ""
                         : switch (reason) {
                             case NOTHING_YET -> messages.get("orders.empty.none");
-                            case FILTERED_OUT -> messages.get("orders.empty.filtered");
+                            case FILTERED_OUT ->
+                                preset == null
+                                        ? messages.get("orders.empty.filtered")
+                                        : messages.get("orders.empty.preset", messages.get(preset.nameKey()));
                             case NOT_FOUND -> messages.get("list.empty.notFound", empty.query());
                         });
         boolean offered = reason != null
@@ -250,8 +283,13 @@ public class OrdersView {
                 emptyAction.setOnAction(event -> model.startOrder());
             }
             case FILTERED_OUT -> {
-                emptyAction.setText(messages.get("orders.empty.showAllStatuses"));
-                emptyAction.setOnAction(event -> model.showAllStatuses());
+                if (preset == null) {
+                    emptyAction.setText(messages.get("orders.empty.showAllStatuses"));
+                    emptyAction.setOnAction(event -> model.showAllStatuses());
+                } else {
+                    emptyAction.setText(messages.get("orders.empty.clearPreset"));
+                    emptyAction.setOnAction(event -> model.clearPreset());
+                }
             }
             case NOT_FOUND -> {
                 emptyAction.setText(messages.get("list.clearSearch"));

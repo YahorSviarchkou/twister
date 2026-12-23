@@ -669,9 +669,10 @@
     -fx-text-alignment: CENTER;
 }
 
-.tw-toolbar {
+.tw-toolbar-filters {
     -fx-alignment: CENTER_LEFT;
-    -fx-spacing: 12px;
+    -fx-hgap: 12px;
+    -fx-vgap: 8px;
 }
 
 /* Filter chips: toggles that read as chips, on or off with an accent fill. */
@@ -694,6 +695,29 @@
     -fx-border-color: -tw-accent;
     -fx-background-color: -tw-accent-soft;
     -fx-text-fill: -tw-accent-text;
+}
+
+/* A filter another screen opened the orders with: a chip that is always on, a click removes it. */
+.button.tw-preset-chip {
+    -fx-padding: 4px 8px 4px 12px;
+    -fx-min-height: 28px;
+    -fx-graphic-text-gap: 6px;
+    -fx-background-radius: 14px;
+    -fx-border-radius: 14px;
+    -fx-border-color: -tw-accent;
+    -fx-background-color: -tw-accent-soft;
+    -fx-text-fill: -tw-accent-text;
+}
+
+.button.tw-preset-chip:hover,
+.button.tw-preset-chip:focused {
+    -fx-border-color: -tw-focus;
+    -fx-background-color: -tw-sel;
+}
+
+.button.tw-preset-chip .ikonli-font-icon {
+    -fx-icon-color: -tw-accent-text;
+    -fx-icon-size: 14px;
 }
 
 /* Orders table: overdue rows are tinted and their due date carries a warning icon, so they read without colour. */
@@ -923,4 +947,146 @@
 
 .tw-overdue {
     -fx-text-fill: -tw-danger;
+}
+
+/* Summary: tiles with counts, and cards with the first orders of a list. */
+.tw-summary-content {
+    -fx-spacing: 16px;
+}
+
+.button.tw-tile {
+    -fx-alignment: TOP_LEFT;
+    -fx-padding: 12px 16px;
+    -fx-background-color: -tw-border, -tw-surface;
+    -fx-background-insets: 0, 1px;
+    -fx-background-radius: 4px, 3px;
+    -fx-cursor: hand;
+}
+
+.button.tw-tile:hover {
+    -fx-background-color: -tw-border-strong, -tw-hover;
+}
+
+.tw-tile-content {
+    -fx-spacing: 4px;
+}
+
+.tw-tile-content > .label {
+    -fx-text-fill: -tw-text-2;
+}
+
+.tw-tile-count {
+    -fx-alignment: CENTER_LEFT;
+    -fx-spacing: 8px;
+}
+
+.tw-tile-count > .label {
+    -fx-font-family: "IBM Plex Mono Medm";
+    -fx-font-size: 26px;
+    -fx-text-fill: -tw-text;
+}
+
+.button.tw-tile .ikonli-font-icon {
+    -fx-icon-size: 18px;
+    -fx-icon-color: -tw-status-fg;
+}
+
+/* Overdue orders, only while there are any: colour, and the name of the tile says it too. */
+.button.tw-tile:overdue {
+    -fx-background-color: -tw-status-red-border, -tw-status-red-bg;
+}
+
+.button.tw-tile:overdue:hover {
+    -fx-background-color: -tw-danger, -tw-status-red-bg;
+}
+
+.tw-tile:overdue .tw-tile-content > .label,
+.tw-tile:overdue .tw-tile-count > .label {
+    -fx-text-fill: -tw-danger;
+}
+
+.button.tw-tile:overdue .ikonli-font-icon {
+    -fx-icon-color: -tw-danger;
+}
+
+.button.tw-tile:focused {
+    -fx-background-color: -tw-focus, -tw-surface;
+    -fx-background-insets: 0, 2px;
+    -fx-background-radius: 4px, 2px;
+}
+
+.button.tw-tile:overdue:focused {
+    -fx-background-color: -tw-focus, -tw-status-red-bg;
+}
+
+.tw-summary-list {
+    -fx-min-width: 380px;
+    -fx-padding: 1px;
+    -fx-background-color: -tw-border, -tw-surface;
+    -fx-background-insets: 0, 1px;
+    -fx-background-radius: 4px, 3px;
+}
+
+.tw-summary-list-head {
+    -fx-alignment: CENTER_LEFT;
+    -fx-spacing: 12px;
+    -fx-padding: 12px 16px;
+    -fx-min-height: 48px;
+}
+
+.tw-summary-list-title {
+    -fx-font-family: "IBM Plex Sans SmBld";
+    -fx-font-size: 16px;
+}
+
+.tw-summary-list-head > .hyperlink {
+    -fx-padding: 0;
+}
+
+.tw-summary-list > .tw-muted {
+    -fx-padding: 4px 16px 16px 16px;
+}
+
+/* A row is one thing to click or focus, so it looks like the rows of the tables. */
+.tw-summary-row {
+    -fx-alignment: CENTER_LEFT;
+    -fx-spacing: 12px;
+    -fx-padding: 8px 16px;
+    -fx-background-color: -tw-border, -tw-surface;
+    -fx-background-insets: 0, 1px 0 0 0;
+    -fx-cursor: hand;
+}
+
+.tw-summary-row:hover {
+    -fx-background-color: -tw-border, -tw-hover;
+}
+
+.tw-summary-row:overdue {
+    -fx-background-color: -tw-border, -tw-status-red-bg;
+}
+
+.tw-summary-row:overdue:hover {
+    -fx-background-color: -tw-border, derive(-tw-status-red-bg, -4%);
+}
+
+.tw-summary-row:focused {
+    -fx-background-color: -tw-focus, -tw-surface;
+    -fx-background-insets: 0, 2px;
+}
+
+.tw-summary-row:overdue:focused {
+    -fx-background-color: -tw-focus, -tw-status-red-bg;
+}
+
+.tw-summary-row:overdue .tw-due-cell {
+    -fx-text-fill: -tw-danger;
+}
+
+.tw-summary-order {
+    -fx-spacing: 2px;
+}
+
+.tw-summary-state {
+    -fx-alignment: CENTER_RIGHT;
+    -fx-spacing: 4px;
 }

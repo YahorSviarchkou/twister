@@ -11,9 +11,9 @@ import org.springframework.core.annotation.Order;
 @Configuration(proxyBeanMethods = false)
 class OrderNavigationConfiguration {
 
-    // First: every role reads orders, so this is where everyone lands after sign-in.
+    // Right after the summary, which everyone lands on after sign-in.
     @Bean
-    @Order(0)
+    @Order(5)
     NavigationItem ordersNavigationItem() {
         return new NavigationItem(
                 NavigationSection.WORK,

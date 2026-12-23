@@ -22,6 +22,7 @@ import java.util.Set;
  * @param offset how many rows to skip, for the next page
  * @param customer only the orders of this customer
  * @param subject only the orders opened for this subject
+ * @param due only orders with unfinished work and a matching due date
  */
 public record BoardFilter(
         Set<OrderStatus> statuses,
@@ -33,7 +34,8 @@ public record BoardFilter(
         int limit,
         int offset,
         CustomerId customer,
-        SubjectId subject) {
+        SubjectId subject,
+        DueFilter due) {
 
     public BoardFilter {
         statuses = statuses == null ? Set.of() : Set.copyOf(statuses);
@@ -46,6 +48,31 @@ public record BoardFilter(
         }
     }
 
+    public BoardFilter(
+            Set<OrderStatus> statuses,
+            String nameWords,
+            Integer numberYear,
+            Integer numberSequence,
+            String phoneDigits,
+            LocalDate today,
+            int limit,
+            int offset,
+            CustomerId customer,
+            SubjectId subject) {
+        this(
+                statuses,
+                nameWords,
+                numberYear,
+                numberSequence,
+                phoneDigits,
+                today,
+                limit,
+                offset,
+                customer,
+                subject,
+                null);
+    }
+
     /** Orders of any customer and subject. */
     public BoardFilter(
             Set<OrderStatus> statuses,
@@ -56,7 +83,21 @@ public record BoardFilter(
             LocalDate today,
             int limit,
             int offset) {
-        this(statuses, nameWords, numberYear, numberSequence, phoneDigits, today, limit, offset, null, null);
+        this(statuses, nameWords, numberYear, numberSequence, phoneDigits, today, limit, offset, null, null, null);
+    }
+
+    /** Orders of any customer and subject, with an optional due date filter. */
+    public BoardFilter(
+            Set<OrderStatus> statuses,
+            String nameWords,
+            Integer numberYear,
+            Integer numberSequence,
+            String phoneDigits,
+            LocalDate today,
+            int limit,
+            int offset,
+            DueFilter due) {
+        this(statuses, nameWords, numberYear, numberSequence, phoneDigits, today, limit, offset, null, null, due);
     }
 
     /** Every order, the first {@code limit} of them. */

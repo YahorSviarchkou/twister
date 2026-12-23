@@ -12,7 +12,7 @@ import org.springframework.core.annotation.Order;
 @Configuration(proxyBeanMethods = false)
 class ShellNavigationConfiguration {
 
-    // First: after sign-in the shell opens the first item a person may open, and everyone works with orders.
+    // First: after sign-in the shell opens the first item a person may open, the summary of the orders.
     @Bean
     @Order(0)
     NavigationSection workNavigationSection() {
