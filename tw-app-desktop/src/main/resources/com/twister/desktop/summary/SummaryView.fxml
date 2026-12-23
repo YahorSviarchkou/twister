@@ -17,7 +17,8 @@
     <ScrollPane fitToWidth="true" focusTraversable="true" VBox.vgrow="ALWAYS" styleClass="tw-card-scroll">
         <VBox styleClass="tw-summary-content">
             <ColumnsPane fx:id="tiles"/>
-            <ColumnsPane fx:id="lists"/>
+            <!-- The minimum width of a list says when the two stack; a single one may be narrower than that. -->
+            <ColumnsPane fx:id="lists" minWidth="0"/>
         </VBox>
     </ScrollPane>
 </VBox>

@@ -1020,7 +1020,7 @@
 }
 
 .tw-summary-list {
-    -fx-min-width: 340px;
+    -fx-min-width: 380px;
     -fx-padding: 1px;
     -fx-background-color: -tw-border, -tw-surface;
     -fx-background-insets: 0, 1px;

@@ -49,7 +49,8 @@ public class SummaryViewModel {
     private long requests;
     private boolean loading;
     private boolean refreshAfterLoad;
-    private LocalDate dayTried;
+    // The day of the last read, failed or not: checkDay() must not repeat a failing one every minute.
+    private LocalDate dayAsked;
 
     public SummaryViewModel(
             ShowSummaryHandler showSummary,
@@ -97,18 +98,12 @@ public class SummaryViewModel {
     }
 
     /**
-     * Reads the summary again if the workshop's day is no longer the one it was read for: other orders are overdue and
+     * Reads the summary again if the workshop's day is no longer the one of the last read: other orders are overdue and
      * due now. The view asks about once a minute.
      */
     public void checkDay() {
-        Summary known = summary.get();
-        if (!shown || loading || known == null || session.signedIn().isEmpty()) {
-            return;
-        }
-        LocalDate today = LocalDate.now(clock);
-        // Tried once a day: a read that keeps failing must not show an error every minute.
-        if (!today.equals(known.today()) && !today.equals(dayTried)) {
-            dayTried = today;
+        // A read under way is let finish; the next check compares its day.
+        if (!loading && !LocalDate.now(clock).equals(dayAsked)) {
             refresh();
         }
     }
@@ -129,6 +124,7 @@ public class SummaryViewModel {
         long request = ++requests;
         long generation = session.generation();
         loading = true;
+        dayAsked = LocalDate.now(clock);
         errorKey.set(null);
         background.run(
                 () -> showSummary.handle(new ShowSummary(ROWS)),

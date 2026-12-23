@@ -293,6 +293,10 @@ class SummaryViewModelTest {
         failing.fail = true;
         session.signIn(SwitchableActor.FRONT_DESK);
         assertThatThrownBy(background::finishNext).isInstanceOf(IllegalStateException.class);
+        shown.checkDay();
+        assertThat(background.waiting()).as("the day the sign-in tried").isZero();
+
+        workflow.clock.advance(ONE_DAY);
         failing.fail = true;
         shown.checkDay();
         assertThatThrownBy(background::finishNext).isInstanceOf(IllegalStateException.class);
@@ -302,6 +306,26 @@ class SummaryViewModelTest {
         workflow.clock.advance(ONE_DAY);
         shown.checkDay();
         assertThat(background.waiting()).as("the day after").isEqualTo(1);
+    }
+
+    @Test
+    void aNewDayIsReadEvenIfTheFirstReadFailed() {
+        var failing = new FailingOnce();
+        var shown = model(background, failing);
+        failing.fail = true;
+        shown.shown();
+        assertThatThrownBy(background::finishNext).isInstanceOf(IllegalStateException.class);
+        shown.checkDay();
+        assertThat(background.waiting()).as("the same day").isZero();
+
+        workflow.clock.advance(ONE_DAY);
+        failing.fail = true;
+        shown.checkDay();
+        assertThat(background.waiting()).isEqualTo(1);
+        assertThatThrownBy(background::finishNext).isInstanceOf(IllegalStateException.class);
+
+        shown.checkDay();
+        assertThat(background.waiting()).as("the new day again").isZero();
     }
 
     private SummaryViewModel model(Background background, ShowSummaryHandler handler) {
