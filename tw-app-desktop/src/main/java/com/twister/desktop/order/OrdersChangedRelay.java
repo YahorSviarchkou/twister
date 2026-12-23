@@ -28,8 +28,8 @@ public class OrdersChangedRelay {
         this(Platform::runLater);
     }
 
-    /** For tests, which run without the FX toolkit. */
-    OrdersChangedRelay(Consumer<Runnable> onFxThread) {
+    /** For view model tests, which run without the FX toolkit; some are in other packages. */
+    public OrdersChangedRelay(Consumer<Runnable> onFxThread) {
         this.onFxThread = onFxThread;
     }
 

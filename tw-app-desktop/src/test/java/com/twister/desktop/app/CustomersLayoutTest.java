@@ -6,8 +6,11 @@ import static org.assertj.core.api.Assertions.within;
 import com.twister.desktop.TwisterDesktopApplication;
 import com.twister.desktop.access.DesktopSession;
 import com.twister.desktop.customer.CustomersView;
+import com.twister.desktop.order.OrdersPreset;
+import com.twister.desktop.order.OrdersView;
 import com.twister.desktop.shared.ui.MoneyFormat;
 import com.twister.desktop.shared.ui.StatusChip;
+import com.twister.desktop.summary.SummaryView;
 import com.twister.domain.access.Pin;
 import com.twister.domain.shared.Money;
 import com.twister.fx.javafx.i18n.FxMessages;
@@ -26,6 +29,7 @@ import com.twister.workflow.order.AcceptOrder;
 import com.twister.workflow.order.AcceptOrderHandler;
 import com.twister.workflow.order.AddWorkItem;
 import com.twister.workflow.order.AddWorkItemHandler;
+import com.twister.workflow.order.DueFilter;
 import com.twister.workflow.order.RecordDiagnosis;
 import com.twister.workflow.order.RecordDiagnosisHandler;
 import com.twister.workflow.order.StartDiagnosis;
@@ -52,6 +56,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 import javafx.application.Platform;
 import javafx.event.Event;
@@ -83,6 +88,10 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.test.annotation.DirtiesContext;
 
+/**
+ * The customers, the summary and the orders with a preset, laid out in English and Russian with the longest texts: no
+ * text is cut and each screen adapts to the window.
+ */
 abstract class CustomersLayoutTest {
 
     private static final long TIMEOUT_SECONDS = 30;
@@ -93,6 +102,9 @@ abstract class CustomersLayoutTest {
     private static final double WIDE = 1100;
     // The card area of a 640 px window beside the expanded side panel, plus the screen's padding of 24 on each side.
     private static final double NARROW = 360 + 2 * 24;
+    // What a window of 1100 x 600 leaves a screen beside the expanded side panel, under the top bar.
+    private static final double SCREEN_WIDTH = 1100 - 232;
+    private static final double SCREEN_HEIGHT = 600 - 52;
     // Accepted on a two-digit day, for an estimate with a thousands separator: the widest dates and amounts.
     private static final LocalDateTime ACCEPTED = LocalDateTime.of(2026, 12, 13, 12, 0);
     private static final Money ESTIMATE = new Money(1_000_000);
@@ -283,13 +295,91 @@ abstract class CustomersLayoutTest {
         assertThat(narrowestCard).isCloseTo(420, within(1.0));
     }
 
+    // Beside the expanded side panel of the smallest window, and narrow: tiles and lists wrap, texts stay whole, and
+    // what does not fit in the height scrolls.
+    @Test
+    void theSummaryFitsAndScrollsOnASmallWindow() throws Exception {
+        var scene = show(SummaryView.class, view -> {}, SCREEN_WIDTH, SCREEN_HEIGHT);
+        Parent root = scene.getRoot();
+        var messages = context.getBean(FxMessages.class);
+        await(() -> root.lookup(".tw-summary-row .tw-status-chip") != null
+                && root.lookup(".tw-summary-row").isVisible());
+
+        for (double width : new double[] {SCREEN_WIDTH, NARROW}) {
+            onFx(() -> {
+                stage.setWidth(width);
+                return null;
+            });
+            await(() -> scene.getWidth() == width);
+            onFx(() -> {
+                root.layout();
+                var texts = visibleTexts(root).toList();
+                assertThat(texts)
+                        .extracting(Labeled::getText)
+                        .contains(
+                                messages.get("orders.due.OVERDUE"),
+                                messages.get("orders.due.TODAY"),
+                                messages.get("order.status.APPROVAL"),
+                                messages.get("order.status.WAITING_FOR_PARTS"),
+                                messages.get("orders.due.TODAY_OR_OVERDUE"),
+                                messages.get("summary.list.waiting.empty"),
+                                NAME);
+                texts.forEach(CustomersLayoutTest::assertWholeText);
+                var scroll = (ScrollPane) root.lookup(".scroll-pane");
+                assertThat(root.lookupAll(".tw-tile"))
+                        .hasSize(8)
+                        .allSatisfy(tile -> assertThat(tile.localToScene(tile.getLayoutBounds())
+                                        .getMaxX())
+                                .isLessThanOrEqualTo(scroll.localToScene(scroll.getLayoutBounds())
+                                        .getMaxX()));
+                return null;
+            });
+        }
+        onFx(() -> {
+            var scroll = (ScrollPane) root.lookup(".scroll-pane");
+            assertThat(scroll.getContent().getLayoutBounds().getHeight())
+                    .as("tiles in two columns over both lists")
+                    .isGreaterThan(scroll.getViewportBounds().getHeight());
+            return null;
+        });
+    }
+
+    // The longest name a preset has, in a toolbar that is too narrow for one line.
+    @Test
+    void theToolbarOfTheOrdersKeepsItsChipsWholeWithAPreset() throws Exception {
+        var preset = OrdersPreset.of(DueFilter.TODAY_OR_OVERDUE);
+        var scene = show(OrdersView.class, orders -> orders.show(preset), SCREEN_WIDTH, SCREEN_HEIGHT);
+        Parent root = scene.getRoot();
+        await(() -> root.lookup(".table-row-cell:filled") != null);
+
+        onFx(() -> {
+            root.layout();
+            var chip = (Button) root.lookup("#presetChip");
+            assertThat(chip.isVisible()).isTrue();
+            assertThat(chip.getText())
+                    .isEqualTo(context.getBean(FxMessages.class).get("orders.due.TODAY_OR_OVERDUE"));
+            var filters = (Region) root.lookup(".tw-toolbar-filters");
+            visibleTexts(filters).forEach(CustomersLayoutTest::assertWholeText);
+            assertWholeText((Labeled) root.lookup("#count"));
+            var table = root.lookup("#table");
+            assertThat(filters.localToScene(filters.getLayoutBounds()).getMaxY())
+                    .isLessThan(table.localToScene(table.getLayoutBounds()).getMinY());
+            return null;
+        });
+    }
+
     private Scene showCustomers() throws Exception {
+        return show(CustomersView.class, view -> {}, WIDE, 900);
+    }
+
+    private <C> Scene show(Class<C> screen, Consumer<C> prepare, double width, double height) throws Exception {
         return onFx(() -> {
             signInAndSeedOnce();
             var themes = context.getBean(ThemeManager.class);
             themes.apply();
-            var loaded = context.getBean(ViewLoader.class).load(CustomersView.class);
-            var shown = new Scene(loaded.root(), WIDE, 900);
+            var loaded = context.getBean(ViewLoader.class).load(screen);
+            prepare.accept(loaded.controller());
+            var shown = new Scene(loaded.root(), width, height);
             themes.style(shown);
             stage = new Stage(StageStyle.UNDECORATED);
             stage.setScene(shown);

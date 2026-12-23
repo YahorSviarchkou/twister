@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.layout.VBox?>
+<?import com.twister.desktop.shared.ui.ColumnsPane?>
+<?import com.twister.desktop.shared.ui.SectionHeader?>
+
+<!-- The first screen (design Dashboard.dc.html, only what the app has data for): the view adds the tiles and lists. -->
+<VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml" fx:id="root"
+      fx:controller="com.twister.desktop.summary.SummaryView" spacing="12" styleClass="tw-page">
+    <padding>
+        <Insets topRightBottomLeft="24"/>
+    </padding>
+    <SectionHeader text="%summary.title"/>
+    <!-- Takes the focus after sign-in: the shell looks for it before the pane has built its content. -->
+    <ScrollPane fitToWidth="true" focusTraversable="true" VBox.vgrow="ALWAYS" styleClass="tw-card-scroll">
+        <VBox styleClass="tw-summary-content">
+            <ColumnsPane fx:id="tiles"/>
+            <ColumnsPane fx:id="lists"/>
+        </VBox>
+    </ScrollPane>
+</VBox>
