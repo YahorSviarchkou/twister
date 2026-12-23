@@ -1,6 +1,7 @@
 package com.twister.desktop.order;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 import com.twister.desktop.shared.Background;
@@ -17,11 +18,14 @@ import com.twister.domain.shared.Money;
 import com.twister.workflow.order.AcceptOrder;
 import com.twister.workflow.order.AcceptedOrder;
 import com.twister.workflow.order.ApproveEstimate;
+import com.twister.workflow.order.Board;
 import com.twister.workflow.order.BoardRow;
 import com.twister.workflow.order.ChangeDueDate;
 import com.twister.workflow.order.CloseWithoutRepair;
 import com.twister.workflow.order.HandOverOrder;
 import com.twister.workflow.order.OrdersChanged;
+import com.twister.workflow.order.ShowBoard;
+import com.twister.workflow.order.ShowBoardHandler;
 import com.twister.workflow.order.StartDiagnosis;
 import com.twister.workflow.order.SubmitEstimate;
 import com.twister.workflow.order.support.SwitchableActor;
@@ -84,7 +88,7 @@ class OrdersViewModelTest {
         model.shown();
 
         assertThat(model.emptyProperty().get()).isEqualTo(EmptyList.NOTHING_YET);
-        assertThat(model.mayStartOrder()).isTrue();
+        assertThat(model.mayStartOrderProperty().get()).isTrue();
 
         model.startOrder();
 
@@ -100,7 +104,7 @@ class OrdersViewModelTest {
         model.shown();
 
         assertThat(model.emptyProperty().get()).isEqualTo(EmptyList.NOTHING_YET);
-        assertThat(model.mayStartOrder()).isFalse();
+        assertThat(model.mayStartOrderProperty().get()).isFalse();
 
         model.startOrder();
 
@@ -111,7 +115,25 @@ class OrdersViewModelTest {
     void withoutAnIntakeNobodyIsOfferedANewOrder() {
         model.shown();
 
-        assertThat(model.mayStartOrder()).isFalse();
+        assertThat(model.mayStartOrderProperty().get()).isFalse();
+    }
+
+    @Test
+    void refreshingAnEmptyBoardUpdatesTheActionForTheNextPerson() {
+        var intake = new RecordingIntakeStarter();
+        model.setIntakeStarter(intake);
+        workflow.session.switchTo(SwitchableActor.FRONT_DESK);
+        model.shown();
+        assertThat(model.emptyProperty().get()).isEqualTo(EmptyList.NOTHING_YET);
+        assertThat(model.mayStartOrderProperty().get()).isTrue();
+
+        workflow.session.switchTo(SwitchableActor.MECHANIC);
+        model.startOrder();
+        assertThat(intake.started).isEmpty();
+        model.refresh();
+
+        assertThat(model.emptyProperty().get()).isEqualTo(EmptyList.NOTHING_YET);
+        assertThat(model.mayStartOrderProperty().get()).isFalse();
     }
 
     @Test
@@ -149,17 +171,52 @@ class OrdersViewModelTest {
     }
 
     @Test
-    void aSearchThatMatchesNothingNamesTheTextAndWinsOverTheGroups() {
+    void aSearchMatchingOnlyAHiddenStatusKeepsItsTextWhenAllStatusesAreShown() {
         accept("Petrov");
+        OrderId cancelled = accept("Sidorov").id();
+        workflow.cancel(cancelled, "Changed their mind");
         model.shown();
 
-        model.search(" Sidorov ");
+        model.search("Sidorov");
 
-        assertThat(model.emptyProperty().get()).isEqualTo(EmptyList.notFound("Sidorov"));
+        assertThat(model.rows()).isEmpty();
+        assertThat(model.emptyProperty().get()).isEqualTo(EmptyList.FILTERED_OUT);
 
-        model.groupProperty(StatusGroup.ACTIVE).set(false);
+        model.showAllStatuses();
 
-        assertThat(model.emptyProperty().get()).isEqualTo(EmptyList.notFound("Sidorov"));
+        assertThat(ids()).containsExactly(cancelled);
+        assertThat(model.emptyProperty().get()).isNull();
+    }
+
+    @Test
+    void aSearchThatMatchesNothingChecksOtherStatusesOnlyWhenNeeded() {
+        List<ShowBoard> reads = new ArrayList<>();
+        var board =
+                new ShowBoardHandler(
+                        workflow.queries, workflow.subjects, workflow.session, workflow.access, workflow.clock) {
+                    @Override
+                    public Board handle(ShowBoard command) {
+                        reads.add(command);
+                        return super.handle(command);
+                    }
+                };
+        var observed = model(new DirectBackground(), board);
+        var petrov = accept("Petrov");
+        workflow.cancel(petrov.id(), "Changed their mind");
+        observed.shown();
+        reads.clear();
+
+        observed.search(" Sidorov ");
+
+        assertThat(observed.emptyProperty().get()).isEqualTo(EmptyList.notFound("Sidorov"));
+        assertThat(reads).hasSize(2);
+        assertThat(reads.getLast()).isEqualTo(new ShowBoard(Set.of(), "Sidorov", 1, 0));
+
+        reads.clear();
+        observed.showAllStatuses();
+
+        assertThat(observed.emptyProperty().get()).isEqualTo(EmptyList.notFound("Sidorov"));
+        assertThat(reads).hasSize(1);
     }
 
     @Test
@@ -244,6 +301,25 @@ class OrdersViewModelTest {
     }
 
     @Test
+    void showMoreDoesNotAppendWhileAFilterChangeIsPending() {
+        IntStream.range(0, OrdersViewModel.PAGE + 5).forEach(order -> workflow.newOrder());
+        var matching = accept("Sidorov");
+        var background = new HeldBackground();
+        var held = model(background);
+        held.shown();
+        background.finishNext();
+        var firstPage = List.copyOf(held.rows());
+
+        held.search(matching.number().toString());
+        held.showMore();
+
+        assertThat(background.waiting()).isEqualTo(1);
+        assertThat(held.rows()).containsExactlyElementsOf(firstPage);
+        background.finishNext();
+        assertThat(held.rows()).extracting(BoardRow::id).containsExactly(matching.id());
+    }
+
+    @Test
     void followsOrderChangesOnlyWhileShown() {
         model.shown();
         OrderId first = workflow.newOrder();
@@ -281,6 +357,41 @@ class OrdersViewModelTest {
         background.finishNext();
         assertThat(background.waiting()).isZero();
         assertThat(held.rows()).extracting(BoardRow::id).containsExactly(accepted);
+    }
+
+    @Test
+    void anUnexpectedReadFailureRunsTheQueuedRefreshOnceAndAllowsAnotherRefresh() {
+        var board =
+                new ShowBoardHandler(
+                        workflow.queries, workflow.subjects, workflow.session, workflow.access, workflow.clock) {
+                    private int failuresLeft = 2;
+
+                    @Override
+                    public Board handle(ShowBoard command) {
+                        if (failuresLeft > 0) {
+                            failuresLeft--;
+                            throw new IllegalStateException("Read failed");
+                        }
+                        return super.handle(command);
+                    }
+                };
+        var background = new HeldBackground();
+        var held = model(background, board);
+        OrderId order = workflow.newOrder();
+        held.shown();
+        held.refresh();
+        held.refresh();
+
+        assertThatThrownBy(background::finishNext).isInstanceOf(IllegalStateException.class);
+        assertThat(background.waiting()).isEqualTo(1);
+        assertThatThrownBy(background::finishNext).isInstanceOf(IllegalStateException.class);
+        assertThat(background.waiting()).isZero();
+
+        held.refresh();
+
+        assertThat(background.waiting()).isEqualTo(1);
+        background.finishNext();
+        assertThat(held.rows()).extracting(BoardRow::id).containsExactly(order);
     }
 
     @Test
@@ -434,8 +545,11 @@ class OrdersViewModelTest {
     }
 
     private OrdersViewModel model(Background background) {
-        return new OrdersViewModel(
-                workflow.showBoard, workflow.cancel, relay, workflow.access, workflow.session, background);
+        return model(background, workflow.showBoard);
+    }
+
+    private OrdersViewModel model(Background background, ShowBoardHandler board) {
+        return new OrdersViewModel(board, workflow.cancel, relay, workflow.access, workflow.session, background);
     }
 
     private List<OrderId> ids() {

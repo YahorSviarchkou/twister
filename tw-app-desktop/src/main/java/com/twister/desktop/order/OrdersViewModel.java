@@ -27,6 +27,8 @@ import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.IntegerProperty;
+import javafx.beans.property.ReadOnlyBooleanProperty;
+import javafx.beans.property.ReadOnlyBooleanWrapper;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
@@ -62,6 +64,7 @@ public class OrdersViewModel {
     private final Map<StatusGroup, BooleanProperty> groups = new EnumMap<>(StatusGroup.class);
     private final StringProperty errorKey = new SimpleStringProperty();
     private final StringProperty doneKey = new SimpleStringProperty();
+    private final ReadOnlyBooleanWrapper mayStartOrder = new ReadOnlyBooleanWrapper();
     private final ReadOnlyObjectWrapper<EmptyList> empty = new ReadOnlyObjectWrapper<>();
     // A strong reference of its own: the relay is told to forget exactly this object.
     private final Consumer<Set<OrderId>> onChanged = changed -> refresh();
@@ -148,7 +151,7 @@ public class OrdersViewModel {
     }
 
     public void showMore() {
-        if (rows.size() < total.get()) {
+        if (!loading && rows.size() < total.get()) {
             request(PAGE, rows.size(), true);
         }
     }
@@ -189,14 +192,9 @@ public class OrdersViewModel {
         this.intake = intake;
     }
 
-    /** Whether the empty table offers this person a new order: the app has an intake and they may accept orders. */
-    public boolean mayStartOrder() {
-        return intake != null && access.allows(actor.current(), Permission.ORDER_ACCEPT);
-    }
-
     /** Opens the intake of a new order over the table, if this person may. */
     public void startOrder() {
-        if (mayStartOrder()) {
+        if (intake != null && access.allows(actor.current(), Permission.ORDER_ACCEPT)) {
             intake.start();
         }
     }
@@ -271,6 +269,13 @@ public class OrdersViewModel {
                     if (request == requests) {
                         loading = false;
                         errorKey.set(refused.messageKey());
+                        refreshIfQueued();
+                    }
+                },
+                () -> {
+                    if (request == requests) {
+                        loading = false;
+                        refreshIfQueued();
                     }
                 });
     }
@@ -280,19 +285,23 @@ public class OrdersViewModel {
         Board board = statuses.isEmpty()
                 ? new Board(List.of(), 0)
                 : showBoard.handle(new ShowBoard(statuses, searched, limit, offset));
+        boolean mayAccept = access.allows(actor.current(), Permission.ORDER_ACCEPT);
         if (append || board.total() > 0) {
-            return new Loaded(board, null);
+            return new Loaded(board, null, mayAccept);
         }
         if (!searched.isEmpty()) {
-            return new Loaded(board, EmptyList.notFound(searched));
+            boolean hiddenMatch = statuses.size() < OrderStatus.values().length
+                    && showBoard.handle(new ShowBoard(Set.of(), searched, 1, 0)).total() > 0;
+            return new Loaded(board, hiddenMatch ? EmptyList.FILTERED_OUT : EmptyList.notFound(searched), mayAccept);
         }
         // The groups hid every order, or there is none to hide: one row of any status tells which.
         boolean anyOrder = showBoard.handle(new ShowBoard(Set.of(), "", 1, 0)).total() > 0;
-        return new Loaded(board, anyOrder ? EmptyList.FILTERED_OUT : EmptyList.NOTHING_YET);
+        return new Loaded(board, anyOrder ? EmptyList.FILTERED_OUT : EmptyList.NOTHING_YET, mayAccept);
     }
 
     private void show(Loaded loaded, boolean append) {
         loading = false;
+        mayStartOrder.set(intake != null && loaded.mayAccept());
         Board board = loaded.board();
         if (append) {
             rows.addAll(board.rows());
@@ -301,6 +310,10 @@ public class OrdersViewModel {
             empty.set(loaded.empty());
         }
         total.set(board.total());
+        refreshIfQueued();
+    }
+
+    private void refreshIfQueued() {
         if (refreshAfterLoad) {
             refreshAfterLoad = false;
             refresh();
@@ -335,6 +348,11 @@ public class OrdersViewModel {
         return groups.get(group);
     }
 
+    /** Whether this app has an intake and the person at the last load could accept orders. */
+    public ReadOnlyBooleanProperty mayStartOrderProperty() {
+        return mayStartOrder.getReadOnlyProperty();
+    }
+
     /** Why the table is empty, {@code null} while it has rows or before the first read. */
     public ReadOnlyObjectProperty<EmptyList> emptyProperty() {
         return empty.getReadOnlyProperty();
@@ -350,5 +368,5 @@ public class OrdersViewModel {
         return doneKey;
     }
 
-    private record Loaded(Board board, EmptyList empty) {}
+    private record Loaded(Board board, EmptyList empty, boolean mayAccept) {}
 }

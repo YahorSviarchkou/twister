@@ -17,9 +17,9 @@ public record EmptyList(Reason reason, String query) {
     public enum Reason {
         /** Nothing is stored yet: the way out is to add the first one. */
         NOTHING_YET,
-        /** Something is stored, but the filter other than the search hides all of it. */
+        /** Other filters hide the entries that would otherwise be shown. */
         FILTERED_OUT,
-        /** The search matched nothing; it wins over the other filters. */
+        /** The search matched nothing across all entries. */
         NOT_FOUND
     }
 }

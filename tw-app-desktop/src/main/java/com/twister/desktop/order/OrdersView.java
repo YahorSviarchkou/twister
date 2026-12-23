@@ -168,6 +168,9 @@ public class OrdersView {
         more.visibleProperty().bind(model.moreAvailable());
         more.managedProperty().bind(more.visibleProperty());
         model.emptyProperty().addListener((observable, before, now) -> showEmpty(now));
+        model.mayStartOrderProperty()
+                .addListener((observable, before, now) ->
+                        showEmpty(model.emptyProperty().get()));
         showEmpty(model.emptyProperty().get());
         // Back from the card, the table shows again and reads its rows anew.
         model.setOpener(id -> navigator.open(OrderCardView.class, card -> card.show(id)));
@@ -233,7 +236,9 @@ public class OrdersView {
                             case FILTERED_OUT -> messages.get("orders.empty.filtered");
                             case NOT_FOUND -> messages.get("list.empty.notFound", empty.query());
                         });
-        boolean offered = reason != null && (reason != EmptyList.Reason.NOTHING_YET || model.mayStartOrder());
+        boolean offered = reason != null
+                && (reason != EmptyList.Reason.NOTHING_YET
+                        || model.mayStartOrderProperty().get());
         emptyAction.setVisible(offered);
         emptyAction.setManaged(offered);
         if (!offered) {
