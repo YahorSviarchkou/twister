@@ -1,6 +1,7 @@
 package com.twister.desktop.app;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 import com.twister.desktop.TwisterDesktopApplication;
 import com.twister.desktop.access.ChangePinDialog;
@@ -77,11 +78,13 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import javafx.application.Platform;
 import javafx.css.CssParser;
+import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
@@ -90,12 +93,14 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
+import javafx.scene.control.skin.TextAreaSkin;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCodeCombination;
 import javafx.scene.input.KeyCombination;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Font;
+import javafx.stage.Stage;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -352,23 +357,192 @@ class DesktopContextTest {
             // The rows follow the width the first pass gives the text, which the second pass applies.
             root.layout();
             root.layout();
-            // From the text node: the skin settles the size of its content region only on the next pulse.
-            var pane = (ScrollPane) findings.lookup(".scroll-pane");
-            var content = (Region) pane.getContent();
             var table = (Region) root.lookup("#estimateTable");
-            return new Diagnosis(
-                    content.lookup(".text").getLayoutBounds().getHeight()
-                            + content.snappedTopInset()
-                            + content.snappedBottomInset()
-                            - pane.getViewportBounds().getHeight(),
-                    table.getHeight(),
-                    table.minHeight(-1));
+            return new Diagnosis(TextAreas.hiddenText(findings), table.getHeight(), table.minHeight(-1));
         });
         Platform.runLater(task);
         var diagnosis = task.get(30, TimeUnit.SECONDS);
 
         assertThat(diagnosis.hiddenFindings()).isLessThanOrEqualTo(0.5);
         assertThat(diagnosis.table()).isGreaterThanOrEqualTo(diagnosis.tableMinimum());
+    }
+
+    // Issue 86: the complaint kept three rows and scrolled a longer text out of sight.
+    @Test
+    void theIntakeShowsTheWholeComplaintOnALowWindow() throws Exception {
+        FxPlatform.start();
+        double hidden = hiddenTextOnALowWindow(
+                IntakeView.class,
+                "#complaint",
+                "Brakes squeal\nGears skip\nFront light dead\nBell missing\nSaddle loose");
+
+        assertThat(hidden).isLessThanOrEqualTo(0.5);
+    }
+
+    // Issue 86: the complaint grew below the form's visible part and took the caret along.
+    @Test
+    void theIntakeFollowsTheCaretOfAGrowingComplaint() throws Exception {
+        FxPlatform.start();
+        IntakeForm form = showIntakeScrolledToTheComplaint();
+        form.onFx(() -> {
+            form.complaint().requestFocus();
+            form.complaint().end();
+        });
+        CaretOnForm before = form.caret();
+
+        form.onFx(() -> form.complaint().appendText("\nBell missing\nSaddle loose\nChain dry\nRim bent\nFlat tyre"));
+        CaretOnForm after = form.caret();
+        form.onFx(form.stage()::hide);
+
+        assertThat(before.focused()).isTrue();
+        assertThat(before.belowViewport()).isLessThanOrEqualTo(0);
+        assertThat(after.belowViewport()).isLessThanOrEqualTo(0);
+        assertThat(after.aboveViewport()).isLessThanOrEqualTo(0);
+        // No further than needed: the caret stays at the lower edge.
+        assertThat(after.belowViewport()).isGreaterThan(-10);
+    }
+
+    @Test
+    void theIntakeStaysWhenAComplaintWithoutFocusGrows() throws Exception {
+        FxPlatform.start();
+        IntakeForm form = showIntakeScrolledToTheComplaint();
+        form.onFx(() -> form.root().lookup("#query").requestFocus());
+        CaretOnForm before = form.caret();
+
+        form.onFx(() -> {
+            form.complaint().setText("Brakes squeal\n".repeat(9));
+            form.complaint().end();
+        });
+        CaretOnForm after = form.caret();
+        form.onFx(form.stage()::hide);
+
+        assertThat(before.focused()).isFalse();
+        assertThat(after.belowViewport()).isPositive();
+        assertThat(after.pageTop()).isCloseTo(before.pageTop(), within(1.0));
+    }
+
+    /** In a window, as only one has a focus and pulses; the three-row complaint ends at the form's lower edge. */
+    private IntakeForm showIntakeScrolledToTheComplaint() throws Exception {
+        var themes = context.getBean(ThemeManager.class);
+        var views = context.getBean(ViewLoader.class);
+        var task = new FutureTask<>(() -> {
+            themes.apply();
+            var scene = new Scene(views.load(IntakeView.class).root(), 860, 400);
+            themes.style(scene);
+            var stage = new Stage();
+            stage.setScene(scene);
+            stage.show();
+            var form = new IntakeForm(
+                    stage, (ScrollPane) scene.lookup(".tw-intake-scroll"), (TextArea) scene.lookup("#complaint"));
+            form.complaint().setText("Brakes squeal\nGears skip\nFront light dead");
+            return form;
+        });
+        Platform.runLater(task);
+        IntakeForm form = task.get(30, TimeUnit.SECONDS);
+        form.settle();
+        form.onFx(() -> {
+            Region content = (Region) form.page().getContent();
+            double viewport = form.page().getViewportBounds().getHeight();
+            double bottom = content.sceneToLocal(
+                            form.complaint().localToScene(form.complaint().getLayoutBounds()))
+                    .getMaxY();
+            form.page().setVvalue((bottom - viewport) / (content.getHeight() - viewport));
+        });
+        return form;
+    }
+
+    /** How far the caret is past each edge of the page's visible part, and where the page starts in the window. */
+    private record CaretOnForm(boolean focused, double aboveViewport, double belowViewport, double pageTop) {}
+
+    private record IntakeForm(Stage stage, ScrollPane page, TextArea complaint) {
+
+        Parent root() {
+            return stage.getScene().getRoot();
+        }
+
+        void onFx(Runnable action) throws Exception {
+            var task = new FutureTask<Void>(action, null);
+            Platform.runLater(task);
+            task.get(10, TimeUnit.SECONDS);
+            if (stage.isShowing()) {
+                settle();
+            }
+        }
+
+        // The skins spread one change over a few pulses.
+        void settle() throws InterruptedException {
+            var pulses = new CountDownLatch(5);
+            Runnable count = () -> {
+                pulses.countDown();
+                Platform.requestNextPulse();
+            };
+            Platform.runLater(() -> {
+                stage.getScene().addPostLayoutPulseListener(count);
+                Platform.requestNextPulse();
+            });
+            assertThat(pulses.await(10, TimeUnit.SECONDS)).isTrue();
+            Platform.runLater(() -> stage.getScene().removePostLayoutPulseListener(count));
+        }
+
+        CaretOnForm caret() throws Exception {
+            var task = new FutureTask<>(() -> {
+                Bounds caret = complaint.localToScene(((TextAreaSkin) complaint.getSkin()).getCaretBounds());
+                Node viewport = page.lookup(".viewport");
+                Bounds visible = viewport.localToScene(viewport.getLayoutBounds());
+                Node content = page.getContent();
+                return new CaretOnForm(
+                        complaint.isFocused(),
+                        visible.getMinY() - caret.getMinY(),
+                        caret.getMaxY() - visible.getMaxY(),
+                        content.localToScene(content.getLayoutBounds()).getMinY());
+            });
+            Platform.runLater(task);
+            return task.get(10, TimeUnit.SECONDS);
+        }
+    }
+
+    // Issue 86: the terms got a few pixels short of their six rows.
+    @Test
+    void theSettingsShowSixRowsOfIntakeTermsOnALowWindow() throws Exception {
+        FxPlatform.start();
+        var session = context.getBean(DesktopSession.class);
+        // The terms are shown only to whoever may change the workshop.
+        session.signIn(new Actor(UserId.newId(), "Ivan Petrov", Set.of(Role.OWNER)));
+        try {
+            double hidden = hiddenTextOnALowWindow(
+                    WorkshopView.class,
+                    "#intakeTerms",
+                    "Free diagnosis\nPayment on pickup\nStorage after 30 days\nParts kept\nNo warranty on used parts\nCash");
+
+            assertThat(hidden).isLessThanOrEqualTo(0.5);
+        } finally {
+            session.lock();
+        }
+    }
+
+    /** Lays the screen out in a window lower than its content, with the text in the area, as the shell shows it. */
+    private double hiddenTextOnALowWindow(Class<?> screen, String selector, String text) throws Exception {
+        var themes = context.getBean(ThemeManager.class);
+        var views = context.getBean(ViewLoader.class);
+        var task = new FutureTask<>(() -> {
+            themes.apply();
+            // The content area beside the expanded side panel of the smallest window the shell tests use.
+            var scene = new Scene(views.load(screen).root(), 860, 400);
+            themes.style(scene);
+            Parent root = scene.getRoot();
+            root.applyCss();
+            root.layout();
+            var area = (TextArea) root.lookup(selector);
+            area.setText(text);
+            // The rows follow the width the first pass gives the text, which the second pass applies.
+            root.layout();
+            root.layout();
+            double hidden = TextAreas.hiddenText(area);
+            scene.setRoot(new Region());
+            return hidden;
+        });
+        Platform.runLater(task);
+        return task.get(30, TimeUnit.SECONDS);
     }
 
     // The starter loads it before the context exists, from the properties: a wrong key, id or style shows up here.

@@ -7,7 +7,6 @@
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ListView?>
 <?import javafx.scene.control.ScrollPane?>
-<?import javafx.scene.control.TextArea?>
 <?import javafx.scene.control.TextField?>
 <?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.ColumnConstraints?>
@@ -17,6 +16,7 @@
 <?import javafx.scene.layout.Pane?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
+<?import com.twister.desktop.shared.ui.GrowingTextArea?>
 <?import com.twister.desktop.shared.ui.SectionHeader?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
@@ -169,7 +169,7 @@
                         <VBox styleClass="tw-intake-step-body" HBox.hgrow="ALWAYS">
                             <Label text="%intake.complaint.title" styleClass="tw-intake-step-title"/>
                             <Label fx:id="complaintLabel" text="%intake.complaint" styleClass="tw-field-label"/>
-                            <TextArea fx:id="complaint" prefRowCount="3" wrapText="true"/>
+                            <GrowingTextArea fx:id="complaint" minRowCount="3" maxRowCount="10" wrapText="true"/>
                             <Label fx:id="dueLabel" text="%intake.due" styleClass="tw-field-label"/>
                             <HBox fx:id="dueRow" spacing="8" alignment="CENTER_LEFT">
                                 <DatePicker fx:id="dueDate" styleClass="tw-num"/>

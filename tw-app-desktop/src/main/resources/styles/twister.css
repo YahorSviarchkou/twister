@@ -168,6 +168,10 @@
 
 .text-input {
     -fx-padding: 6px 10px 6px 10px;
+}
+
+/* Single-line inputs only: a text area keeps the rows it shows, see GrowingTextArea. */
+.text-field {
     -fx-min-height: 32px;
 }
 
