@@ -502,12 +502,19 @@ class DesktopContextTest {
     @Test
     void theSettingsShowSixRowsOfIntakeTermsOnALowWindow() throws Exception {
         FxPlatform.start();
-        double hidden = hiddenTextOnALowWindow(
-                WorkshopView.class,
-                "#intakeTerms",
-                "Free diagnosis\nPayment on pickup\nStorage after 30 days\nParts kept\nNo warranty on used parts\nCash");
+        var session = context.getBean(DesktopSession.class);
+        // The terms are shown only to whoever may change the workshop.
+        session.signIn(new Actor(UserId.newId(), "Ivan Petrov", Set.of(Role.OWNER)));
+        try {
+            double hidden = hiddenTextOnALowWindow(
+                    WorkshopView.class,
+                    "#intakeTerms",
+                    "Free diagnosis\nPayment on pickup\nStorage after 30 days\nParts kept\nNo warranty on used parts\nCash");
 
-        assertThat(hidden).isLessThanOrEqualTo(0.5);
+            assertThat(hidden).isLessThanOrEqualTo(0.5);
+        } finally {
+            session.lock();
+        }
     }
 
     /** Lays the screen out in a window lower than its content, with the text in the area, as the shell shows it. */
