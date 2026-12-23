@@ -1,6 +1,8 @@
 package com.twister.desktop.order;
 
 import com.twister.desktop.order.card.OrderCardView;
+import com.twister.desktop.shared.EmptyList;
+import com.twister.desktop.shared.IntakeStarter;
 import com.twister.desktop.shared.ui.MoneyFormat;
 import com.twister.desktop.shared.ui.StatusChip;
 import com.twister.fx.javafx.dialog.Dialogs;
@@ -39,8 +41,12 @@ import javafx.scene.layout.VBox;
 import javafx.util.Duration;
 import org.kordamp.ikonli.feather.Feather;
 import org.kordamp.ikonli.javafx.FontIcon;
+import org.springframework.beans.factory.ObjectProvider;
 
-/** The orders table; see {@link OrdersViewModel}. A new order starts from the top bar of the shell. */
+/**
+ * The orders table; see {@link OrdersViewModel}. A new order starts from the top bar of the shell, and from the empty
+ * table while there are no orders, through the {@link IntakeStarter} bean, if the app has one.
+ */
 @FxView
 public class OrdersView {
 
@@ -48,6 +54,7 @@ public class OrdersView {
     private static final PseudoClass OVERDUE = PseudoClass.getPseudoClass("overdue");
 
     private final OrdersViewModel model;
+    private final IntakeStarter intake;
     private final Navigator navigator;
     private final Dialogs dialogs;
     private final Notifier notifier;
@@ -104,6 +111,12 @@ public class OrdersView {
     private TableColumn<BoardRow, BoardRow> acceptedColumn;
 
     @FXML
+    private Label emptyText;
+
+    @FXML
+    private Button emptyAction;
+
+    @FXML
     private MenuItem cancelItem;
 
     @FXML
@@ -111,12 +124,14 @@ public class OrdersView {
 
     public OrdersView(
             OrdersViewModel model,
+            ObjectProvider<IntakeStarter> intake,
             Navigator navigator,
             Dialogs dialogs,
             Notifier notifier,
             FxMessages messages,
             Clock clock) {
         this.model = model;
+        this.intake = intake.getIfAvailable();
         this.navigator = navigator;
         this.dialogs = dialogs;
         this.notifier = notifier;
@@ -130,6 +145,7 @@ public class OrdersView {
 
     @FXML
     void initialize() {
+        model.setIntakeStarter(intake);
         Map.of(
                         activeGroup, StatusGroup.ACTIVE,
                         readyGroup, StatusGroup.READY,
@@ -151,6 +167,11 @@ public class OrdersView {
         showCount();
         more.visibleProperty().bind(model.moreAvailable());
         more.managedProperty().bind(more.visibleProperty());
+        model.emptyProperty().addListener((observable, before, now) -> showEmpty(now));
+        model.mayStartOrderProperty()
+                .addListener((observable, before, now) ->
+                        showEmpty(model.emptyProperty().get()));
+        showEmpty(model.emptyProperty().get());
         // Back from the card, the table shows again and reads its rows anew.
         model.setOpener(id -> navigator.open(OrderCardView.class, card -> card.show(id)));
         model.errorKeyProperty().addListener((observable, before, key) -> {
@@ -202,6 +223,44 @@ public class OrdersView {
         var dialog = dialogs.showModal(
                 CancelOrderDialog.class, "cancelDialog.title", controller -> controller.forOrder(row.number()));
         dialog.reason().ifPresent(reason -> model.cancel(row, reason));
+    }
+
+    // The placeholder says why the table is empty and offers the one step that changes it.
+    private void showEmpty(EmptyList empty) {
+        EmptyList.Reason reason = empty == null ? null : empty.reason();
+        emptyText.setText(
+                reason == null
+                        ? ""
+                        : switch (reason) {
+                            case NOTHING_YET -> messages.get("orders.empty.none");
+                            case FILTERED_OUT -> messages.get("orders.empty.filtered");
+                            case NOT_FOUND -> messages.get("list.empty.notFound", empty.query());
+                        });
+        boolean offered = reason != null
+                && (reason != EmptyList.Reason.NOTHING_YET
+                        || model.mayStartOrderProperty().get());
+        emptyAction.setVisible(offered);
+        emptyAction.setManaged(offered);
+        if (!offered) {
+            return;
+        }
+        switch (reason) {
+            case NOTHING_YET -> {
+                emptyAction.setText(messages.get("orders.empty.newOrder"));
+                emptyAction.setOnAction(event -> model.startOrder());
+            }
+            case FILTERED_OUT -> {
+                emptyAction.setText(messages.get("orders.empty.showAllStatuses"));
+                emptyAction.setOnAction(event -> model.showAllStatuses());
+            }
+            case NOT_FOUND -> {
+                emptyAction.setText(messages.get("list.clearSearch"));
+                emptyAction.setOnAction(event -> {
+                    search.clear();
+                    model.clearSearch();
+                });
+            }
+        }
     }
 
     private void searchAsYouType() {

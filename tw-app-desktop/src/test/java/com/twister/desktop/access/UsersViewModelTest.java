@@ -100,16 +100,15 @@ class UsersViewModelTest {
         assertThat(workflow.users.get(anna.id()).version()).isEqualTo(1);
     }
 
+    // The notice that leads to the setting shows only while PIN sign-in is off.
     @Test
-    void showsWhilePinSignInIsOffAndOffersTheWayBack() {
+    void tellsOnlyWhilePinSignInIsOff() {
         model.load();
         assertThat(model.pinSignInOff().get()).isFalse();
-        assertThat(model.switchTarget()).isEqualTo(SignInMode.NAME_PICK);
 
         workflow.accessSettings.save(new AccessSettings(SignInMode.NAME_PICK, 0));
         model.load();
 
         assertThat(model.pinSignInOff().get()).isTrue();
-        assertThat(model.switchTarget()).isEqualTo(SignInMode.PIN);
     }
 }

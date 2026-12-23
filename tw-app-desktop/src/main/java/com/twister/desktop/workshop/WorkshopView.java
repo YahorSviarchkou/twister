@@ -1,15 +1,24 @@
 package com.twister.desktop.workshop;
 
+import com.twister.desktop.access.SignInSettingsView;
 import com.twister.desktop.shared.MessageLabels;
 import com.twister.domain.workshop.PaperFormat;
 import com.twister.fx.javafx.dialog.Notifier;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
+import com.twister.fx.javafx.view.View;
+import com.twister.fx.javafx.view.ViewLoader;
+import java.util.List;
 import java.util.Map;
+import javafx.application.Platform;
+import javafx.beans.value.ObservableBooleanValue;
 import javafx.css.PseudoClass;
 import javafx.fxml.FXML;
+import javafx.scene.Node;
+import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextInputControl;
 import javafx.scene.control.ToggleButton;
@@ -20,7 +29,10 @@ import javafx.scene.input.KeyCombination;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.VBox;
 
-/** The owner's screen of the workshop's details and print settings; see {@link WorkshopViewModel}. */
+/**
+ * The settings screen: the workshop's details and print settings (see {@link WorkshopViewModel}), then the sign-in
+ * section of the access package ({@link SignInSettingsView}). Each section shows only for those who may use it.
+ */
 @FxView
 public class WorkshopView {
 
@@ -28,12 +40,26 @@ public class WorkshopView {
     private static final PseudoClass DANGER = PseudoClass.getPseudoClass("danger");
 
     private final WorkshopViewModel model;
+    private final ViewLoader views;
     private final Notifier notifier;
     private final FxMessages messages;
     private final ToggleGroup paperFormats = new ToggleGroup();
+    private View<SignInSettingsView> signIn;
 
     @FXML
     private VBox root;
+
+    @FXML
+    private ScrollPane scroll;
+
+    @FXML
+    private VBox sections;
+
+    @FXML
+    private VBox detailsPanel;
+
+    @FXML
+    private VBox printPanel;
 
     @FXML
     private Button save;
@@ -68,8 +94,9 @@ public class WorkshopView {
     @FXML
     private Label error;
 
-    public WorkshopView(WorkshopViewModel model, Notifier notifier, FxMessages messages) {
+    public WorkshopView(WorkshopViewModel model, ViewLoader views, Notifier notifier, FxMessages messages) {
         this.model = model;
+        this.views = views;
         this.notifier = notifier;
         this.messages = messages;
     }
@@ -85,6 +112,11 @@ public class WorkshopView {
         intakeTerms.textProperty().bindBidirectional(model.intakeTermsProperty());
         bindPaperFormat();
         MessageLabels.bind(error, model.errorKeyProperty(), messages);
+        for (Node workshopPart : List.of(detailsPanel, printPanel, save)) {
+            shownWhile(workshopPart, model.mayManageProperty());
+        }
+        // Takes no room while empty, so it leaves no gap above the sign-in section.
+        shownWhile(error, model.mayManageProperty().and(error.textProperty().isNotEmpty()));
         var fields = Map.of(
                 "name", name,
                 "taxId", taxId,
@@ -101,14 +133,46 @@ public class WorkshopView {
                 notifier.success(key);
             }
         });
-        save.disableProperty().bind(model.loadedProperty().not());
+        save.disableProperty()
+                .bind(model.loadedProperty().not().or(model.mayManageProperty().not()));
         root.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
             if (SAVE.match(event)) {
                 event.consume();
                 save();
             }
         });
+        signIn = views.load(SignInSettingsView.class);
+        // TODO(discuss): settings sections are hard-coded here; a SettingsSection bean contribution would let new
+        // sections (language, backup) plug in without editing this screen.
+        sections.getChildren().add(signIn.root());
         model.load();
+    }
+
+    /**
+     * Brings the sign-in section into view and focuses its switch, for a screen that leads here to it; the section is
+     * last, below the workshop's. Does nothing for a person who may not see it.
+     */
+    public void showSignIn() {
+        // The navigator prepares the screen before it is shown: positions are known only once it is laid out.
+        Platform.runLater(() -> {
+            Parent section = signIn.root();
+            if (!section.isVisible() || root.getScene() == null) {
+                return;
+            }
+            root.getScene().getRoot().applyCss();
+            root.getScene().getRoot().layout();
+            double hidden = sections.getHeight() - scroll.getViewportBounds().getHeight();
+            if (hidden > 0) {
+                double top = section.getBoundsInParent().getMinY();
+                scroll.setVvalue(scroll.getVmin() + Math.min(1, top / hidden) * (scroll.getVmax() - scroll.getVmin()));
+            }
+            signIn.controller().focusSwitch();
+        });
+    }
+
+    private static void shownWhile(Node node, ObservableBooleanValue shown) {
+        node.visibleProperty().bind(shown);
+        node.managedProperty().bind(node.visibleProperty());
     }
 
     private void bindPaperFormat() {

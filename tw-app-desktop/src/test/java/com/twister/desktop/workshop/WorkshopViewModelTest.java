@@ -10,6 +10,7 @@ import com.twister.domain.workshop.PaperFormat;
 import com.twister.domain.workshop.Workshop;
 import com.twister.domain.workshop.WorkshopDetails;
 import com.twister.workflow.access.AccessTestWorkflow;
+import com.twister.workflow.access.RolePermissions;
 import com.twister.workflow.workshop.ChangeWorkshop;
 import com.twister.workflow.workshop.WorkshopTestWorkflow;
 import java.util.Set;
@@ -20,8 +21,8 @@ class WorkshopViewModelTest {
 
     private final AccessTestWorkflow.Session session = new AccessTestWorkflow.Session();
     private final WorkshopTestWorkflow workflow = new WorkshopTestWorkflow(session);
-    private final WorkshopViewModel model =
-            new WorkshopViewModel(workflow.show, workflow.change, new DirectBackground());
+    private final WorkshopViewModel model = new WorkshopViewModel(
+            workflow.show, workflow.change, new RolePermissions(), session, new DirectBackground());
 
     @BeforeEach
     void ownerIsSignedIn() {
@@ -139,5 +140,16 @@ class WorkshopViewModelTest {
 
         assertThat(model.errorKeyProperty().get()).isEqualTo("access.denied");
         assertThat(workflow.settings.load()).isEqualTo(Workshop.notSetUp());
+    }
+
+    // The settings screen also opens for whoever manages the staff only, for its sign-in section.
+    @Test
+    void theWorkshopSectionsShowOnlyForWhoeverMayChangeTheWorkshop() {
+        model.load();
+        assertThat(model.mayManageProperty().get()).as("owner").isTrue();
+
+        session.actor = new Actor(UserId.newId(), "Anna", Set.of(Role.FRONT_DESK));
+        model.load();
+        assertThat(model.mayManageProperty().get()).as("front desk").isFalse();
     }
 }

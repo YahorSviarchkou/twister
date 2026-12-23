@@ -72,11 +72,13 @@ public class ShellViewModel {
     }
 
     /**
-     * The sections of the menu with the entries this person may open, in menu order, those pinned to the bottom last;
-     * sections with none are left out. The first entry of the first section is the screen a person starts on.
+     * The sections of the menu with the entries this person may open (any one of an entry's permissions is enough), in
+     * menu order, those pinned to the bottom last; sections with none are left out. The first entry of the first
+     * section is the screen a person starts on.
      */
     public List<MenuSection> menuFor(Actor actor) {
-        return menu.filter(item -> item.requires() == null || access.allows(actor, item.requires()));
+        return menu.filter(item -> item.requires().isEmpty()
+                || item.requires().stream().anyMatch(permission -> access.allows(actor, permission)));
     }
 
     /** The keys this person may use from any screen. */

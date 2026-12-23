@@ -1,9 +1,13 @@
 package com.twister.desktop.workshop;
 
 import com.twister.desktop.shared.Background;
+import com.twister.domain.access.Permission;
 import com.twister.domain.workshop.PaperFormat;
 import com.twister.domain.workshop.Workshop;
 import com.twister.domain.workshop.WorkshopDetails;
+import com.twister.workflow.access.AccessPolicy;
+import com.twister.workflow.access.NotSignedInException;
+import com.twister.workflow.shared.CurrentActor;
 import com.twister.workflow.workshop.ChangeWorkshop;
 import com.twister.workflow.workshop.ChangeWorkshopHandler;
 import com.twister.workflow.workshop.ShowWorkshop;
@@ -15,6 +19,7 @@ import javafx.beans.binding.StringBinding;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyBooleanProperty;
+import javafx.beans.property.ReadOnlyBooleanWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
@@ -24,8 +29,10 @@ import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
 
 /**
- * The owner's form of the workshop's details and print settings. It opens with what is stored and saves over the
- * version it showed, so a second owner's save in between is refused instead of lost.
+ * The owner's form of the workshop's details and print settings, the workshop sections of the settings screen. It
+ * opens with what is stored and saves over the version it showed, so a second owner's save in between is refused
+ * instead of lost. The sections are shown only to whoever may change the workshop; the screen also opens for those who
+ * manage the staff only, for its sign-in section.
  */
 @Component
 @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
@@ -36,6 +43,8 @@ public class WorkshopViewModel {
 
     private final ShowWorkshopHandler show;
     private final ChangeWorkshopHandler change;
+    private final AccessPolicy access;
+    private final CurrentActor actor;
     private final Background background;
 
     private final StringProperty name = new SimpleStringProperty("");
@@ -47,19 +56,31 @@ public class WorkshopViewModel {
     private final StringProperty intakeTerms = new SimpleStringProperty("");
     private final ObjectProperty<PaperFormat> paperFormat = new SimpleObjectProperty<>(PaperFormat.A4);
     private final BooleanProperty loaded = new SimpleBooleanProperty();
+    private final ReadOnlyBooleanWrapper mayManage = new ReadOnlyBooleanWrapper();
     private final StringProperty errorKey = new SimpleStringProperty();
     private final StringBinding errorField = Bindings.createStringBinding(() -> fieldOf(errorKey.get()), errorKey);
     private final StringProperty doneKey = new SimpleStringProperty();
     private long version;
 
-    public WorkshopViewModel(ShowWorkshopHandler show, ChangeWorkshopHandler change, Background background) {
+    public WorkshopViewModel(
+            ShowWorkshopHandler show,
+            ChangeWorkshopHandler change,
+            AccessPolicy access,
+            CurrentActor actor,
+            Background background) {
         this.show = show;
         this.change = change;
+        this.access = access;
+        this.actor = actor;
         this.background = background;
     }
 
-    /** Fills the form with the stored workshop; empty, on A4, before the owner first saved it. */
+    /**
+     * Works out whether the person may change the workshop, at once so the sections do not pop in, and fills the form
+     * with the stored workshop; empty, on A4, before the owner first saved it.
+     */
     public void load() {
+        mayManage.set(allows(Permission.WORKSHOP_MANAGE));
         background.run(
                 () -> show.handle(new ShowWorkshop()), this::fill, refused -> errorKey.set(refused.messageKey()));
     }
@@ -83,6 +104,16 @@ public class WorkshopViewModel {
                     doneKey.set("workshopScreen.saved");
                 },
                 refused -> errorKey.set(refused.messageKey()));
+    }
+
+    // The policy decides from the roles in memory, as the menu does. Nobody signed in: the screen loads behind the
+    // lock.
+    private boolean allows(Permission permission) {
+        try {
+            return access.allows(actor.current(), permission);
+        } catch (NotSignedInException locked) {
+            return false;
+        }
     }
 
     private void fill(Workshop workshop) {
@@ -142,6 +173,11 @@ public class WorkshopViewModel {
 
     public ObjectProperty<PaperFormat> paperFormatProperty() {
         return paperFormat;
+    }
+
+    /** Whether the workshop sections and their save are shown: the person may change the workshop. */
+    public ReadOnlyBooleanProperty mayManageProperty() {
+        return mayManage.getReadOnlyProperty();
     }
 
     /** Whether the stored workshop is shown, so saving cannot overwrite it with an empty form. */
