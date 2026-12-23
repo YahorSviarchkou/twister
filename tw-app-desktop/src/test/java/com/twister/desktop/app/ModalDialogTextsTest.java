@@ -7,6 +7,8 @@ import com.twister.desktop.access.DesktopSession;
 import com.twister.desktop.access.SignInModeDialog;
 import com.twister.desktop.access.UserDialog;
 import com.twister.desktop.intake.IntakeView;
+import com.twister.desktop.order.CancelOrderDialog;
+import com.twister.desktop.order.card.DeclineExtraWorkDialog;
 import com.twister.desktop.order.card.WorkItemDialog;
 import com.twister.desktop.order.card.WorkItemDialogViewModel;
 import com.twister.desktop.print.PrintPreviewDialog;
@@ -41,8 +43,10 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
@@ -60,6 +64,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.ListView;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.control.skin.ComboBoxListViewSkin;
 import javafx.scene.layout.Region;
@@ -433,6 +438,43 @@ abstract class ModalDialogTextsTest {
             assertThat(fit.cutOff()).as("texts cut off at %s", fit.height()).isEmpty();
             assertThat(fit.scrolls()).as("parts scroll at %s", fit.height()).isTrue();
         }
+    }
+
+    // Issue 86: the window could be made so low that the reason or the note shrank to one line.
+    @Test
+    void theReasonAndTheNoteKeepThreeRowsInTheLowestWindow() throws Exception {
+        var views = context.getBean(ViewLoader.class);
+        var themes = context.getBean(ThemeManager.class);
+        Map<Class<?>, String> areas = Map.of(CancelOrderDialog.class, "#reason", DeclineExtraWorkDialog.class, "#note");
+
+        Map<String, Double> hidden = call(() -> {
+            themes.apply();
+            Map<String, Double> measured = new TreeMap<>();
+            areas.forEach((dialog, selector) -> {
+                var root = (Region) views.load(dialog).root();
+                var area = (TextArea) root.lookup(selector);
+                area.setText("Customer changed their mind\nWill come back in spring\nTook the bike home");
+                // Laid out once at its own size first: the width it opens at, and the least height it keeps there.
+                var scene = new Scene(root);
+                themes.style(scene);
+                root.applyCss();
+                root.layout();
+                double width = root.prefWidth(-1);
+                double least = root.minHeight(width);
+                // The minimum the window keeps, see ContentFit.
+                root.resize(width, least);
+                for (int pass = 0; pass < 3; pass++) {
+                    root.layout();
+                }
+                measured.put(dialog.getSimpleName(), TextAreas.hiddenText(area));
+                scene.setRoot(new Region());
+            });
+            return measured;
+        });
+
+        assertThat(hidden)
+                .allSatisfy((dialog, text) ->
+                        assertThat(text).as("text hidden in %s", dialog).isLessThanOrEqualTo(0.5));
     }
 
     private void applyThemeAndSignInOwner() {

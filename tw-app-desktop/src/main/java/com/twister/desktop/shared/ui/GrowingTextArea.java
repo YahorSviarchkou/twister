@@ -2,8 +2,13 @@ package com.twister.desktop.shared.ui;
 
 import javafx.beans.InvalidationListener;
 import javafx.beans.property.SimpleDoubleProperty;
+import javafx.geometry.Bounds;
+import javafx.scene.Node;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextArea;
+import javafx.scene.control.skin.TextAreaSkin;
 import javafx.scene.layout.Region;
 import javafx.scene.text.Text;
 
@@ -11,9 +16,14 @@ import javafx.scene.text.Text;
  * A text area as high as its text, wrapped lines included: at least {@code minRowCount} rows, at most {@code
  * maxRowCount}, then it scrolls. Layouts cannot squeeze it below that height. In FXML: {@code <GrowingTextArea
  * minRowCount="3" maxRowCount="10" wrapText="true"/>}; it ignores {@code prefRowCount} and sets {@code minHeight}
- * itself.
+ * itself. With equal counts it keeps that many rows whatever the text, as a plain text area with {@code prefRowCount}
+ * would if layouts could not squeeze it. When an edit resizes the focused area, the scroll pane around it follows the
+ * caret.
  */
 public class GrowingTextArea extends TextArea {
+
+    // Between the caret and the edge of the page's visible part, after the page followed it.
+    private static final double CARET_MARGIN = 4;
 
     // Lays the text out as the skin's text node does, to count the rows it takes.
     private final Text probe = new Text();
@@ -27,10 +37,10 @@ public class GrowingTextArea extends TextArea {
     private Region content;
 
     public GrowingTextArea() {
-        // Bound, as a stylesheet overrides values set in code: the theme gives every text input a one-line minimum,
-        // down to which a VBox short of height squeezes its children.
+        // The skin's minimum is one line, down to which a VBox short of height squeezes its children. Bound, as a
+        // stylesheet would override a value set in code.
         minHeightProperty().bind(new SimpleDoubleProperty(USE_PREF_SIZE));
-        textProperty().addListener(fit);
+        textProperty().addListener(observable -> fitEdit());
         fontProperty().addListener(fit);
         wrapTextProperty().addListener(fit);
         skinProperty().addListener(observable -> watchContent());
@@ -84,6 +94,14 @@ public class GrowingTextArea extends TextArea {
         fit();
     }
 
+    private void fitEdit() {
+        int oldRows = rows;
+        fit();
+        if (rows != oldRows && isFocused()) {
+            revealCaretAfterLayout();
+        }
+    }
+
     private void fit() {
         probe.setFont(getFont());
         // The themes give the skin's text a taller line than a plain Text node has (-fx-bounds-type).
@@ -109,5 +127,62 @@ public class GrowingTextArea extends TextArea {
             return 0;
         }
         return Math.max(content.getWidth() - content.snappedLeftInset() - content.snappedRightInset(), 0);
+    }
+
+    // The next pulse's layout applies the new height. When that makes the page's scroll bar appear, the text wraps
+    // narrower and the area asks for one more layout; the listener stays for it, then goes.
+    private void revealCaretAfterLayout() {
+        Scene scene = getScene();
+        scene.addPostLayoutPulseListener(new Runnable() {
+            @Override
+            public void run() {
+                if (isFocused()) {
+                    revealCaret();
+                }
+                if (!isFocused() || !isNeedsLayout()) {
+                    scene.removePostLayoutPulseListener(this);
+                }
+            }
+        });
+    }
+
+    private void revealCaret() {
+        ScrollPane page = surroundingScrollPane();
+        if (page == null || !(getSkin() instanceof TextAreaSkin skin)) {
+            return;
+        }
+        Node pageContent = page.getContent();
+        double viewportHeight = page.getViewportBounds().getHeight();
+        double hiddenHeight = pageContent.getLayoutBounds().getHeight() - viewportHeight;
+        if (hiddenHeight <= 0) {
+            return;
+        }
+        Bounds caret = skin.getCaretBounds();
+        // Past the row cap the skin may bring the caret into the area only on a later pulse.
+        double caretTop = yOn(pageContent, Math.clamp(caret.getMinY(), 0, getHeight()));
+        double caretBottom = yOn(pageContent, Math.clamp(caret.getMaxY(), 0, getHeight()));
+        double valueRange = page.getVmax() - page.getVmin();
+        double top = (page.getVvalue() - page.getVmin()) / valueRange * hiddenHeight;
+        double newTop = top;
+        if (caretTop < top) {
+            newTop = caretTop - CARET_MARGIN;
+        } else if (caretBottom > top + viewportHeight) {
+            newTop = caretBottom + CARET_MARGIN - viewportHeight;
+        }
+        if (newTop != top) {
+            page.setVvalue(page.getVmin() + Math.clamp(newTop / hiddenHeight, 0, 1) * valueRange);
+        }
+    }
+
+    private double yOn(Node pageContent, double y) {
+        return pageContent.sceneToLocal(localToScene(0, y)).getY();
+    }
+
+    private ScrollPane surroundingScrollPane() {
+        Parent parent = getParent();
+        while (parent != null && !(parent instanceof ScrollPane)) {
+            parent = parent.getParent();
+        }
+        return (ScrollPane) parent;
     }
 }
