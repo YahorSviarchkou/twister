@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.twister.desktop.shared.Background;
 import com.twister.desktop.shared.DirectBackground;
+import com.twister.desktop.shared.EmptyList;
 import com.twister.domain.access.Actor;
 import com.twister.domain.access.Role;
 import com.twister.domain.access.UserId;
@@ -76,6 +77,45 @@ class PriceListViewModelTest {
     }
 
     @Test
+    void anEmptyPriceListOffersTheOwnerTheFirstService() {
+        PriceListViewModel empty = emptyPriceList();
+
+        empty.load();
+
+        assertThat(empty.emptyProperty().get()).isEqualTo(EmptyList.NOTHING_YET);
+        assertThat(empty.mayManageProperty().get()).isTrue();
+    }
+
+    @Test
+    void mechanicFindsAnEmptyPriceListWithoutTheAddAction() {
+        session.actor = MECHANIC;
+        PriceListViewModel empty = emptyPriceList();
+
+        empty.load();
+
+        assertThat(empty.emptyProperty().get()).isEqualTo(EmptyList.NOTHING_YET);
+        assertThat(empty.mayManageProperty().get()).isFalse();
+    }
+
+    @Test
+    void aSearchThatMatchesNothingNamesTheTextUntilCleared() {
+        model.load();
+
+        assertThat(model.emptyProperty().get()).isNull();
+
+        model.queryProperty().set(" насос ");
+
+        assertThat(model.services()).isEmpty();
+        assertThat(model.emptyProperty().get()).isEqualTo(EmptyList.notFound("насос"));
+
+        model.clearSearch();
+
+        assertThat(model.queryProperty().get()).isEmpty();
+        assertThat(model.services()).hasSize(2);
+        assertThat(model.emptyProperty().get()).isNull();
+    }
+
+    @Test
     void savedServiceIsAnnouncedAndShown() {
         model.load();
         workflow.add.handle(new AddServiceType("Диагностика", null, Money.ZERO));
@@ -94,6 +134,11 @@ class PriceListViewModelTest {
 
         assertThat(model.errorKeyProperty().get()).isEqualTo("access.notSignedIn");
         assertThat(model.services()).isEmpty();
+    }
+
+    private PriceListViewModel emptyPriceList() {
+        return new PriceListViewModel(
+                new PriceListTestWorkflow(session).list, session, new RolePermissions(), new DirectBackground());
     }
 
     // Searches finish in any order; an older answer must not replace a newer one.

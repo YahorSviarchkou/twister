@@ -3,6 +3,7 @@ package com.twister.desktop.stock;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.twister.desktop.shared.DirectBackground;
+import com.twister.desktop.shared.EmptyList;
 import com.twister.domain.access.Actor;
 import com.twister.domain.access.Role;
 import com.twister.domain.access.UserId;
@@ -60,6 +61,45 @@ class SparesViewModelTest {
     }
 
     @Test
+    void anEmptyCatalogueOffersTheOwnerTheFirstSpare() {
+        SparesViewModel empty = emptyCatalogue();
+
+        empty.load();
+
+        assertThat(empty.emptyProperty().get()).isEqualTo(EmptyList.NOTHING_YET);
+        assertThat(empty.mayManageProperty().get()).isTrue();
+    }
+
+    @Test
+    void frontDeskFindsAnEmptyCatalogueWithoutTheAddAction() {
+        session.actor = new Actor(UserId.newId(), "Anna", Set.of(Role.FRONT_DESK));
+        SparesViewModel empty = emptyCatalogue();
+
+        empty.load();
+
+        assertThat(empty.emptyProperty().get()).isEqualTo(EmptyList.NOTHING_YET);
+        assertThat(empty.mayManageProperty().get()).isFalse();
+    }
+
+    @Test
+    void aSearchThatMatchesNothingNamesTheTextUntilCleared() {
+        model.load();
+
+        assertThat(model.emptyProperty().get()).isNull();
+
+        model.queryProperty().set(" SRAM ");
+
+        assertThat(model.spares()).isEmpty();
+        assertThat(model.emptyProperty().get()).isEqualTo(EmptyList.notFound("SRAM"));
+
+        model.clearSearch();
+
+        assertThat(model.queryProperty().get()).isEmpty();
+        assertThat(model.spares()).hasSize(2);
+        assertThat(model.emptyProperty().get()).isNull();
+    }
+
+    @Test
     void savedSpareIsAnnouncedAndShown() {
         model.load();
         workflow.add.handle(new AddSpare("Смазка", null, null, null, new Money(890_00), 1));
@@ -68,6 +108,11 @@ class SparesViewModelTest {
 
         assertThat(model.doneKeyProperty().get()).isEqualTo("spares.saved");
         assertThat(model.spares()).hasSize(3);
+    }
+
+    private SparesViewModel emptyCatalogue() {
+        return new SparesViewModel(
+                new StockTestWorkflow(session).list, session, new RolePermissions(), new DirectBackground());
     }
 
     @Test
