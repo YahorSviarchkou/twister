@@ -5,6 +5,7 @@
 #
 # Usage, brief on stdin:
 #   codex-run.sh <dispatcher|caliper|adversary> <checkout> [--astra]
+#   codex-run.sh auditor <checkout>
 #   codex-run.sh lens <checkout> [<screenshot>]
 #   codex-run.sh wrench <checkout>
 set -euo pipefail
@@ -30,6 +31,9 @@ case $role in
       --astra) model=gpt-6.2-astra ;;
       *) die "unknown option: $option" ;;
     esac ;;
+  auditor)
+    [ -z "$option" ] || die "auditor takes no option"
+    model=gpt-6.3-astra ;;
   lens)
     model=gpt-6.1-terra
     effort=high

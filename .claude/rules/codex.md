@@ -15,6 +15,7 @@ BRIEF
 | `dispatcher` | Issue intake, triage, a brief for an unplanned task | `gpt-6.2-sol`, high | `--astra` |
 | `caliper` | Independent review of a plan or diff (business rules, persistence, module boundaries) | `gpt-6.2-sol`, high | `--astra` |
 | `adversary` | Challenge review of a finished task before the PR: is the approach right, where does it fail | `gpt-6.2-sol`, high | `--astra` |
+| `auditor` | Review of the whole system on one topic, or one side of a debate about a finding, when the owner asks for it | `gpt-6.3-astra`, high | none |
 | `lens` | JavaFX layout, FXML, CSS, long translated labels | `gpt-6.1-terra`, high | screenshot path |
 | `wrench` | Implementing a task that is already planned | `gpt-6.2-sol`, high | none |
 
