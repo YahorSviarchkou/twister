@@ -8,6 +8,8 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeFormatterBuilder;
 import java.time.format.DateTimeParseException;
 import java.time.format.FormatStyle;
+import java.time.format.ResolverStyle;
+import java.time.temporal.ChronoField;
 import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.Locale;
@@ -25,6 +27,7 @@ public final class LocalizedDates {
     private static final int CENTURY = 2000;
 
     private final DateTimeFormatter format;
+    private final DateTimeFormatter shown;
     private final Clock clock;
     private final boolean dayFirst;
     private final boolean yearFirst;
@@ -32,6 +35,13 @@ public final class LocalizedDates {
     public LocalizedDates(Locale locale, Clock clock) {
         this.clock = clock;
         format = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale);
+        // Strict, or February 31 would be read as the 28th; that needs the era, which nobody writes.
+        shown = new DateTimeFormatterBuilder()
+                .parseCaseInsensitive()
+                .append(format)
+                .parseDefaulting(ChronoField.ERA, 1)
+                .toFormatter(locale)
+                .withResolverStyle(ResolverStyle.STRICT);
         String order = DateTimeFormatterBuilder.getLocalizedDateTimePattern(
                 FormatStyle.SHORT, null, IsoChronology.INSTANCE, locale);
         dayFirst = order.indexOf('d') < order.indexOf('M');
@@ -52,7 +62,7 @@ public final class LocalizedDates {
     public Optional<LocalDate> parse(String text) {
         String typed = text.strip();
         try {
-            return Optional.of(LocalDate.parse(typed, format));
+            return Optional.of(LocalDate.parse(typed, shown));
         } catch (DateTimeParseException notAsFormatted) {
             Matcher numbers = NUMBERS.matcher(typed);
             return numbers.matches()

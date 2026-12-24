@@ -86,6 +86,8 @@ public class DueDateDialog {
 
     @FXML
     void save() {
+        // Enter reaches the default button before the picker has read what was typed.
+        dueDate.commitValue();
         model.save();
     }
 

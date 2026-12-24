@@ -254,9 +254,7 @@ public class IntakeView {
         root.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
             if (ACCEPT.match(event)) {
                 event.consume();
-                // The shortcut leaves the focus in the picker, which then has not read what was typed.
-                dueDate.commitValue();
-                model.accept();
+                accept();
             }
         });
         var accepted = model.acceptedProperty();
@@ -447,6 +445,11 @@ public class IntakeView {
         complaint.textProperty().bindBidirectional(model.complaintProperty());
         dueDate.valueProperty().bindBidirectional(model.dueDateProperty());
         DateFields.bind(dueDate, dates, model.errorKeyProperty());
+        model.dueDateTypedProperty()
+                .bind(dueDate.getEditor()
+                        .textProperty()
+                        .map(text -> dates.parse(text).isPresent())
+                        .orElse(false));
         dueDate.setDayCellFactory(picker -> new DateCell() {
             @Override
             public void updateItem(LocalDate day, boolean empty) {
@@ -528,6 +531,8 @@ public class IntakeView {
 
     @FXML
     void accept() {
+        // The shortcut leaves the focus in the picker, which then has not read what was typed.
+        dueDate.commitValue();
         model.accept();
     }
 

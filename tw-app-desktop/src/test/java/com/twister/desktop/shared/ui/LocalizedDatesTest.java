@@ -64,5 +64,7 @@ class LocalizedDatesTest {
             assertThat(russian.parse(typed)).as(typed).isEmpty();
         }
         assertThat(american.parse("28/12/2026")).isEmpty();
+        // Written like a date shown, and still not in the calendar.
+        assertThat(american.parse("Feb 31, 2027")).isEmpty();
     }
 }

@@ -47,7 +47,9 @@ public final class DateFields {
     }
 
     private static void refuse(DatePicker picker, String text, StringProperty errorKey) {
-        if (picker.getValue() != null) {
+        // Something else was chosen or typed meanwhile.
+        String now = picker.getEditor().getText();
+        if (picker.getValue() != null || !(now.isEmpty() || now.equals(text))) {
             return;
         }
         picker.getEditor().setText(text);
