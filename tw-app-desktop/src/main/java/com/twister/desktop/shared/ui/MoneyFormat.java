@@ -2,6 +2,7 @@ package com.twister.desktop.shared.ui;
 
 import com.twister.domain.shared.Money;
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.text.DecimalFormatSymbols;
 import java.text.NumberFormat;
 import java.util.Locale;
@@ -16,9 +17,9 @@ public final class MoneyFormat {
     private static final int DECIMALS = 2;
     // Typed spaces and the no-break spaces some languages group digits with.
     private static final Pattern SPACES = Pattern.compile("[\\s\\u00A0\\u202F]");
-    // A grouped number never starts with a zero: 0,500 is more likely a half than five hundred.
+    // The whole part takes as little as it can, so that the last point or comma is the decimal one if it may be.
     private static final Pattern AMOUNT =
-            Pattern.compile("(?<whole>[1-9]\\d{0,2}(?<grouping>\\D)\\d{3}(?:\\k<grouping>\\d{3})*|\\d*)"
+            Pattern.compile("(?<whole>\\d+(?:(?<grouping>\\D)\\d+(?:\\k<grouping>\\d+)*?)??|)"
                     + "(?:(?<mark>[.,])(?<decimals>\\d{1,2}))?");
 
     private MoneyFormat() {}
@@ -43,17 +44,19 @@ public final class MoneyFormat {
         if (text == null) {
             return Optional.empty();
         }
-        Matcher amount = AMOUNT.matcher(SPACES.matcher(text.strip()).replaceAll(" "));
+        Matcher amount = AMOUNT.matcher(plain(text.strip(), locale));
         if (!amount.matches() || amount.end() == 0) {
             return Optional.empty();
         }
         String mark = amount.group("mark");
         String grouping = amount.group("grouping");
-        if (grouping != null && !groups(grouping, mark, locale)) {
-            return Optional.empty();
-        }
         String whole = amount.group("whole");
         String digits = grouping == null ? whole : whole.replace(grouping, "");
+        if (grouping != null
+                && !(mayGroup(grouping, mark, locale)
+                        && placedRight(whole, grouping, new BigInteger(digits), locale))) {
+            return Optional.empty();
+        }
         String decimals = mark == null ? "" : amount.group("decimals");
         try {
             var typed = new BigDecimal("0" + digits + "." + decimals + "0");
@@ -63,16 +66,36 @@ public final class MoneyFormat {
         }
     }
 
-    private static boolean groups(String separator, String mark, Locale locale) {
+    // Some languages have digits and a decimal separator of their own; a stored amount shown with them is read back.
+    private static String plain(String text, Locale locale) {
+        char decimal = DecimalFormatSymbols.getInstance(locale).getDecimalSeparator();
+        var plain = new StringBuilder();
+        for (char typed : SPACES.matcher(text).replaceAll(" ").toCharArray()) {
+            if (Character.isDigit(typed)) {
+                plain.append(Character.digit(typed, 10));
+            } else {
+                plain.append(typed == decimal && typed != ',' ? '.' : typed);
+            }
+        }
+        return plain.toString();
+    }
+
+    private static boolean mayGroup(String separator, String mark, Locale locale) {
         if (separator.equals(mark)) {
             return false;
         }
-        if (separator.equals(" ")) {
-            return true;
-        }
         boolean pointOrComma = separator.equals(".") || separator.equals(",");
-        return mark != null && pointOrComma
+        return separator.equals(" ")
+                || mark != null && pointOrComma
                 || separator.equals(
                         String.valueOf(DecimalFormatSymbols.getInstance(locale).getGroupingSeparator()));
+    }
+
+    /** By threes, or as the language groups: in India 12,34,567. */
+    private static boolean placedRight(String whole, String separator, BigInteger number, Locale locale) {
+        String byThrees =
+                NumberFormat.getIntegerInstance(Locale.ROOT).format(number).replace(",", separator);
+        return whole.equals(byThrees)
+                || whole.equals(plain(NumberFormat.getIntegerInstance(locale).format(number), locale));
     }
 }

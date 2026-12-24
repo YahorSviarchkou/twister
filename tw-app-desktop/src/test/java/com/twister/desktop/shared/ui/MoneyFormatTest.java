@@ -94,10 +94,13 @@ class MoneyFormatTest {
 
     @Test
     void readsBackWhatItFormats() {
-        for (Locale locale : List.of(Locale.US, RUSSIAN, Locale.GERMANY, Locale.forLanguageTag("de-CH"))) {
+        // India groups by two after the first three, Egypt and Bangladesh have digits of their own.
+        for (String tag : List.of("en-US", "ru-RU", "de-DE", "de-CH", "ka-GE", "en-IN", "ar-EG", "bn-BD")) {
+            Locale locale = Locale.forLanguageTag(tag);
             for (long minor : List.of(0L, 5L, 99_999L, 100_000L, 123_456_789L, Long.MAX_VALUE)) {
                 var money = new Money(minor);
                 assertThat(MoneyFormat.parse(MoneyFormat.format(money, locale), locale))
+                        .as(tag)
                         .contains(money);
             }
         }
