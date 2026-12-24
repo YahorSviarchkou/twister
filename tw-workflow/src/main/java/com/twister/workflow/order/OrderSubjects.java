@@ -1,5 +1,6 @@
 package com.twister.workflow.order;
 
+import com.twister.domain.customer.CustomerId;
 import com.twister.domain.order.SubjectId;
 
 /**
@@ -10,4 +11,7 @@ public interface OrderSubjects {
 
     /** Whether a subject with this id is registered. */
     boolean exists(SubjectId id);
+
+    /** Whether the subject is registered for this customer. */
+    boolean belongsTo(SubjectId id, CustomerId customer);
 }

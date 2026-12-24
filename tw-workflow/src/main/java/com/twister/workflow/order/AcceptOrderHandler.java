@@ -4,6 +4,7 @@ import com.twister.domain.access.Actor;
 import com.twister.domain.access.Permission;
 import com.twister.domain.access.UserId;
 import com.twister.domain.order.RepairOrder;
+import com.twister.domain.shared.DomainException;
 import com.twister.workflow.access.AccessPolicy;
 import com.twister.workflow.dao.CustomerDao;
 import com.twister.workflow.shared.CurrentActor;
@@ -48,6 +49,7 @@ public class AcceptOrderHandler {
      *
      * @throws com.twister.workflow.access.AccessDeniedException if the current user may not accept orders
      * @throws NotFoundException if either is not registered; no order number is used up then
+     * @throws DomainException if the subject belongs to another customer; no order number is used up either
      */
     public AcceptedOrder handle(AcceptOrder command) {
         Actor current = actor.current();
@@ -57,6 +59,9 @@ public class AcceptOrderHandler {
         }
         if (!subjects.exists(command.subjectId())) {
             throw new NotFoundException("subject", command.subjectId());
+        }
+        if (!subjects.belongsTo(command.subjectId(), command.customerId())) {
+            throw new DomainException("order.subject.otherCustomer");
         }
         UserId by = current.userId();
         Instant at = clock.instant();
