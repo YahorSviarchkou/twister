@@ -127,13 +127,16 @@ public class OrderCardView {
     private Label overdue;
 
     @FXML
-    private Label estimate;
+    private Label totalLabel;
+
+    @FXML
+    private Label total;
 
     @FXML
     private Label approval;
 
     @FXML
-    private Label repairTotal;
+    private Label approvedTotal;
 
     @FXML
     private StackPane stepsBox;
@@ -238,10 +241,13 @@ public class OrderCardView {
         setUpItemsTable();
         setUpHistoryTable();
         historyTable.setItems(model.history());
+        model.whenDiagnosisUnsaved(this::askAboutUnsavedDiagnosis);
         findings.textProperty().bindBidirectional(model.findingsProperty());
         fee.textProperty().bindBidirectional(model.feeProperty());
-        findings.editableProperty().bind(model.mayDiagnoseProperty());
-        fee.editableProperty().bind(model.mayDiagnoseProperty());
+        var editable =
+                model.mayDiagnoseProperty().and(model.diagnosisBusyProperty().not());
+        findings.editableProperty().bind(editable);
+        fee.editableProperty().bind(editable);
         saveDiagnosis.visibleProperty().bind(model.mayDiagnoseProperty());
         saveDiagnosis.managedProperty().bind(saveDiagnosis.visibleProperty());
         // Estimate jobs are added under the estimate; extra work above the items, where the repair is followed.
@@ -365,15 +371,13 @@ public class OrderCardView {
             dueDate.getStyleClass().add("tw-overdue");
         }
         showWhen(overdue, order.overdue());
-        // The estimate shows what the customer approved; extra work approved later adds up in the repair total.
         OrderCardViewModel.Amounts amounts = OrderCardViewModel.amounts(card);
-        estimate.setText(money(amounts.estimate()));
+        totalLabel.setText(messages.get(card.approval() == null ? "orderCard.estimate" : "orderCard.repairTotal"));
+        total.setText(money(amounts.total()));
         estimateTotal.setText(money(amounts.estimate()));
-        repairTotal.setText(
-                amounts.repairTotal() == null
-                        ? ""
-                        : messages.get("orderCard.repairTotal", money(amounts.repairTotal())));
-        showWhen(repairTotal, amounts.repairTotal() != null);
+        approvedTotal.setText(
+                amounts.approved() == null ? "" : messages.get("orderCard.approvedTotal", money(amounts.approved())));
+        showWhen(approvedTotal, amounts.approved() != null);
         approval.setText(card.approval() == null ? "" : approvalText(card.approval()));
         showWhen(approval, card.approval() != null);
         complaint.setText(order.complaint());
@@ -468,6 +472,19 @@ public class OrderCardView {
         }
     }
 
+    private OrderCardViewModel.UnsavedDiagnosis askAboutUnsavedDiagnosis() {
+        String save = "orderCard.diagnosis.unsaved.save";
+        String discard = "orderCard.diagnosis.unsaved.discard";
+        String chosen =
+                dialogs.choose("orderCard.diagnosis.unsaved", save, discard).orElse("");
+        if (chosen.equals(save)) {
+            return OrderCardViewModel.UnsavedDiagnosis.SAVE;
+        }
+        return chosen.equals(discard)
+                ? OrderCardViewModel.UnsavedDiagnosis.DISCARD
+                : OrderCardViewModel.UnsavedDiagnosis.KEEP_EDITING;
+    }
+
     private void approveExtraWork(OrderCard.Item item) {
         OrderCard card = model.cardProperty().get();
         dialogs.showModal(ApproveEstimateDialog.class, "approveDialog.extraWork.title", controller -> {
@@ -496,7 +513,7 @@ public class OrderCardView {
                 .getColumns()
                 .setAll(List.of(
                         numberColumn(estimateTable),
-                        flexibleColumn("orderCard.column.service", this::serviceName),
+                        flexibleColumn("orderCard.column.service", this::estimatedServiceName),
                         flexibleColumn("orderCard.column.parts", this::partsText),
                         moneyColumn("orderCard.column.labour", OrderCard.Item::labour),
                         moneyColumn("orderCard.column.total", OrderCard.Item::total)));
@@ -685,6 +702,13 @@ public class OrderCardView {
 
     private String serviceName(OrderCard.Item item) {
         return item.serviceTypeName() == null ? messages.get("orderCard.unknown") : item.serviceTypeName();
+    }
+
+    // The estimate has no status column, and a cancelled job does not count in the total below it.
+    private String estimatedServiceName(OrderCard.Item item) {
+        return item.status() == WorkItemStatus.CANCELLED
+                ? messages.get("orderCard.estimate.cancelledItem", serviceName(item))
+                : serviceName(item);
     }
 
     private String partsText(OrderCard.Item item) {

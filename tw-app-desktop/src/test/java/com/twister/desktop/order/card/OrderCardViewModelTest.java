@@ -45,19 +45,7 @@ class OrderCardViewModelTest {
 
     private final TestWorkflow workflow = new TestWorkflow();
     private final DirectBackground background = new DirectBackground();
-    private final OrderCardViewModel model = new OrderCardViewModel(
-            workflow.openOrder,
-            workflow.startDiagnosis,
-            workflow.recordDiagnosis,
-            workflow.submitEstimate,
-            workflow.closeWithoutRepair,
-            workflow.cancel,
-            workflow.handOver,
-            workflow.changeWorkItem,
-            workflow.session,
-            workflow.access,
-            background,
-            MESSAGES);
+    private final OrderCardViewModel model = modelOn(background);
 
     @Test
     void frontDeskMayCancelANewOrderAndMoveItsDueDateButNotDiagnoseIt() {
@@ -144,6 +132,183 @@ class OrderCardViewModelTest {
 
         assertThat(card().items()).hasSize(1);
         assertThat(model.findingsProperty().get()).isEqualTo("Worn chain and a bent");
+    }
+
+    /** Issue 218: the estimate went out with the stored fee while the card kept showing the typed one. */
+    @Test
+    void unsavedDiagnosisChangesStopTheStepsThatEndTheDiagnosis() {
+        OrderId id = workflow.diagnosedOrder();
+        model.open(id);
+        model.feeProperty().set("30");
+
+        model.closeWithoutRepair();
+
+        assertThat(card().order().status()).isEqualTo(OrderStatus.DIAGNOSIS);
+        assertThat(model.feeProperty().get()).isEqualTo("30");
+
+        workflow.addItem(id, 50_00);
+        model.reload();
+        model.submitEstimate();
+
+        assertThat(card().order().status()).isEqualTo(OrderStatus.DIAGNOSIS);
+        assertThat(model.feeProperty().get()).isEqualTo("30");
+        assertThat(model.doneKeyProperty().get()).isNull();
+    }
+
+    @Test
+    void unsavedDiagnosisChangesAreSavedBeforeTheOrderIsClosedWithoutRepair() {
+        model.whenDiagnosisUnsaved(() -> OrderCardViewModel.UnsavedDiagnosis.SAVE);
+        OrderId id = workflow.diagnosedOrder();
+        model.open(id);
+        model.findingsProperty().set("The frame is cracked");
+        model.feeProperty().set("30");
+
+        model.closeWithoutRepair();
+
+        assertThat(card().order().status()).isEqualTo(OrderStatus.READY);
+        assertThat(card().diagnosis().findings()).isEqualTo("The frame is cracked");
+        assertThat(card().diagnosis().fee()).isEqualTo(new Money(30_00));
+        assertThat(model.feeProperty().get()).isEqualTo("30.00");
+        assertThat(model.doneKeyProperty().get()).isEqualTo("orderCard.closed");
+    }
+
+    @Test
+    void discardedDiagnosisChangesDoNotStayOnTheCard() {
+        model.whenDiagnosisUnsaved(() -> OrderCardViewModel.UnsavedDiagnosis.DISCARD);
+        OrderId id = workflow.diagnosedOrder();
+        workflow.addItem(id, 50_00);
+        model.open(id);
+        model.findingsProperty().set("Worn chain and a bent");
+        model.feeProperty().set("30");
+
+        model.submitEstimate();
+
+        assertThat(card().order().status()).isEqualTo(OrderStatus.APPROVAL);
+        assertThat(card().diagnosis().fee()).isEqualTo(new Money(5_00));
+        assertThat(model.findingsProperty().get()).isEqualTo("Worn chain");
+        assertThat(model.feeProperty().get()).isEqualTo("5.00");
+    }
+
+    @Test
+    void aFeeThatCannotBeSavedKeepsTheOrderInTheDiagnosis() {
+        model.whenDiagnosisUnsaved(() -> OrderCardViewModel.UnsavedDiagnosis.SAVE);
+        OrderId id = workflow.diagnosedOrder();
+        workflow.addItem(id, 50_00);
+        model.open(id);
+        model.feeProperty().set("thirty");
+
+        model.submitEstimate();
+
+        assertThat(model.errorKeyProperty().get()).isEqualTo("money.invalid");
+        assertThat(card().order().status()).isEqualTo(OrderStatus.DIAGNOSIS);
+        assertThat(model.feeProperty().get()).isEqualTo("thirty");
+    }
+
+    @Test
+    void theDiagnosisWaitsWhileItIsStoredAndNoSecondStepStarts() {
+        OrderId id = workflow.diagnosedOrder();
+        workflow.addItem(id, 50_00);
+        var held = new HeldBackground();
+        var slow = modelOn(held);
+        slow.whenDiagnosisUnsaved(() -> OrderCardViewModel.UnsavedDiagnosis.SAVE);
+        slow.open(id);
+        held.finishAll();
+        slow.feeProperty().set("30");
+
+        slow.recordDiagnosis();
+        slow.submitEstimate();
+        slow.recordDiagnosis();
+
+        assertThat(held.waiting()).isOne();
+        assertThat(slow.diagnosisBusyProperty().get()).isTrue();
+        held.finishAll();
+        assertThat(slow.diagnosisBusyProperty().get()).isFalse();
+        assertThat(workflow.stored(id).status()).isEqualTo(OrderStatus.DIAGNOSIS);
+
+        // Saving first keeps the fields waiting until the estimate is out.
+        slow.feeProperty().set("40");
+        slow.submitEstimate();
+        held.finishNext();
+        assertThat(slow.diagnosisBusyProperty().get()).isTrue();
+        held.finishAll();
+        assertThat(slow.diagnosisBusyProperty().get()).isFalse();
+        assertThat(workflow.stored(id).status()).isEqualTo(OrderStatus.APPROVAL);
+        assertThat(slow.cardProperty().get().diagnosis().fee()).isEqualTo(new Money(40_00));
+    }
+
+    @Test
+    void theDiagnosisCanBeEditedAgainAfterAnUnexpectedFailure() {
+        OrderId id = workflow.diagnosedOrder();
+        var failing = new FailingBackground();
+        var broken = modelOn(failing);
+        broken.open(id);
+
+        broken.recordDiagnosis();
+
+        assertThat(broken.diagnosisBusyProperty().get()).isFalse();
+    }
+
+    @Test
+    void whatTheQuestionWasAboutIsSavedEvenIfTheCardWasRefreshedMeanwhile() {
+        OrderId id = workflow.diagnosedOrder();
+        workflow.addItem(id, 50_00);
+        model.open(id);
+        model.whenDiagnosisUnsaved(() -> {
+            workflow.recordDiagnosis.handle(new RecordDiagnosis(id, "Worn chain", new Money(20_00)));
+            model.reload();
+            return OrderCardViewModel.UnsavedDiagnosis.SAVE;
+        });
+        model.feeProperty().set("30");
+
+        model.submitEstimate();
+
+        assertThat(card().order().status()).isEqualTo(OrderStatus.APPROVAL);
+        assertThat(card().diagnosis().fee()).isEqualTo(new Money(30_00));
+    }
+
+    @Test
+    void aRefusedStepKeepsTheTypingThatWouldHaveBeenDiscarded() {
+        OrderId id = workflow.diagnosedOrder();
+        WorkItemId only = workflow.addItem(id, 50_00);
+        model.open(id);
+        model.whenDiagnosisUnsaved(() -> {
+            workflow.move(id, only, WorkItemAction.CANCEL);
+            return OrderCardViewModel.UnsavedDiagnosis.DISCARD;
+        });
+        model.feeProperty().set("30");
+
+        model.submitEstimate();
+
+        assertThat(card().order().status()).isEqualTo(OrderStatus.DIAGNOSIS);
+        assertThat(model.errorKeyProperty().get()).isNotNull();
+        assertThat(model.feeProperty().get()).isEqualTo("30");
+    }
+
+    @Test
+    void theSameFeeTypedDifferentlyIsNoChange() {
+        OrderId id = workflow.diagnosedOrder();
+        workflow.addItem(id, 50_00);
+        model.open(id);
+        model.findingsProperty().set("Worn chain ");
+        model.feeProperty().set("5");
+
+        model.submitEstimate();
+
+        assertThat(card().order().status()).isEqualTo(OrderStatus.APPROVAL);
+    }
+
+    @Test
+    void onceSomeoneElseEndsTheDiagnosisTheCardShowsTheStoredReport() {
+        OrderId id = workflow.diagnosedOrder();
+        workflow.addItem(id, 50_00);
+        model.open(id);
+        model.feeProperty().set("30");
+        workflow.submitEstimate.handle(new SubmitEstimate(id));
+
+        model.ordersChanged(Set.of(id));
+
+        assertThat(model.mayDiagnoseProperty().get()).isFalse();
+        assertThat(model.feeProperty().get()).isEqualTo("5.00");
     }
 
     @Test
@@ -831,12 +996,12 @@ class OrderCardViewModelTest {
     }
 
     @Test
-    void theEstimateShowsWhatTheCustomerApprovedAndApprovedExtraWorkAddsUpApart() {
+    void approvedExtraWorkAddsToTheTotalBesideTheApprovedEstimate() {
         OrderId id = workflow.diagnosedOrder();
         WorkItemId estimated = workflow.addItem(id, 50_00);
         model.open(id);
         assertThat(OrderCardViewModel.amounts(card()))
-                .isEqualTo(new OrderCardViewModel.Amounts(new Money(50_00), null));
+                .isEqualTo(new OrderCardViewModel.Amounts(new Money(50_00), null, new Money(50_00)));
 
         workflow.submitEstimate.handle(new SubmitEstimate(id));
         workflow.approveEstimate.handle(
@@ -853,7 +1018,7 @@ class OrderCardViewModelTest {
                 .containsExactly(estimated);
         // Nothing was added to the repair yet.
         assertThat(OrderCardViewModel.amounts(card()))
-                .isEqualTo(new OrderCardViewModel.Amounts(new Money(50_00), null));
+                .isEqualTo(new OrderCardViewModel.Amounts(new Money(50_00), null, new Money(50_00)));
 
         WorkItemId approved = workflow.proposeExtraWork(id, 30_00);
         workflow.approveExtraWork.handle(new ApproveExtraWork(id, approved, ApprovalChannel.PHONE, "Ivanova"));
@@ -865,7 +1030,33 @@ class OrderCardViewModelTest {
                 .extracting(OrderCard.Item::id)
                 .containsExactly(estimated);
         assertThat(OrderCardViewModel.amounts(card()))
-                .isEqualTo(new OrderCardViewModel.Amounts(new Money(50_00), new Money(80_00)));
+                .isEqualTo(new OrderCardViewModel.Amounts(new Money(80_00), new Money(50_00), new Money(50_00)));
+    }
+
+    /** Issue 220: the card kept asking for the approved amount after a job was cancelled. */
+    @Test
+    void aCancelledJobLeavesTheTotalAsInTheOrdersTable() {
+        OrderId id = workflow.diagnosedOrder();
+        workflow.addItem(id, 60_00);
+        WorkItemId cancelled = workflow.addItem(id, 40_00);
+        workflow.submitEstimate.handle(new SubmitEstimate(id));
+        workflow.approveEstimate.handle(
+                new ApproveEstimate(id, workflow.stored(id).version(), ApprovalChannel.PHONE, "Ivanova"));
+
+        workflow.move(id, cancelled, WorkItemAction.CANCEL);
+        model.open(id);
+
+        var amounts = OrderCardViewModel.amounts(card());
+        assertThat(amounts)
+                .isEqualTo(new OrderCardViewModel.Amounts(new Money(60_00), new Money(100_00), new Money(60_00)));
+        assertThat(amounts.total()).isEqualTo(card().order().estimateTotal());
+
+        // Extra work makes the sums equal again; the estimate alone is still smaller.
+        WorkItemId extra = workflow.proposeExtraWork(id, 40_00);
+        workflow.approveExtraWork.handle(new ApproveExtraWork(id, extra, ApprovalChannel.PHONE, "Ivanova"));
+        model.reload();
+        assertThat(OrderCardViewModel.amounts(card()))
+                .isEqualTo(new OrderCardViewModel.Amounts(new Money(100_00), null, new Money(60_00)));
     }
 
     @Test
@@ -1146,5 +1337,21 @@ class OrderCardViewModelTest {
                 new DirectBackground().run(work, onDone, onRefused, onFailed);
             }
         }
+    }
+
+    private OrderCardViewModel modelOn(Background on) {
+        return new OrderCardViewModel(
+                workflow.openOrder,
+                workflow.startDiagnosis,
+                workflow.recordDiagnosis,
+                workflow.submitEstimate,
+                workflow.closeWithoutRepair,
+                workflow.cancel,
+                workflow.handOver,
+                workflow.changeWorkItem,
+                workflow.session,
+                workflow.access,
+                on,
+                MESSAGES);
     }
 }

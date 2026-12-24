@@ -44,6 +44,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javafx.beans.property.ReadOnlyBooleanProperty;
@@ -110,6 +111,7 @@ public class OrderCardViewModel {
     private final ObservableList<OrderAction> actions = FXCollections.observableArrayList();
     private final ObservableList<HistoryLine> history = FXCollections.observableArrayList();
     private final ReadOnlyBooleanWrapper mayDiagnose = new ReadOnlyBooleanWrapper();
+    private final ReadOnlyBooleanWrapper diagnosisBusy = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper mayChangeDueDate = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper mayChangeItems = new ReadOnlyBooleanWrapper();
     private final ReadOnlyObjectWrapper<WorkItemDialogViewModel.Mode> itemMode = new ReadOnlyObjectWrapper<>();
@@ -121,6 +123,7 @@ public class OrderCardViewModel {
     private final StringProperty doneKey = new SimpleStringProperty();
     private OrderId orderId;
     private OrderCard.Diagnosis shownDiagnosis;
+    private Supplier<UnsavedDiagnosis> askAboutUnsaved = () -> UnsavedDiagnosis.KEEP_EDITING;
     // Reads overlap when an action and a change announced by another screen arrive together; the latest one wins.
     private int latestLoad;
 
@@ -176,38 +179,108 @@ public class OrderCardViewModel {
         act(id -> startDiagnosis.handle(new StartDiagnosis(id)), loaded -> {});
     }
 
+    /** What to do with findings or a fee that are not stored when the diagnosis is about to end. */
+    public enum UnsavedDiagnosis {
+        SAVE,
+        DISCARD,
+        KEEP_EDITING
+    }
+
+    /**
+     * Asked before a step that ends the diagnosis while something typed is not stored, as it could not be stored any
+     * more afterwards. Without it such a step does nothing.
+     */
+    public void whenDiagnosisUnsaved(Supplier<UnsavedDiagnosis> ask) {
+        askAboutUnsaved = Objects.requireNonNull(ask, "ask");
+    }
+
     /** Stores the findings and the fee as typed; a blank fee is no fee. */
     public void recordDiagnosis() {
-        Money amount = Money.ZERO;
-        if (!fee.get().isBlank()) {
-            Optional<Money> parsed = MoneyFormat.parse(fee.get(), locale);
-            if (parsed.isEmpty()) {
-                errorKey.set(null);
-                errorKey.set("money.invalid");
-                return;
-            }
-            amount = parsed.get();
+        recordDiagnosis(findings.get(), fee.get(), () -> doneKey.set("orderCard.diagnosis.saved"));
+    }
+
+    private void recordDiagnosis(String typedFindings, String typedFee, Runnable onStored) {
+        Optional<Money> charged = feeOf(typedFee);
+        if (charged.isEmpty()) {
+            fail("money.invalid");
+            return;
         }
-        Money charged = amount;
-        String text = findings.get();
+        actOnDiagnosis(
+                id -> recordDiagnosis.handle(new RecordDiagnosis(id, typedFindings, charged.get())),
+                loaded -> onStored.run());
+    }
+
+    private Optional<Money> feeOf(String typed) {
+        return typed.isBlank() ? Optional.of(Money.ZERO) : MoneyFormat.parse(typed, locale);
+    }
+
+    /**
+     * Runs the step once nothing typed would be lost by it. A refused save or step keeps the order in the diagnosis
+     * and the typing on the card.
+     */
+    private void endDiagnosis(Runnable step) {
+        if (diagnosisBusy.get()) {
+            return;
+        }
+        if (!diagnosisUnsaved()) {
+            step.run();
+            return;
+        }
+        // A refresh may replace the fields while the question is open; what was asked about is what gets stored.
+        String typedFindings = findings.get();
+        String typedFee = fee.get();
+        switch (askAboutUnsaved.get()) {
+            case SAVE -> recordDiagnosis(typedFindings, typedFee, step);
+            case DISCARD -> step.run();
+            case KEEP_EDITING -> {}
+        }
+    }
+
+    // Nothing may be typed or started meanwhile: the answer replaces the fields or ends the diagnosis.
+    private void actOnDiagnosis(Consumer<OrderId> work, Consumer<Loaded> onDone) {
+        if (diagnosisBusy.get()) {
+            return;
+        }
+        diagnosisBusy.set(true);
         act(
-                id -> recordDiagnosis.handle(new RecordDiagnosis(id, text, charged)),
-                loaded -> doneKey.set("orderCard.diagnosis.saved"));
+                work,
+                loaded -> {
+                    diagnosisBusy.set(false);
+                    onDone.accept(loaded);
+                },
+                () -> diagnosisBusy.set(false));
+    }
+
+    private boolean diagnosisUnsaved() {
+        if (!mayDiagnose.get()) {
+            return false;
+        }
+        String storedFindings = shownDiagnosis == null ? "" : shownDiagnosis.findings();
+        Money storedFee = shownDiagnosis == null ? Money.ZERO : shownDiagnosis.fee();
+        return !findings.get().strip().equals(storedFindings.strip())
+                || !feeOf(fee.get()).equals(Optional.of(storedFee));
+    }
+
+    private void showStoredDiagnosis() {
+        findings.set(shownDiagnosis == null ? "" : shownDiagnosis.findings());
+        fee.set(shownDiagnosis == null ? "" : MoneyFormat.format(shownDiagnosis.fee(), locale));
     }
 
     /** Sends the estimate to the customer; below the workshop's threshold it is approved at once. */
     public void submitEstimate() {
-        act(id -> submitEstimate.handle(new SubmitEstimate(id)), loaded -> {
+        endDiagnosis(() -> actOnDiagnosis(id -> submitEstimate.handle(new SubmitEstimate(id)), loaded -> {
             if (approvedAutomatically(loaded.card())) {
                 doneKey.set("orderCard.estimate.approvedAutomatically");
             } else {
                 doneKey.set("orderCard.estimate.submitted");
             }
-        });
+        }));
     }
 
     public void closeWithoutRepair() {
-        act(id -> closeWithoutRepair.handle(new CloseWithoutRepair(id)), loaded -> doneKey.set("orderCard.closed"));
+        endDiagnosis(() -> actOnDiagnosis(
+                id -> closeWithoutRepair.handle(new CloseWithoutRepair(id)),
+                loaded -> doneKey.set("orderCard.closed")));
     }
 
     /**
@@ -352,24 +425,25 @@ public class OrderCardViewModel {
     }
 
     /**
-     * The amounts of the card's header. Before the approval, the estimate as it stands. Once approved, the amount the
-     * customer approved, and when extra work was approved on top, the repair total with it.
+     * The amounts of the card. The main one is what the work costs now, the same as in the orders table; what the
+     * customer approved stands beside it once cancelled or extra work makes the two differ.
      */
     public static Amounts amounts(OrderCard card) {
-        Money current = card.order().estimateTotal();
-        if (card.approval() == null) {
-            return new Amounts(current, null);
-        }
-        boolean extraWorkAdded =
-                card.items().stream().anyMatch(item -> isExtraWork(item) && ACTIVE.contains(item.status()));
-        return new Amounts(card.approval().total(), extraWorkAdded ? current : null);
+        Money total = card.order().estimateTotal();
+        Money approved = card.approval() == null ? null : card.approval().total();
+        Money estimate = estimateItems(card).stream()
+                .filter(item -> ACTIVE.contains(item.status()))
+                .map(OrderCard.Item::total)
+                .reduce(Money.ZERO, Money::plus);
+        return new Amounts(total, total.equals(approved) ? null : approved, estimate);
     }
 
     /**
-     * @param estimate the estimate: as approved once it is, as it stands before
-     * @param repairTotal the current total with the approved extra work, {@code null} when there is none
+     * @param total the work not cancelled, with the approved extra work
+     * @param approved the estimate as the customer approved it, {@code null} before that and when it equals the total
+     * @param estimate the jobs of the estimate not cancelled, without extra work
      */
-    public record Amounts(Money estimate, Money repairTotal) {}
+    public record Amounts(Money total, Money approved, Money estimate) {}
 
     public OrderId orderId() {
         return orderId;
@@ -393,6 +467,11 @@ public class OrderCardViewModel {
     /** Whether the person may record the diagnosis now. */
     public ReadOnlyBooleanProperty mayDiagnoseProperty() {
         return mayDiagnose.getReadOnlyProperty();
+    }
+
+    /** True while the diagnosis is being stored or ended; its fields wait. */
+    public ReadOnlyBooleanProperty diagnosisBusyProperty() {
+        return diagnosisBusy.getReadOnlyProperty();
     }
 
     public ReadOnlyBooleanProperty mayChangeDueDateProperty() {
@@ -465,6 +544,11 @@ public class OrderCardViewModel {
 
     // The card comes back with the action, so its status is known when the success is announced.
     private void act(Consumer<OrderId> work, Consumer<Loaded> onDone) {
+        act(work, onDone, () -> {});
+    }
+
+    /** @param onNotDone runs after a refusal and after any other failure */
+    private void act(Consumer<OrderId> work, Consumer<Loaded> onDone, Runnable onNotDone) {
         int load = ++latestLoad;
         OrderId id = orderId;
         doneKey.set(null);
@@ -479,7 +563,11 @@ public class OrderCardViewModel {
                     }
                     onDone.accept(loaded);
                 },
-                refused -> actionRefused(id, refused.messageKey()));
+                refused -> {
+                    onNotDone.run();
+                    actionRefused(id, refused.messageKey());
+                },
+                onNotDone);
     }
 
     private void actionRefused(OrderId id, String key) {
@@ -522,11 +610,11 @@ public class OrderCardViewModel {
                 .sorted()
                 .toList());
         history.setAll(HistoryLine.of(read));
-        // Typing is kept while the stored report stays the same, so a refresh does not wipe it.
-        if (!Objects.equals(read.diagnosis(), shownDiagnosis)) {
+        // Typing is kept while the stored report stays the same, so a refresh does not wipe it. Once the person cannot
+        // store it any more, it would only look stored.
+        if (!Objects.equals(read.diagnosis(), shownDiagnosis) || !mayDiagnose.get()) {
             shownDiagnosis = read.diagnosis();
-            findings.set(shownDiagnosis == null ? "" : shownDiagnosis.findings());
-            fee.set(shownDiagnosis == null ? "" : MoneyFormat.format(shownDiagnosis.fee(), locale));
+            showStoredDiagnosis();
         }
         card.set(read);
     }

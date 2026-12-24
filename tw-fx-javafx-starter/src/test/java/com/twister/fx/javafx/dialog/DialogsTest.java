@@ -11,9 +11,12 @@ import com.twister.fx.javafx.theme.ThemeMode;
 import com.twister.fx.javafx.view.View;
 import com.twister.fx.javafx.view.ViewLoader;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import javafx.application.Platform;
+import javafx.scene.control.Button;
+import javafx.scene.control.DialogPane;
 import javafx.scene.layout.Pane;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
@@ -57,6 +60,27 @@ class DialogsTest {
     @Test
     void anOwnerlessAlertKeepsDecoratedStyle() throws Exception {
         assertStyle(() -> dialogs.info(INFO_TITLE), null, StageStyle.DECORATED);
+    }
+
+    @Test
+    void aQuestionReturnsTheChosenAnswerAndNothingForCancel() throws Exception {
+        assertThat(answer("javafx.dialog.error.title")).contains("javafx.dialog.error.title");
+        assertThat(answer("javafx.dialog.warning.title")).contains("javafx.dialog.warning.title");
+        assertThat(answer("javafx.dialog.cancel")).isEmpty();
+    }
+
+    /** Asks with the titles of an error and a warning as the answers and presses the button with this text. */
+    private Optional<String> answer(String pressedKey) throws Exception {
+        var asked = new FutureTask<>(
+                () -> dialogs.choose(INFO_TITLE, "javafx.dialog.error.title", "javafx.dialog.warning.title"));
+        Platform.runLater(asked);
+        Fx.run(() -> {
+            var pane = (DialogPane) Window.getWindows().getFirst().getScene().getRoot();
+            pane.getButtonTypes().stream()
+                    .filter(type -> type.getText().equals(messages().get(pressedKey)))
+                    .forEach(type -> ((Button) pane.lookupButton(type)).fire());
+        });
+        return asked.get(10, TimeUnit.SECONDS);
     }
 
     private static Stage showOwner() throws Exception {

@@ -5,11 +5,16 @@ import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.theme.ThemeManager;
 import com.twister.fx.javafx.view.View;
 import com.twister.fx.javafx.view.ViewLoader;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Alert.AlertType;
+import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar.ButtonData;
 import javafx.scene.control.ButtonType;
 import javafx.scene.layout.Region;
@@ -58,6 +63,31 @@ public class Dialogs {
                         cancel)
                 .filter(ok::equals)
                 .isPresent();
+    }
+
+    /**
+     * Asks a question with a button for each answer, the first one being the default, and Cancel.
+     *
+     * @param answerKeys the message keys of the answers
+     * @return the key of the chosen answer, empty for Cancel and for closing the window
+     */
+    public Optional<String> choose(String key, String... answerKeys) {
+        FxThread.check();
+        Map<ButtonType, String> answers = new LinkedHashMap<>();
+        for (String answer : answerKeys) {
+            answers.put(
+                    new ButtonType(messages.get(answer), answers.isEmpty() ? ButtonData.OK_DONE : ButtonData.OTHER),
+                    answer);
+        }
+        List<ButtonType> buttons = new ArrayList<>(answers.keySet());
+        buttons.add(new ButtonType(messages.get("javafx.dialog.cancel"), ButtonData.CANCEL_CLOSE));
+        return showAlert(
+                        AlertType.CONFIRMATION,
+                        "javafx.dialog.confirm.title",
+                        null,
+                        messages.get(key),
+                        buttons.toArray(ButtonType[]::new))
+                .map(answers::get);
     }
 
     /** The dialog for an error nobody handled. Technical details are in the log, not here. */
@@ -121,6 +151,9 @@ public class Dialogs {
         alert.setHeaderText(header);
         var pane = alert.getDialogPane();
         pane.setMinHeight(Region.USE_PREF_SIZE); // otherwise long translations are cut off
+        for (ButtonType button : buttons) {
+            ((Button) pane.lookupButton(button)).setMinWidth(Region.USE_PREF_SIZE);
+        }
         var activeWindow = ActiveWindow.find();
         activeWindow.ifPresent(owner -> {
             alert.initOwner(owner);
