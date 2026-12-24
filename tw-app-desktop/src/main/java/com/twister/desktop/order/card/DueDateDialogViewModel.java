@@ -1,6 +1,7 @@
 package com.twister.desktop.order.card;
 
 import com.twister.desktop.shared.Background;
+import com.twister.desktop.shared.ui.DateFields;
 import com.twister.domain.order.OrderId;
 import com.twister.workflow.order.ChangeDueDate;
 import com.twister.workflow.order.ChangeDueDateHandler;
@@ -67,6 +68,13 @@ public class DueDateDialogViewModel {
 
     public void save() {
         if (busy.get() || saved.get()) {
+            return;
+        }
+        if (dueDate.get() == null) {
+            // Next to text that is no date, "choose a day" would be the less helpful message.
+            if (!DateFields.UNREADABLE.equals(errorKey.get())) {
+                errorKey.set("order.dueDate.missing");
+            }
             return;
         }
         var command = new ChangeDueDate(orderId, expectedDueDate, dueDate.get());

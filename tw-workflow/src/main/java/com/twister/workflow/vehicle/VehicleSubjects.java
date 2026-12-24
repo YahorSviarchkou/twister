@@ -1,5 +1,6 @@
 package com.twister.workflow.vehicle;
 
+import com.twister.domain.customer.CustomerId;
 import com.twister.domain.order.SubjectId;
 import com.twister.domain.vehicle.VehicleId;
 import com.twister.workflow.order.OrderSubjects;
@@ -25,6 +26,13 @@ public class VehicleSubjects implements OrderSubjects, SubjectNames {
     @Override
     public boolean exists(SubjectId id) {
         return vehicles.findById(VehicleId.of(id)).isPresent();
+    }
+
+    @Override
+    public boolean belongsTo(SubjectId id, CustomerId customer) {
+        return vehicles.findById(VehicleId.of(id))
+                .filter(vehicle -> vehicle.owner().equals(customer))
+                .isPresent();
     }
 
     // One lookup per subject: a board page is short, and the vehicles are on the same PC.

@@ -41,7 +41,7 @@ public class CustomerCardTestWorkflow {
     public final InMemoryVehicleDao vehicles = new InMemoryVehicleDao() {
         @Override
         public Vehicle save(Vehicle vehicle) {
-            orders.subjects.register(vehicle.id().asSubject(), vehicle.name());
+            orders.subjects.register(vehicle.id().asSubject(), vehicle.name(), vehicle.owner());
             return super.save(vehicle);
         }
     };

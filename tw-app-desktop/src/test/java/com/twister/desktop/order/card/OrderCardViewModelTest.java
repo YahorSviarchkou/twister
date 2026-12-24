@@ -6,6 +6,7 @@ import com.twister.desktop.shared.Background;
 import com.twister.desktop.shared.DirectBackground;
 import com.twister.desktop.shared.FailingBackground;
 import com.twister.desktop.shared.HeldBackground;
+import com.twister.desktop.shared.ui.DateFields;
 import com.twister.domain.order.ApprovalChannel;
 import com.twister.domain.order.OrderAction;
 import com.twister.domain.order.OrderId;
@@ -409,6 +410,27 @@ class OrderCardViewModelTest {
         assertThat(card().order().status()).isEqualTo(OrderStatus.HANDED_OVER);
         assertThat(model.doneKeyProperty().get()).isEqualTo("orderCard.handedOver");
         assertThat(model.actions()).isEmpty();
+    }
+
+    @Test
+    void withoutADateTheDueDateStaysAndTheDialogSaysWhy() {
+        OrderId id = workflow.newOrder();
+        var dialog = new DueDateDialogViewModel(workflow.changeDueDate, workflow.openOrder, background);
+        dialog.prepare(id, TestWorkflow.DUE);
+        dialog.dueDateProperty().set(null);
+
+        dialog.save();
+
+        assertThat(dialog.savedProperty().get()).isFalse();
+        assertThat(dialog.errorKeyProperty().get()).isEqualTo("order.dueDate.missing");
+
+        // Text that is no date was refused already, with the better message.
+        dialog.errorKeyProperty().set(DateFields.UNREADABLE);
+        dialog.save();
+
+        assertThat(dialog.errorKeyProperty().get()).isEqualTo(DateFields.UNREADABLE);
+        assertThat(dialog.busyProperty().get()).isFalse();
+        assertThat(workflow.stored(id).dueDate()).isEqualTo(TestWorkflow.DUE);
     }
 
     @Test
