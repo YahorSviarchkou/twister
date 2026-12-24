@@ -906,12 +906,12 @@ class OrderCardViewModelTest {
     }
 
     @Test
-    void theEstimateShowsWhatTheCustomerApprovedAndApprovedExtraWorkAddsUpApart() {
+    void approvedExtraWorkAddsToTheTotalBesideTheApprovedEstimate() {
         OrderId id = workflow.diagnosedOrder();
         WorkItemId estimated = workflow.addItem(id, 50_00);
         model.open(id);
         assertThat(OrderCardViewModel.amounts(card()))
-                .isEqualTo(new OrderCardViewModel.Amounts(new Money(50_00), null));
+                .isEqualTo(new OrderCardViewModel.Amounts(new Money(50_00), null, new Money(50_00)));
 
         workflow.submitEstimate.handle(new SubmitEstimate(id));
         workflow.approveEstimate.handle(
@@ -928,7 +928,7 @@ class OrderCardViewModelTest {
                 .containsExactly(estimated);
         // Nothing was added to the repair yet.
         assertThat(OrderCardViewModel.amounts(card()))
-                .isEqualTo(new OrderCardViewModel.Amounts(new Money(50_00), null));
+                .isEqualTo(new OrderCardViewModel.Amounts(new Money(50_00), null, new Money(50_00)));
 
         WorkItemId approved = workflow.proposeExtraWork(id, 30_00);
         workflow.approveExtraWork.handle(new ApproveExtraWork(id, approved, ApprovalChannel.PHONE, "Ivanova"));
@@ -940,7 +940,33 @@ class OrderCardViewModelTest {
                 .extracting(OrderCard.Item::id)
                 .containsExactly(estimated);
         assertThat(OrderCardViewModel.amounts(card()))
-                .isEqualTo(new OrderCardViewModel.Amounts(new Money(50_00), new Money(80_00)));
+                .isEqualTo(new OrderCardViewModel.Amounts(new Money(80_00), new Money(50_00), new Money(50_00)));
+    }
+
+    /** Issue 220: the card kept asking for the approved amount after a job was cancelled. */
+    @Test
+    void aCancelledJobLeavesTheTotalAsInTheOrdersTable() {
+        OrderId id = workflow.diagnosedOrder();
+        workflow.addItem(id, 60_00);
+        WorkItemId cancelled = workflow.addItem(id, 40_00);
+        workflow.submitEstimate.handle(new SubmitEstimate(id));
+        workflow.approveEstimate.handle(
+                new ApproveEstimate(id, workflow.stored(id).version(), ApprovalChannel.PHONE, "Ivanova"));
+
+        workflow.move(id, cancelled, WorkItemAction.CANCEL);
+        model.open(id);
+
+        var amounts = OrderCardViewModel.amounts(card());
+        assertThat(amounts)
+                .isEqualTo(new OrderCardViewModel.Amounts(new Money(60_00), new Money(100_00), new Money(60_00)));
+        assertThat(amounts.total()).isEqualTo(card().order().estimateTotal());
+
+        // Extra work makes the sums equal again; the estimate alone is still smaller.
+        WorkItemId extra = workflow.proposeExtraWork(id, 40_00);
+        workflow.approveExtraWork.handle(new ApproveExtraWork(id, extra, ApprovalChannel.PHONE, "Ivanova"));
+        model.reload();
+        assertThat(OrderCardViewModel.amounts(card()))
+                .isEqualTo(new OrderCardViewModel.Amounts(new Money(100_00), null, new Money(60_00)));
     }
 
     @Test

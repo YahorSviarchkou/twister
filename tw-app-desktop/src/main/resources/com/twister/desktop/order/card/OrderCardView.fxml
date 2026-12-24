@@ -56,11 +56,11 @@
                 <Label fx:id="overdue" text="%orderCard.overdue" styleClass="tw-overdue"/>
             </VBox>
             <VBox spacing="2">
-                <Label text="%orderCard.estimate" styleClass="tw-field-label"/>
-                <Label fx:id="estimate" styleClass="tw-num, tw-strong"/>
+                <Label fx:id="totalLabel" styleClass="tw-field-label"/>
+                <Label fx:id="total" styleClass="tw-num, tw-strong"/>
+                <!-- Only when it differs from the total; a line, so the header keeps its width. -->
+                <Label fx:id="approvedTotal" styleClass="tw-muted"/>
                 <Label fx:id="approval" styleClass="tw-muted" wrapText="true"/>
-                <!-- Only once extra work was approved on top of the estimate; a line, so the header keeps its width. -->
-                <Label fx:id="repairTotal" styleClass="tw-strong"/>
             </VBox>
         </HBox>
         <StackPane fx:id="stepsBox"/>

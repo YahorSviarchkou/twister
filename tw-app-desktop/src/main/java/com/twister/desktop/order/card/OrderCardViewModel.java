@@ -404,24 +404,25 @@ public class OrderCardViewModel {
     }
 
     /**
-     * The amounts of the card's header. Before the approval, the estimate as it stands. Once approved, the amount the
-     * customer approved, and when extra work was approved on top, the repair total with it.
+     * The amounts of the card. The main one is what the work costs now, the same as in the orders table; what the
+     * customer approved stands beside it once cancelled or extra work makes the two differ.
      */
     public static Amounts amounts(OrderCard card) {
-        Money current = card.order().estimateTotal();
-        if (card.approval() == null) {
-            return new Amounts(current, null);
-        }
-        boolean extraWorkAdded =
-                card.items().stream().anyMatch(item -> isExtraWork(item) && ACTIVE.contains(item.status()));
-        return new Amounts(card.approval().total(), extraWorkAdded ? current : null);
+        Money total = card.order().estimateTotal();
+        Money approved = card.approval() == null ? null : card.approval().total();
+        Money estimate = estimateItems(card).stream()
+                .filter(item -> ACTIVE.contains(item.status()))
+                .map(OrderCard.Item::total)
+                .reduce(Money.ZERO, Money::plus);
+        return new Amounts(total, total.equals(approved) ? null : approved, estimate);
     }
 
     /**
-     * @param estimate the estimate: as approved once it is, as it stands before
-     * @param repairTotal the current total with the approved extra work, {@code null} when there is none
+     * @param total the work not cancelled, with the approved extra work
+     * @param approved the estimate as the customer approved it, {@code null} before that and when it equals the total
+     * @param estimate the jobs of the estimate not cancelled, without extra work
      */
-    public record Amounts(Money estimate, Money repairTotal) {}
+    public record Amounts(Money total, Money approved, Money estimate) {}
 
     public OrderId orderId() {
         return orderId;
