@@ -14,6 +14,7 @@ import java.util.function.Consumer;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Alert.AlertType;
+import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar.ButtonData;
 import javafx.scene.control.ButtonType;
 import javafx.scene.layout.Region;
@@ -150,6 +151,9 @@ public class Dialogs {
         alert.setHeaderText(header);
         var pane = alert.getDialogPane();
         pane.setMinHeight(Region.USE_PREF_SIZE); // otherwise long translations are cut off
+        for (ButtonType button : buttons) {
+            ((Button) pane.lookupButton(button)).setMinWidth(Region.USE_PREF_SIZE);
+        }
         var activeWindow = ActiveWindow.find();
         activeWindow.ifPresent(owner -> {
             alert.initOwner(owner);
