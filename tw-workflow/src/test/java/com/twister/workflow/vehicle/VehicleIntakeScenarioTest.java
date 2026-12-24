@@ -119,6 +119,22 @@ class VehicleIntakeScenarioTest {
     }
 
     @Test
+    void vehicleOfAnotherCustomerIsNotTakenInAndUsesNoOrderNumber() {
+        CustomerId ivanova = workflow.customers.register("Ivanova");
+        CustomerId smirnov = workflow.customers.register("Smirnov");
+        SubjectId cube = register.handle(registration(ivanova, "Blue Cube")).asSubject();
+
+        assertThatThrownBy(() -> accept.handle(new AcceptOrder(smirnov, cube, "Flat tyre", TestWorkflow.DUE)))
+                .isInstanceOf(DomainException.class)
+                .satisfies(
+                        e -> assertThat(((DomainException) e).messageKey()).isEqualTo("order.subject.otherCustomer"));
+        assertThat(workflow.events.published()).isEmpty();
+
+        var accepted = accept.handle(new AcceptOrder(ivanova, cube, "Flat tyre", TestWorkflow.DUE));
+        assertThat(accepted.number().sequence()).isOne();
+    }
+
+    @Test
     void vehicleOfAnUnknownCustomerIsNotTakenIn() {
         VehicleId id = register.handle(registration(workflow.customers.register("Ivanova"), "Blue Cube"));
 

@@ -1,6 +1,7 @@
 package com.twister.desktop.intake;
 
 import com.twister.desktop.shared.Background;
+import com.twister.desktop.shared.ui.DateFields;
 import com.twister.desktop.shared.ui.FormFields;
 import com.twister.desktop.shared.ui.FormFields.RequiredField;
 import com.twister.domain.customer.CustomerId;
@@ -65,6 +66,7 @@ public class IntakeViewModel {
     private final ObjectProperty<OwnedVehicle> vehicle = new SimpleObjectProperty<>();
     private final StringProperty complaint = new SimpleStringProperty("");
     private final ObjectProperty<LocalDate> dueDate = new SimpleObjectProperty<>();
+    private final BooleanProperty dueDateTyped = new SimpleBooleanProperty();
     private final BooleanProperty busy = new SimpleBooleanProperty();
     private final ObjectProperty<AcceptedOrder> accepted = new SimpleObjectProperty<>();
     private final StringProperty errorKey = new SimpleStringProperty();
@@ -90,11 +92,13 @@ public class IntakeViewModel {
         newVehicle = new NewVehicleForm(registerVehicle, vehicleChoices, addVehicleBrand, background, clock);
         ObjectBinding<List<String>> lacking = FormFields.missingFields(
                 new RequiredField("intake.required.customer", customer.isNull()),
-                new RequiredField("intake.required.vehicle", vehicle.isNull()),
+                // The form for a new vehicle hides the vehicles to choose from, so the one chosen before does not
+                // count.
+                new RequiredField("intake.required.vehicle", vehicle.isNull().or(newVehicle.openProperty())),
                 new RequiredField(
                         "intake.required.complaint",
                         complaint.map(String::isBlank).orElse(true)),
-                new RequiredField("intake.required.due", dueDate.isNull()));
+                new RequiredField("intake.required.due", dueDate.isNull().and(dueDateTyped.not())));
         // Nothing is missing while the order is being accepted or once it is.
         missingFields = Bindings.createObjectBinding(
                 () -> busy.get() || accepted.get() != null ? List.of() : lacking.get(), lacking, busy, accepted);
@@ -182,10 +186,17 @@ public class IntakeViewModel {
         if (owner == null) {
             return;
         }
-        newVehicle.save(owner.id(), added -> {
-            vehicles.add(added);
-            vehicle.set(added);
-        });
+        newVehicle.save(
+                owner.id(),
+                added -> {
+                    // The desk may have moved on to another customer; the vehicle is stored and found next time.
+                    CustomerMatch now = customer.get();
+                    if (now != null && now.id().equals(owner.id())) {
+                        vehicles.add(added);
+                    }
+                },
+                // After a cancelled form it is only offered: the desk may mean another vehicle by now.
+                vehicle::set);
     }
 
     /** The workshop's calendar day, the one the due date may not be before. */
@@ -205,7 +216,7 @@ public class IntakeViewModel {
     }
 
     public void accept() {
-        if (!canAccept.get()) {
+        if (!canAccept.get() || dueDate.get() == null) {
             return;
         }
         var command = new AcceptOrder(
@@ -288,6 +299,14 @@ public class IntakeViewModel {
         return dueDate;
     }
 
+    /**
+     * True while the date field holds text that is a date, also before the field has read it: the button may then be
+     * pressed, and the screen reads the field first.
+     */
+    public BooleanProperty dueDateTypedProperty() {
+        return dueDateTyped;
+    }
+
     /** True while the order is being accepted. */
     public BooleanProperty busyProperty() {
         return busy;
@@ -320,7 +339,8 @@ public class IntakeViewModel {
     static String fieldOf(String key) {
         return switch (key) {
             case String value when value.startsWith("order.complaint.") -> "complaint";
-            case String value when value.startsWith("order.dueDate.") -> "dueDate";
+            case String value
+            when value.startsWith("order.dueDate.") || value.equals(DateFields.UNREADABLE) -> "dueDate";
             case null, default -> null;
         };
     }

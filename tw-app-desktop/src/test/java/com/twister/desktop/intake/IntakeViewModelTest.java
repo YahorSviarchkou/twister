@@ -2,6 +2,8 @@ package com.twister.desktop.intake;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.twister.desktop.shared.Background;
+import com.twister.desktop.shared.DeferredBackground;
 import com.twister.desktop.shared.DirectBackground;
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.order.OrderNumber;
@@ -9,6 +11,7 @@ import com.twister.domain.order.RepairOrder;
 import com.twister.domain.vehicle.VehicleId;
 import com.twister.workflow.customer.CustomerCardTestWorkflow;
 import com.twister.workflow.customer.CustomerMatch;
+import com.twister.workflow.customer.ShowCustomer;
 import com.twister.workflow.order.support.SwitchableActor;
 import com.twister.workflow.order.support.TestWorkflow;
 import com.twister.workflow.vehicle.AddVehicleBrand;
@@ -23,16 +26,7 @@ class IntakeViewModelTest {
 
     private final CustomerCardTestWorkflow people = new CustomerCardTestWorkflow();
     private final TestWorkflow orders = people.orders;
-    private final IntakeViewModel model = new IntakeViewModel(
-            people.find,
-            people.show,
-            people.register,
-            people.registerVehicle,
-            orders.accept,
-            people.vehicleChoices,
-            people.addVehicleBrand,
-            orders.clock,
-            new DirectBackground());
+    private final IntakeViewModel model = modelOn(new DirectBackground());
 
     private CustomerId ivanova;
     private VehicleId blueCube;
@@ -279,6 +273,93 @@ class IntakeViewModelTest {
     }
 
     @Test
+    void theVehicleChosenBeforeDoesNotCountWhileANewOneIsTypedIn() {
+        chooseIvanova();
+        model.complaintProperty().set("Brakes squeal");
+        model.dueInDays(4);
+        model.openNewVehicle();
+        model.newVehicle().nameProperty().set("Red Merida");
+
+        assertThat(model.canAccept().get()).isFalse();
+        assertThat(model.missingFieldsProperty().getValue()).containsExactly("intake.required.vehicle");
+        model.accept();
+        assertThat(orders.orders.all()).isEmpty();
+
+        model.newVehicle().cancel();
+        assertThat(model.vehicleProperty().get().id()).isEqualTo(blueCube);
+        assertThat(model.canAccept().get()).isTrue();
+
+        model.openNewVehicle();
+        model.newVehicle().nameProperty().set("Red Merida");
+        model.saveNewVehicle();
+        model.accept();
+
+        assertThat(orders.stored(model.acceptedProperty().get().id()).subjectId())
+                .isEqualTo(model.vehicleProperty().get().id().asSubject())
+                .isNotEqualTo(blueCube.asSubject());
+    }
+
+    @Test
+    void aVehicleRegisteredLateIsNotGivenToTheNextCustomer() {
+        CustomerId smirnov = people.customer("Smirnov", "Oleg", "+375337654321");
+        var answers = new DeferredBackground();
+        var slow = modelOn(answers);
+        slow.choose(match(ivanova));
+        slow.openNewVehicle();
+        slow.newVehicle().nameProperty().set("Red Merida");
+        slow.saveNewVehicle();
+
+        slow.changeCustomer();
+        slow.choose(match(smirnov));
+        slow.openNewVehicle();
+        slow.newVehicle().nameProperty().set("Grey Kugoo");
+        answers.deliverAll();
+
+        assertThat(slow.vehicles()).isEmpty();
+        assertThat(slow.vehicleProperty().get()).isNull();
+        // What is typed for the next customer stays.
+        assertThat(slow.newVehicle().openProperty().get()).isTrue();
+        assertThat(slow.newVehicle().nameProperty().get()).isEqualTo("Grey Kugoo");
+    }
+
+    @Test
+    void aVehicleRegisteredAfterItsFormWasCancelledIsOfferedButNotChosen() {
+        var answers = new DeferredBackground();
+        var slow = modelOn(answers);
+        slow.choose(match(ivanova));
+        slow.openNewVehicle();
+        slow.newVehicle().nameProperty().set("Red Merida");
+        slow.saveNewVehicle();
+
+        slow.newVehicle().cancel();
+        answers.deliverAll();
+
+        assertThat(slow.vehicles())
+                .extracting(CustomerMatch.OwnedVehicle::name)
+                .containsExactly("Blue Cube", "Red Merida");
+        assertThat(slow.vehicleProperty().get().id()).isEqualTo(blueCube);
+    }
+
+    @Test
+    void aLateVehicleIsNotChosenBehindTheNextNewVehicleForm() {
+        var answers = new DeferredBackground();
+        var slow = modelOn(answers);
+        slow.choose(match(ivanova));
+        slow.openNewVehicle();
+        slow.newVehicle().nameProperty().set("Red Merida");
+        slow.saveNewVehicle();
+        slow.newVehicle().cancel();
+        slow.openNewVehicle();
+        slow.newVehicle().nameProperty().set("Grey Kugoo");
+
+        answers.deliverAll();
+
+        assertThat(slow.vehicleProperty().get().id()).isEqualTo(blueCube);
+        assertThat(slow.vehicles()).hasSize(2);
+        assertThat(slow.newVehicle().nameProperty().get()).isEqualTo("Grey Kugoo");
+    }
+
+    @Test
     void shortcutsPromiseDaysFromTheWorkshopsToday() {
         assertThat(model.today()).isEqualTo(TestWorkflow.TODAY);
 
@@ -456,5 +537,22 @@ class IntakeViewModelTest {
     private void search(String text) {
         model.queryProperty().set(text);
         model.search();
+    }
+
+    private CustomerMatch match(CustomerId id) {
+        return people.show.handle(new ShowCustomer(id));
+    }
+
+    private IntakeViewModel modelOn(Background background) {
+        return new IntakeViewModel(
+                people.find,
+                people.show,
+                people.register,
+                people.registerVehicle,
+                orders.accept,
+                people.vehicleChoices,
+                people.addVehicleBrand,
+                orders.clock,
+                background);
     }
 }
