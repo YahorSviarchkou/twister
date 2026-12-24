@@ -341,6 +341,25 @@ class IntakeViewModelTest {
     }
 
     @Test
+    void aLateVehicleIsNotChosenBehindTheNextNewVehicleForm() {
+        var answers = new DeferredBackground();
+        var slow = modelOn(answers);
+        slow.choose(match(ivanova));
+        slow.openNewVehicle();
+        slow.newVehicle().nameProperty().set("Red Merida");
+        slow.saveNewVehicle();
+        slow.newVehicle().cancel();
+        slow.openNewVehicle();
+        slow.newVehicle().nameProperty().set("Grey Kugoo");
+
+        answers.deliverAll();
+
+        assertThat(slow.vehicleProperty().get().id()).isEqualTo(blueCube);
+        assertThat(slow.vehicles()).hasSize(2);
+        assertThat(slow.newVehicle().nameProperty().get()).isEqualTo("Grey Kugoo");
+    }
+
+    @Test
     void shortcutsPromiseDaysFromTheWorkshopsToday() {
         assertThat(model.today()).isEqualTo(TestWorkflow.TODAY);
 

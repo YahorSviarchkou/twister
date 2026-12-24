@@ -66,6 +66,7 @@ public class IntakeViewModel {
     private final ObjectProperty<OwnedVehicle> vehicle = new SimpleObjectProperty<>();
     private final StringProperty complaint = new SimpleStringProperty("");
     private final ObjectProperty<LocalDate> dueDate = new SimpleObjectProperty<>();
+    private final BooleanProperty dueDateTyped = new SimpleBooleanProperty();
     private final BooleanProperty busy = new SimpleBooleanProperty();
     private final ObjectProperty<AcceptedOrder> accepted = new SimpleObjectProperty<>();
     private final StringProperty errorKey = new SimpleStringProperty();
@@ -97,7 +98,7 @@ public class IntakeViewModel {
                 new RequiredField(
                         "intake.required.complaint",
                         complaint.map(String::isBlank).orElse(true)),
-                new RequiredField("intake.required.due", dueDate.isNull()));
+                new RequiredField("intake.required.due", dueDate.isNull().and(dueDateTyped.not())));
         // Nothing is missing while the order is being accepted or once it is.
         missingFields = Bindings.createObjectBinding(
                 () -> busy.get() || accepted.get() != null ? List.of() : lacking.get(), lacking, busy, accepted);
@@ -185,18 +186,17 @@ public class IntakeViewModel {
         if (owner == null) {
             return;
         }
-        newVehicle.save(owner.id(), added -> {
-            // The desk may have moved on to another customer meanwhile; the vehicle is stored and found next time.
-            CustomerMatch now = customer.get();
-            if (now == null || !now.id().equals(owner.id())) {
-                return;
-            }
-            vehicles.add(added);
-            // After a cancelled form it is only offered: the desk may have chosen another vehicle since.
-            if (newVehicle.openProperty().get()) {
-                vehicle.set(added);
-            }
-        });
+        newVehicle.save(
+                owner.id(),
+                added -> {
+                    // The desk may have moved on to another customer; the vehicle is stored and found next time.
+                    CustomerMatch now = customer.get();
+                    if (now != null && now.id().equals(owner.id())) {
+                        vehicles.add(added);
+                    }
+                },
+                // After a cancelled form it is only offered: the desk may mean another vehicle by now.
+                vehicle::set);
     }
 
     /** The workshop's calendar day, the one the due date may not be before. */
@@ -216,7 +216,7 @@ public class IntakeViewModel {
     }
 
     public void accept() {
-        if (!canAccept.get()) {
+        if (!canAccept.get() || dueDate.get() == null) {
             return;
         }
         var command = new AcceptOrder(
@@ -297,6 +297,14 @@ public class IntakeViewModel {
 
     public ObjectProperty<LocalDate> dueDateProperty() {
         return dueDate;
+    }
+
+    /**
+     * True while the date field holds text that is a date, also before the field has read it: the button may then be
+     * pressed, and the screen reads the field first.
+     */
+    public BooleanProperty dueDateTypedProperty() {
+        return dueDateTyped;
     }
 
     /** True while the order is being accepted. */

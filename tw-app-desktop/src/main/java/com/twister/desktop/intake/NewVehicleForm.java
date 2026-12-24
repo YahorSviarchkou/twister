@@ -77,9 +77,10 @@ public class NewVehicleForm {
      * Registers the vehicle for this customer, adding a brand typed that is not known yet. An answer that comes after
      * the form was closed or opened anew leaves the form alone.
      *
-     * @param onRegistered receives the vehicle as the customer search would list it, before the form closes
+     * @param onRegistered receives the vehicle as the customer search would list it
+     * @param onFinished receives it as well, only if the form is still the one that was saved
      */
-    public void save(CustomerId owner, Consumer<OwnedVehicle> onRegistered) {
+    public void save(CustomerId owner, Consumer<OwnedVehicle> onRegistered, Consumer<OwnedVehicle> onFinished) {
         String typedYear = year.get().strip();
         Integer issueYear = typedYear.isEmpty() ? null : yearOf(typedYear);
         if (!typedYear.isEmpty() && issueYear == null) {
@@ -115,6 +116,7 @@ public class NewVehicleForm {
                     onRegistered.accept(owned);
                     if (saved == entry) {
                         clear();
+                        onFinished.accept(owned);
                     }
                     typeAndBrand.load(errorKey::set);
                 },
