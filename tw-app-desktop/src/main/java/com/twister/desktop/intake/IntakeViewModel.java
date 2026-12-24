@@ -1,6 +1,7 @@
 package com.twister.desktop.intake;
 
 import com.twister.desktop.shared.Background;
+import com.twister.desktop.shared.ui.DateFields;
 import com.twister.desktop.shared.ui.FormFields;
 import com.twister.desktop.shared.ui.FormFields.RequiredField;
 import com.twister.domain.customer.CustomerId;
@@ -330,7 +331,8 @@ public class IntakeViewModel {
     static String fieldOf(String key) {
         return switch (key) {
             case String value when value.startsWith("order.complaint.") -> "complaint";
-            case String value when value.startsWith("order.dueDate.") -> "dueDate";
+            case String value
+            when value.startsWith("order.dueDate.") || value.equals(DateFields.UNREADABLE) -> "dueDate";
             case null, default -> null;
         };
     }

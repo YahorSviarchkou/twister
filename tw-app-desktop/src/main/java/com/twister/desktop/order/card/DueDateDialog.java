@@ -1,20 +1,19 @@
 package com.twister.desktop.order.card;
 
 import com.twister.desktop.shared.MessageLabels;
+import com.twister.desktop.shared.ui.DateFields;
+import com.twister.desktop.shared.ui.LocalizedDates;
 import com.twister.domain.order.OrderId;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
+import java.time.Clock;
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
-import java.time.format.FormatStyle;
 import javafx.beans.binding.Bindings;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.layout.VBox;
-import javafx.util.StringConverter;
 
 /** The window to move the due date; see {@link DueDateDialogViewModel}. */
 @FxView
@@ -22,6 +21,7 @@ public class DueDateDialog {
 
     private final DueDateDialogViewModel model;
     private final FxMessages messages;
+    private final Clock clock;
 
     @FXML
     private VBox root;
@@ -38,33 +38,16 @@ public class DueDateDialog {
     @FXML
     private Button saveButton;
 
-    public DueDateDialog(DueDateDialogViewModel model, FxMessages messages) {
+    public DueDateDialog(DueDateDialogViewModel model, FxMessages messages, Clock clock) {
         this.model = model;
         this.messages = messages;
+        this.clock = clock;
     }
 
     @FXML
     void initialize() {
-        // The picker formats in the JVM's language otherwise, not in the one selected in Twister.
-        var format = DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(messages.locale());
-        dueDate.setConverter(new StringConverter<>() {
-            @Override
-            public String toString(LocalDate date) {
-                return date == null ? "" : format.format(date);
-            }
-
-            @Override
-            public LocalDate fromString(String text) {
-                if (text == null || text.isBlank()) {
-                    return null;
-                }
-                try {
-                    return LocalDate.parse(text.strip(), format);
-                } catch (DateTimeParseException notADate) {
-                    return null;
-                }
-            }
-        });
+        var dates = new LocalizedDates(messages.locale(), clock);
+        DateFields.bind(dueDate, dates, model.errorKeyProperty());
         dueDate.valueProperty().bindBidirectional(model.dueDateProperty());
         storedDueDate
                 .textProperty()
@@ -73,7 +56,7 @@ public class DueDateDialog {
                                 ? ""
                                 : messages.get(
                                         "dueDateDialog.current",
-                                        format.format(
+                                        dates.format(
                                                 model.storedDueDateProperty().get())),
                         model.storedDueDateProperty()));
         storedDueDate.visibleProperty().bind(model.storedDueDateProperty().isNotNull());

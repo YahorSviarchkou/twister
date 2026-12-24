@@ -2,7 +2,9 @@ package com.twister.desktop.intake;
 
 import com.twister.desktop.order.card.OrderCardView;
 import com.twister.desktop.print.PrintPreview;
+import com.twister.desktop.shared.ui.DateFields;
 import com.twister.desktop.shared.ui.FormFields;
+import com.twister.desktop.shared.ui.LocalizedDates;
 import com.twister.desktop.vehicle.TypeAndBrandFields;
 import com.twister.desktop.vehicle.VehicleTypeNames;
 import com.twister.domain.customer.CustomerId;
@@ -13,10 +15,8 @@ import com.twister.fx.javafx.view.FxView;
 import com.twister.workflow.customer.CustomerMatch;
 import com.twister.workflow.customer.CustomerMatch.OwnedVehicle;
 import com.twister.workflow.vehicle.VehicleTypeChoice;
+import java.time.Clock;
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
-import java.time.format.FormatStyle;
 import java.time.format.TextStyle;
 import java.util.ArrayList;
 import java.util.List;
@@ -49,7 +49,6 @@ import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.util.Duration;
-import javafx.util.StringConverter;
 import org.kordamp.ikonli.feather.Feather;
 import org.kordamp.ikonli.javafx.FontIcon;
 
@@ -65,7 +64,7 @@ public class IntakeView {
     private final FxMessages messages;
     private final Navigator navigator;
     private final PrintPreview printPreview;
-    private final DateTimeFormatter dates;
+    private final LocalizedDates dates;
 
     @FXML
     private VBox root;
@@ -228,12 +227,13 @@ public class IntakeView {
 
     private final ToggleGroup vehicleChoice = new ToggleGroup();
 
-    public IntakeView(IntakeViewModel model, FxMessages messages, Navigator navigator, PrintPreview printPreview) {
+    public IntakeView(
+            IntakeViewModel model, FxMessages messages, Navigator navigator, PrintPreview printPreview, Clock clock) {
         this.model = model;
         this.messages = messages;
         this.navigator = navigator;
         this.printPreview = printPreview;
-        dates = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(messages.locale());
+        dates = new LocalizedDates(messages.locale(), clock);
     }
 
     @FXML
@@ -254,6 +254,8 @@ public class IntakeView {
         root.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
             if (ACCEPT.match(event)) {
                 event.consume();
+                // The shortcut leaves the focus in the picker, which then has not read what was typed.
+                dueDate.commitValue();
                 model.accept();
             }
         });
@@ -444,7 +446,7 @@ public class IntakeView {
     private void bindComplaintAndDueDate() {
         complaint.textProperty().bindBidirectional(model.complaintProperty());
         dueDate.valueProperty().bindBidirectional(model.dueDateProperty());
-        dueDate.setConverter(new LocalizedDates());
+        DateFields.bind(dueDate, dates, model.errorKeyProperty());
         dueDate.setDayCellFactory(picker -> new DateCell() {
             @Override
             public void updateItem(LocalDate day, boolean empty) {
@@ -579,27 +581,6 @@ public class IntakeView {
                     messages.get("intake.match.vehicles", match.vehicles().size()), visits(match)));
             details.getStyleClass().add("tw-intake-hint");
             setGraphic(new VBox(2, new HBox(12, title, phoneLabel), details));
-        }
-    }
-
-    /** Dates typed and shown in the selected language, not the one of the operating system. */
-    private final class LocalizedDates extends StringConverter<LocalDate> {
-
-        @Override
-        public String toString(LocalDate date) {
-            return date == null ? "" : dates.format(date);
-        }
-
-        @Override
-        public LocalDate fromString(String text) {
-            if (text == null || text.isBlank()) {
-                return null;
-            }
-            try {
-                return LocalDate.parse(text.strip(), dates);
-            } catch (DateTimeParseException e) {
-                return model.dueDateProperty().get();
-            }
         }
     }
 }
