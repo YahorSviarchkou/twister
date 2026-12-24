@@ -111,6 +111,7 @@ public class OrderCardViewModel {
     private final ObservableList<OrderAction> actions = FXCollections.observableArrayList();
     private final ObservableList<HistoryLine> history = FXCollections.observableArrayList();
     private final ReadOnlyBooleanWrapper mayDiagnose = new ReadOnlyBooleanWrapper();
+    private final ReadOnlyBooleanWrapper diagnosisBusy = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper mayChangeDueDate = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper mayChangeItems = new ReadOnlyBooleanWrapper();
     private final ReadOnlyObjectWrapper<WorkItemDialogViewModel.Mode> itemMode = new ReadOnlyObjectWrapper<>();
@@ -195,39 +196,59 @@ public class OrderCardViewModel {
 
     /** Stores the findings and the fee as typed; a blank fee is no fee. */
     public void recordDiagnosis() {
-        recordDiagnosis(() -> doneKey.set("orderCard.diagnosis.saved"));
+        recordDiagnosis(findings.get(), fee.get(), () -> doneKey.set("orderCard.diagnosis.saved"));
     }
 
-    private void recordDiagnosis(Runnable onStored) {
-        Money amount = Money.ZERO;
-        if (!fee.get().isBlank()) {
-            Optional<Money> parsed = MoneyFormat.parse(fee.get(), locale);
-            if (parsed.isEmpty()) {
-                errorKey.set(null);
-                errorKey.set("money.invalid");
-                return;
-            }
-            amount = parsed.get();
+    private void recordDiagnosis(String typedFindings, String typedFee, Runnable onStored) {
+        Optional<Money> charged = feeOf(typedFee);
+        if (charged.isEmpty()) {
+            fail("money.invalid");
+            return;
         }
-        Money charged = amount;
-        String text = findings.get();
-        act(id -> recordDiagnosis.handle(new RecordDiagnosis(id, text, charged)), loaded -> onStored.run());
+        actOnDiagnosis(
+                id -> recordDiagnosis.handle(new RecordDiagnosis(id, typedFindings, charged.get())),
+                loaded -> onStored.run());
     }
 
-    // Runs the step once nothing typed would be lost by it; a refused save keeps the order in the diagnosis.
+    private Optional<Money> feeOf(String typed) {
+        return typed.isBlank() ? Optional.of(Money.ZERO) : MoneyFormat.parse(typed, locale);
+    }
+
+    /**
+     * Runs the step once nothing typed would be lost by it. A refused save or step keeps the order in the diagnosis
+     * and the typing on the card.
+     */
     private void endDiagnosis(Runnable step) {
+        if (diagnosisBusy.get()) {
+            return;
+        }
         if (!diagnosisUnsaved()) {
             step.run();
             return;
         }
+        // A refresh may replace the fields while the question is open; what was asked about is what gets stored.
+        String typedFindings = findings.get();
+        String typedFee = fee.get();
         switch (askAboutUnsaved.get()) {
-            case SAVE -> recordDiagnosis(step);
-            case DISCARD -> {
-                showStoredDiagnosis();
-                step.run();
-            }
+            case SAVE -> recordDiagnosis(typedFindings, typedFee, step);
+            case DISCARD -> step.run();
             case KEEP_EDITING -> {}
         }
+    }
+
+    // Nothing may be typed or started meanwhile: the answer replaces the fields or ends the diagnosis.
+    private void actOnDiagnosis(Consumer<OrderId> work, Consumer<Loaded> onDone) {
+        if (diagnosisBusy.get()) {
+            return;
+        }
+        diagnosisBusy.set(true);
+        act(
+                work,
+                loaded -> {
+                    diagnosisBusy.set(false);
+                    onDone.accept(loaded);
+                },
+                () -> diagnosisBusy.set(false));
     }
 
     private boolean diagnosisUnsaved() {
@@ -236,8 +257,8 @@ public class OrderCardViewModel {
         }
         String storedFindings = shownDiagnosis == null ? "" : shownDiagnosis.findings();
         Money storedFee = shownDiagnosis == null ? Money.ZERO : shownDiagnosis.fee();
-        Optional<Money> typedFee = fee.get().isBlank() ? Optional.of(Money.ZERO) : MoneyFormat.parse(fee.get(), locale);
-        return !findings.get().strip().equals(storedFindings.strip()) || !typedFee.equals(Optional.of(storedFee));
+        return !findings.get().strip().equals(storedFindings.strip())
+                || !feeOf(fee.get()).equals(Optional.of(storedFee));
     }
 
     private void showStoredDiagnosis() {
@@ -247,7 +268,7 @@ public class OrderCardViewModel {
 
     /** Sends the estimate to the customer; below the workshop's threshold it is approved at once. */
     public void submitEstimate() {
-        endDiagnosis(() -> act(id -> submitEstimate.handle(new SubmitEstimate(id)), loaded -> {
+        endDiagnosis(() -> actOnDiagnosis(id -> submitEstimate.handle(new SubmitEstimate(id)), loaded -> {
             if (approvedAutomatically(loaded.card())) {
                 doneKey.set("orderCard.estimate.approvedAutomatically");
             } else {
@@ -257,7 +278,7 @@ public class OrderCardViewModel {
     }
 
     public void closeWithoutRepair() {
-        endDiagnosis(() -> act(
+        endDiagnosis(() -> actOnDiagnosis(
                 id -> closeWithoutRepair.handle(new CloseWithoutRepair(id)),
                 loaded -> doneKey.set("orderCard.closed")));
     }
@@ -448,6 +469,11 @@ public class OrderCardViewModel {
         return mayDiagnose.getReadOnlyProperty();
     }
 
+    /** True while the diagnosis is being stored or ended; its fields wait. */
+    public ReadOnlyBooleanProperty diagnosisBusyProperty() {
+        return diagnosisBusy.getReadOnlyProperty();
+    }
+
     public ReadOnlyBooleanProperty mayChangeDueDateProperty() {
         return mayChangeDueDate.getReadOnlyProperty();
     }
@@ -518,6 +544,11 @@ public class OrderCardViewModel {
 
     // The card comes back with the action, so its status is known when the success is announced.
     private void act(Consumer<OrderId> work, Consumer<Loaded> onDone) {
+        act(work, onDone, () -> {});
+    }
+
+    /** @param onNotDone runs after a refusal and after any other failure */
+    private void act(Consumer<OrderId> work, Consumer<Loaded> onDone, Runnable onNotDone) {
         int load = ++latestLoad;
         OrderId id = orderId;
         doneKey.set(null);
@@ -532,7 +563,11 @@ public class OrderCardViewModel {
                     }
                     onDone.accept(loaded);
                 },
-                refused -> actionRefused(id, refused.messageKey()));
+                refused -> {
+                    onNotDone.run();
+                    actionRefused(id, refused.messageKey());
+                },
+                onNotDone);
     }
 
     private void actionRefused(OrderId id, String key) {

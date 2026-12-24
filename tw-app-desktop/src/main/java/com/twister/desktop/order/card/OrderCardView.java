@@ -244,8 +244,10 @@ public class OrderCardView {
         model.whenDiagnosisUnsaved(this::askAboutUnsavedDiagnosis);
         findings.textProperty().bindBidirectional(model.findingsProperty());
         fee.textProperty().bindBidirectional(model.feeProperty());
-        findings.editableProperty().bind(model.mayDiagnoseProperty());
-        fee.editableProperty().bind(model.mayDiagnoseProperty());
+        var editable =
+                model.mayDiagnoseProperty().and(model.diagnosisBusyProperty().not());
+        findings.editableProperty().bind(editable);
+        fee.editableProperty().bind(editable);
         saveDiagnosis.visibleProperty().bind(model.mayDiagnoseProperty());
         saveDiagnosis.managedProperty().bind(saveDiagnosis.visibleProperty());
         // Estimate jobs are added under the estimate; extra work above the items, where the repair is followed.

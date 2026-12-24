@@ -44,19 +44,7 @@ class OrderCardViewModelTest {
 
     private final TestWorkflow workflow = new TestWorkflow();
     private final DirectBackground background = new DirectBackground();
-    private final OrderCardViewModel model = new OrderCardViewModel(
-            workflow.openOrder,
-            workflow.startDiagnosis,
-            workflow.recordDiagnosis,
-            workflow.submitEstimate,
-            workflow.closeWithoutRepair,
-            workflow.cancel,
-            workflow.handOver,
-            workflow.changeWorkItem,
-            workflow.session,
-            workflow.access,
-            background,
-            MESSAGES);
+    private final OrderCardViewModel model = modelOn(background);
 
     @Test
     void frontDeskMayCancelANewOrderAndMoveItsDueDateButNotDiagnoseIt() {
@@ -213,6 +201,86 @@ class OrderCardViewModelTest {
         assertThat(model.errorKeyProperty().get()).isEqualTo("money.invalid");
         assertThat(card().order().status()).isEqualTo(OrderStatus.DIAGNOSIS);
         assertThat(model.feeProperty().get()).isEqualTo("thirty");
+    }
+
+    @Test
+    void theDiagnosisWaitsWhileItIsStoredAndNoSecondStepStarts() {
+        OrderId id = workflow.diagnosedOrder();
+        workflow.addItem(id, 50_00);
+        var held = new HeldBackground();
+        var slow = modelOn(held);
+        slow.whenDiagnosisUnsaved(() -> OrderCardViewModel.UnsavedDiagnosis.SAVE);
+        slow.open(id);
+        held.finishAll();
+        slow.feeProperty().set("30");
+
+        slow.recordDiagnosis();
+        slow.submitEstimate();
+        slow.recordDiagnosis();
+
+        assertThat(held.waiting()).isOne();
+        assertThat(slow.diagnosisBusyProperty().get()).isTrue();
+        held.finishAll();
+        assertThat(slow.diagnosisBusyProperty().get()).isFalse();
+        assertThat(workflow.stored(id).status()).isEqualTo(OrderStatus.DIAGNOSIS);
+
+        // Saving first keeps the fields waiting until the estimate is out.
+        slow.feeProperty().set("40");
+        slow.submitEstimate();
+        held.finishNext();
+        assertThat(slow.diagnosisBusyProperty().get()).isTrue();
+        held.finishAll();
+        assertThat(slow.diagnosisBusyProperty().get()).isFalse();
+        assertThat(workflow.stored(id).status()).isEqualTo(OrderStatus.APPROVAL);
+        assertThat(slow.cardProperty().get().diagnosis().fee()).isEqualTo(new Money(40_00));
+    }
+
+    @Test
+    void theDiagnosisCanBeEditedAgainAfterAnUnexpectedFailure() {
+        OrderId id = workflow.diagnosedOrder();
+        var failing = new FailingBackground();
+        var broken = modelOn(failing);
+        broken.open(id);
+
+        broken.recordDiagnosis();
+
+        assertThat(broken.diagnosisBusyProperty().get()).isFalse();
+    }
+
+    @Test
+    void whatTheQuestionWasAboutIsSavedEvenIfTheCardWasRefreshedMeanwhile() {
+        OrderId id = workflow.diagnosedOrder();
+        workflow.addItem(id, 50_00);
+        model.open(id);
+        model.whenDiagnosisUnsaved(() -> {
+            workflow.recordDiagnosis.handle(new RecordDiagnosis(id, "Worn chain", new Money(20_00)));
+            model.reload();
+            return OrderCardViewModel.UnsavedDiagnosis.SAVE;
+        });
+        model.feeProperty().set("30");
+
+        model.submitEstimate();
+
+        assertThat(card().order().status()).isEqualTo(OrderStatus.APPROVAL);
+        assertThat(card().diagnosis().fee()).isEqualTo(new Money(30_00));
+    }
+
+    @Test
+    void aRefusedStepKeepsTheTypingThatWouldHaveBeenDiscarded() {
+        OrderId id = workflow.diagnosedOrder();
+        WorkItemId only = workflow.addItem(id, 50_00);
+        model.open(id);
+        model.whenDiagnosisUnsaved(() -> {
+            workflow.move(id, only, WorkItemAction.CANCEL);
+            return OrderCardViewModel.UnsavedDiagnosis.DISCARD;
+        });
+        model.feeProperty().set("30");
+
+        model.submitEstimate();
+
+        assertThat(card().order().status()).isEqualTo(OrderStatus.DIAGNOSIS);
+        assertThat(model.errorKeyProperty().get()).isNotNull();
+        assertThat(model.feeProperty().get()).isEqualTo("30");
     }
 
     @Test
@@ -1247,5 +1315,21 @@ class OrderCardViewModelTest {
                 new DirectBackground().run(work, onDone, onRefused, onFailed);
             }
         }
+    }
+
+    private OrderCardViewModel modelOn(Background on) {
+        return new OrderCardViewModel(
+                workflow.openOrder,
+                workflow.startDiagnosis,
+                workflow.recordDiagnosis,
+                workflow.submitEstimate,
+                workflow.closeWithoutRepair,
+                workflow.cancel,
+                workflow.handOver,
+                workflow.changeWorkItem,
+                workflow.session,
+                workflow.access,
+                on,
+                MESSAGES);
     }
 }
