@@ -44,6 +44,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javafx.beans.property.ReadOnlyBooleanProperty;
@@ -121,6 +122,7 @@ public class OrderCardViewModel {
     private final StringProperty doneKey = new SimpleStringProperty();
     private OrderId orderId;
     private OrderCard.Diagnosis shownDiagnosis;
+    private Supplier<UnsavedDiagnosis> askAboutUnsaved = () -> UnsavedDiagnosis.KEEP_EDITING;
     // Reads overlap when an action and a change announced by another screen arrive together; the latest one wins.
     private int latestLoad;
 
@@ -176,8 +178,27 @@ public class OrderCardViewModel {
         act(id -> startDiagnosis.handle(new StartDiagnosis(id)), loaded -> {});
     }
 
+    /** What to do with findings or a fee that are not stored when the diagnosis is about to end. */
+    public enum UnsavedDiagnosis {
+        SAVE,
+        DISCARD,
+        KEEP_EDITING
+    }
+
+    /**
+     * Asked before a step that ends the diagnosis while something typed is not stored, as it could not be stored any
+     * more afterwards. Without it such a step does nothing.
+     */
+    public void whenDiagnosisUnsaved(Supplier<UnsavedDiagnosis> ask) {
+        askAboutUnsaved = Objects.requireNonNull(ask, "ask");
+    }
+
     /** Stores the findings and the fee as typed; a blank fee is no fee. */
     public void recordDiagnosis() {
+        recordDiagnosis(() -> doneKey.set("orderCard.diagnosis.saved"));
+    }
+
+    private void recordDiagnosis(Runnable onStored) {
         Money amount = Money.ZERO;
         if (!fee.get().isBlank()) {
             Optional<Money> parsed = MoneyFormat.parse(fee.get(), locale);
@@ -190,24 +211,55 @@ public class OrderCardViewModel {
         }
         Money charged = amount;
         String text = findings.get();
-        act(
-                id -> recordDiagnosis.handle(new RecordDiagnosis(id, text, charged)),
-                loaded -> doneKey.set("orderCard.diagnosis.saved"));
+        act(id -> recordDiagnosis.handle(new RecordDiagnosis(id, text, charged)), loaded -> onStored.run());
+    }
+
+    // Runs the step once nothing typed would be lost by it; a refused save keeps the order in the diagnosis.
+    private void endDiagnosis(Runnable step) {
+        if (!diagnosisUnsaved()) {
+            step.run();
+            return;
+        }
+        switch (askAboutUnsaved.get()) {
+            case SAVE -> recordDiagnosis(step);
+            case DISCARD -> {
+                showStoredDiagnosis();
+                step.run();
+            }
+            case KEEP_EDITING -> {}
+        }
+    }
+
+    private boolean diagnosisUnsaved() {
+        if (!mayDiagnose.get()) {
+            return false;
+        }
+        String storedFindings = shownDiagnosis == null ? "" : shownDiagnosis.findings();
+        Money storedFee = shownDiagnosis == null ? Money.ZERO : shownDiagnosis.fee();
+        Optional<Money> typedFee = fee.get().isBlank() ? Optional.of(Money.ZERO) : MoneyFormat.parse(fee.get(), locale);
+        return !findings.get().strip().equals(storedFindings.strip()) || !typedFee.equals(Optional.of(storedFee));
+    }
+
+    private void showStoredDiagnosis() {
+        findings.set(shownDiagnosis == null ? "" : shownDiagnosis.findings());
+        fee.set(shownDiagnosis == null ? "" : MoneyFormat.format(shownDiagnosis.fee(), locale));
     }
 
     /** Sends the estimate to the customer; below the workshop's threshold it is approved at once. */
     public void submitEstimate() {
-        act(id -> submitEstimate.handle(new SubmitEstimate(id)), loaded -> {
+        endDiagnosis(() -> act(id -> submitEstimate.handle(new SubmitEstimate(id)), loaded -> {
             if (approvedAutomatically(loaded.card())) {
                 doneKey.set("orderCard.estimate.approvedAutomatically");
             } else {
                 doneKey.set("orderCard.estimate.submitted");
             }
-        });
+        }));
     }
 
     public void closeWithoutRepair() {
-        act(id -> closeWithoutRepair.handle(new CloseWithoutRepair(id)), loaded -> doneKey.set("orderCard.closed"));
+        endDiagnosis(() -> act(
+                id -> closeWithoutRepair.handle(new CloseWithoutRepair(id)),
+                loaded -> doneKey.set("orderCard.closed")));
     }
 
     /**
@@ -522,11 +574,11 @@ public class OrderCardViewModel {
                 .sorted()
                 .toList());
         history.setAll(HistoryLine.of(read));
-        // Typing is kept while the stored report stays the same, so a refresh does not wipe it.
-        if (!Objects.equals(read.diagnosis(), shownDiagnosis)) {
+        // Typing is kept while the stored report stays the same, so a refresh does not wipe it. Once the person cannot
+        // store it any more, it would only look stored.
+        if (!Objects.equals(read.diagnosis(), shownDiagnosis) || !mayDiagnose.get()) {
             shownDiagnosis = read.diagnosis();
-            findings.set(shownDiagnosis == null ? "" : shownDiagnosis.findings());
-            fee.set(shownDiagnosis == null ? "" : MoneyFormat.format(shownDiagnosis.fee(), locale));
+            showStoredDiagnosis();
         }
         card.set(read);
     }

@@ -238,6 +238,7 @@ public class OrderCardView {
         setUpItemsTable();
         setUpHistoryTable();
         historyTable.setItems(model.history());
+        model.whenDiagnosisUnsaved(this::askAboutUnsavedDiagnosis);
         findings.textProperty().bindBidirectional(model.findingsProperty());
         fee.textProperty().bindBidirectional(model.feeProperty());
         findings.editableProperty().bind(model.mayDiagnoseProperty());
@@ -466,6 +467,19 @@ public class OrderCardView {
             }
             default -> throw new IllegalStateException("The order takes " + action + " by itself");
         }
+    }
+
+    private OrderCardViewModel.UnsavedDiagnosis askAboutUnsavedDiagnosis() {
+        String save = "orderCard.diagnosis.unsaved.save";
+        String discard = "orderCard.diagnosis.unsaved.discard";
+        String chosen =
+                dialogs.choose("orderCard.diagnosis.unsaved", save, discard).orElse("");
+        if (chosen.equals(save)) {
+            return OrderCardViewModel.UnsavedDiagnosis.SAVE;
+        }
+        return chosen.equals(discard)
+                ? OrderCardViewModel.UnsavedDiagnosis.DISCARD
+                : OrderCardViewModel.UnsavedDiagnosis.KEEP_EDITING;
     }
 
     private void approveExtraWork(OrderCard.Item item) {

@@ -145,6 +145,103 @@ class OrderCardViewModelTest {
         assertThat(model.findingsProperty().get()).isEqualTo("Worn chain and a bent");
     }
 
+    /** Issue 218: the estimate went out with the stored fee while the card kept showing the typed one. */
+    @Test
+    void unsavedDiagnosisChangesStopTheStepsThatEndTheDiagnosis() {
+        OrderId id = workflow.diagnosedOrder();
+        model.open(id);
+        model.feeProperty().set("30");
+
+        model.closeWithoutRepair();
+
+        assertThat(card().order().status()).isEqualTo(OrderStatus.DIAGNOSIS);
+        assertThat(model.feeProperty().get()).isEqualTo("30");
+
+        workflow.addItem(id, 50_00);
+        model.reload();
+        model.submitEstimate();
+
+        assertThat(card().order().status()).isEqualTo(OrderStatus.DIAGNOSIS);
+        assertThat(model.feeProperty().get()).isEqualTo("30");
+        assertThat(model.doneKeyProperty().get()).isNull();
+    }
+
+    @Test
+    void unsavedDiagnosisChangesAreSavedBeforeTheOrderIsClosedWithoutRepair() {
+        model.whenDiagnosisUnsaved(() -> OrderCardViewModel.UnsavedDiagnosis.SAVE);
+        OrderId id = workflow.diagnosedOrder();
+        model.open(id);
+        model.findingsProperty().set("The frame is cracked");
+        model.feeProperty().set("30");
+
+        model.closeWithoutRepair();
+
+        assertThat(card().order().status()).isEqualTo(OrderStatus.READY);
+        assertThat(card().diagnosis().findings()).isEqualTo("The frame is cracked");
+        assertThat(card().diagnosis().fee()).isEqualTo(new Money(30_00));
+        assertThat(model.feeProperty().get()).isEqualTo("30.00");
+        assertThat(model.doneKeyProperty().get()).isEqualTo("orderCard.closed");
+    }
+
+    @Test
+    void discardedDiagnosisChangesDoNotStayOnTheCard() {
+        model.whenDiagnosisUnsaved(() -> OrderCardViewModel.UnsavedDiagnosis.DISCARD);
+        OrderId id = workflow.diagnosedOrder();
+        workflow.addItem(id, 50_00);
+        model.open(id);
+        model.findingsProperty().set("Worn chain and a bent");
+        model.feeProperty().set("30");
+
+        model.submitEstimate();
+
+        assertThat(card().order().status()).isEqualTo(OrderStatus.APPROVAL);
+        assertThat(card().diagnosis().fee()).isEqualTo(new Money(5_00));
+        assertThat(model.findingsProperty().get()).isEqualTo("Worn chain");
+        assertThat(model.feeProperty().get()).isEqualTo("5.00");
+    }
+
+    @Test
+    void aFeeThatCannotBeSavedKeepsTheOrderInTheDiagnosis() {
+        model.whenDiagnosisUnsaved(() -> OrderCardViewModel.UnsavedDiagnosis.SAVE);
+        OrderId id = workflow.diagnosedOrder();
+        workflow.addItem(id, 50_00);
+        model.open(id);
+        model.feeProperty().set("thirty");
+
+        model.submitEstimate();
+
+        assertThat(model.errorKeyProperty().get()).isEqualTo("money.invalid");
+        assertThat(card().order().status()).isEqualTo(OrderStatus.DIAGNOSIS);
+        assertThat(model.feeProperty().get()).isEqualTo("thirty");
+    }
+
+    @Test
+    void theSameFeeTypedDifferentlyIsNoChange() {
+        OrderId id = workflow.diagnosedOrder();
+        workflow.addItem(id, 50_00);
+        model.open(id);
+        model.findingsProperty().set("Worn chain ");
+        model.feeProperty().set("5");
+
+        model.submitEstimate();
+
+        assertThat(card().order().status()).isEqualTo(OrderStatus.APPROVAL);
+    }
+
+    @Test
+    void onceSomeoneElseEndsTheDiagnosisTheCardShowsTheStoredReport() {
+        OrderId id = workflow.diagnosedOrder();
+        workflow.addItem(id, 50_00);
+        model.open(id);
+        model.feeProperty().set("30");
+        workflow.submitEstimate.handle(new SubmitEstimate(id));
+
+        model.ordersChanged(Set.of(id));
+
+        assertThat(model.mayDiagnoseProperty().get()).isFalse();
+        assertThat(model.feeProperty().get()).isEqualTo("5.00");
+    }
+
     @Test
     void readsTheOrderAgainOnlyWhenItChanged() {
         OrderId id = workflow.diagnosedOrder();
