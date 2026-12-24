@@ -41,11 +41,66 @@ class MoneyFormatTest {
         assertThat(MoneyFormat.parse("0", RUSSIAN)).contains(Money.ZERO);
     }
 
+    /** Issue 217: English read the comma of 12,50 as grouping and stored 1250.00. */
     @Test
-    void takesAKeypadPointWhereTheLanguageHasADecimalComma() {
-        assertThat(MoneyFormat.parse("1300.50", RUSSIAN)).contains(new Money(130_050));
-        // German groups with a point, so a point there is never a decimal separator.
-        assertThat(MoneyFormat.parse("1.300,50", Locale.GERMANY)).contains(new Money(130_050));
+    void takesAPointOrACommaBeforeOneOrTwoDigitsAsTheDecimalSeparator() {
+        for (Locale locale : List.of(Locale.US, RUSSIAN, Locale.GERMANY)) {
+            for (String separator : List.of(".", ",")) {
+                assertThat(MoneyFormat.parse("12" + separator + "50", locale)).contains(new Money(12_50));
+                assertThat(MoneyFormat.parse("1250" + separator + "50", locale)).contains(new Money(1_250_50));
+                assertThat(MoneyFormat.parse("1500" + separator + "5", locale)).contains(new Money(1_500_50));
+                assertThat(MoneyFormat.parse("0" + separator + "05", locale)).contains(new Money(5));
+                assertThat(MoneyFormat.parse(separator + "50", locale)).contains(new Money(50));
+            }
+            assertThat(MoneyFormat.parse("1,250.50", locale)).contains(new Money(1_250_50));
+            assertThat(MoneyFormat.parse("1.250,50", locale)).contains(new Money(1_250_50));
+            assertThat(MoneyFormat.parse("1 250,50", locale)).contains(new Money(1_250_50));
+        }
+    }
+
+    @Test
+    void takesGroupsOfThreeOnlyWithTheSeparatorOfTheLanguage() {
+        assertThat(MoneyFormat.parse("1,250", Locale.US)).contains(new Money(1_250_00));
+        assertThat(MoneyFormat.parse("1,250,000", Locale.US)).contains(new Money(1_250_000_00));
+        assertThat(MoneyFormat.parse("1 250", RUSSIAN)).contains(new Money(1_250_00));
+        assertThat(MoneyFormat.parse("1.250", Locale.GERMANY)).contains(new Money(1_250_00));
+
+        // One and a quarter with a digit too many, or a thousand: nobody can tell.
+        assertThat(MoneyFormat.parse("1.250", Locale.US)).isEmpty();
+        assertThat(MoneyFormat.parse("1.250", RUSSIAN)).isEmpty();
+        assertThat(MoneyFormat.parse("1,250", RUSSIAN)).isEmpty();
+    }
+
+    @Test
+    void refusesMisplacedSeparators() {
+        for (Locale locale : List.of(Locale.US, RUSSIAN, Locale.GERMANY)) {
+            for (String text : List.of(
+                    "12 50",
+                    "1,25,000",
+                    "1250,000",
+                    "12,5000",
+                    "0,500",
+                    "1,250,50",
+                    "1.250.50",
+                    "1,250 000",
+                    "1,,250",
+                    "12,",
+                    ",",
+                    "1 2,50")) {
+                assertThat(MoneyFormat.parse(text, locale)).as(text).isEmpty();
+            }
+        }
+    }
+
+    @Test
+    void readsBackWhatItFormats() {
+        for (Locale locale : List.of(Locale.US, RUSSIAN, Locale.GERMANY, Locale.forLanguageTag("de-CH"))) {
+            for (long minor : List.of(0L, 5L, 99_999L, 100_000L, 123_456_789L, Long.MAX_VALUE)) {
+                var money = new Money(minor);
+                assertThat(MoneyFormat.parse(MoneyFormat.format(money, locale), locale))
+                        .contains(money);
+            }
+        }
     }
 
     @Test
