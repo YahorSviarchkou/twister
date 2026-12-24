@@ -90,7 +90,9 @@ public class IntakeViewModel {
         newVehicle = new NewVehicleForm(registerVehicle, vehicleChoices, addVehicleBrand, background, clock);
         ObjectBinding<List<String>> lacking = FormFields.missingFields(
                 new RequiredField("intake.required.customer", customer.isNull()),
-                new RequiredField("intake.required.vehicle", vehicle.isNull()),
+                // The form for a new vehicle hides the vehicles to choose from, so the one chosen before does not
+                // count.
+                new RequiredField("intake.required.vehicle", vehicle.isNull().or(newVehicle.openProperty())),
                 new RequiredField(
                         "intake.required.complaint",
                         complaint.map(String::isBlank).orElse(true)),
@@ -183,8 +185,16 @@ public class IntakeViewModel {
             return;
         }
         newVehicle.save(owner.id(), added -> {
+            // The desk may have moved on to another customer meanwhile; the vehicle is stored and found next time.
+            CustomerMatch now = customer.get();
+            if (now == null || !now.id().equals(owner.id())) {
+                return;
+            }
             vehicles.add(added);
-            vehicle.set(added);
+            // After a cancelled form it is only offered: the desk may have chosen another vehicle since.
+            if (newVehicle.openProperty().get()) {
+                vehicle.set(added);
+            }
         });
     }
 

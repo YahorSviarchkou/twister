@@ -38,6 +38,8 @@ public class NewVehicleForm {
     private final StringProperty model = new SimpleStringProperty("");
     private final StringProperty year = new SimpleStringProperty("");
     private final StringProperty errorKey = new SimpleStringProperty();
+    // Grows whenever the form is opened or closed, so a late answer can tell that its input is gone.
+    private int entry;
     private final ObservableValue<List<String>> missingFields = FormFields.missingFields(new RequiredField(
             "intake.required.vehicleName", name.map(String::isBlank).orElse(true)));
 
@@ -72,9 +74,10 @@ public class NewVehicleForm {
     }
 
     /**
-     * Registers the vehicle for this customer, adding a brand typed that is not known yet.
+     * Registers the vehicle for this customer, adding a brand typed that is not known yet. An answer that comes after
+     * the form was closed or opened anew leaves the form alone.
      *
-     * @param onRegistered receives the vehicle as the customer search would list it
+     * @param onRegistered receives the vehicle as the customer search would list it, before the form closes
      */
     public void save(CustomerId owner, Consumer<OwnedVehicle> onRegistered) {
         String typedYear = year.get().strip();
@@ -86,6 +89,7 @@ public class NewVehicleForm {
         String typedName = name.get().strip();
         String typedModel = blankAsNull(model.get());
         TypeAndBrand.Picked picked = typeAndBrand.picked();
+        int saved = entry;
         background.run(
                 () -> {
                     VehicleBrandChoice brand = typeAndBrand.brand(picked);
@@ -108,12 +112,16 @@ public class NewVehicleForm {
                             typedModel);
                 },
                 owned -> {
-                    clear();
                     onRegistered.accept(owned);
+                    if (saved == entry) {
+                        clear();
+                    }
                     typeAndBrand.load(errorKey::set);
                 },
                 refused -> {
-                    errorKey.set(refused.messageKey());
+                    if (saved == entry) {
+                        errorKey.set(refused.messageKey());
+                    }
                     // A new brand may have been added before the vehicle was refused.
                     typeAndBrand.load(errorKey::set);
                 });
@@ -135,6 +143,7 @@ public class NewVehicleForm {
     }
 
     private void clear() {
+        entry++;
         open.set(false);
         name.set("");
         typeAndBrand.clear();
