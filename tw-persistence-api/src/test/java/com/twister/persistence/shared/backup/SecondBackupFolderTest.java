@@ -51,10 +51,12 @@ class SecondBackupFolderTest {
 
         new Parts().second.useSecondFolder(drive);
 
-        // The newest copy and those from before an update, only finished ones and never the live database.
+        // All kept copies, only finished ones and never the live database.
         assertThat(fileNames(drive))
                 .containsExactlyInAnyOrder(
-                        "twister-20261201-100000-000-schema-13.db", "twister-20261225-100000-000-manual.db");
+                        "twister-20261201-100000-000-schema-13.db",
+                        "twister-20261224-190000-000-exit.db",
+                        "twister-20261225-100000-000-manual.db");
         assertThat(drive.resolve("twister-20261225-100000-000-manual.db"))
                 .hasSameBinaryContentAs(backups.resolve("twister-20261225-100000-000-manual.db"));
         var status = new Parts().second.status();
@@ -87,6 +89,58 @@ class SecondBackupFolderTest {
 
         assertThat(parts.second.status().overdue(clock.instant())).isFalse();
         assertThat(parts.second.status().second().lastCopy()).isEqualTo(clock.instant());
+        // Also the day the drive was away.
+        assertThat(fileNames(drive))
+                .containsExactlyInAnyOrder(
+                        "twister-20261225-100000-000-manual.db",
+                        "twister-20261226-100000-000-manual.db",
+                        "twister-20261227-100000-000-manual.db");
+    }
+
+    @Test
+    void aCopyThatReachedTheDriveCountsEvenIfAnOlderOneFails() throws IOException {
+        var parts = new Parts();
+        parts.second.useSecondFolder(drive);
+        clock = Clock.fixed(NOW.plus(Duration.ofDays(3)), ZoneOffset.UTC);
+        parts = new Parts();
+        Files.writeString(backups.resolve("twister-20261220-100000-000-exit.db"), "older");
+        Files.createDirectories(
+                drive.resolve("twister-20261220-100000-000-exit.db").resolve("x"));
+
+        parts.second.copyNow();
+
+        var second = parts.second.status().second();
+        assertThat(second.failingSince()).isEqualTo(clock.instant());
+        assertThat(second.lastCopy()).isEqualTo(clock.instant());
+        assertThat(second.overdue(clock.instant())).isFalse();
+    }
+
+    @Test
+    void aCopyDatedAheadByAWrongClockHidesNothing() throws IOException {
+        Files.createDirectories(backups);
+        Files.writeString(backups.resolve("twister-20271225-100000-000-exit.db"), "from the future");
+
+        new Parts().second.useSecondFolder(drive);
+
+        assertThat(fileNames(drive)).contains("twister-20261225-100000-000-manual.db");
+        var status = new Parts().second.status();
+        assertThat(status.main().lastCopy()).isEqualTo(NOW);
+        assertThat(status.second().lastCopy()).isEqualTo(NOW);
+    }
+
+    @Test
+    void aChoiceThatCannotBeSavedIsNotConfirmed() throws IOException {
+        var second = new Parts().second;
+        second.useSecondFolder(drive);
+        // Its temporary file cannot be written.
+        Files.createDirectory(dataFolder.resolve("backup.properties.tmp"));
+
+        assertThatThrownBy(() -> second.useSecondFolder(null))
+                .isInstanceOfSatisfying(
+                        DomainException.class,
+                        refused -> assertThat(refused.messageKey()).isEqualTo("backup.folder.notSaved"));
+
+        assertThat(second.status().second().folder()).isEqualTo(drive);
     }
 
     @Test

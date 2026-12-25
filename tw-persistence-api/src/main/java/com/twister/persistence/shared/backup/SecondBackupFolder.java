@@ -5,15 +5,25 @@ import com.twister.workflow.backup.BackupPlace;
 import com.twister.workflow.backup.BackupStatus;
 import com.twister.workflow.backup.Backups;
 import java.io.IOException;
+import java.io.InterruptedIOException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.NotDirectoryException;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -26,12 +36,16 @@ class SecondBackupFolder implements Backups {
 
     private static final Logger log = LoggerFactory.getLogger(SecondBackupFolder.class);
 
+    // How long another update of the same folder may take before the drive counts as hanging.
+    private static final Duration BUSY = Duration.ofSeconds(10);
+
     private final SqliteBackup backup;
     private final BackupState state;
     private final Clock clock;
     private final Path mainDirectory;
     private final BackupRetention retention;
     private final BackupFolder main;
+    private final Map<Path, Lock> locks = new ConcurrentHashMap<>();
 
     SecondBackupFolder(SqliteBackup backup, BackupState state, Clock clock, BackupProperties properties) {
         this.backup = backup;
@@ -62,9 +76,9 @@ class SecondBackupFolder implements Backups {
     }
 
     @Override
-    public synchronized void useSecondFolder(Path folder) {
+    public void useSecondFolder(Path folder) {
         if (folder == null) {
-            state.useFolder(null, null);
+            remember(null, null);
             return;
         }
         if (!folder.isAbsolute() || !Files.isDirectory(folder)) {
@@ -74,71 +88,120 @@ class SecondBackupFolder implements Backups {
             throw new DomainException("backup.folder.inside");
         }
         backup.create("manual");
+        var reached = new AtomicReference<Instant>();
         try {
-            state.useFolder(folder, bringTo(folder).orElse(null));
+            bringTo(folder, reached::set);
         } catch (IOException | RuntimeException e) {
             log.warn("Could not copy to the chosen folder {}", folder, e);
             throw new DomainException("backup.folder.unusable");
         }
+        remember(folder, reached.get());
     }
 
-    /** Brings the second folder, if there is one, up to date with the copies beside the database. */
-    synchronized void update() {
+    private void remember(Path folder, Instant lastCopy) {
+        try {
+            state.useFolder(folder, lastCopy);
+        } catch (IOException e) {
+            log.warn("Could not remember the second folder {}", folder, e);
+            throw new DomainException("backup.folder.notSaved");
+        }
+    }
+
+    /**
+     * Brings the second folder, if there is one, up to date with the copies beside the database. May take as long as
+     * the drive does not answer: call it on a thread nothing else waits for.
+     */
+    void update() {
         Path folder = state.folder();
         if (folder == null) {
             return;
         }
         try {
-            bringTo(folder).ifPresent(state::secondCopied);
+            bringTo(folder, lastCopy -> state.secondReached(folder, lastCopy));
+            state.secondWorks(folder);
         } catch (IOException | RuntimeException e) {
             log.warn("Could not bring the copies to {}", folder, e);
-            state.fails(BackupState.SECOND_FAILING, clock.instant());
+            state.secondFails(folder, clock.instant());
         }
     }
 
     /**
-     * Copies the newest ordinary copy, and those from before a migration, unless they are there.
+     * Copies what is missing there, also from the days the drive was away; the newest first, as the drive may go again.
      *
-     * @return when the newest ordinary one was made
+     * @param onReached receives the time of the newest copy there, after each one
      */
-    private Optional<Instant> bringTo(Path directory) throws IOException {
-        // Never created: a missing folder means that the drive is away, and another one may have its letter.
-        if (!Files.isDirectory(directory)) {
-            throw new NotDirectoryException(directory.toString());
+    private void bringTo(Path directory, Consumer<Instant> onReached) throws IOException {
+        // One lock per folder: a drive that hangs must not keep the owner from choosing another one.
+        Lock lock = locks.computeIfAbsent(directory, any -> new ReentrantLock());
+        try {
+            if (!lock.tryLock(BUSY.toMillis(), TimeUnit.MILLISECONDS)) {
+                throw new IOException("Copying to " + directory + " is still under way");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new InterruptedIOException("Stopped while waiting for " + directory);
         }
-        var second = new BackupFolder(directory, retention);
-        Set<BackupName> there = new HashSet<>(second.copies());
-        Optional<BackupName> newest = main.newestOrdinary();
-        List<BackupName> wanted = main.copies().stream()
-                .filter(copy -> !copy.ordinary() || newest.filter(copy::equals).isPresent())
-                .filter(copy -> !there.contains(copy))
-                .toList();
-        for (BackupName copy : wanted) {
-            Path source = main.file(copy);
-            Path target = second.add(copy, unfinished -> {
-                Files.copy(source, unfinished);
-                if (Files.mismatch(source, unfinished) != -1) {
-                    throw new IOException("The copy differs from " + source);
+        try {
+            // Never created: a missing folder means that the drive is away, and another one may have its letter.
+            if (!Files.isDirectory(directory)) {
+                throw new NotDirectoryException(directory.toString());
+            }
+            var second = new BackupFolder(directory, retention);
+            for (BackupName copy : missingIn(second)) {
+                Path source = main.file(copy);
+                try {
+                    second.add(copy, unfinished -> copyWhole(source, unfinished));
+                } catch (NoSuchFileException e) {
+                    if (Files.exists(source)) {
+                        throw e;
+                    }
+                    // It expired beside the database meanwhile.
+                    continue;
                 }
-            });
-            log.info("Copy brought to {}", target);
+                log.info("Copy {} brought to {}", copy, directory);
+                newest(second).ifPresent(onReached);
+            }
+            newest(second).ifPresent(onReached);
+        } finally {
+            lock.unlock();
         }
-        return newest.map(this::instantOf);
+    }
+
+    /** Without those that would expire there at once. */
+    private List<BackupName> missingIn(BackupFolder second) throws IOException {
+        List<BackupName> there = second.copies();
+        List<BackupName> here = main.copies();
+        Set<BackupName> all = new HashSet<>(there);
+        all.addAll(here);
+        List<BackupName> expired = retention.expired(all);
+        return here.stream()
+                .filter(copy -> !there.contains(copy) && !expired.contains(copy))
+                .toList();
+    }
+
+    private static void copyWhole(Path source, Path unfinished) throws IOException {
+        Files.copy(source, unfinished);
+        if (Files.mismatch(source, unfinished) != -1) {
+            throw new IOException("The copy differs from " + source);
+        }
+    }
+
+    /** When the newest copy was made; one dated ahead of now is from a wrong clock and says nothing. */
+    private Optional<Instant> newest(BackupFolder folder) throws IOException {
+        Instant now = clock.instant();
+        return folder.copies().stream()
+                .map(copy -> copy.at().atZone(clock.getZone()).toInstant())
+                .filter(at -> !at.isAfter(now))
+                .findFirst();
     }
 
     private Instant lastMainCopy() {
         try {
-            return Files.isDirectory(mainDirectory)
-                    ? main.copies().stream().findFirst().map(this::instantOf).orElse(null)
-                    : null;
+            return Files.isDirectory(mainDirectory) ? newest(main).orElse(null) : null;
         } catch (IOException e) {
             log.warn("Could not list the copies in {}", mainDirectory, e);
             return null;
         }
-    }
-
-    private Instant instantOf(BackupName copy) {
-        return copy.at().atZone(clock.getZone()).toInstant();
     }
 
     // The folder that holds the folder of the copies: the same disk, and the app's own files.
