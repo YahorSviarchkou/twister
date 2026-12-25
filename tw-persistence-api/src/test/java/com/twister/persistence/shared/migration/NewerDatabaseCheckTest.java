@@ -42,7 +42,8 @@ class NewerDatabaseCheckTest {
         var properties = new BackupProperties(backups, 14, true, true, Duration.ofHours(24));
         var backup = new SqliteBackup(
                 dataSource, Clock.fixed(Instant.parse("2026-12-12T10:00:00Z"), ZoneOffset.UTC), properties);
-        strategy = new NewerDatabaseCheck(new BackupBeforeMigration(backup, true), newer -> newer);
+        strategy = new NewerDatabaseCheck(
+                new BackupBeforeMigration(backup, properties, failure -> failure), newer -> newer);
     }
 
     @Test
@@ -104,7 +105,7 @@ class NewerDatabaseCheckTest {
 
         assertThat(flyway().info().pending()).isEmpty();
         assertThat(history()).hasSizeGreaterThan(12);
-        assertThat(backups.resolve("twister-20261212-100000-000-startup.db")).exists();
+        assertThat(backups.resolve("twister-20261212-100000-000-schema-12.db")).exists();
     }
 
     @Test

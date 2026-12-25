@@ -9,8 +9,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * Copies of the SQLite file (tw-docs/adr/0009). Without a {@code directory} nothing is copied.
  *
  * @param directory where the copies go
- * @param keep how many copies stay; older ones are deleted
- * @param onStartup copy before the migrations run
+ * @param keep how many copies stay, besides those made before a migration; older ones are deleted
+ * @param onStartup copy before the migrations run; without it they run unprotected
  * @param onExit copy when the app closes
  * @param interval copy this often while the app runs; zero turns it off
  */
