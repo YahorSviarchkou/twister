@@ -9,7 +9,9 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * Copies of the SQLite file (tw-docs/adr/0009). Without a {@code directory} nothing is copied.
  *
  * @param directory where the copies go
- * @param keep how many copies stay, besides those made before a migration; older ones are deleted
+ * @param stateFile remembers the second folder and since when copying fails; without it only while the app runs
+ * @param keepDays of how many days the newest copy stays, counting days that have one
+ * @param keepWeeks of how many weeks one copy stays, counting weeks that have one
  * @param onStartup copy at every start; the copy before a pending migration does not depend on it
  * @param onExit copy when the app closes
  * @param interval copy this often while the app runs; zero turns it off
@@ -17,17 +19,26 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 @ConfigurationProperties("twister.backup")
 public record BackupProperties(
         Path directory,
-        @DefaultValue("14") int keep,
+        Path stateFile,
+        @DefaultValue("14") int keepDays,
+        @DefaultValue("9") int keepWeeks,
         @DefaultValue("true") boolean onStartup,
         @DefaultValue("true") boolean onExit,
         @DefaultValue("24h") Duration interval) {
 
     public BackupProperties {
-        if (keep < 1) {
-            throw new IllegalArgumentException("twister.backup.keep must be at least 1, was " + keep);
+        if (keepDays < 1) {
+            throw new IllegalArgumentException("twister.backup.keep-days must be at least 1, was " + keepDays);
+        }
+        if (keepWeeks < 0) {
+            throw new IllegalArgumentException("twister.backup.keep-weeks must not be negative, was " + keepWeeks);
         }
         if (interval.isNegative()) {
             throw new IllegalArgumentException("twister.backup.interval must not be negative, was " + interval);
         }
+    }
+
+    BackupRetention retention() {
+        return new BackupRetention(keepDays, keepWeeks);
     }
 }

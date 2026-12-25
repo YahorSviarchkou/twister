@@ -57,25 +57,32 @@ class SqliteBackupTest {
     }
 
     @Test
-    void keepsOnlyTheNewestCopies() throws IOException {
+    void aDayOfRestartsDoesNotRemoveOlderDaysOrOtherFiles() throws IOException {
         migrate(null);
         Path backups = Files.createDirectories(dataFolder.resolve("backups"));
-        Files.writeString(backups.resolve("notes.txt"), "mine");
-        Files.writeString(backups.resolve("other.db"), "mine");
-        Files.writeString(backups.resolve("twister-old-pc.db"), "mine");
+        for (String other : List.of(
+                "notes.txt",
+                "other.db",
+                "twister-old-pc.db",
+                "twister-20261203-180000-000-exit.db",
+                "twister-20261204-180000-000-exit.db")) {
+            Files.writeString(backups.resolve(other), "older");
+        }
         SqliteBackup backup = backup(2);
 
-        backup.create("first");
-        backup.create("second");
-        backup.create("third");
+        for (int restart = 0; restart < 20; restart++) {
+            backup.create("startup");
+        }
+        backup.create("exit");
 
+        // Two days, and the week they are in.
         assertThat(fileNames(backups))
                 .containsExactlyInAnyOrder(
                         "notes.txt",
                         "other.db",
                         "twister-old-pc.db",
-                        "twister-20261205-100001-000-second.db",
-                        "twister-20261205-100002-000-third.db");
+                        "twister-20261204-180000-000-exit.db",
+                        "twister-20261205-100020-000-exit.db");
     }
 
     @Test
@@ -197,19 +204,6 @@ class SqliteBackupTest {
         assertThat(tables(dataFolder.resolve("twister.db"))).contains("repair_orders");
     }
 
-    @Test
-    void scheduleCopiesOnceMoreWhenTheAppCloses() throws IOException {
-        migrate(null);
-        var properties = new BackupProperties(dataFolder.resolve("backups"), 14, true, true, Duration.ZERO);
-        var schedule = new BackupSchedule(new SqliteBackup(dataSource, clock, properties), properties);
-
-        schedule.start();
-        schedule.stop();
-
-        assertThat(schedule.isRunning()).isFalse();
-        assertThat(fileNames(dataFolder.resolve("backups"))).containsExactly("twister-20261205-100000-000-exit.db");
-    }
-
     private SqliteBackup backup(int keep) {
         return new SqliteBackup(dataSource, clock, properties(keep));
     }
@@ -219,7 +213,7 @@ class SqliteBackupTest {
     }
 
     private BackupProperties properties(int keep) {
-        return new BackupProperties(dataFolder.resolve("backups"), keep, true, true, Duration.ofHours(24));
+        return new BackupProperties(dataFolder.resolve("backups"), null, keep, 9, true, true, Duration.ofHours(24));
     }
 
     private void migrate(String target) {

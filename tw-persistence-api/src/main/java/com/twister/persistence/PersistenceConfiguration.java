@@ -4,6 +4,7 @@ import com.twister.domain.reference.Country;
 import com.twister.domain.reference.ServiceType;
 import com.twister.domain.reference.SpareBrand;
 import com.twister.domain.reference.SpareType;
+import com.twister.domain.shared.DomainException;
 import com.twister.domain.vehicle.VehicleBrand;
 import com.twister.domain.vehicle.VehicleType;
 import com.twister.persistence.access.JdbcAccessEvents;
@@ -55,6 +56,8 @@ import com.twister.persistence.workshop.JdbcWorkshopSettings;
 import com.twister.workflow.access.AccessEvents;
 import com.twister.workflow.access.AccessSettingsStore;
 import com.twister.workflow.access.UserAccounts;
+import com.twister.workflow.backup.BackupStatus;
+import com.twister.workflow.backup.Backups;
 import com.twister.workflow.customer.CustomerVisits;
 import com.twister.workflow.dao.CustomerDao;
 import com.twister.workflow.dao.reference.ReferenceDao;
@@ -65,6 +68,7 @@ import com.twister.workflow.shared.DatabaseNotCopiedRefusal;
 import com.twister.workflow.shared.NewerDatabaseRefusal;
 import com.twister.workflow.vehicle.VehicleDao;
 import com.twister.workflow.workshop.WorkshopSettings;
+import java.nio.file.Path;
 import java.util.Optional;
 import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
@@ -139,6 +143,26 @@ public class PersistenceConfiguration {
                 : new BackupBeforeMigration(
                         copies, backupProperties.getObject(), notCopied.getIfAvailable(() -> failure -> failure));
         return new NewerDatabaseCheck(migration, refusal.getIfAvailable(() -> newer -> newer));
+    }
+
+    /** For an app without {@link BackupConfiguration}: it makes no copies and says so. */
+    @Bean
+    @ConditionalOnMissingBean
+    public Backups noBackups() {
+        return new Backups() {
+            @Override
+            public BackupStatus status() {
+                return new BackupStatus(null, null);
+            }
+
+            @Override
+            public void copyNow() {}
+
+            @Override
+            public void useSecondFolder(Path folder) {
+                throw new DomainException("backup.folder.unusable");
+            }
+        };
     }
 
     @Bean
