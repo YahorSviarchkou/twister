@@ -58,6 +58,8 @@ import com.twister.workflow.access.AccessSettingsStore;
 import com.twister.workflow.access.UserAccounts;
 import com.twister.workflow.backup.BackupStatus;
 import com.twister.workflow.backup.Backups;
+import com.twister.workflow.backup.DatabaseCopy;
+import com.twister.workflow.backup.DatabaseRestores;
 import com.twister.workflow.customer.CustomerVisits;
 import com.twister.workflow.dao.CustomerDao;
 import com.twister.workflow.dao.reference.ReferenceDao;
@@ -69,6 +71,7 @@ import com.twister.workflow.shared.NewerDatabaseRefusal;
 import com.twister.workflow.vehicle.VehicleDao;
 import com.twister.workflow.workshop.WorkshopSettings;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Optional;
 import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
@@ -161,6 +164,23 @@ public class PersistenceConfiguration {
             @Override
             public void useSecondFolder(Path folder) {
                 throw new DomainException("backup.folder.unusable");
+            }
+        };
+    }
+
+    /** The counterpart of {@link #noBackups()}. */
+    @Bean
+    @ConditionalOnMissingBean
+    public DatabaseRestores noRestores() {
+        return new DatabaseRestores() {
+            @Override
+            public List<DatabaseCopy> copies() {
+                return List.of();
+            }
+
+            @Override
+            public void prepare(Path file) {
+                throw new DomainException("backup.restore.missing");
             }
         };
     }
