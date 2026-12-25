@@ -72,15 +72,16 @@ public class SqliteBackup {
     // One at a time: the copy on exit may meet the daily one still running.
     private synchronized BackupResult copy(String label) {
         try {
+            if (isEmpty()) {
+                return new BackupResult.NothingToCopy();
+            }
             Path directory = Files.createDirectories(properties.directory());
             deleteUnfinished(directory);
             Path target = directory.resolve(
                     PREFIX + STAMP.format(clock.instant().atZone(clock.getZone())) + "-" + label + SUFFIX);
             Path unfinished = directory.resolve(target.getFileName() + UNFINISHED);
             try {
-                if (!copyInto(unfinished)) {
-                    return new BackupResult.NothingToCopy();
-                }
+                copyInto(unfinished);
                 // SQLite does not flush this file, and a power cut after the rename must not leave half of it.
                 try (var channel = FileChannel.open(unfinished, StandardOpenOption.WRITE)) {
                     channel.force(true);
@@ -90,7 +91,7 @@ public class SqliteBackup {
                 Files.deleteIfExists(unfinished);
             }
             log.info("Database copied to {}", target);
-            deleteOldCopies(directory);
+            deleteOldCopies(directory, target);
             return new BackupResult.Copied(target);
         } catch (IOException | SQLException | RuntimeException e) {
             log.warn("Could not copy the database to {}", properties.directory(), e);
@@ -98,16 +99,23 @@ public class SqliteBackup {
         }
     }
 
+    private boolean isEmpty() throws SQLException {
+        try (Connection connection = dataSource.getConnection()) {
+            return isEmpty(connection, "main");
+        }
+    }
+
+    private static boolean isEmpty(Connection connection, String database) throws SQLException {
+        try (var statement = connection.createStatement();
+                var rows = statement.executeQuery("SELECT count(*) FROM " + database + ".sqlite_schema")) {
+            return !rows.next() || rows.getInt(1) == 0;
+        }
+    }
+
     /** {@code VACUUM INTO} fails inside a transaction, so it gets its own connection in auto-commit mode. */
-    private boolean copyInto(Path target) throws SQLException {
+    private void copyInto(Path target) throws SQLException {
         try (Connection connection = dataSource.getConnection()) {
             connection.setAutoCommit(true);
-            try (var count = connection.createStatement();
-                    var rows = count.executeQuery("SELECT count(*) FROM sqlite_schema")) {
-                if (!rows.next() || rows.getInt(1) == 0) {
-                    return false;
-                }
-            }
             // Bound parameters, so quotes and letters outside ASCII in the path need no escaping.
             executeWith(connection, "VACUUM INTO ?", target);
             executeWith(connection, "ATTACH ? AS finished_copy", target);
@@ -118,7 +126,6 @@ public class SqliteBackup {
                     detach.execute("DETACH finished_copy");
                 }
             }
-            return true;
         }
     }
 
@@ -130,6 +137,10 @@ public class SqliteBackup {
     }
 
     private static void check(Connection connection) throws SQLException {
+        // ATTACH creates a missing file, and an empty database passes the checks below.
+        if (isEmpty(connection, "finished_copy")) {
+            throw new SQLException("The copy is empty");
+        }
         try (var statement = connection.createStatement()) {
             try (var rows = statement.executeQuery("PRAGMA finished_copy.quick_check(1)")) {
                 String found = rows.next() ? rows.getString(1) : "no answer";
@@ -147,19 +158,27 @@ public class SqliteBackup {
     }
 
     // Left by a crash in the middle of a copy.
-    private static void deleteUnfinished(Path directory) throws IOException {
-        for (Path file : files(directory)) {
-            String name = file.getFileName().toString();
-            if (name.endsWith(UNFINISHED)
-                    && COPY.matcher(name.substring(0, name.length() - UNFINISHED.length()))
-                            .matches()) {
-                Files.deleteIfExists(file);
+    private static void deleteUnfinished(Path directory) {
+        try {
+            for (Path file : files(directory)) {
+                String name = file.getFileName().toString();
+                if (name.endsWith(UNFINISHED)
+                        && COPY.matcher(name.substring(0, name.length() - UNFINISHED.length()))
+                                .matches()) {
+                    Files.deleteIfExists(file);
+                }
             }
+        } catch (IOException | RuntimeException e) {
+            log.warn("Could not delete unfinished copies in {}", directory, e);
         }
     }
 
-    /** The new copy is good whatever happens here, so a file that cannot be deleted is only logged. */
-    private void deleteOldCopies(Path directory) {
+    /**
+     * The new copy is good whatever happens here, so a file that cannot be deleted is only logged.
+     *
+     * @param made the copy just made: it stays even if the clock was set back and others look newer
+     */
+    private void deleteOldCopies(Path directory, Path made) {
         int ordinary = 0;
         Set<String> schemas = new HashSet<>();
         try {
@@ -173,7 +192,7 @@ public class SqliteBackup {
                 boolean kept = schema == null
                         ? ++ordinary <= properties.keep()
                         : schemas.size() < KEPT_SCHEMAS && schemas.add(schema);
-                if (!kept) {
+                if (!kept && !file.equals(made)) {
                     Files.deleteIfExists(file);
                 }
             }

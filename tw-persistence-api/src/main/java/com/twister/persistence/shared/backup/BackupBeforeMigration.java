@@ -25,19 +25,16 @@ public class BackupBeforeMigration implements FlywayMigrationStrategy {
 
     @Override
     public void migrate(Flyway flyway) {
-        if (properties.onStartup()) {
-            copy(flyway);
+        if (flyway.info().pending().length > 0) {
+            copyOrRefuse(flyway);
+        } else if (properties.onStartup()) {
+            backup.create("startup");
         }
         flyway.migrate();
     }
 
-    private void copy(Flyway flyway) {
-        var info = flyway.info();
-        if (info.pending().length == 0) {
-            backup.create("startup");
-            return;
-        }
-        var current = info.current();
+    private void copyOrRefuse(Flyway flyway) {
+        var current = flyway.info().current();
         String version = current == null || current.getVersion() == null
                 ? "0"
                 : current.getVersion().getVersion();

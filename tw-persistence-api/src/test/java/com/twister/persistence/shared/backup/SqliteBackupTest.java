@@ -81,7 +81,7 @@ class SqliteBackupTest {
     @Test
     void emptyDatabaseIsNotCopied() {
         assertThat(backup(14).create("startup")).isInstanceOf(BackupResult.NothingToCopy.class);
-        assertThat(dataFolder.resolve("backups")).isEmptyDirectory();
+        assertThat(dataFolder.resolve("backups")).doesNotExist();
     }
 
     @Test
@@ -107,11 +107,12 @@ class SqliteBackupTest {
     }
 
     @Test
-    void aNewInstallationMigratesWithoutACopy() throws SQLException {
+    void aNewInstallationMigratesEvenIfItCouldNotBeCopied() throws Exception {
+        Files.writeString(dataFolder.resolve("backups"), "a file where the folder should be");
+
         beforeMigration(14).migrate(flyway(null));
 
         assertThat(tables(dataFolder.resolve("twister.db"))).contains("repair_orders");
-        assertThat(dataFolder.resolve("backups")).isEmptyDirectory();
     }
 
     @Test
@@ -134,6 +135,23 @@ class SqliteBackupTest {
                         BackupResult.Failed.class,
                         failed -> assertThat(failed.cause()).hasMessageContaining("damaged"));
         assertThat(dataFolder.resolve("backups")).isEmptyDirectory();
+    }
+
+    @Test
+    void theNewCopyStaysAfterTheClockWasSetBack() throws IOException {
+        migrate(null);
+        Path backups = Files.createDirectories(dataFolder.resolve("backups"));
+        Files.writeString(backups.resolve("twister-20270101-100000-000-schema-12.db"), "from the future");
+        Files.writeString(backups.resolve("twister-20270101-100000-000-exit.db"), "from the future");
+
+        assertThat(backup(1).createBeforeMigration("12"))
+                .isInstanceOfSatisfying(
+                        BackupResult.Copied.class,
+                        copy -> assertThat(copy.file()).exists());
+        assertThat(backup(1).create("daily"))
+                .isInstanceOfSatisfying(
+                        BackupResult.Copied.class,
+                        copy -> assertThat(copy.file()).exists());
     }
 
     @Test

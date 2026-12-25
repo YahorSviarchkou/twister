@@ -10,7 +10,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *
  * @param directory where the copies go
  * @param keep how many copies stay, besides those made before a migration; older ones are deleted
- * @param onStartup copy before the migrations run; without it they run unprotected
+ * @param onStartup copy at every start; the copy before a pending migration does not depend on it
  * @param onExit copy when the app closes
  * @param interval copy this often while the app runs; zero turns it off
  */
