@@ -1,6 +1,7 @@
 package com.twister.desktop.workshop;
 
 import com.twister.desktop.access.SignInSettingsView;
+import com.twister.desktop.backup.BackupSettingsView;
 import com.twister.desktop.shared.MessageLabels;
 import com.twister.domain.workshop.PaperFormat;
 import com.twister.fx.javafx.dialog.Notifier;
@@ -11,6 +12,8 @@ import com.twister.fx.javafx.view.ViewLoader;
 import java.util.List;
 import java.util.Map;
 import javafx.application.Platform;
+import javafx.beans.InvalidationListener;
+import javafx.beans.Observable;
 import javafx.beans.value.ObservableBooleanValue;
 import javafx.css.PseudoClass;
 import javafx.fxml.FXML;
@@ -30,8 +33,8 @@ import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.VBox;
 
 /**
- * The settings screen: the workshop's details and print settings (see {@link WorkshopViewModel}), then the sign-in
- * section of the access package ({@link SignInSettingsView}). Each section shows only for those who may use it.
+ * The settings screen: the workshop's details and print settings (see {@link WorkshopViewModel}), the copies of the
+ * database ({@link BackupSettingsView}), then the sign-in section of the access package ({@link SignInSettingsView}). Each section shows only for those who may use it.
  */
 @FxView
 public class WorkshopView {
@@ -44,6 +47,7 @@ public class WorkshopView {
     private final Notifier notifier;
     private final FxMessages messages;
     private final ToggleGroup paperFormats = new ToggleGroup();
+    private View<BackupSettingsView> backups;
     private View<SignInSettingsView> signIn;
 
     @FXML
@@ -141,10 +145,11 @@ public class WorkshopView {
                 save();
             }
         });
+        backups = views.load(BackupSettingsView.class);
         signIn = views.load(SignInSettingsView.class);
         // TODO(discuss): settings sections are hard-coded here; a SettingsSection bean contribution would let new
-        // sections (language, backup) plug in without editing this screen.
-        sections.getChildren().add(signIn.root());
+        // sections (language) plug in without editing this screen.
+        sections.getChildren().addAll(backups.root(), signIn.root());
         model.load();
     }
 
@@ -153,9 +158,29 @@ public class WorkshopView {
      * last, below the workshop's. Does nothing for a person who may not see it.
      */
     public void showSignIn() {
+        bringIntoView(signIn.root(), signIn.controller()::focusSwitch);
+    }
+
+    /** Brings the copies section into view, as {@link #showSignIn()} does with its own. */
+    public void showBackups() {
+        Parent section = backups.root();
+        if (section.isVisible()) {
+            bringIntoView(section, backups.controller()::focus);
+            return;
+        }
+        // It appears once its state is read.
+        section.visibleProperty().addListener(new InvalidationListener() {
+            @Override
+            public void invalidated(Observable shown) {
+                section.visibleProperty().removeListener(this);
+                bringIntoView(section, backups.controller()::focus);
+            }
+        });
+    }
+
+    private void bringIntoView(Parent section, Runnable focus) {
         // The navigator prepares the screen before it is shown: positions are known only once it is laid out.
         Platform.runLater(() -> {
-            Parent section = signIn.root();
             if (!section.isVisible() || root.getScene() == null) {
                 return;
             }
@@ -166,7 +191,7 @@ public class WorkshopView {
                 double top = section.getBoundsInParent().getMinY();
                 scroll.setVvalue(scroll.getVmin() + Math.min(1, top / hidden) * (scroll.getVmax() - scroll.getVmin()));
             }
-            signIn.controller().focusSwitch();
+            focus.run();
         });
     }
 

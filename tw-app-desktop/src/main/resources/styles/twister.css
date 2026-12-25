@@ -610,8 +610,8 @@
     -fx-graphic-text-gap: 6px;
 }
 
-/* The one line on the Staff screen while PIN sign-in is off, with the way to the setting. */
-.tw-pin-off-notice {
+/* One line at the top of a screen about something the owner should put right, with the way to the setting. */
+.tw-notice {
     -fx-padding: 8px 12px;
     -fx-spacing: 6px;
     -fx-alignment: CENTER_LEFT;
@@ -620,12 +620,12 @@
     -fx-background-radius: 4px;
 }
 
-.tw-pin-off-notice > .label {
+.tw-notice > .label {
     -fx-text-fill: -tw-status-amber-fg;
     -fx-graphic-text-gap: 6px;
 }
 
-.tw-pin-off-notice > .hyperlink {
+.tw-notice > .hyperlink {
     -fx-padding: 0;
 }
 
@@ -642,7 +642,7 @@
 }
 
 .tw-sign-in-state .ikonli-font-icon,
-.tw-pin-off-notice .ikonli-font-icon,
+.tw-notice .ikonli-font-icon,
 .tw-sign-in-warning .ikonli-font-icon {
     -fx-icon-color: -tw-status-amber-fg;
     -fx-icon-size: 16px;

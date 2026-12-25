@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Hyperlink?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.HBox?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<HBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml" fx:id="root"
+      fx:controller="com.twister.desktop.backup.BackupNoticeView" styleClass="tw-notice">
+    <Label text="%backups.notice" wrapText="true" minHeight="-Infinity">
+        <graphic>
+            <FontIcon iconLiteral="fth-alert-triangle"/>
+        </graphic>
+    </Label>
+    <Hyperlink text="%backups.notice.settings" onAction="#openSettings" minWidth="-Infinity"/>
+</HBox>
