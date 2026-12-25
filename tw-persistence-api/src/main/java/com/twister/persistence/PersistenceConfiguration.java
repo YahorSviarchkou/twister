@@ -61,6 +61,7 @@ import com.twister.workflow.dao.reference.ReferenceDao;
 import com.twister.workflow.dao.reference.SpareDao;
 import com.twister.workflow.order.OrderQueries;
 import com.twister.workflow.order.OrderRepository;
+import com.twister.workflow.shared.DatabaseNotCopiedRefusal;
 import com.twister.workflow.shared.NewerDatabaseRefusal;
 import com.twister.workflow.vehicle.VehicleDao;
 import com.twister.workflow.workshop.WorkshopSettings;
@@ -121,19 +122,22 @@ public class PersistenceConfiguration {
 
     /**
      * Refuses a database from a newer build, then copies the database when {@link BackupConfiguration} is active, then
-     * migrates. A {@link NewerDatabaseRefusal} bean of the app says how a newer database stops the start. An app with
-     * its own strategy gets neither the check nor the copy.
+     * migrates. {@link NewerDatabaseRefusal} and {@link DatabaseNotCopiedRefusal} beans of the app say how a newer
+     * database and a failed copy before a migration stop the start. An app with its own strategy gets neither the check
+     * nor the copy.
      */
     @Bean
     @ConditionalOnMissingBean
     public FlywayMigrationStrategy flywayMigrationStrategy(
             ObjectProvider<SqliteBackup> backup,
             ObjectProvider<BackupProperties> backupProperties,
-            ObjectProvider<NewerDatabaseRefusal> refusal) {
+            ObjectProvider<NewerDatabaseRefusal> refusal,
+            ObjectProvider<DatabaseNotCopiedRefusal> notCopied) {
         SqliteBackup copies = backup.getIfAvailable();
         FlywayMigrationStrategy migration = copies == null
                 ? Flyway::migrate
-                : new BackupBeforeMigration(copies, backupProperties.getObject().onStartup());
+                : new BackupBeforeMigration(
+                        copies, backupProperties.getObject(), notCopied.getIfAvailable(() -> failure -> failure));
         return new NewerDatabaseCheck(migration, refusal.getIfAvailable(() -> newer -> newer));
     }
 
