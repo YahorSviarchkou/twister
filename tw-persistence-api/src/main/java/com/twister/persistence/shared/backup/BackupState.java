@@ -67,18 +67,44 @@ class BackupState {
         }
     }
 
-    /** Forgets what was known about the folder before. */
-    synchronized void useFolder(Path folder, Instant lastCopy) {
+    /**
+     * Forgets what was known about the folder before.
+     *
+     * @throws IOException if it cannot be remembered; the folder before stays then
+     */
+    synchronized void useFolder(Path folder, Instant lastCopy) throws IOException {
+        var before = new Properties();
+        before.putAll(values);
         set(SECOND_FOLDER, folder);
         set(SECOND_LAST, lastCopy);
         set(SECOND_FAILING, null);
-        store();
+        try {
+            write();
+        } catch (IOException e) {
+            values.clear();
+            values.putAll(before);
+            throw e;
+        }
     }
 
-    synchronized void secondCopied(Instant lastCopy) {
-        set(SECOND_LAST, lastCopy);
-        set(SECOND_FAILING, null);
-        store();
+    // The folder may have been changed while a slow drive was still being written.
+    synchronized void secondReached(Path folder, Instant lastCopy) {
+        if (folder.equals(folder())) {
+            set(SECOND_LAST, lastCopy);
+            store();
+        }
+    }
+
+    synchronized void secondWorks(Path folder) {
+        if (folder.equals(folder())) {
+            works(SECOND_FAILING);
+        }
+    }
+
+    synchronized void secondFails(Path folder, Instant now) {
+        if (folder.equals(folder())) {
+            fails(SECOND_FAILING, now);
+        }
     }
 
     synchronized void works(String failingKey) {
@@ -105,19 +131,23 @@ class BackupState {
     }
 
     private void store() {
+        try {
+            write();
+        } catch (IOException e) {
+            log.warn("Cannot save the backup state to {}", file, e);
+        }
+    }
+
+    private void write() throws IOException {
         if (file == null) {
             return;
         }
         Path target = file.toAbsolutePath();
         Path temporary = target.resolveSibling(target.getFileName() + ".tmp");
-        try {
-            try (Writer out = Files.newBufferedWriter(temporary, StandardCharsets.UTF_8)) {
-                values.store(out, "Database copies");
-            }
-            // Replaced whole, so that a crash while writing cannot leave half a file.
-            Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-        } catch (IOException e) {
-            log.warn("Cannot save the backup state to {}", target, e);
+        try (Writer out = Files.newBufferedWriter(temporary, StandardCharsets.UTF_8)) {
+            values.store(out, "Database copies");
         }
+        // Replaced whole, so that a crash while writing cannot leave half a file.
+        Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
     }
 }

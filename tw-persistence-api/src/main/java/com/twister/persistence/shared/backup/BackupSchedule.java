@@ -1,11 +1,9 @@
 package com.twister.persistence.shared.backup;
 
 import java.time.Duration;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.SmartLifecycle;
@@ -44,13 +42,13 @@ class BackupSchedule implements SmartLifecycle {
             return thread;
         });
         // The copy made at the start, before the migrations.
-        executor.execute(second::update);
+        updateSecondFolder();
         long every = properties.interval().toMillis();
         if (every > 0) {
             executor.scheduleAtFixedRate(
                     () -> {
                         backup.create("daily");
-                        second.update();
+                        updateSecondFolder();
                     },
                     every,
                     every,
@@ -63,21 +61,25 @@ class BackupSchedule implements SmartLifecycle {
         if (executor == null) {
             return;
         }
-        if (properties.onExit()) {
-            backup.create("exit");
-            updateSecondFolder();
-        }
         executor.shutdownNow();
         executor = null;
+        if (properties.onExit()) {
+            backup.create("exit");
+            waitFor(updateSecondFolder());
+        }
     }
 
-    private void updateSecondFolder() {
+    // A thread of its own each time: a drive that hangs must hold up neither the next copy beside the database nor the
+    // next attempt, which then finds the one before still under way and reports it.
+    private Thread updateSecondFolder() {
+        return Thread.ofPlatform().daemon().name("twister-second-backup").start(second::update);
+    }
+
+    private static void waitFor(Thread update) {
         try {
-            executor.submit(second::update).get(SECOND_FOLDER_ON_EXIT.toMillis(), TimeUnit.MILLISECONDS);
-        } catch (TimeoutException e) {
-            log.warn("The second backup folder did not answer in {}", SECOND_FOLDER_ON_EXIT);
-        } catch (ExecutionException e) {
-            log.warn("Could not bring the copies to the second folder", e.getCause());
+            if (!update.join(SECOND_FOLDER_ON_EXIT)) {
+                log.warn("The second backup folder did not answer in {}", SECOND_FOLDER_ON_EXIT);
+            }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }

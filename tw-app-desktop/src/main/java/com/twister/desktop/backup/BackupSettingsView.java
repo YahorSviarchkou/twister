@@ -134,8 +134,8 @@ public class BackupSettingsView {
         var chooser = new DirectoryChooser();
         chooser.setTitle(messages.get("backups.second.choose.title"));
         BackupPlace second = model.statusProperty().get().second();
-        // The dialog fails on a folder that is not there, such as one on an unplugged drive.
-        if (second != null && Files.isDirectory(second.folder())) {
+        // The dialog fails on a folder that is not there, and asking a drive that is away may freeze the window.
+        if (second != null && second.failingSince() == null && Files.isDirectory(second.folder())) {
             chooser.setInitialDirectory(second.folder().toFile());
         }
         File chosen = chooser.showDialog(root.getScene().getWindow());
