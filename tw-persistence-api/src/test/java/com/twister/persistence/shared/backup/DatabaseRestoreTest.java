@@ -74,12 +74,88 @@ class DatabaseRestoreTest {
         Path copy = copyNow();
         crashWithUncheckpointed("after");
         restore().prepare(copy);
-        // The power went after the database was moved, its log was still there.
-        Files.move(database, temporaryFolder.resolve("moved.db"));
+        cutOffAfterMovingTheLog();
 
         restore().beforeOpening();
 
         assertThat(workshopName(database)).isEqualTo("before");
+        // The log and its database are together again.
+        assertThat(fileNames(data.resolve("replaced"))).containsExactly("20261225-100000-000");
+        assertThat(workshopName(data.resolve("replaced/20261225-100000-000/twister.db")))
+                .isEqualTo("after");
+    }
+
+    @Test
+    void aLockedDatabaseGetsBackTheLogThatAnEarlierStartHadMoved() throws Exception {
+        workshop(database, "before");
+        Path copy = copyNow();
+        crashWithUncheckpointed("after");
+        restore().prepare(copy);
+        cutOffAfterMovingTheLog();
+
+        assertThatThrownBy(() -> restoreWithLocked(database).beforeOpening()).isInstanceOf(StartStopped.class);
+
+        restore().beforeOpening();
+        assertThat(workshopName(database)).isEqualTo("after");
+        assertThat(app.asked).isEmpty();
+    }
+
+    @Test
+    void aCopyThatCannotTakeThePlaceLeavesTheOldDatabaseWithItsLog() throws Exception {
+        workshop(database, "before");
+        Path copy = copyNow();
+        crashWithUncheckpointed("after");
+        restore().prepare(copy);
+
+        assertThatThrownBy(() -> restoreWithLocked(sibling(".restore")).beforeOpening())
+                .isInstanceOf(StartStopped.class);
+
+        restore().beforeOpening();
+        assertThat(workshopName(database)).isEqualTo("after");
+    }
+
+    @Test
+    void aDatabaseWithoutTablesCountsAsMissing() throws Exception {
+        workshop(database, "kept");
+        Path copy = copyNow();
+        Files.delete(database);
+        execute(database, "PRAGMA user_version = 1");
+        assertThat(Files.size(database)).isPositive();
+        app.answers.add(Optional.of(copy));
+
+        restore().beforeOpening();
+
+        assertThat(app.asked).containsExactly("MISSING null");
+        assertThat(workshopName(database)).isEqualTo("kept");
+    }
+
+    @Test
+    void aNewerCopyIsRefusedBeforeItTakesThePlaceOfAMissingDatabase() throws Exception {
+        workshop(database, "kept");
+        Path copy = copyNow();
+        Files.delete(database);
+        Path newer = temporaryFolder.resolve("newer.db");
+        workshop(newer, "future");
+        execute(newer, "UPDATE flyway_schema_history SET version = '999' WHERE version = '1'");
+        app.answers.add(Optional.of(newer));
+        app.answers.add(Optional.of(copy));
+
+        restore().beforeOpening();
+
+        assertThat(app.asked).containsExactly("MISSING null", "MISSING backup.restore.newer");
+        assertThat(workshopName(database)).isEqualTo("kept");
+    }
+
+    @Test
+    void aLogBesideOneOfOurCopiesIsNotPartOfIt() throws Exception {
+        workshop(database, "before");
+        Path copy = copyNow();
+        crashWithUncheckpointed("after");
+        Files.copy(sibling("-wal"), Path.of(copy + "-wal"));
+
+        restore().prepare(copy);
+
+        assertThat(workshopName(sibling(".restore"))).isEqualTo("before");
     }
 
     @Test
@@ -232,6 +308,25 @@ class DatabaseRestoreTest {
                 .isInstanceOfSatisfying(
                         DomainException.class,
                         refused -> assertThat(refused.messageKey()).isEqualTo(key));
+    }
+
+    private void cutOffAfterMovingTheLog() throws IOException {
+        Path replacing = Files.createDirectories(data.resolve("replaced").resolve("unfinished"));
+        Files.move(sibling("-wal"), replacing.resolve("twister.db-wal"));
+    }
+
+    /** One start while another program, such as a virus scanner, holds a file. */
+    private DatabaseRestore restoreWithLocked(Path locked) {
+        var properties = properties();
+        return new DatabaseRestore(properties, new BackupState(properties.stateFile()), CLOCK, app) {
+            @Override
+            void move(Path from, Path to) throws IOException {
+                if (from.equals(locked)) {
+                    throw new IOException("in use");
+                }
+                super.move(from, to);
+            }
+        };
     }
 
     /** As one start of the app wires it. */
