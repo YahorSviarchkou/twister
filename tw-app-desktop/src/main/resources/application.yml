@@ -25,6 +25,7 @@ twister:
   backup:
     # Copies of the database: before the migrations, every interval while running and on exit (ADR 0009).
     directory: ${twister.data-dir}/backups
+    database: ${twister.data-dir}/twister.db
     # The second folder the owner chose; beside the database, not in it, as it belongs to this PC.
     state-file: ${twister.data-dir}/backup.properties
     keep-days: 14
@@ -44,7 +45,7 @@ spring:
     # SQLITE_BUSY_SNAPSHOT, which busy_timeout does not cover, so twister.transactions runs them one at a time.
     # Not transaction_mode=IMMEDIATE: with sqlite-jdbc 3.53 a BEGIN IMMEDIATE that times out leaves the pooled
     # connection outside a transaction, and the BEGIN it issues right after COMMIT can fail a committed save.
-    url: jdbc:sqlite:${twister.data-dir}/twister.db?foreign_keys=on&journal_mode=WAL&busy_timeout=5000
+    url: jdbc:sqlite:${twister.backup.database}?foreign_keys=on&journal_mode=WAL&busy_timeout=5000
     hikari:
       maximum-pool-size: 4
   jpa:
