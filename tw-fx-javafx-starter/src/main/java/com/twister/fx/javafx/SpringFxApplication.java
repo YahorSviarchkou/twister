@@ -94,6 +94,10 @@ public abstract class SpringFxApplication extends Application {
     }
 
     private void showRefusal() {
+        if (refusal.getMessage().isEmpty()) {
+            Platform.exit();
+            return;
+        }
         var alert = new Alert(Alert.AlertType.ERROR, refusal.getMessage(), ButtonType.OK);
         alert.setTitle(refusal.title());
         alert.setHeaderText(null);
