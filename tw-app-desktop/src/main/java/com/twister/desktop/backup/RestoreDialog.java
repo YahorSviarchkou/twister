@@ -1,9 +1,11 @@
 package com.twister.desktop.backup;
 
 import com.twister.desktop.shared.MessageLabels;
+import com.twister.desktop.shared.ui.BusyWindow;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
 import java.time.Clock;
+import javafx.application.Platform;
 import javafx.beans.InvalidationListener;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
@@ -30,6 +32,11 @@ public class RestoreDialog {
     @FXML
     private Button restore;
 
+    @FXML
+    private Button cancel;
+
+    private Runnable onPrepared = () -> {};
+
     public RestoreDialog(RestoreViewModel model, FxMessages messages, Clock clock) {
         this.model = model;
         this.messages = messages;
@@ -43,13 +50,21 @@ public class RestoreDialog {
         MessageLabels.bind(error, model.errorKeyProperty(), messages);
         restore.disableProperty().bind(copies.selected().isNull().or(model.busyProperty()));
         model.copies().addListener((InvalidationListener) read -> copies.show(model.copies()));
-        model.preparedProperty().addListener((observable, before, done) -> close());
+        cancel.disableProperty().bind(model.busyProperty());
+        BusyWindow.holdOpenWhile(root, model.busyProperty());
+        model.preparedProperty().addListener((observable, before, done) -> {
+            close();
+            Platform.runLater(onPrepared);
+        });
         model.load();
     }
 
-    /** Whether a copy waits for the next start. */
-    public boolean prepared() {
-        return model.preparedProperty().get();
+    /**
+     * @param action closes the app, as a copy now waits for the next start. It runs also when the dialog was closed
+     *     meanwhile, as the lock after a time without input does
+     */
+    public void onPrepared(Runnable action) {
+        onPrepared = action;
     }
 
     @FXML
@@ -59,6 +74,9 @@ public class RestoreDialog {
 
     @FXML
     void close() {
-        root.getScene().getWindow().hide();
+        // Without a scene the dialog is closed already.
+        if (root.getScene() != null) {
+            root.getScene().getWindow().hide();
+        }
     }
 }

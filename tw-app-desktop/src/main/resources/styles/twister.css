@@ -1096,6 +1096,10 @@
     -fx-spacing: 8px;
 }
 
+.tw-copies .placeholder .label {
+    -fx-padding: 0 16px;
+}
+
 .tw-copies-file {
     -fx-font-size: 12px;
     -fx-text-fill: -tw-text-2;

@@ -156,11 +156,13 @@ public class BackupSettingsView {
 
     @FXML
     void restore() {
-        var dialog = dialogs.showModal(RestoreDialog.class, "backups.restore.title", controller -> {});
-        if (dialog.prepared()) {
-            dialogs.info("backups.restore.closing");
-            Platform.exit();
-        }
+        dialogs.showModal(
+                RestoreDialog.class, "backups.restore.title", dialog -> dialog.onPrepared(this::closeForRestore));
+    }
+
+    private void closeForRestore() {
+        dialogs.info("backups.restore.closing");
+        Platform.exit();
     }
 
     @FXML

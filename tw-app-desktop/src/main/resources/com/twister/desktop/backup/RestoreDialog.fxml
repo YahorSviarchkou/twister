@@ -17,6 +17,6 @@
     <HBox spacing="8" alignment="CENTER_RIGHT">
         <Button fx:id="restore" text="%backups.restore.confirm" onAction="#restore" styleClass="danger"
                 minWidth="-Infinity"/>
-        <Button text="%backups.restore.cancel" onAction="#close" cancelButton="true" minWidth="-Infinity"/>
+        <Button fx:id="cancel" text="%backups.restore.cancel" onAction="#close" cancelButton="true" minWidth="-Infinity"/>
     </HBox>
 </VBox>
