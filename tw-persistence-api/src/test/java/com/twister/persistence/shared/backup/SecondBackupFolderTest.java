@@ -209,7 +209,7 @@ class SecondBackupFolderTest {
     private final class Parts {
 
         final BackupProperties properties = new BackupProperties(
-                backups, dataFolder.resolve("backup.properties"), 14, 9, true, true, Duration.ZERO);
+                backups, null, dataFolder.resolve("backup.properties"), 14, 9, true, true, Duration.ZERO);
         final BackupState state = new BackupState(properties.stateFile());
         final SqliteBackup backup = new SqliteBackup(dataSource, clock, properties, state);
         final SecondBackupFolder second = new SecondBackupFolder(backup, state, clock, properties);

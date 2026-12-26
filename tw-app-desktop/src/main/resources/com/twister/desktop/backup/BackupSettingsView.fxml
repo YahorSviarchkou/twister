@@ -31,4 +31,11 @@
         <Button fx:id="stop" text="%backups.second.stop" onAction="#stopSecondFolder" minWidth="-Infinity"/>
         <Button fx:id="choose" text="%backups.second.choose" onAction="#chooseSecondFolder" minWidth="-Infinity"/>
     </HBox>
+    <HBox styleClass="tw-backup-place">
+        <VBox styleClass="tw-workshop-field" HBox.hgrow="ALWAYS">
+            <Label text="%backups.restore" styleClass="tw-field-label"/>
+            <Label text="%backups.restore.hint" wrapText="true" styleClass="tw-workshop-hint"/>
+        </VBox>
+        <Button text="%backups.restore.open" onAction="#restore" minWidth="-Infinity"/>
+    </HBox>
 </VBox>

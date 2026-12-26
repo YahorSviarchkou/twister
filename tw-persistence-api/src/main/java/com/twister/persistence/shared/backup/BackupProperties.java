@@ -9,6 +9,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * Copies of the SQLite file (tw-docs/adr/0009). Without a {@code directory} nothing is copied.
  *
  * @param directory where the copies go
+ * @param database the SQLite file itself, to restore a copy in its place; without it nothing can be restored
  * @param stateFile remembers the second folder and since when copying fails; without it only while the app runs
  * @param keepDays of how many days the newest copy stays, counting days that have one
  * @param keepWeeks of how many weeks one copy stays, counting weeks that have one
@@ -19,6 +20,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 @ConfigurationProperties("twister.backup")
 public record BackupProperties(
         Path directory,
+        Path database,
         Path stateFile,
         @DefaultValue("14") int keepDays,
         @DefaultValue("9") int keepWeeks,

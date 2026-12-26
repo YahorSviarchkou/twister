@@ -60,8 +60,25 @@ class BackupScenarioTest {
                     .isInstanceOf(AccessDeniedException.class);
             assertThatThrownBy(() -> workflow.changeFolder.handle(new ChangeBackupFolder(DRIVE)))
                     .isInstanceOf(AccessDeniedException.class);
+            assertThatThrownBy(() -> workflow.copies.handle(new ListDatabaseCopies()))
+                    .isInstanceOf(AccessDeniedException.class);
+            assertThatThrownBy(() -> workflow.prepareRestore.handle(new PrepareRestore(DRIVE)))
+                    .isInstanceOf(AccessDeniedException.class);
         }
+        assertThat(workflow.restores.prepared).isNull();
         assertThat(workflow.backups.status().second()).isNull();
+    }
+
+    @Test
+    void theOwnerPreparesACopyForTheNextStart() {
+        signIn(Role.OWNER);
+        var copy = new DatabaseCopy(DRIVE.resolve("copy.db"), NOW);
+        workflow.restores.copies.add(copy);
+
+        assertThat(workflow.copies.handle(new ListDatabaseCopies())).containsExactly(copy);
+        workflow.prepareRestore.handle(new PrepareRestore(copy.file()));
+
+        assertThat(workflow.restores.prepared).isEqualTo(copy.file());
     }
 
     @Test

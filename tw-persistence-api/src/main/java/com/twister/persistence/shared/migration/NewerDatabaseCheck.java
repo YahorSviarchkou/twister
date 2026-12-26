@@ -6,6 +6,7 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 import org.flywaydb.core.Flyway;
@@ -42,15 +43,22 @@ public class NewerDatabaseCheck implements FlywayMigrationStrategy {
     /** Throws what {@link NewerDatabaseRefusal} returns, before anything is written, if the database is newer. */
     @Override
     public void migrate(Flyway flyway) {
+        newerThanThisBuild(flyway).ifPresent(newer -> {
+            throw refusal.refuse(newer);
+        });
+        migration.migrate(flyway);
+    }
+
+    /** What to refuse the database of {@code flyway} with, empty if this build can open it. Writes nothing. */
+    public static Optional<NewerDatabaseException> newerThanThisBuild(Flyway flyway) {
         // Info only reads the schema history.
         MigrationInfo[] all = flyway.info().all();
         var database = newest(Arrays.stream(all).filter(info -> NEWER.contains(info.getState())));
-        if (database != null) {
-            var known = newest(Arrays.stream(all).filter(info -> info.getState().isResolved()));
-            throw refusal.refuse(
-                    new NewerDatabaseException(database.getVersion(), known == null ? "0" : known.getVersion()));
+        if (database == null) {
+            return Optional.empty();
         }
-        migration.migrate(flyway);
+        var known = newest(Arrays.stream(all).filter(info -> info.getState().isResolved()));
+        return Optional.of(new NewerDatabaseException(database.getVersion(), known == null ? "0" : known.getVersion()));
     }
 
     private static MigrationVersion newest(Stream<MigrationInfo> migrations) {

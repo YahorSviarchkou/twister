@@ -11,7 +11,8 @@ public class StartRefusedException extends RuntimeException {
 
     /**
      * @param title the title of the alert, such as the application name
-     * @param message a text for the user, already in their language: no context exists to translate it
+     * @param message a text for the user, already in their language: no context exists to translate it; empty when the
+     *     user stopped the start themselves, and nothing is shown
      */
     public StartRefusedException(String title, String message) {
         this(title, message, null);

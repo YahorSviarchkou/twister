@@ -78,14 +78,7 @@ public class SqliteBackup {
 
     private boolean isEmpty() throws SQLException {
         try (Connection connection = dataSource.getConnection()) {
-            return isEmpty(connection, "main");
-        }
-    }
-
-    private static boolean isEmpty(Connection connection, String database) throws SQLException {
-        try (var statement = connection.createStatement();
-                var rows = statement.executeQuery("SELECT count(*) FROM " + database + ".sqlite_schema")) {
-            return !rows.next() || rows.getInt(1) == 0;
+            return DatabaseCheck.isEmpty(connection, "main");
         }
     }
 
@@ -97,7 +90,7 @@ public class SqliteBackup {
             executeWith(connection, "VACUUM INTO ?", target);
             executeWith(connection, "ATTACH ? AS finished_copy", target);
             try {
-                check(connection);
+                DatabaseCheck.require(connection, "finished_copy");
             } finally {
                 try (var detach = connection.createStatement()) {
                     detach.execute("DETACH finished_copy");
@@ -110,27 +103,6 @@ public class SqliteBackup {
         try (var statement = connection.prepareStatement(sql)) {
             statement.setString(1, file.toString());
             statement.execute();
-        }
-    }
-
-    private static void check(Connection connection) throws SQLException {
-        // ATTACH creates a missing file, and an empty database passes the checks below.
-        if (isEmpty(connection, "finished_copy")) {
-            throw new SQLException("The copy is empty");
-        }
-        try (var statement = connection.createStatement()) {
-            try (var rows = statement.executeQuery("PRAGMA finished_copy.quick_check(1)")) {
-                String found = rows.next() ? rows.getString(1) : "no answer";
-                if (!"ok".equals(found)) {
-                    throw new SQLException("The copy is damaged: " + found);
-                }
-            }
-            try (var rows = statement.executeQuery("PRAGMA finished_copy.foreign_key_check")) {
-                if (rows.next()) {
-                    throw new SQLException("The copy is damaged: a row of %s refers to a missing row of %s"
-                            .formatted(rows.getString(1), rows.getString(3)));
-                }
-            }
         }
     }
 }

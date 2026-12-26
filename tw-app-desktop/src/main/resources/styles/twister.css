@@ -1090,3 +1090,23 @@
     -fx-alignment: CENTER_RIGHT;
     -fx-spacing: 4px;
 }
+
+/* Copies of the database to choose one from, in the settings and at a start without a database. */
+.tw-copies {
+    -fx-spacing: 8px;
+}
+
+.tw-copies .placeholder .label {
+    -fx-padding: 0 16px;
+}
+
+.tw-copies-file {
+    -fx-font-size: 12px;
+    -fx-text-fill: -tw-text-2;
+}
+
+.tw-startup-restore {
+    -fx-padding: 20px;
+    -fx-max-width: 480px;
+    -fx-pref-width: 480px;
+}

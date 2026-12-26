@@ -213,7 +213,8 @@ class SqliteBackupTest {
     }
 
     private BackupProperties properties(int keep) {
-        return new BackupProperties(dataFolder.resolve("backups"), null, keep, 9, true, true, Duration.ofHours(24));
+        return new BackupProperties(
+                dataFolder.resolve("backups"), null, null, keep, 9, true, true, Duration.ofHours(24));
     }
 
     private void migrate(String target) {

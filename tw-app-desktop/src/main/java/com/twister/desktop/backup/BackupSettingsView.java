@@ -1,6 +1,7 @@
 package com.twister.desktop.backup;
 
 import com.twister.desktop.shared.MessageLabels;
+import com.twister.fx.javafx.dialog.Dialogs;
 import com.twister.fx.javafx.dialog.Notifier;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
@@ -12,6 +13,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
+import javafx.application.Platform;
 import javafx.css.PseudoClass;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
@@ -32,6 +34,7 @@ public class BackupSettingsView {
 
     private final BackupSettingsViewModel model;
     private final Notifier notifier;
+    private final Dialogs dialogs;
     private final FxMessages messages;
     private final DateTimeFormatter times;
 
@@ -62,9 +65,11 @@ public class BackupSettingsView {
     @FXML
     private Label error;
 
-    public BackupSettingsView(BackupSettingsViewModel model, Notifier notifier, FxMessages messages, Clock clock) {
+    public BackupSettingsView(
+            BackupSettingsViewModel model, Notifier notifier, Dialogs dialogs, FxMessages messages, Clock clock) {
         this.model = model;
         this.notifier = notifier;
+        this.dialogs = dialogs;
         this.messages = messages;
         this.times = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
                 .withLocale(messages.locale())
@@ -147,6 +152,17 @@ public class BackupSettingsView {
     @FXML
     void stopSecondFolder() {
         model.useSecondFolder(null);
+    }
+
+    @FXML
+    void restore() {
+        dialogs.showModal(
+                RestoreDialog.class, "backups.restore.title", dialog -> dialog.onPrepared(this::closeForRestore));
+    }
+
+    private void closeForRestore() {
+        dialogs.info("backups.restore.closing");
+        Platform.exit();
     }
 
     @FXML
