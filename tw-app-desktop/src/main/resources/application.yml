@@ -25,7 +25,10 @@ twister:
   backup:
     # Copies of the database: before the migrations, every interval while running and on exit (ADR 0009).
     directory: ${twister.data-dir}/backups
-    keep: 14
+    # The second folder the owner chose; beside the database, not in it, as it belongs to this PC.
+    state-file: ${twister.data-dir}/backup.properties
+    keep-days: 14
+    keep-weeks: 9
     interval: 24h
   transactions:
     # SQLite has one writer: read-write transactions run one at a time and wait this long for the one before.

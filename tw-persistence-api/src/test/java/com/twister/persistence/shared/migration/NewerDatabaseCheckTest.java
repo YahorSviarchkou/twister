@@ -39,7 +39,7 @@ class NewerDatabaseCheckTest {
         database = dataFolder.resolve("twister.db");
         backups = dataFolder.resolve("backups");
         dataSource = new DriverManagerDataSource(SqliteTestDatabase.url(database));
-        var properties = new BackupProperties(backups, 14, true, true, Duration.ofHours(24));
+        var properties = new BackupProperties(backups, null, 14, 9, true, true, Duration.ofHours(24));
         var backup = new SqliteBackup(
                 dataSource, Clock.fixed(Instant.parse("2026-12-12T10:00:00Z"), ZoneOffset.UTC), properties);
         strategy = new NewerDatabaseCheck(

@@ -1,5 +1,6 @@
 package com.twister.desktop.summary;
 
+import com.twister.desktop.backup.BackupNoticeView;
 import com.twister.desktop.order.OrdersPreset;
 import com.twister.desktop.order.OrdersView;
 import com.twister.desktop.order.card.OrderCardView;
@@ -12,6 +13,7 @@ import com.twister.fx.javafx.dialog.Notifier;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.navigation.Navigator;
 import com.twister.fx.javafx.view.FxView;
+import com.twister.fx.javafx.view.ViewLoader;
 import com.twister.workflow.order.DueFilter;
 import com.twister.workflow.order.OrderCounts;
 import com.twister.workflow.order.Summary;
@@ -44,6 +46,7 @@ public class SummaryView {
     private final Navigator navigator;
     private final Notifier notifier;
     private final FxMessages messages;
+    private final ViewLoader views;
     private final NumberFormat numbers;
 
     @FXML
@@ -61,16 +64,20 @@ public class SummaryView {
     private SummaryList due;
     private SummaryList waiting;
 
-    public SummaryView(SummaryViewModel model, Navigator navigator, Notifier notifier, FxMessages messages) {
+    public SummaryView(
+            SummaryViewModel model, Navigator navigator, Notifier notifier, FxMessages messages, ViewLoader views) {
         this.model = model;
         this.navigator = navigator;
         this.notifier = notifier;
         this.messages = messages;
+        this.views = views;
         this.numbers = NumberFormat.getIntegerInstance(messages.locale());
     }
 
     @FXML
     void initialize() {
+        // Under the title.
+        root.getChildren().add(1, views.load(BackupNoticeView.class).root());
         addTiles();
         addLists();
         model.summaryProperty().addListener((observable, before, summary) -> show(summary));

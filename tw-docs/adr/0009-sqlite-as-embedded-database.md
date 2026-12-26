@@ -6,6 +6,7 @@
 - **Amended:** 2026-12-07 by the owner, while implementing #45: app-defined SQL functions are allowed when each has a portable equivalent (see the portability rule below).
 - **Amended:** 2026-12-12 by the owner, while implementing #134: the app refuses to start on a database whose schema is newer than its newest migration (see the startup rule below).
 - **Amended:** 2026-12-25, while implementing #211: every copy is checked before it gets its name, and a migration does not run without one (see the backup rules below).
+- **Amended:** 2026-12-25, while implementing #212: copies are kept by age instead of the newest 14, and also go to a second folder the owner chooses.
 
 ## Context
 
@@ -17,9 +18,11 @@ We will use SQLite in WAL mode as the embedded database, with the `xerial` JDBC 
 
 - The database file lives in `%LOCALAPPDATA%\Twister` by default; the path can be changed in settings.
 - Money is stored as integer minor units, because SQLite has no exact decimal type. UUIDs are stored as text. Every aggregate table has a `version` column for optimistic locking. Tables are `STRICT`.
-- Online backup with `VACUUM INTO` at startup, daily and on exit, keeping the newest 14 copies.
+- Online backup with `VACUUM INTO` at startup, daily and on exit. The newest copy of each of the last 14 days stays, and one a week for the last nine weeks. Days and weeks without a copy do not count, so a workshop that was closed for a month keeps its history. Only files with names the app generates are ever deleted.
+- The owner may choose a second folder, such as another drive. It receives finished copies only, after the copy beside the database is made, with those it missed while the drive was away, and is thinned out by the same rules, so each installation needs a folder of its own; a drive that is slow, full or away never holds up or fails the first copy. The folder is never created, as another drive may have taken the letter. It is remembered in `backup.properties` of the data folder and not in the database, because it belongs to the PC and has to be known when the database is lost.
+- Settings show where the copies are and how old the last good one is. The owner is warned on the first screen once copying has failed and the last good copy, in either place, is two days old.
 - A copy is written under a temporary name, checked with `quick_check` and `foreign_key_check`, flushed to the disk and only then renamed, so every `twister-*.db` in the folder can be restored. A failed copy leaves no file.
-- With migrations pending on a database that holds data, the start is refused when the copy fails, and nothing is migrated: an older build refuses a migrated database, so that copy is the only way back. With nothing to migrate, a failed copy does not stop the start. The copy before a migration is named after the schema version it holds (`twister-<time>-schema-14.db`) and is not counted among the 14: the newest copy of each of the last three schema versions stays.
+- With migrations pending on a database that holds data, the start is refused when the copy fails, and nothing is migrated: an older build refuses a migrated database, so that copy is the only way back. With nothing to migrate, a failed copy does not stop the start. The copy before a migration is named after the schema version it holds (`twister-<time>-schema-14.db`) and does not take the place of a day or a week: the newest copy of each of the last three schema versions stays.
 - At startup, before the backup and the migrations, the schema version in Flyway's history is compared with the newest migration of the build. A database from a newer version stops the start with a message to update the app and both versions, and is left untouched; an empty or older database migrates as usual. Flyway alone would only warn, as its default `ignoreMigrationPatterns` (`*:future`) accepts newer applied migrations.
 - Every schema change ships as a new versioned migration (`V<n>__…`). Repeatable migrations are not used: an older build would see a newer repeatable as outdated and replay its own SQL, which the version check above cannot catch. The check also assumes histories made by our migrations only, without `flyway baseline`.
 - SQL stays portable (no SQLite-only features beyond `STRICT`), so that moving to PostgreSQL later is a migration task, not a rewrite.

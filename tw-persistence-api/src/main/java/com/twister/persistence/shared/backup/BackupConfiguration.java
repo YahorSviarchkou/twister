@@ -18,12 +18,24 @@ import org.springframework.context.annotation.Configuration;
 public class BackupConfiguration {
 
     @Bean
-    public SqliteBackup sqliteBackup(DataSource dataSource, ObjectProvider<Clock> clock, BackupProperties properties) {
-        return new SqliteBackup(dataSource, clock.getIfAvailable(Clock::systemDefaultZone), properties);
+    BackupState backupState(BackupProperties properties) {
+        return new BackupState(properties.stateFile());
     }
 
     @Bean
-    public BackupSchedule backupSchedule(SqliteBackup backup, BackupProperties properties) {
-        return new BackupSchedule(backup, properties);
+    SqliteBackup sqliteBackup(
+            DataSource dataSource, ObjectProvider<Clock> clock, BackupProperties properties, BackupState state) {
+        return new SqliteBackup(dataSource, clock.getIfAvailable(Clock::systemDefaultZone), properties, state);
+    }
+
+    @Bean
+    SecondBackupFolder backups(
+            SqliteBackup backup, BackupState state, ObjectProvider<Clock> clock, BackupProperties properties) {
+        return new SecondBackupFolder(backup, state, clock.getIfAvailable(Clock::systemDefaultZone), properties);
+    }
+
+    @Bean
+    BackupSchedule backupSchedule(SqliteBackup backup, SecondBackupFolder second, BackupProperties properties) {
+        return new BackupSchedule(backup, second, properties);
     }
 }

@@ -59,3 +59,21 @@
     -fx-font-size: 12px;
     -fx-text-fill: -tw-text-2;
 }
+
+/* The copies section: a folder with its state, and the buttons beside it. */
+.tw-backup-place {
+    -fx-padding: 0 16px 0 16px;
+    -fx-spacing: 8px;
+    -fx-alignment: CENTER_LEFT;
+}
+
+/* With an icon, so it reads without colour. */
+.tw-backup-state:failing {
+    -fx-text-fill: -tw-status-amber-fg;
+    -fx-graphic-text-gap: 6px;
+}
+
+.tw-backup-state .ikonli-font-icon {
+    -fx-icon-color: -tw-status-amber-fg;
+    -fx-icon-size: 14px;
+}
