@@ -31,7 +31,7 @@ We will have staff accounts with fixed roles, sign-in by PIN and a role-based pe
   | ShowBoard, ShowSummary, OpenOrder | `ORDER_VIEW` | yes | yes | yes |
   | AcceptOrder, ChangeDueDate | `ORDER_ACCEPT` | yes | yes | no |
   | StartDiagnosis, RecordDiagnosis, AddWorkItem, SubmitEstimate, CloseWithoutRepair | `ORDER_DIAGNOSE` | yes | no | yes |
-  | ApproveEstimate | `ORDER_APPROVE_ESTIMATE` | yes | yes | no |
+  | ApproveEstimate, DeclineEstimate | `ORDER_APPROVE_ESTIMATE` | yes | yes | no |
   | CancelOrder | `ORDER_CANCEL` | yes | yes | no |
   | ChangeWorkItemStatus | `WORK_ITEM_CHANGE` | yes | no | yes |
   | HandOverOrder | `ORDER_HAND_OVER` | yes | yes | no |
