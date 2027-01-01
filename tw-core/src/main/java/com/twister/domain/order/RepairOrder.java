@@ -45,6 +45,7 @@ public final class RepairOrder {
     private final CustomerId customerId;
     private final SubjectId subjectId;
     private final String complaint;
+    private final IntakeNotes intake;
     private final List<WorkItem> items;
     private final List<StatusChange<OrderStatus>> history;
     private final List<OrderActivity> activities;
@@ -61,6 +62,7 @@ public final class RepairOrder {
             CustomerId customerId,
             SubjectId subjectId,
             String complaint,
+            IntakeNotes intake,
             LocalDate dueDate,
             DiagnosticReport diagnosis,
             Approval approval,
@@ -77,6 +79,7 @@ public final class RepairOrder {
             throw new DomainException("order.complaint.missing");
         }
         this.complaint = complaint;
+        this.intake = Objects.requireNonNull(intake, "intake");
         this.dueDate = requireDueDate(dueDate);
         this.diagnosis = diagnosis;
         this.approval = approval;
@@ -91,6 +94,7 @@ public final class RepairOrder {
      * A new order at intake.
      *
      * @param complaint what the customer reports, possibly empty
+     * @param intake the condition of the vehicle and what was left with it
      * @param dueDate the day the vehicle is promised back, not before {@code today}
      * @param today the workshop's calendar day at {@code at}
      */
@@ -99,6 +103,7 @@ public final class RepairOrder {
             CustomerId customerId,
             SubjectId subjectId,
             String complaint,
+            IntakeNotes intake,
             LocalDate dueDate,
             LocalDate today,
             UserId by,
@@ -112,6 +117,7 @@ public final class RepairOrder {
                 customerId,
                 subjectId,
                 complaint,
+                intake,
                 dueDate,
                 null,
                 null,
@@ -137,6 +143,7 @@ public final class RepairOrder {
                 snapshot.customerId(),
                 snapshot.subjectId(),
                 snapshot.complaint(),
+                snapshot.intake(),
                 snapshot.dueDate(),
                 snapshot.diagnosis(),
                 snapshot.approval(),
@@ -158,6 +165,7 @@ public final class RepairOrder {
                 customerId,
                 subjectId,
                 complaint,
+                intake,
                 dueDate,
                 diagnosis,
                 approval,
@@ -400,6 +408,11 @@ public final class RepairOrder {
 
     public String complaint() {
         return complaint;
+    }
+
+    /** What was noted about the vehicle at the intake. */
+    public IntakeNotes intake() {
+        return intake;
     }
 
     /** The day the vehicle is promised back, in the workshop's calendar. */
@@ -763,6 +776,7 @@ public final class RepairOrder {
             CustomerId customerId,
             SubjectId subjectId,
             String complaint,
+            IntakeNotes intake,
             LocalDate dueDate,
             DiagnosticReport diagnosis,
             Approval approval,

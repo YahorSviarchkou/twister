@@ -28,6 +28,7 @@ final class TestOrders {
                 new CustomerId(UUID.randomUUID()),
                 new SubjectId(UUID.randomUUID()),
                 "Rear brake squeaks",
+                IntakeNotes.NONE,
                 DUE,
                 TODAY,
                 FRONT_DESK,
