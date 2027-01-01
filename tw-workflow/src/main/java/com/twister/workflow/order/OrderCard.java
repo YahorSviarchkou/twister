@@ -13,6 +13,7 @@ import com.twister.domain.order.WorkItemStatus;
 import com.twister.domain.shared.Money;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
@@ -42,6 +43,9 @@ public record OrderCard(
         List<EarlierDiagnosis> earlierDiagnoses,
         List<PaymentLine> payments,
         Set<OrderAction> actions) {
+
+    public static final String DIAGNOSIS_MISSING = "order.diagnosis.missing";
+    public static final String ESTIMATE_EMPTY = "order.estimate.empty";
 
     public OrderCard {
         items = List.copyOf(items);
@@ -81,6 +85,24 @@ public record OrderCard(
                 earlierDiagnoses,
                 payments,
                 orderActions);
+    }
+
+    /**
+     * What still keeps the estimate from going to the customer, as the message keys the order refuses it with and in
+     * the order it checks them. Empty once it may be submitted, and outside the diagnosis.
+     */
+    public List<String> missingForEstimate() {
+        if (order.status() != OrderStatus.DIAGNOSIS) {
+            return List.of();
+        }
+        List<String> missing = new ArrayList<>();
+        if (diagnosis == null) {
+            missing.add(DIAGNOSIS_MISSING);
+        }
+        if (!order.hasWork()) {
+            missing.add(ESTIMATE_EMPTY);
+        }
+        return List.copyOf(missing);
     }
 
     /**

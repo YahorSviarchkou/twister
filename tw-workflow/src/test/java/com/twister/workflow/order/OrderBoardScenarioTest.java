@@ -173,4 +173,38 @@ class OrderBoardScenarioTest {
                 new FindOrderHandler(workflow.queries, workflow.session, (actor, permission) -> false, workflow.clock);
         assertThatThrownBy(() -> nobody.handle(new FindOrder(number))).isInstanceOf(AccessDeniedException.class);
     }
+
+    // The card works the conditions out by itself, so it is held against what the order says.
+    @Test
+    void theCardNamesWhatKeepsTheEstimateBackAsTheOrderDoes() {
+        OrderId id = workflow.newOrder();
+        assertThat(card(id).missingForEstimate()).isEmpty();
+
+        workflow.startDiagnosis.handle(new StartDiagnosis(id));
+        assertRefusedAsNamed(id, "order.diagnosis.missing", "order.estimate.empty");
+
+        workflow.addItem(id, 0);
+        assertRefusedAsNamed(id, "order.diagnosis.missing");
+
+        workflow.recordDiagnosis.handle(new RecordDiagnosis(id, "Worn chain", Money.ZERO));
+        assertThat(card(id).missingForEstimate()).isEmpty();
+        assertThat(card(id).actions()).contains(OrderAction.SUBMIT_ESTIMATE);
+
+        OrderId diagnosed = workflow.diagnosedOrder();
+        assertRefusedAsNamed(diagnosed, "order.estimate.empty");
+
+        workflow.submitEstimate.handle(new SubmitEstimate(id));
+        assertThat(card(id).missingForEstimate()).isEmpty();
+    }
+
+    private void assertRefusedAsNamed(OrderId id, String... keys) {
+        assertThat(card(id).missingForEstimate()).containsExactly(keys);
+        assertThat(card(id).actions()).doesNotContain(OrderAction.SUBMIT_ESTIMATE);
+        assertThatThrownBy(() -> workflow.submitEstimate.handle(new SubmitEstimate(id)))
+                .hasFieldOrPropertyWithValue("messageKey", keys[0]);
+    }
+
+    private OrderCard card(OrderId id) {
+        return workflow.openOrder.handle(new OpenOrder(id));
+    }
 }
