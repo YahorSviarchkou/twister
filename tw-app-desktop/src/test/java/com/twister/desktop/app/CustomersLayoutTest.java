@@ -730,7 +730,7 @@ abstract class CustomersLayoutTest {
             ((TableView<?>) root.lookup("#table")).getSelectionModel().selectFirst();
             return null;
         });
-        await(() -> root.lookup("#activity .list-cell .tw-num") != null);
+        await(() -> root.lookup("#activity .list-cell .tw-muted") != null);
 
         onFx(() -> {
             root.applyCss();

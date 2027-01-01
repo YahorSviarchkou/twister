@@ -176,7 +176,7 @@ public class UsersView {
                 .withLocale(messages.locale())
                 .withZone(clock.getZone());
         private final Label what = wrapped();
-        private final Label where = wrapped("tw-muted", "tw-num");
+        private final Label where = wrapped("tw-muted");
         private final Label note = wrapped("tw-muted");
         private final VBox content = new VBox(2, what, where, note);
 
