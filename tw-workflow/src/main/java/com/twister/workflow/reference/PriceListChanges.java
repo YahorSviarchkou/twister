@@ -53,7 +53,7 @@ class PriceListChanges {
         return base.toBuilder()
                 .name(cleanName)
                 .description(Names.clean(description))
-                .price(Prices.toDecimal(price))
+                .price(Prices.toDecimal(price.withinLimit()))
                 .build();
     }
 }
