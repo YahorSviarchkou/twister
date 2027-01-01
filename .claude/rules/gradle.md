@@ -13,7 +13,8 @@ paths:
 - Shared build settings live in the included build `build-logic/`. Module build files apply a convention and keep only their own dependencies and plugins:
   - `twister.java-conventions`: java-library, Java toolchain, repositories, sources jar, tests with the JUnit launcher, Jacoco report with shared exclusions, Spotless;
   - `twister.coverage-gate`: opt-in Jacoco gate (80% lines and branches per module), applied by `tw-core` and `tw-workflow` only;
-  - `twister.spring-conventions`: the same plus the Spring Boot BOM, `-parameters` and UTF-8 compilation.
+  - `twister.spring-conventions`: the same plus the Spring Boot BOM, `-parameters` and UTF-8 compilation;
+  - `twister.windows-app`: the Windows app image and installer, applied by `tw-app-desktop` (tw-docs/adr/0011).
 - `settings.gradle.kts` declares `twister.java-conventions` with `apply false`, so that all projects share one class loader; Spotless 8 fails without it.
 - The Gradle daemon runs on the JDK from `gradle/gradle-daemon-jvm.properties`; regenerate it with `gradlew updateDaemonJvm --jvm-version <java>` when the catalog `java` version changes.
 - Only `tw-app-desktop` applies `org.springframework.boot`; libraries get Spring versions from `twister.spring-conventions`.
