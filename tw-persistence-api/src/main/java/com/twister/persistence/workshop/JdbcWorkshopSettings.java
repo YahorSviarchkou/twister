@@ -3,25 +3,31 @@ package com.twister.persistence.workshop;
 import com.twister.domain.workshop.PaperFormat;
 import com.twister.domain.workshop.Workshop;
 import com.twister.domain.workshop.WorkshopDetails;
+import com.twister.persistence.shared.StoredInstants;
 import com.twister.workflow.shared.StaleDataException;
 import com.twister.workflow.workshop.WorkshopSettings;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Instant;
 import java.util.Objects;
 import javax.sql.DataSource;
+import org.springframework.data.domain.AuditorAware;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * {@link WorkshopSettings} on the one-row table of {@code V9__workshop_settings.sql}, with plain SQL: the first save
+ * {@link WorkshopSettings} on the one-row table of {@code V9__workshop_settings.sql}, with plain SQL and the author and time of
+ * the last save ({@code V20__workshop_author.sql}): the first save
  * inserts the row, later ones update it if the version still matches, so a stale save writes nothing.
  */
 public class JdbcWorkshopSettings implements WorkshopSettings {
 
     private final JdbcClient jdbc;
+    private final AuditorAware<String> auditor;
 
-    public JdbcWorkshopSettings(DataSource dataSource) {
+    public JdbcWorkshopSettings(DataSource dataSource, AuditorAware<String> auditor) {
         this.jdbc = JdbcClient.create(dataSource);
+        this.auditor = auditor;
     }
 
     @Override
@@ -40,12 +46,14 @@ public class JdbcWorkshopSettings implements WorkshopSettings {
         WorkshopDetails details = Objects.requireNonNull(workshop.details(), "details");
         int written = workshop.version() == 0
                 ? jdbc.sql("INSERT INTO workshop_settings (id, name, address, phone, email, website, tax_id,"
-                                + " intake_terms, paper_format, version) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, 1)"
+                                + " intake_terms, paper_format, changed_by, changed_at, version)"
+                                + " VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)"
                                 + " ON CONFLICT (id) DO NOTHING")
                         .params(values(details, workshop.paperFormat()))
                         .update()
                 : jdbc.sql("UPDATE workshop_settings SET name = ?, address = ?, phone = ?, email = ?, website = ?,"
-                                + " tax_id = ?, intake_terms = ?, paper_format = ?, version = version + 1"
+                                + " tax_id = ?, intake_terms = ?, paper_format = ?, changed_by = ?, changed_at = ?,"
+                                + " version = version + 1"
                                 + " WHERE id = 1 AND version = ?")
                         .params(values(details, workshop.paperFormat()))
                         .param(workshop.version())
@@ -55,7 +63,7 @@ public class JdbcWorkshopSettings implements WorkshopSettings {
         }
     }
 
-    private static Object[] values(WorkshopDetails details, PaperFormat paperFormat) {
+    private Object[] values(WorkshopDetails details, PaperFormat paperFormat) {
         return new Object[] {
             details.name(),
             details.address(),
@@ -64,7 +72,9 @@ public class JdbcWorkshopSettings implements WorkshopSettings {
             details.website(),
             details.taxId(),
             details.intakeTerms(),
-            paperFormat.name()
+            paperFormat.name(),
+            auditor.getCurrentAuditor().orElse(null),
+            StoredInstants.format(Instant.now())
         };
     }
 
