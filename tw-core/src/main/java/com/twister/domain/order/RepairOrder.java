@@ -177,6 +177,7 @@ public final class RepairOrder {
     public void recordDiagnosis(String findings, Money fee, UserId by, Instant at) {
         requireStatus(OrderStatus.DIAGNOSIS, "order.diagnosis.locked");
         diagnosis = new DiagnosticReport(findings, fee, by, at);
+        pendingEvents.add(new ChargesChanged(id, at));
     }
 
     /** Adds a job to the estimate during diagnosis. Prices are fixed on the item when it is added. */
@@ -184,6 +185,7 @@ public final class RepairOrder {
         requireStatus(OrderStatus.DIAGNOSIS, "order.items.locked");
         var item = WorkItem.create(serviceTypeId, labour, parts, WorkItemStatus.CREATED, by, at);
         items.add(item);
+        pendingEvents.add(new ChargesChanged(id, at));
         return item;
     }
 
@@ -336,6 +338,9 @@ public final class RepairOrder {
      */
     public void handOver(long expectedVersion, Payment payment, String debtReason, UserId by, Instant at) {
         requireVersion(expectedVersion);
+        if (payment != null && payment.kind() != PaymentKind.PAYMENT) {
+            throw new IllegalArgumentException("A handover takes a payment, not a " + payment.kind());
+        }
         OrderTransitions.MACHINE.fire(this, status(), OrderAction.HAND_OVER);
         boolean owed = (payment == null ? balance() : balanceAfter(payment)).isOwed();
         if (owed && (debtReason == null || debtReason.isBlank())) {
