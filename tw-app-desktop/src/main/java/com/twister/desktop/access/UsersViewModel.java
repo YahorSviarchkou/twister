@@ -60,6 +60,7 @@ public class UsersViewModel {
 
     public void load() {
         modes.refresh();
+        errorKey.set(null);
         background.run(() -> list.handle(new ListUsers()), this::show, refused -> errorKey.set(refused.messageKey()));
     }
 

@@ -55,6 +55,7 @@ public class SparesViewModel {
     public void load() {
         int load = ++latestLoad;
         String text = query.get();
+        errorKey.set(null);
         background.run(
                 () -> new Loaded(
                         text,
@@ -65,7 +66,11 @@ public class SparesViewModel {
                         show(loaded);
                     }
                 },
-                refused -> errorKey.set(refused.messageKey()));
+                refused -> {
+                    if (load == latestLoad) {
+                        errorKey.set(refused.messageKey());
+                    }
+                });
     }
 
     /** After the dialog saved a spare: tells so and shows the list as stored. */

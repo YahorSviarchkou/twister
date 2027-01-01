@@ -5,6 +5,7 @@ import com.twister.desktop.shared.IntakeStarter;
 import com.twister.domain.access.Permission;
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.order.OrderId;
+import com.twister.domain.shared.DomainException;
 import com.twister.domain.shared.Money;
 import com.twister.domain.vehicle.VehicleId;
 import com.twister.workflow.access.AccessPolicy;
@@ -116,7 +117,12 @@ public class CustomersViewModel {
                 cardOpen.set(false);
             }
         });
-        selectedVehicle.addListener((observable, before, now) -> readBook());
+        selectedVehicle.addListener((observable, before, now) -> {
+            if (before != null && (now == null || !before.id().equals(now.id()))) {
+                book.clear();
+            }
+            readBook();
+        });
     }
 
     /**
@@ -251,6 +257,7 @@ public class CustomersViewModel {
     private void readList() {
         long search = ++searches;
         String text = query;
+        errorKey.set(null);
         if (text.isEmpty()) {
             int from = offset;
             background.run(
@@ -260,7 +267,7 @@ public class CustomersViewModel {
                             showPage(page);
                         }
                     },
-                    refused -> errorKey.set(refused.messageKey()));
+                    refused -> fail(search == searches, refused));
         } else {
             background.run(
                     () -> find.handle(new FindCustomers(text, LIMIT)),
@@ -271,7 +278,7 @@ public class CustomersViewModel {
                             showList(found);
                         }
                     },
-                    refused -> errorKey.set(refused.messageKey()));
+                    refused -> fail(search == searches, refused));
         }
     }
 
@@ -297,6 +304,7 @@ public class CustomersViewModel {
     }
 
     private void readCustomer(CustomerId id, VehicleId pickVehicle) {
+        errorKey.set(null);
         background.run(
                 () -> show.handle(new ShowCustomer(id)),
                 customer -> {
@@ -331,6 +339,11 @@ public class CustomersViewModel {
         OwnedVehicle vehicleBefore = selectedVehicle.get();
         vehicles.setAll(now == null ? List.of() : now.vehicles());
         boolean same = before != null && now != null && before.id().equals(now.id());
+        if (!same) {
+            // Nothing of another customer stays in sight while the orders are read, or if reading them fails.
+            orders.clear();
+            ordersTotal.set(null);
+        }
         OwnedVehicle keep = same && vehicleBefore != null ? vehicleById(vehicleBefore.id()) : null;
         selectedVehicle.set(keep != null ? keep : vehicles.isEmpty() ? null : vehicles.getFirst());
         readOrders();
@@ -349,6 +362,7 @@ public class CustomersViewModel {
             ordersTotal.set(null);
             return;
         }
+        errorKey.set(null);
         background.run(
                 () -> customerOrders.handle(new ShowCustomerOrders(customer.id())),
                 rows -> {
@@ -357,7 +371,7 @@ public class CustomersViewModel {
                         ordersTotal.set(total(rows));
                     }
                 },
-                refused -> errorKey.set(refused.messageKey()));
+                refused -> fail(read == orderReads, refused));
     }
 
     private void readBook() {
@@ -367,6 +381,7 @@ public class CustomersViewModel {
             book.clear();
             return;
         }
+        errorKey.set(null);
         background.run(
                 () -> serviceBook.handle(new ShowServiceBook(vehicle.id())),
                 records -> {
@@ -374,7 +389,14 @@ public class CustomersViewModel {
                         book.setAll(records);
                     }
                 },
-                refused -> errorKey.set(refused.messageKey()));
+                refused -> fail(read == bookReads, refused));
+    }
+
+    // An outdated read has nothing to tell.
+    private void fail(boolean latest, DomainException refused) {
+        if (latest) {
+            errorKey.set(refused.messageKey());
+        }
     }
 
     // A cancelled order still charges its diagnosis and the work done before.
