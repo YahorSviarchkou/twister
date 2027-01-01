@@ -518,7 +518,8 @@ public class OrderCardView {
                 var dialog = dialogs.showModal(
                         CancelOrderDialog.class,
                         "cancelDialog.title",
-                        controller -> controller.forOrder(card.order().number()));
+                        controller -> controller.forOrder(
+                                card.order().number(), card.order().status()));
                 dialog.reason().ifPresent(reason -> model.cancel(card.order().version(), reason));
             }
             case HAND_OVER -> {

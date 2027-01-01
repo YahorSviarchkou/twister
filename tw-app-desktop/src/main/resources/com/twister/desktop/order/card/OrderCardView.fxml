@@ -26,8 +26,9 @@
     <HBox spacing="8" alignment="CENTER_LEFT">
         <Button text="%orderCard.back" onAction="#back" styleClass="flat"/>
         <Region HBox.hgrow="ALWAYS"/>
-        <!-- Up here, as the steps of the work need the line of the order's number. -->
-        <Button fx:id="cancelOrder" text="%order.action.CANCEL" onAction="#cancelOrder" styleClass="danger"/>
+        <!-- Up here, as the steps of the work need the line of the order's number; hidden until the order is read. -->
+        <Button fx:id="cancelOrder" text="%order.action.CANCEL" onAction="#cancelOrder" styleClass="danger"
+                visible="false" managed="false"/>
         <Button fx:id="print" text="%print.button" onAction="#print">
             <graphic>
                 <FontIcon iconLiteral="fth-printer"/>

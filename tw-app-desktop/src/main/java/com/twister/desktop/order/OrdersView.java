@@ -263,7 +263,9 @@ public class OrdersView {
             return;
         }
         var dialog = dialogs.showModal(
-                CancelOrderDialog.class, "cancelDialog.title", controller -> controller.forOrder(row.number()));
+                CancelOrderDialog.class,
+                "cancelDialog.title",
+                controller -> controller.forOrder(row.number(), row.status()));
         dialog.reason().ifPresent(reason -> model.cancel(row, reason));
     }
 

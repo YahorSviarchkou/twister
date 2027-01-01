@@ -374,6 +374,17 @@ abstract class CustomersLayoutTest {
         });
     }
 
+    @Test
+    void theCardOffersNoCancellationBeforeTheOrderIsRead() throws Exception {
+        onFx(() -> {
+            signInAndSeedOnce();
+            var root =
+                    context.getBean(ViewLoader.class).load(OrderCardView.class).root();
+            assertThat(root.lookup("#cancelOrder").isVisible()).isFalse();
+            return null;
+        });
+    }
+
     // An order in approval offers two steps beside its number, with the longest names.
     @Test
     void theCardOfAnOrderInApprovalKeepsItsButtonsAndAmountsWhole() throws Exception {
