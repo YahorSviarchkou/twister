@@ -58,13 +58,14 @@ public class JdbcOrderQueries implements OrderQueries {
     private static final String OVERDUE = UNFINISHED + " AND o.due_date < :today";
     private static final String DUE_TODAY = UNFINISHED + " AND o.due_date = :today";
 
+    private static final String ACTIVE_WORK =
+            "(SELECT s.to_status FROM work_item_status_changes s WHERE s.work_item_id = w.id"
+                    + " ORDER BY s.position DESC LIMIT 1)"
+                    + " IN ('CREATED', 'WAITING_FOR_PARTS', 'IN_PROGRESS', 'DONE')";
     private static final String ESTIMATE_TOTAL =
             "(SELECT coalesce(sum(w.labour + (SELECT coalesce(sum(p.quantity * p.unit_price), 0)"
                     + " FROM work_item_parts p WHERE p.work_item_id = w.id)), 0)"
-                    + " FROM work_items w WHERE w.order_id = o.id"
-                    + " AND (SELECT s.to_status FROM work_item_status_changes s WHERE s.work_item_id = w.id"
-                    + " ORDER BY s.position DESC LIMIT 1)"
-                    + " IN ('CREATED', 'WAITING_FOR_PARTS', 'IN_PROGRESS', 'DONE'))";
+                    + " FROM work_items w WHERE w.order_id = o.id AND " + ACTIVE_WORK + ")";
     private static final String PAID =
             "(SELECT coalesce(sum(CASE m.kind WHEN 'CORRECTION' THEN -m.amount ELSE m.amount END), 0)"
                     + " FROM order_payments m WHERE m.order_id = o.id)";
@@ -81,6 +82,8 @@ public class JdbcOrderQueries implements OrderQueries {
                     + " (SELECT count(*) FROM work_items w WHERE w.order_id = o.id"
                     + " AND (SELECT s.to_status FROM work_item_status_changes s WHERE s.work_item_id = w.id"
                     + " ORDER BY s.position DESC LIMIT 1) = 'PROPOSED') AS pending_proposals,"
+                    + " EXISTS (SELECT 1 FROM work_items w WHERE w.order_id = o.id AND " + ACTIVE_WORK
+                    + ") AS has_work,"
                     + " (" + OVERDUE + ") AS overdue";
     private static final String FROM = " FROM repair_orders o JOIN customers c ON c.id = o.customer_id";
 
@@ -362,6 +365,7 @@ public class JdbcOrderQueries implements OrderQueries {
                 null,
                 rows.getString("complaint"),
                 estimate,
+                rows.getBoolean("has_work"),
                 new Balance(estimate.plus(new Money(rows.getLong("fee"))), new Money(rows.getLong("paid"))),
                 StoredInstants.parse(rows.getString("accepted_at")),
                 LocalDate.parse(rows.getString("due_date")),
