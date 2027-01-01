@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.twister.desktop.shared.Background;
 import com.twister.desktop.shared.DeferredBackground;
 import com.twister.desktop.shared.DirectBackground;
+import com.twister.desktop.shared.FailingBackground;
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.order.IntakeNotes;
 import com.twister.domain.order.OrderNumber;
@@ -534,6 +535,45 @@ class IntakeViewModelTest {
         model.accept();
 
         assertThat(model.acceptedProperty().get()).isNotNull();
+    }
+
+    @Test
+    void theNotesAboutOneVehicleDoNotStayForAnother() {
+        chooseIvanova();
+        CustomerMatch.OwnedVehicle first = model.vehicleProperty().get();
+        model.conditionProperty().set("Scratched frame");
+        model.itemsLeftProperty().set("Charger");
+        model.vehicleProperty()
+                .set(new CustomerMatch.OwnedVehicle(first.id(), "Renamed", first.type(), first.brand(), first.model()));
+        assertThat(model.conditionProperty().get()).as("the same vehicle").isEqualTo("Scratched frame");
+
+        model.openNewVehicle();
+        model.newVehicle().nameProperty().set("Red Merida");
+        model.saveNewVehicle();
+        assertThat(model.vehicleProperty().get().id()).isNotEqualTo(first.id());
+        assertThat(model.conditionProperty().get()).isEmpty();
+        assertThat(model.itemsLeftProperty().get()).isEmpty();
+
+        model.conditionProperty().set("No bell");
+        model.changeCustomer();
+        assertThat(model.conditionProperty().get()).as("another customer").isEmpty();
+    }
+
+    @Test
+    void anUnexpectedFailureKeepsTheInputForAnotherTry() {
+        chooseIvanova();
+        IntakeViewModel failing = modelOn(new FailingBackground());
+        failing.customerProperty().set(model.customerProperty().get());
+        failing.vehicleProperty().set(model.vehicleProperty().get());
+        failing.complaintProperty().set("Brakes squeal");
+        failing.conditionProperty().set("Scratched frame");
+        failing.dueInDays(4);
+
+        failing.accept();
+
+        assertThat(failing.acceptedProperty().get()).isNull();
+        assertThat(failing.conditionProperty().get()).isEqualTo("Scratched frame");
+        assertThat(failing.canAccept().get()).isTrue();
     }
 
     @Test

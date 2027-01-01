@@ -22,6 +22,17 @@ class IntakeNotesTest {
     }
 
     @Test
+    void aListKeepsItsLinesWithoutBlankOnes() {
+        assertEquals("Charger\nKey", new IntakeNotes(null, "Charger \r\n\n\n Key\n").itemsLeft());
+
+        String tenLines = "x\n".repeat(IntakeNotes.MAX_LINES);
+        assertEquals(
+                IntakeNotes.MAX_LINES,
+                new IntakeNotes(tenLines, null).condition().lines().count());
+        assertThrows(DomainException.class, () -> new IntakeNotes(tenLines + "x", null));
+    }
+
+    @Test
     void notesHaveToFitOnTheReceipt() {
         String longest = "x".repeat(IntakeNotes.MAX_LENGTH);
         assertEquals(longest, new IntakeNotes(longest, longest).itemsLeft());
