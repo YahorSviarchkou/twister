@@ -52,6 +52,7 @@ class JpaVehicleDaoTest extends VehicleDaoContract {
                 .save(new Customer(CustomerId.newId(), "Petrova", "Anna", "Sergeevna", null, null))
                 .id();
         bike = new VehicleType();
+        bike.setName("BIKE");
         bike.setId(
                 types.save(TransportTypeEntity.builder().name("BIKE").build()).getId());
     }
@@ -66,6 +67,11 @@ class JpaVehicleDaoTest extends VehicleDaoContract {
         return customers
                 .save(new Customer(CustomerId.newId(), "Petrova", "Anna", null, null, null))
                 .id();
+    }
+
+    @Override
+    protected VehicleType type() {
+        return bike;
     }
 
     @Test

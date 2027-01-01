@@ -7,6 +7,7 @@ import com.twister.domain.customer.CustomerId;
 import com.twister.domain.vehicle.Vehicle;
 import com.twister.domain.vehicle.VehicleFilter;
 import com.twister.domain.vehicle.VehicleId;
+import com.twister.domain.vehicle.VehicleType;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -20,6 +21,9 @@ public abstract class VehicleDaoContract {
 
     /** A customer the store accepts as an owner, another one each time. */
     protected abstract CustomerId owner();
+
+    /** A vehicle type the store knows. */
+    protected abstract VehicleType type();
 
     @Test
     void aSavedVehicleIsFoundByIdAndExactName() {
@@ -61,6 +65,21 @@ public abstract class VehicleDaoContract {
         assertThat(vehicles.find(filter(null, null, null, null)))
                 .singleElement()
                 .satisfies(found -> assertThat(found.description()).isEqualTo("Red"));
+    }
+
+    @Test
+    void findsByTypeAndKeepsItWhenTheReadOneIsChanged() {
+        VehicleDao vehicles = vehicles();
+        VehicleType type = type();
+        var bike = new Vehicle(VehicleId.newId(), owner(), "Bike", null, null, null, type, null, null, null, null);
+        vehicles.save(bike);
+        vehicles.save(vehicle(owner(), "Other", null, null));
+
+        vehicles.findById(bike.id()).orElseThrow().type().setName("CHANGED");
+
+        assertThat(vehicles.find(new VehicleFilter(null, null, null, type.getId(), null, null, null)))
+                .singleElement()
+                .satisfies(found -> assertThat(found.type().getName()).isEqualTo(type.getName()));
     }
 
     private static VehicleFilter filter(String name, String model, Integer year, CustomerId owner) {
