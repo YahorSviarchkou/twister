@@ -97,6 +97,58 @@ class RepairOrderSnapshotTest {
     }
 
     @Test
+    void aMoveThatCouldNotBeReadBackIsRefused() {
+        RepairOrder order = TestOrders.accepted();
+
+        var error = assertThrows(
+                DomainException.class,
+                () -> order.changeDueDate(
+                        order.dueDate(), DUE.plusDays(1), TODAY, FRONT_DESK, NOW.plus(Duration.ofDays(60))));
+
+        assertEquals("order.dueDate.past", error.messageKey());
+        assertEquals(List.of(), order.activities());
+    }
+
+    // Stored before there was a limit: the proposal fits alone, but not with the work agreed on.
+    @Test
+    void aProposalThatNoLongerFitsIsNotApprovedButCanBeDeclined() {
+        RepairOrder order = TestOrders.inProgress();
+        WorkItem extra =
+                order.proposeExtraWork(1L, new Money(100), List.of(), ApprovalPolicy.ALWAYS_ASK, MECHANIC, NOW);
+        RepairOrder.Snapshot s = order.snapshot();
+        List<WorkItem.Snapshot> items = s.items().stream()
+                .map(item -> item.id().equals(extra.id())
+                        ? new WorkItem.Snapshot(
+                                item.id(), item.serviceTypeId(), Money.LIMIT, List.of(), null, item.history())
+                        : item)
+                .toList();
+        RepairOrder stored = RepairOrder.restore(new RepairOrder.Snapshot(
+                s.id(),
+                s.number(),
+                s.customerId(),
+                s.subjectId(),
+                s.complaint(),
+                s.intake(),
+                s.dueDate(),
+                s.diagnosis(),
+                s.approval(),
+                items,
+                s.history(),
+                s.activities(),
+                s.payments(),
+                s.version()));
+
+        var error = assertThrows(
+                DomainException.class,
+                () -> stored.approveExtraWork(extra.id(), ApprovalChannel.PHONE, "Anna", FRONT_DESK, NOW));
+
+        assertEquals("money.tooLarge", error.messageKey());
+        assertEquals(WorkItemStatus.PROPOSED, stored.item(extra.id()).status());
+        stored.declineExtraWork(extra.id(), null, FRONT_DESK, NOW);
+        assertEquals(WorkItemStatus.DECLINED, stored.item(extra.id()).status());
+    }
+
+    @Test
     void restoresTheEarlierVersionsOfADiagnosis() {
         RepairOrder order = TestOrders.diagnosed();
         DiagnosticReport first = order.diagnosis().orElseThrow();

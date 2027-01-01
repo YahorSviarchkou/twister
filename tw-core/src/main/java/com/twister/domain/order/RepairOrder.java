@@ -109,7 +109,7 @@ public final class RepairOrder {
             LocalDate today,
             UserId by,
             Instant at) {
-        requireNotPast(dueDate, today);
+        requireNotPast(dueDate, today, at);
         List<StatusChange<OrderStatus>> history = new ArrayList<>();
         history.add(StatusChange.initial(OrderStatus.ACCEPTED, by, at));
         var order = new RepairOrder(
@@ -391,7 +391,7 @@ public final class RepairOrder {
         if (!dueDate.equals(expectedDueDate)) {
             throw new DomainException("order.dueDate.changed");
         }
-        requireNotPast(newDueDate, today);
+        requireNotPast(newDueDate, today, at);
         if (newDueDate.equals(dueDate)) {
             return;
         }
@@ -680,9 +680,10 @@ public final class RepairOrder {
         return dueDate;
     }
 
-    private static void requireNotPast(LocalDate dueDate, LocalDate today) {
+    private static void requireNotPast(LocalDate dueDate, LocalDate today, Instant at) {
         Objects.requireNonNull(today, "today");
-        if (requireDueDate(dueDate).isBefore(today)) {
+        // The second check is the one a stored order has to pass, should today and the time ever disagree.
+        if (requireDueDate(dueDate).isBefore(today) || dueDate.isBefore(earliestDay(at))) {
             throw new DomainException("order.dueDate.past", dueDate, today);
         }
     }
@@ -725,6 +726,8 @@ public final class RepairOrder {
     }
 
     private void approveExtraWork(WorkItem item, Approval granted) {
+        // A proposal stored before there was a limit may not fit; it can still be declined.
+        requireChargesFit(fee(), items.stream());
         recordItemChange(item, item.approve(granted));
         reconcileWithItems(granted.recordedBy(), granted.at());
     }
