@@ -3,9 +3,12 @@ package com.twister.persistence.order;
 import com.twister.domain.access.UserId;
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.order.ApprovalChannel;
+import com.twister.domain.order.Balance;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderNumber;
 import com.twister.domain.order.OrderStatus;
+import com.twister.domain.order.PaymentKind;
+import com.twister.domain.order.PaymentMethod;
 import com.twister.domain.order.SubjectId;
 import com.twister.domain.order.WorkItemId;
 import com.twister.domain.order.WorkItemStatus;
@@ -37,8 +40,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * {@link OrderQueries} with plain SQL over the order tables of {@code V5__repair_orders.sql} and
- * {@code V11__extra_work_approval.sql}, one query for a board page and one for its count, joined with the customers
+ * {@link OrderQueries} with plain SQL over the order tables of {@code V5__repair_orders.sql},
+ * {@code V11__extra_work_approval.sql} and {@code V15__order_payments.sql}, one query for a board page and one for its count, joined with the customers
  * and the names of staff, services and spares. The rules the aggregate applies are repeated in SQL, and
  * {@code OrderQueriesContract} keeps the two in step: the status is the copy in {@code repair_orders}, the estimate
  * counts only the {@linkplain com.twister.domain.order.WorkItem#isActive() active} items, and an order is overdue while
@@ -54,17 +57,26 @@ public class JdbcOrderQueries implements OrderQueries {
     private static final String OVERDUE = UNFINISHED + " AND o.due_date < :today";
     private static final String DUE_TODAY = UNFINISHED + " AND o.due_date = :today";
 
+    private static final String ESTIMATE_TOTAL =
+            "(SELECT coalesce(sum(w.labour + (SELECT coalesce(sum(p.quantity * p.unit_price), 0)"
+                    + " FROM work_item_parts p WHERE p.work_item_id = w.id)), 0)"
+                    + " FROM work_items w WHERE w.order_id = o.id"
+                    + " AND (SELECT s.to_status FROM work_item_status_changes s WHERE s.work_item_id = w.id"
+                    + " ORDER BY s.position DESC LIMIT 1)"
+                    + " IN ('CREATED', 'WAITING_FOR_PARTS', 'IN_PROGRESS', 'DONE'))";
+    private static final String PAID =
+            "(SELECT coalesce(sum(CASE m.kind WHEN 'CORRECTION' THEN -m.amount ELSE m.amount END), 0)"
+                    + " FROM order_payments m WHERE m.order_id = o.id)";
+    private static final String OWED =
+            "o.status = 'HANDED_OVER' AND " + PAID + " < coalesce(o.diagnosis_fee, 0) + " + ESTIMATE_TOTAL;
+
     private static final String ROW_COLUMNS =
             "o.id, o.number_year, o.number_sequence, o.status, o.customer_id, c.surname, c.name, c.patronymic,"
                     + " c.phone, o.subject_id, o.complaint, o.due_date, o.version,"
                     + " (SELECT a.changed_at FROM order_status_changes a"
                     + " WHERE a.order_id = o.id AND a.position = 0) AS accepted_at,"
-                    + " (SELECT coalesce(sum(w.labour + (SELECT coalesce(sum(p.quantity * p.unit_price), 0)"
-                    + " FROM work_item_parts p WHERE p.work_item_id = w.id)), 0)"
-                    + " FROM work_items w WHERE w.order_id = o.id"
-                    + " AND (SELECT s.to_status FROM work_item_status_changes s WHERE s.work_item_id = w.id"
-                    + " ORDER BY s.position DESC LIMIT 1)"
-                    + " IN ('CREATED', 'WAITING_FOR_PARTS', 'IN_PROGRESS', 'DONE')) AS estimate_total,"
+                    + " " + ESTIMATE_TOTAL + " AS estimate_total, " + PAID + " AS paid,"
+                    + " coalesce(o.diagnosis_fee, 0) AS fee,"
                     + " (SELECT count(*) FROM work_items w WHERE w.order_id = o.id"
                     + " AND (SELECT s.to_status FROM work_item_status_changes s WHERE s.work_item_id = w.id"
                     + " ORDER BY s.position DESC LIMIT 1) = 'PROPOSED') AS pending_proposals,"
@@ -146,6 +158,7 @@ public class JdbcOrderQueries implements OrderQueries {
                                 key,
                                 OrderStatus::valueOf),
                         dueDateMoves(key),
+                        payments(key),
                         Set.of()));
     }
 
@@ -165,6 +178,9 @@ public class JdbcOrderQueries implements OrderQueries {
                         case TODAY_OR_OVERDUE -> "(" + OVERDUE + " OR " + DUE_TODAY + ")";
                     });
             params.put("today", filter.today().toString());
+        }
+        if (filter.owed()) {
+            conditions.add(OWED);
         }
         if (filter.customer() != null) {
             conditions.add("o.customer_id = :customer");
@@ -269,6 +285,23 @@ public class JdbcOrderQueries implements OrderQueries {
                 .list();
     }
 
+    private List<OrderCard.PaymentLine> payments(String orderKey) {
+        return jdbc.sql("SELECT m.kind, m.amount, m.method, m.receipt_number, m.note, m.recorded_by, u.display_name,"
+                        + " m.recorded_at FROM order_payments m LEFT JOIN user_accounts u ON u.id = m.recorded_by"
+                        + " WHERE m.order_id = ? ORDER BY m.position")
+                .param(orderKey)
+                .query((rows, number) -> new OrderCard.PaymentLine(
+                        PaymentKind.valueOf(rows.getString("kind")),
+                        new Money(rows.getLong("amount")),
+                        PaymentMethod.valueOf(rows.getString("method")),
+                        rows.getString("receipt_number"),
+                        rows.getString("note"),
+                        userId(rows.getString("recorded_by")),
+                        rows.getString("display_name"),
+                        StoredInstants.parse(rows.getString("recorded_at"))))
+                .list();
+    }
+
     private <S> List<StatusEntry<S>> history(String sql, String key, Function<String, S> status) {
         return jdbc.sql(sql)
                 .param("id", key)
@@ -288,6 +321,7 @@ public class JdbcOrderQueries implements OrderQueries {
     }
 
     private static BoardRow row(ResultSet rows, int number) throws SQLException {
+        Money estimate = new Money(rows.getLong("estimate_total"));
         return new BoardRow(
                 new OrderId(UUID.fromString(rows.getString("id"))),
                 new OrderNumber(rows.getInt("number_year"), rows.getInt("number_sequence")),
@@ -300,7 +334,8 @@ public class JdbcOrderQueries implements OrderQueries {
                 new SubjectId(UUID.fromString(rows.getString("subject_id"))),
                 null,
                 rows.getString("complaint"),
-                new Money(rows.getLong("estimate_total")),
+                estimate,
+                new Balance(estimate.plus(new Money(rows.getLong("fee"))), new Money(rows.getLong("paid"))),
                 StoredInstants.parse(rows.getString("accepted_at")),
                 LocalDate.parse(rows.getString("due_date")),
                 rows.getBoolean("overdue"),

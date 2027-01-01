@@ -13,7 +13,7 @@ English sample data for trying the desktop app by hand (TW-106): `sample-data.sq
 | Spares | 60, of 16 types and 19 brands; some are out of stock |
 | Orders | 200 over the last six months: 14 accepted, 14 in diagnosis, 12 awaiting approval, 16 in progress, 10 waiting for parts, 14 ready (some closed without repair), 105 handed over, 15 cancelled (from every status a cancellation can start from). Open orders include overdue ones, ones due today and ones due later |
 
-Orders have complaints (a few left empty), diagnoses (some long and on several lines), diagnosis fees, estimates with services and parts, approvals in person, by phone, by messenger and automatic ones, items the customer declined, waits for parts and the full status history of every order and work item. Older orders keep the lower prices they were charged before a price rise.
+Orders have complaints (a few left empty), diagnoses (some long and on several lines), diagnosis fees, estimates with services and parts, approvals in person, by phone, by messenger and automatic ones, items the customer declined, waits for parts and the full status history of every order and work item. Handed-over orders are paid at the handover, except a few that still owe a half. Older orders keep the lower prices they were charged before a price rise.
 
 The workshop's details are left empty, so the Settings screen still shows the first set-up.
 

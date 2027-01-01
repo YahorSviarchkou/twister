@@ -2919,6 +2919,31 @@ WHERE numbered.id = repair_orders.id;
 INSERT INTO order_number_sequences (order_year, last_sequence)
 SELECT number_year, max(number_sequence) FROM repair_orders GROUP BY number_year;
 
+-- Payments: every handed-over order is paid in full when it is collected, by cash, card or transfer in turn, except
+-- each fifteenth, which still owes a half; the history of the handover gives the time, the person and, for a debt, the
+-- reason.
+CREATE TEMP TABLE sample_charges AS
+SELECT o.id, h.position, h.changed_by, h.changed_at, row_number() OVER (ORDER BY h.changed_at, o.id) AS turn,
+       coalesce(o.diagnosis_fee, 0)
+           + (SELECT coalesce(sum(w.labour + (SELECT coalesce(sum(p.quantity * p.unit_price), 0)
+                                              FROM work_item_parts p WHERE p.work_item_id = w.id)), 0)
+              FROM work_items w
+              WHERE w.order_id = o.id
+                AND (SELECT s.to_status FROM work_item_status_changes s WHERE s.work_item_id = w.id
+                     ORDER BY s.position DESC LIMIT 1) = 'DONE') AS charged
+FROM repair_orders o JOIN order_status_changes h ON h.order_id = o.id AND h.to_status = 'HANDED_OVER';
+
+INSERT INTO order_payments (order_id, position, kind, amount, method, receipt_number, note, recorded_by, recorded_at)
+SELECT id, 0, 'PAYMENT', CASE WHEN turn % 15 = 0 THEN max(charged / 2, 1) ELSE charged END,
+       CASE turn % 3 WHEN 0 THEN 'CASH' WHEN 1 THEN 'CARD' ELSE 'TRANSFER' END, NULL, NULL, changed_by, changed_at
+FROM sample_charges
+WHERE charged > 0;
+
+UPDATE order_status_changes
+SET note = 'Pays the rest on Friday'
+WHERE (order_id, position) IN (SELECT id, position FROM sample_charges WHERE turn % 15 = 0 AND charged > 1);
+
+DROP TABLE sample_charges;
 DROP TABLE sample_customers;
 DROP TABLE sample_vehicles;
 DROP TABLE sample_orders;

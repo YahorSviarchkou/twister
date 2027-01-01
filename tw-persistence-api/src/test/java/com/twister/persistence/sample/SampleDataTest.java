@@ -10,6 +10,7 @@ import com.twister.domain.customer.CustomerId;
 import com.twister.domain.order.OrderStatus;
 import com.twister.domain.order.RepairOrder;
 import com.twister.domain.reference.ServiceType;
+import com.twister.domain.shared.Money;
 import com.twister.domain.vehicle.Vehicle;
 import com.twister.domain.vehicle.VehicleId;
 import com.twister.payload.SpareFilter;
@@ -226,6 +227,20 @@ class SampleDataTest {
                         .rows())
                 .isNotEmpty()
                 .allMatch(found -> found.customerSurname().equals("O'Brien"));
+    }
+
+    @Test
+    void someHandedOverOrdersAreStillOwedFor() {
+        List<BoardRow> owed = queries.board(
+                        new BoardFilter(Set.of(), null, null, null, null, today, 1_000, 0, null, true))
+                .rows();
+
+        assertThat(owed)
+                .isNotEmpty()
+                .hasSizeLessThan(20)
+                .allMatch(row -> row.status() == OrderStatus.HANDED_OVER
+                        && !row.balance().paid().equals(Money.ZERO));
+        assertThat(board).noneMatch(row -> !row.balance().overpaid().equals(Money.ZERO));
     }
 
     @Test

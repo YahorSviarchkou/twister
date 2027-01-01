@@ -11,6 +11,9 @@ import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderNumber;
 import com.twister.domain.order.OrderStatus;
 import com.twister.domain.order.PartLine;
+import com.twister.domain.order.Payment;
+import com.twister.domain.order.PaymentKind;
+import com.twister.domain.order.PaymentMethod;
 import com.twister.domain.order.RepairOrder;
 import com.twister.domain.order.SubjectId;
 import com.twister.domain.order.WorkItem;
@@ -38,12 +41,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * {@link OrderRepository} on the tables of {@code V5__repair_orders.sql}, {@code V6__order_due_date.sql},
- * {@code V10__order_activities.sql} and {@code V11__extra_work_approval.sql}, with plain SQL over the
+ * {@code V10__order_activities.sql}, {@code V11__extra_work_approval.sql} and {@code V15__order_payments.sql}, with plain SQL over the
  * {@link RepairOrder.Snapshot}: the aggregate is a tree of immutable values, and the version check is one conditional
  * {@code UPDATE}. Due dates are ISO text ({@code 2026-12-09}), as {@link LocalDate} prints and parses them.
  *
  * <p>Every successful save raises the stored version by one, even when nothing changed, as the in-memory fake does.
- * The children of an order only grow: status histories and activities are appended, and the prices and part lines of
+ * The children of an order only grow: status histories, activities and payments are appended, and the prices and part lines of
  * a work item never change once added. So a save inserts the rows that are not stored yet and leaves the others,
  * except for the approval of extra work, which the customer gives after the item was stored: a save writes it to every
  * item row, after the version check and in the same transaction.
@@ -71,7 +74,8 @@ public class JdbcOrderRepository implements OrderRepository {
                 .param(key)
                 .query(JdbcOrderRepository::orderRow)
                 .optional()
-                .map(row -> RepairOrder.restore(row.snapshot(items(key), history(key), activities(key))));
+                .map(row ->
+                        RepairOrder.restore(row.snapshot(items(key), history(key), activities(key), payments(key))));
     }
 
     @Override
@@ -89,6 +93,7 @@ public class JdbcOrderRepository implements OrderRepository {
                 key,
                 snapshot.history());
         insertActivities(key, snapshot.activities());
+        insertPayments(key, snapshot.payments());
         List<WorkItem.Snapshot> items = snapshot.items();
         for (int position = 0; position < items.size(); position++) {
             insertItem(key, position, items.get(position));
@@ -261,6 +266,41 @@ public class JdbcOrderRepository implements OrderRepository {
                 .list();
     }
 
+    private void insertPayments(String orderKey, List<Payment> payments) {
+        for (int position = 0; position < payments.size(); position++) {
+            Payment payment = payments.get(position);
+            jdbc.sql("INSERT INTO order_payments (order_id, position, kind, amount, method, receipt_number, note,"
+                            + " recorded_by, recorded_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                            + " ON CONFLICT (order_id, position) DO NOTHING")
+                    .params(
+                            orderKey,
+                            position,
+                            payment.kind().name(),
+                            payment.amount().minor(),
+                            payment.method().name(),
+                            payment.receiptNumber(),
+                            payment.note(),
+                            text(payment.recordedBy().value()),
+                            StoredInstants.format(payment.at()))
+                    .update();
+        }
+    }
+
+    private List<Payment> payments(String orderKey) {
+        return jdbc.sql("SELECT kind, amount, method, receipt_number, note, recorded_by, recorded_at"
+                        + " FROM order_payments WHERE order_id = ? ORDER BY position")
+                .param(orderKey)
+                .query((rows, number) -> new Payment(
+                        PaymentKind.valueOf(rows.getString("kind")),
+                        new Money(rows.getLong("amount")),
+                        PaymentMethod.valueOf(rows.getString("method")),
+                        rows.getString("receipt_number"),
+                        rows.getString("note"),
+                        new UserId(UUID.fromString(rows.getString("recorded_by"))),
+                        StoredInstants.parse(rows.getString("recorded_at"))))
+                .list();
+    }
+
     private List<WorkItem.Snapshot> items(String orderKey) {
         Map<String, ItemRow> items = new LinkedHashMap<>();
         jdbc.sql("SELECT id, service_type_id, labour, approval_channel, approved_by, approval_total,"
@@ -369,7 +409,8 @@ public class JdbcOrderRepository implements OrderRepository {
         RepairOrder.Snapshot snapshot(
                 List<WorkItem.Snapshot> items,
                 List<StatusChange<OrderStatus>> history,
-                List<OrderActivity> activities) {
+                List<OrderActivity> activities,
+                List<Payment> payments) {
             return new RepairOrder.Snapshot(
                     id,
                     number,
@@ -382,6 +423,7 @@ public class JdbcOrderRepository implements OrderRepository {
                     items,
                     history,
                     activities,
+                    payments,
                     version);
         }
     }
