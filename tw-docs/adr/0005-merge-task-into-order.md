@@ -12,7 +12,7 @@
   - work items are added only during Diagnosis; approving extra work found later is a separate issue (amended in TW-34);
   - an estimate strictly below the configured threshold is approved automatically;
   - handover does not check payment yet; that comes with a later payment issue;
-  - money is stored as integer minor units without a currency for now (open question 7a is postponed).
+  - money is stored as integer minor units without a currency (ADR 0012).
 
 ## Context
 

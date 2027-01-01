@@ -150,6 +150,10 @@
       "title": "0011 Установщик Windows для одного пользователя",
       "path": "i18n/ru/adr/0011-per-user-windows-installer.md"
     },
+    "adr-0012": {
+      "title": "0012 Одна валюта на установку",
+      "path": "i18n/ru/adr/0012-one-currency-per-installation.md"
+    },
     "adr-template": {
       "title": "Шаблон ADR",
       "path": "i18n/ru/adr/0000-template.md"
