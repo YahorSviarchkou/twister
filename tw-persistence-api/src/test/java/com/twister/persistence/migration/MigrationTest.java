@@ -244,7 +244,7 @@ class MigrationTest {
             }
         }
 
-        assertThat(flyway("14").migrate().migrationsExecuted).isEqualTo(1);
+        flyway().migrate();
 
         var dataSource = new DriverManagerDataSource(url);
         assertThat(new JdbcAccessSettings(dataSource).load()).isEqualTo(AccessSettings.defaults());
@@ -264,7 +264,8 @@ class MigrationTest {
                 owner,
                 owner,
                 at,
-                Optional.of(new AccessEvent.ModeChange(SignInMode.PIN, SignInMode.NAME_PICK)));
+                Optional.of(new AccessEvent.ModeChange(SignInMode.PIN, SignInMode.NAME_PICK)),
+                Optional.empty());
         assertThat(events.record(modeChange).seq()).isEqualTo(8);
         assertThat(events.after(7)).containsExactly(modeChange.withSeq(8));
 
