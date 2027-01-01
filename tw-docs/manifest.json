@@ -226,6 +226,19 @@
       ]
     },
     {
+      "id": "adr-0011",
+      "title": "0011 Per-user Windows installer",
+      "type": "md",
+      "section": "adr",
+      "path": "adr/0011-per-user-windows-installer.md",
+      "date": "2027-01-01",
+      "status": "Proposed",
+      "tags": [
+        "build",
+        "desktop"
+      ]
+    },
+    {
       "id": "adr-template",
       "title": "ADR template",
       "type": "md",

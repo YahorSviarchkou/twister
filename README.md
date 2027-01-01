@@ -57,6 +57,7 @@ Java 25, Spring Boot 4, JavaFX 27 with AtlantaFX, SQLite with Flyway migrations,
 ```shell
 ./gradlew check            # tests, formatting and coverage checks of every module
 ./gradlew spotlessApply    # format the code
+gradlew.bat :tw-app-desktop:installer    # build the Windows installer, needs Inno Setup 6
 ```
 
 ## Documentation

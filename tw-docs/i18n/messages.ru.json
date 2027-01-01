@@ -146,6 +146,10 @@
       "title": "0010 Вход по PIN и фиксированные роли",
       "path": "i18n/ru/adr/0010-users-roles-and-pin-sign-in.md"
     },
+    "adr-0011": {
+      "title": "0011 Установщик Windows для одного пользователя",
+      "path": "i18n/ru/adr/0011-per-user-windows-installer.md"
+    },
     "adr-template": {
       "title": "Шаблон ADR",
       "path": "i18n/ru/adr/0000-template.md"
