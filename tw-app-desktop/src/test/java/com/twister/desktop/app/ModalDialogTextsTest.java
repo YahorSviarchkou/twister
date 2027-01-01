@@ -473,6 +473,8 @@ abstract class ModalDialogTextsTest {
                 LocalDate.of(2026, 12, 8),
                 false,
                 0,
+                now,
+                null,
                 5);
         return new OrderCard(
                 row,
@@ -481,6 +483,7 @@ abstract class ModalDialogTextsTest {
                 null,
                 List.of(),
                 List.of(new StatusEntry<>(null, OrderStatus.READY, mechanic, "Oleg", now, null)),
+                List.of(),
                 List.of(),
                 List.of(),
                 List.of(),

@@ -1,13 +1,16 @@
 package com.twister.desktop.order.card;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.twister.desktop.shared.Background;
 import com.twister.desktop.shared.DirectBackground;
 import com.twister.desktop.shared.FailingBackground;
 import com.twister.desktop.shared.HeldBackground;
 import com.twister.desktop.shared.ui.DateFields;
+import com.twister.desktop.shared.ui.MoneyFormat;
 import com.twister.domain.order.ApprovalChannel;
+import com.twister.domain.order.ContactChannel;
 import com.twister.domain.order.OrderAction;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderStatus;
@@ -19,7 +22,9 @@ import com.twister.domain.shared.Money;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.workflow.order.ApproveEstimate;
 import com.twister.workflow.order.ApproveExtraWork;
+import com.twister.workflow.order.BoardRow;
 import com.twister.workflow.order.ChangeDueDate;
+import com.twister.workflow.order.CloseWithoutRepair;
 import com.twister.workflow.order.DeclineExtraWork;
 import com.twister.workflow.order.OpenOrder;
 import com.twister.workflow.order.OrderCard;
@@ -37,6 +42,7 @@ import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.support.ResourceBundleMessageSource;
 import org.springframework.context.support.StaticMessageSource;
 
 class OrderCardViewModelTest {
@@ -1403,6 +1409,47 @@ class OrderCardViewModelTest {
         }
     }
 
+    @Test
+    void notesThatTheCustomerWasToldOnlyWhileTheVehicleWaits() {
+        OrderId id = workflow.diagnosedOrder();
+        model.open(id);
+        assertThat(model.mayTellCustomerProperty().get()).isFalse();
+        workflow.closeWithoutRepair.handle(new CloseWithoutRepair(id));
+        model.reload();
+        assertThat(model.mayTellCustomerProperty().get()).isTrue();
+
+        model.customerTold(ContactChannel.PHONE);
+
+        assertThat(model.doneKeyProperty().get()).isEqualTo("orderCard.tell.done.PHONE");
+        assertThat(model.cardProperty().get().told())
+                .extracting(OrderCard.Told::channel, OrderCard.Told::at)
+                .containsExactly(tuple(ContactChannel.PHONE, TestWorkflow.NOW));
+        assertThat(model.history()).filteredOn(line -> line.told() != null).hasSize(1);
+
+        workflow.session.switchTo(SwitchableActor.MECHANIC);
+        model.reload();
+        assertThat(model.mayTellCustomerProperty().get()).isFalse();
+    }
+
+    @Test
+    void theReadyMessageNamesTheOrderAndWhatIsDue() {
+        OrderId id = workflow.diagnosedOrder();
+        workflow.closeWithoutRepair.handle(new CloseWithoutRepair(id));
+        model.open(id);
+        BoardRow order = model.cardProperty().get().order();
+
+        var bundle = new ResourceBundleMessageSource();
+        bundle.setBasename("i18n/desktop/messages");
+        bundle.setDefaultEncoding("UTF-8");
+        for (Locale locale : List.of(Locale.US, Locale.of("ru", "RU"))) {
+            var messages = new FxMessages(bundle, locale);
+            assertThat(ReadyMessage.of(order, messages))
+                    .contains(order.number().toString(), MoneyFormat.format(new Money(500), locale));
+            assertThat(ReadyMessage.of(order.withSubjectName("City bike"), messages))
+                    .contains("City bike", order.number().toString());
+        }
+    }
+
     private OrderCardViewModel modelOn(Background on) {
         return new OrderCardViewModel(
                 workflow.openOrder,
@@ -1413,6 +1460,7 @@ class OrderCardViewModelTest {
                 workflow.declineEstimate,
                 workflow.cancel,
                 workflow.changeWorkItem,
+                workflow.recordCustomerTold,
                 workflow.session,
                 workflow.access,
                 on,

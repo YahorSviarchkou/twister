@@ -19,6 +19,7 @@ import java.util.List;
  * @param note free text, for example the reason of a cancellation
  * @param dueDateMove the date change, {@code null} for another change
  * @param earlierDiagnosis the diagnosis before a change of it, {@code null} for another change
+ * @param told that the customer was told of the ready vehicle, {@code null} for another change
  */
 public record HistoryLine(
         Instant at,
@@ -29,16 +30,17 @@ public record HistoryLine(
         String toKey,
         String note,
         OrderCard.DueDateMove dueDateMove,
-        OrderCard.EarlierDiagnosis earlierDiagnosis) {
+        OrderCard.EarlierDiagnosis earlierDiagnosis,
+        OrderCard.Told told) {
 
     /**
      * The changes of the order and of all its items, newest first. At equal times, order status changes appear
-     * first, followed by item status changes, changes of the diagnosis and due date moves. Within each history the latest entry comes first.
+     * first, followed by item status changes, messages to the customer, changes of the diagnosis and due date moves. Within each history the latest entry comes first.
      */
     static List<HistoryLine> of(OrderCard card) {
         List<HistoryLine> lines = new ArrayList<>();
         for (OrderCard.DueDateMove move : card.dueDateMoves()) {
-            lines.add(new HistoryLine(move.at(), move.byName(), 0, null, null, null, null, move, null));
+            lines.add(new HistoryLine(move.at(), move.byName(), 0, null, null, null, null, move, null, null));
         }
         for (OrderCard.EarlierDiagnosis change : card.earlierDiagnoses()) {
             lines.add(new HistoryLine(
@@ -50,7 +52,11 @@ public record HistoryLine(
                     null,
                     change.before().findings(),
                     null,
-                    change));
+                    change,
+                    null));
+        }
+        for (OrderCard.Told told : card.told()) {
+            lines.add(new HistoryLine(told.at(), told.byName(), 0, null, null, null, null, null, null, told));
         }
         List<OrderCard.Item> items = card.items();
         for (int index = 0; index < items.size(); index++) {
@@ -81,6 +87,7 @@ public record HistoryLine(
                 entry.from() == null ? null : keyPrefix + ((Enum<?>) entry.from()).name(),
                 keyPrefix + ((Enum<?>) entry.to()).name(),
                 entry.note(),
+                null,
                 null,
                 null);
     }

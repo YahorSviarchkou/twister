@@ -718,6 +718,8 @@ class OrdersViewModelTest {
                 TestWorkflow.DUE,
                 false,
                 0,
+                null,
+                null,
                 1);
 
         assertThat(OrdersViewModel.customerName(row)).isEqualTo("Petrova Anna");

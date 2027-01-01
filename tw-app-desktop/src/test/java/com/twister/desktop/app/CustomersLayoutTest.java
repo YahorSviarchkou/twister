@@ -37,6 +37,8 @@ import com.twister.workflow.order.AcceptOrder;
 import com.twister.workflow.order.AcceptOrderHandler;
 import com.twister.workflow.order.AddWorkItem;
 import com.twister.workflow.order.AddWorkItemHandler;
+import com.twister.workflow.order.CloseWithoutRepair;
+import com.twister.workflow.order.CloseWithoutRepairHandler;
 import com.twister.workflow.order.DueFilter;
 import com.twister.workflow.order.RecordDiagnosis;
 import com.twister.workflow.order.RecordDiagnosisHandler;
@@ -83,6 +85,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.ListView;
+import javafx.scene.control.MenuButton;
 import javafx.scene.control.RadioButton;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.SplitPane;
@@ -92,6 +95,7 @@ import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
+import javafx.scene.input.Clipboard;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.Pane;
@@ -637,6 +641,81 @@ abstract class CustomersLayoutTest {
             assertThat(((Labeled) root.lookup("#itemsLeft")).getText()).isEqualTo("Charger, key");
             return null;
         });
+    }
+
+    // A vehicle that waits: since when and whether the customer knows, in the table and on the card.
+    @Test
+    void aReadyOrderShowsSinceWhenItWaitsAndTheCardTellsTheCustomer() throws Exception {
+        var jdbc = new JdbcTemplate(context.getBean(DataSource.class));
+        var id = onFx(() -> {
+            signInAndSeedOnce();
+            var first = context.getBean(ShowBoardHandler.class)
+                    .handle(new ShowBoard(Set.of(), null, 1, 0))
+                    .rows()
+                    .getFirst();
+            var ready = context.getBean(AcceptOrderHandler.class)
+                    .handle(new AcceptOrder(
+                            first.customerId(),
+                            first.subjectId(),
+                            "Noise",
+                            IntakeNotes.NONE,
+                            LocalDate.now(context.getBean(Clock.class))))
+                    .id();
+            context.getBean(StartDiagnosisHandler.class).handle(new StartDiagnosis(ready));
+            context.getBean(RecordDiagnosisHandler.class).handle(new RecordDiagnosis(ready, "Worn pads", Money.ZERO));
+            context.getBean(CloseWithoutRepairHandler.class).handle(new CloseWithoutRepair(ready));
+            return ready;
+        });
+        try {
+            var messages = context.getBean(FxMessages.class);
+            String today = DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT)
+                    .withLocale(messages.locale())
+                    .format(LocalDate.now(context.getBean(Clock.class)));
+            var card = show(OrderCardView.class, view -> view.show(id), SCREEN_WIDTH, SCREEN_HEIGHT);
+            await(() -> card.getRoot().lookup("#tellCustomer") != null);
+            onFx(() -> {
+                card.getRoot().applyCss();
+                card.getRoot().layout();
+                visibleTexts((Parent) card.getRoot().lookup("#actionsBox").getParent())
+                        .forEach(CustomersLayoutTest::assertWholeText);
+                visibleTexts((Parent) card.getRoot().lookup("#summary")).forEach(CustomersLayoutTest::assertWholeText);
+                assertThat(((Labeled) card.getRoot().lookup("#told")).getText())
+                        .isEqualTo(messages.get("orderCard.told.none"));
+                ((MenuButton) card.getRoot().lookup("#tellCustomer"))
+                        .getItems()
+                        .getFirst()
+                        .fire();
+                return null;
+            });
+            await(() -> ((Labeled) card.getRoot().lookup("#told"))
+                    .getText()
+                    .contains(messages.get("order.contactChannel.MESSENGER")));
+            onFx(() -> {
+                assertThat(Clipboard.getSystemClipboard().getString()).contains("City bike");
+                stage.close();
+                return null;
+            });
+
+            var table = show(OrdersView.class, view -> {}, SCREEN_WIDTH, SCREEN_HEIGHT);
+            String told = messages.get("orders.told", today);
+            await(() -> visibleTexts(table.getRoot()).anyMatch(text -> told.equals(text.getText())));
+            onFx(() -> {
+                table.getRoot().applyCss();
+                table.getRoot().layout();
+                assertThat(visibleTexts(table.getRoot()).map(Labeled::getText))
+                        .contains(messages.get("orders.ready.since", today));
+                visibleTexts((Parent) table.getRoot().lookup("#table"))
+                        .filter(label -> !NAME.equals(label.getText()))
+                        .forEach(CustomersLayoutTest::assertWholeText);
+                return null;
+            });
+        } finally {
+            // The other tests share the installation and expect its one order.
+            String order = id.value().toString();
+            jdbc.update("DELETE FROM order_activities WHERE order_id = ?", order);
+            jdbc.update("DELETE FROM order_status_changes WHERE order_id = ?", order);
+            jdbc.update("DELETE FROM repair_orders WHERE id = ?", order);
+        }
     }
 
     private Scene showCustomers() throws Exception {

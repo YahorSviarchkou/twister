@@ -8,6 +8,7 @@ import com.twister.desktop.shared.ui.MoneyFormat;
 import com.twister.desktop.shared.ui.NumberField;
 import com.twister.desktop.shared.ui.StatusChip;
 import com.twister.domain.order.ApprovalChannel;
+import com.twister.domain.order.ContactChannel;
 import com.twister.domain.order.OrderAction;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderStatus;
@@ -58,6 +59,8 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.Tooltip;
+import javafx.scene.input.Clipboard;
+import javafx.scene.input.ClipboardContent;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
@@ -119,6 +122,9 @@ public class OrderCardView {
 
     @FXML
     private Label phone;
+
+    @FXML
+    private Label told;
 
     @FXML
     private Label vehicle;
@@ -445,6 +451,7 @@ public class OrderCardView {
         customer.setText(OrderCardViewModel.customerName(order));
         phone.setText(order.customerPhone() == null ? "" : order.customerPhone());
         showWhen(phone, order.customerPhone() != null);
+        showTold(card);
         vehicle.setText(order.subjectName() == null ? messages.get("orderCard.unknown") : order.subjectName());
         dueDate.setText(dates.format(order.dueDate()));
         dueDate.getStyleClass().remove("tw-overdue");
@@ -498,6 +505,24 @@ public class OrderCardView {
             tabs.getSelectionModel().select(ESTIMATE_FIRST.contains(order.status()) ? diagnosisTab : itemsTab);
             tabChosen = true;
         }
+    }
+
+    // While the vehicle waits: afterwards the history is enough.
+    private void showTold(OrderCard card) {
+        boolean waits = card.order().status() == OrderStatus.READY;
+        showWhen(told, waits);
+        if (!waits) {
+            return;
+        }
+        if (card.told().isEmpty()) {
+            told.setText(messages.get("orderCard.told.none"));
+            return;
+        }
+        OrderCard.Told last = card.told().getLast();
+        told.setText(messages.get(
+                "orderCard.told",
+                times.format(last.at()),
+                messages.get("order.contactChannel." + last.channel().name())));
     }
 
     private void showNextStep(NextStep next) {
@@ -571,6 +596,9 @@ public class OrderCardView {
     private void showActions() {
         showWhen(cancelOrder, model.actions().contains(OrderAction.CANCEL));
         List<Node> buttons = new ArrayList<>();
+        if (model.mayTellCustomerProperty().get()) {
+            buttons.add(tellButton());
+        }
         for (OrderAction action : model.actions()) {
             if (action == OrderAction.CANCEL) {
                 continue;
@@ -590,6 +618,26 @@ public class OrderCardView {
             buttons.add(submit);
         }
         actionsBox.getChildren().setAll(buttons);
+    }
+
+    private MenuButton tellButton() {
+        var copy = new MenuItem(messages.get("orderCard.tell.copy"), new FontIcon("fth-copy"));
+        copy.setOnAction(event -> copyReadyMessage());
+        var called = new MenuItem(messages.get("orderCard.tell.called"), new FontIcon("fth-phone"));
+        called.setOnAction(event -> model.customerTold(ContactChannel.PHONE));
+        var tell = new MenuButton(messages.get("orderCard.tell"), null, copy, called);
+        tell.setId("tellCustomer");
+        return tell;
+    }
+
+    private void copyReadyMessage() {
+        var message = new ClipboardContent();
+        message.putString(ReadyMessage.of(model.cardProperty().get().order(), messages));
+        if (Clipboard.getSystemClipboard().setContent(message)) {
+            model.customerTold(ContactChannel.MESSENGER);
+        } else {
+            notifier.error("orderCard.tell.copyFailed");
+        }
     }
 
     @FXML
@@ -936,6 +984,11 @@ public class OrderCardView {
                     money(before.fee()),
                     nameOrUnknown(before.byName()),
                     times.format(before.at()));
+        }
+        if (line.told() != null) {
+            return messages.get(
+                    "orderCard.history.told",
+                    messages.get("order.contactChannel." + line.told().channel().name()));
         }
         String to = messages.get(line.toKey());
         return line.fromKey() == null ? to : messages.get("orderCard.history.change", messages.get(line.fromKey()), to);

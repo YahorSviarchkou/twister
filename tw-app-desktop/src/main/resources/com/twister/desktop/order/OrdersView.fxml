@@ -67,7 +67,7 @@
             <TableColumn fx:id="statusColumn" text="%orders.column.status" minWidth="170" prefWidth="170" sortable="false"/>
             <TableColumn fx:id="customerColumn" text="%orders.column.customer" minWidth="160" prefWidth="210" sortable="false"/>
             <TableColumn fx:id="subjectColumn" text="%orders.column.subject" minWidth="130" prefWidth="170" sortable="false"/>
-            <TableColumn fx:id="dueColumn" text="%orders.column.due" minWidth="110" prefWidth="110" sortable="false"/>
+            <TableColumn fx:id="dueColumn" text="%orders.column.due" minWidth="140" prefWidth="140" sortable="false"/>
             <TableColumn fx:id="estimateColumn" text="%orders.column.estimate" minWidth="120" prefWidth="120" sortable="false"/>
             <TableColumn fx:id="acceptedColumn" text="%orders.column.accepted" minWidth="100" prefWidth="100" sortable="false"/>
         </columns>

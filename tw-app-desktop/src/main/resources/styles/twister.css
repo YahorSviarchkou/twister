@@ -742,6 +742,12 @@
     -fx-text-fill: -tw-danger;
 }
 
+/* How long a ready order waits and when its customer was told, under the main line of the cell. */
+.tw-waiting {
+    -fx-font-size: 12px;
+    -fx-text-fill: -color-fg-muted;
+}
+
 .tw-due-late {
     -fx-font-size: 12px;
     -fx-text-fill: -tw-danger;

@@ -48,6 +48,7 @@
                 <Label text="%orderCard.customer" styleClass="tw-field-label"/>
                 <Label fx:id="customer" styleClass="tw-strong"/>
                 <Label fx:id="phone" styleClass="tw-num, tw-muted"/>
+                <Label fx:id="told" styleClass="tw-muted"/>
             </VBox>
             <VBox spacing="2">
                 <Label text="%orderCard.vehicle" styleClass="tw-field-label"/>
