@@ -117,6 +117,9 @@ public class UsersView {
         var dialog = dialogs.showModal(UserDialog.class, "userDialog.title.edit", controller -> controller.edit(user));
         if (dialog.saved()) {
             model.saved();
+        } else {
+            // It may have been refused because the list is old.
+            model.load();
         }
     }
 

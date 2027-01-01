@@ -11,6 +11,7 @@ import com.twister.domain.access.SignInMode;
 import com.twister.domain.access.UserAccount;
 import com.twister.workflow.access.AccessTestWorkflow;
 import com.twister.workflow.access.CreateUser;
+import com.twister.workflow.access.UpdateUser;
 import com.twister.workflow.access.UserSummary;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
@@ -106,7 +107,7 @@ class UserDialogViewModelTest {
     @Test
     void editsNameAndRolesWithoutAPin() {
         UserAccount anna = workflow.person("Anna", "2468", Role.FRONT_DESK);
-        model.edit(new UserSummary(anna.id(), "Anna", anna.roles(), true));
+        model.edit(new UserSummary(anna.id(), "Anna", anna.roles(), true, workflow.versionOf(anna.id())));
         assertThat(model.isNew()).isFalse();
         assertThat(model.missingFieldsProperty().getValue()).isEmpty();
         assertThat(model.roleProperty(Role.FRONT_DESK).get()).isTrue();
@@ -125,7 +126,7 @@ class UserDialogViewModelTest {
     @Test
     void makingSomebodyAnOwnerNeedsThePinOfTheOwner() {
         UserAccount anna = workflow.person("Anna", "2468", Role.FRONT_DESK);
-        model.edit(new UserSummary(anna.id(), "Anna", anna.roles(), true));
+        model.edit(new UserSummary(anna.id(), "Anna", anna.roles(), true, workflow.versionOf(anna.id())));
         assertThat(model.ownerPinRequired().get()).isFalse();
 
         model.roleProperty(Role.OWNER).set(true);
@@ -149,7 +150,7 @@ class UserDialogViewModelTest {
         workflow.accessSettings.save(new AccessSettings(SignInMode.NAME_PICK, 0));
         modes.refresh();
         var anna = workflow.createUser.handle(new CreateUser("Anna", Set.of(Role.FRONT_DESK), null));
-        model.edit(new UserSummary(anna, "Anna", Set.of(Role.FRONT_DESK), true));
+        model.edit(new UserSummary(anna, "Anna", Set.of(Role.FRONT_DESK), true, workflow.versionOf(anna)));
         model.roleProperty(Role.OWNER).set(true);
         model.ownerPinProperty().set("1357");
 
@@ -179,7 +180,7 @@ class UserDialogViewModelTest {
     @Test
     void anOwnerStaysOneWithoutThePin() {
         UserAccount maria = workflow.person("Maria", "2468", Role.OWNER);
-        model.edit(new UserSummary(maria.id(), "Maria", maria.roles(), true));
+        model.edit(new UserSummary(maria.id(), "Maria", maria.roles(), true, workflow.versionOf(maria.id())));
         assertThat(model.ownerPinRequired().get()).isFalse();
 
         model.roleProperty(Role.OWNER).set(false);
@@ -237,5 +238,20 @@ class UserDialogViewModelTest {
 
         assertThat(model.errorKeyProperty().get()).isEqualTo("access.pin.format");
         assertThat(model.savedProperty().get()).isFalse();
+    }
+
+    @Test
+    void anOutdatedRowIsRefusedAndTheDialogStays() {
+        UserAccount anna = workflow.person("Anna", "2468", Role.FRONT_DESK);
+        var row = new UserSummary(anna.id(), "Anna", anna.roles(), true, workflow.versionOf(anna.id()));
+        workflow.updateUser.handle(new UpdateUser(anna.id(), row.version(), "Anna", Set.of(Role.MECHANIC)));
+
+        model.edit(row);
+        model.nameProperty().set("Anna K.");
+        model.save();
+
+        assertThat(model.errorKeyProperty().get()).isEqualTo("user.stale");
+        assertThat(model.savedProperty().get()).isFalse();
+        assertThat(workflow.users.get(anna.id()).roles()).containsExactly(Role.MECHANIC);
     }
 }

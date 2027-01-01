@@ -232,7 +232,7 @@ abstract class ModalDialogTextsTest {
     @Test
     void theChangesOfAnotherOwnerAskForThePinAndFit() throws Exception {
         var messages = context.getBean(FxMessages.class);
-        var owner = new UserSummary(UserId.newId(), "Konstantin Konstantinopolsky", Set.of(Role.OWNER), true);
+        var owner = new UserSummary(UserId.newId(), "Konstantin Konstantinopolsky", Set.of(Role.OWNER), true, 0);
 
         showForm(OwnerChangeDialog.class, "ownerChange.title", dialog -> dialog.prepare(owner));
         Stage leaves = await(() -> dialogWindow("#intro"));

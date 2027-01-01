@@ -147,7 +147,8 @@ public class UserDialogViewModel {
             }
             action = () -> create.handle(command);
         } else {
-            var command = new UpdateUser(editing.get().userId(), name.get(), chosen, confirmation);
+            var command =
+                    new UpdateUser(editing.get().userId(), editing.get().version(), name.get(), chosen, confirmation);
             action = () -> update.handle(command);
         }
         saving.run(

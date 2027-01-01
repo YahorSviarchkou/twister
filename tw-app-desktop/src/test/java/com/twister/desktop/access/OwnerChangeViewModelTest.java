@@ -68,7 +68,7 @@ class OwnerChangeViewModelTest {
 
     private OwnerChangeViewModel model(boolean active, Background background) {
         var model = new OwnerChangeViewModel(workflow.deactivate, workflow.reactivate, background);
-        model.prepare(new UserSummary(maria.id(), "Maria", maria.roles(), active));
+        model.prepare(new UserSummary(maria.id(), "Maria", maria.roles(), active, workflow.versionOf(maria.id())));
         return model;
     }
 }
