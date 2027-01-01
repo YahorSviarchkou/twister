@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.twister.domain.access.UserId;
 import com.twister.domain.customer.Customer;
 import com.twister.domain.customer.CustomerId;
+import com.twister.domain.order.IntakeNotes;
 import com.twister.domain.order.RepairOrder;
 import com.twister.domain.order.SubjectId;
 import com.twister.domain.shared.Money;
@@ -99,6 +100,7 @@ class JdbcCustomerVisitsTest {
                 customer,
                 new SubjectId(UUID.randomUUID()),
                 "Flat tyre",
+                IntakeNotes.NONE,
                 day.plusDays(2),
                 day,
                 BY,

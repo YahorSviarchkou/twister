@@ -6,6 +6,7 @@ import com.twister.domain.order.Approval;
 import com.twister.domain.order.ApprovalChannel;
 import com.twister.domain.order.DiagnosticReport;
 import com.twister.domain.order.DueDateMoved;
+import com.twister.domain.order.IntakeNotes;
 import com.twister.domain.order.OrderActivity;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderNumber;
@@ -42,7 +43,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * {@link OrderRepository} on the tables of {@code V5__repair_orders.sql}, {@code V6__order_due_date.sql},
  * {@code V10__order_activities.sql}, {@code V11__extra_work_approval.sql},
- * {@code V15__order_payments.sql} and {@code V16__names_in_orders.sql}, with plain SQL over the
+ * {@code V15__order_payments.sql}, {@code V16__names_in_orders.sql} and {@code V17__intake_notes.sql}, with plain
+ * SQL over the
  * {@link RepairOrder.Snapshot}: the aggregate is a tree of immutable values, and the version check is one conditional
  * {@code UPDATE}. Due dates are ISO text ({@code 2026-12-09}), as {@link LocalDate} prints and parses them.
  *
@@ -58,7 +60,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class JdbcOrderRepository implements OrderRepository {
 
     private static final String ORDER_COLUMNS = "id, number_year, number_sequence, customer_id, subject_id, complaint,"
-            + " due_date, diagnosis_findings, diagnosis_fee, diagnosed_by, diagnosed_at,"
+            + " intake_condition, intake_items_left, due_date, diagnosis_findings, diagnosis_fee, diagnosed_by, diagnosed_at,"
             + " approval_channel, approved_by, approval_total, approval_recorded_by, approved_at, version";
 
     private final JdbcClient jdbc;
@@ -118,8 +120,9 @@ public class JdbcOrderRepository implements OrderRepository {
     private int insertOrder(RepairOrder.Snapshot order) {
         DiagnosticReport diagnosis = order.diagnosis();
         Approval approval = order.approval();
-        return jdbc.sql("INSERT INTO repair_orders (" + ORDER_COLUMNS + ", status)"
-                        + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?) ON CONFLICT (id) DO NOTHING")
+        return jdbc.sql(
+                        "INSERT INTO repair_orders (" + ORDER_COLUMNS + ", status)"
+                                + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?) ON CONFLICT (id) DO NOTHING")
                 .params(
                         text(order.id().value()),
                         order.number().year(),
@@ -127,6 +130,8 @@ public class JdbcOrderRepository implements OrderRepository {
                         text(order.customerId().value()),
                         text(order.subjectId().value()),
                         order.complaint(),
+                        order.intake().condition(),
+                        order.intake().itemsLeft(),
                         order.dueDate().toString(),
                         diagnosis == null ? null : diagnosis.findings(),
                         diagnosis == null ? null : diagnosis.fee().minor(),
@@ -368,6 +373,7 @@ public class JdbcOrderRepository implements OrderRepository {
                 new CustomerId(UUID.fromString(rows.getString("customer_id"))),
                 new SubjectId(UUID.fromString(rows.getString("subject_id"))),
                 rows.getString("complaint"),
+                new IntakeNotes(rows.getString("intake_condition"), rows.getString("intake_items_left")),
                 LocalDate.parse(rows.getString("due_date")),
                 diagnosedBy == null
                         ? null
@@ -407,6 +413,7 @@ public class JdbcOrderRepository implements OrderRepository {
             CustomerId customerId,
             SubjectId subjectId,
             String complaint,
+            IntakeNotes intake,
             LocalDate dueDate,
             DiagnosticReport diagnosis,
             Approval approval,
@@ -423,6 +430,7 @@ public class JdbcOrderRepository implements OrderRepository {
                     customerId,
                     subjectId,
                     complaint,
+                    intake,
                     dueDate,
                     diagnosis,
                     approval,

@@ -2477,6 +2477,9 @@ SELECT order_id, position, from_status, to_status, changed_by, CASE WHEN day IS 
 FROM sample_order_changes;
 
 -- Work items with the labour and part prices fixed when they were added.
+UPDATE repair_orders SET intake_condition = 'Scratches on the frame' WHERE number_sequence % 4 = 0;
+UPDATE repair_orders SET intake_items_left = 'Charger, key' WHERE number_sequence % 6 = 0;
+
 INSERT INTO work_items (id, order_id, position, service_type_id, labour) VALUES
     ('a67bd7f4-7032-4224-b242-7fb62cbf394b', '3a484772-a8bd-475f-9e35-1c0396ca2f96', 0, 6, 1350),
     ('1fb37afb-7f69-4a10-a3a1-bba00702f8a5', '3a484772-a8bd-475f-9e35-1c0396ca2f96', 1, 4, 1200),
