@@ -353,6 +353,8 @@ public class OrderCardView implements UnsavedInput {
         pendingProposals.managedProperty().bind(pendingProposals.visibleProperty());
         changeDueDate.managedProperty().bind(changeDueDate.visibleProperty());
         model.actions().addListener((ListChangeListener<OrderAction>) change -> showActions());
+        // A list of actions that stays empty tells nobody.
+        model.estimateBlockedProperty().addListener((observable, before, now) -> showActions());
         model.cardProperty().addListener((observable, before, card) -> fill(card));
         model.errorKeyProperty().addListener((observable, before, key) -> {
             if (key != null) {
@@ -679,19 +681,21 @@ public class OrderCardView implements UnsavedInput {
                     controller.whenSaved(model::approved);
                 });
             }
-            case CANCEL -> {
-                var dialog = dialogs.showModal(
-                        CancelOrderDialog.class,
-                        "cancelDialog.title",
-                        controller -> controller.forOrder(
-                                card.order().number(), card.order().status()));
-                dialog.reason().ifPresent(reason -> model.cancel(card.order().version(), reason));
-            }
+            case CANCEL -> model.endDiagnosis(this::askReasonAndCancel);
             case HAND_OVER -> {
                 takeMoney(PaymentDialogViewModel.Mode.HAND_OVER, model::handedOver);
             }
             default -> throw new IllegalStateException("The order takes " + action + " by itself");
         }
+    }
+
+    private void askReasonAndCancel() {
+        BoardRow order = model.cardProperty().get().order();
+        var dialog = dialogs.showModal(
+                CancelOrderDialog.class,
+                "cancelDialog.title",
+                controller -> controller.forOrder(order.number(), order.status()));
+        dialog.reason().ifPresent(reason -> model.cancel(order.version(), reason));
     }
 
     @FXML

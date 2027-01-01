@@ -245,10 +245,10 @@ public class OrderCardViewModel {
     }
 
     /**
-     * Runs the step once nothing typed would be lost by it. A refused save or step keeps the order in the diagnosis
-     * and the typing on the card.
+     * Runs the step once nothing typed would be lost by it, see {@link #whenDiagnosisUnsaved}. A refused save or step
+     * keeps the order in the diagnosis and the typing on the card.
      */
-    private void endDiagnosis(Runnable step) {
+    public void endDiagnosis(Runnable step) {
         if (diagnosisBusy.get()) {
             return;
         }

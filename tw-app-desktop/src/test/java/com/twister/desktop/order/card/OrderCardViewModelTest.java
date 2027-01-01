@@ -191,6 +191,25 @@ class OrderCardViewModelTest {
     }
 
     @Test
+    void cancellingAsksAboutUnsavedDiagnosisChangesFirst() {
+        OrderId id = workflow.diagnosedOrder();
+        model.open(id);
+        model.findingsProperty().set("The frame is cracked");
+        List<Long> versions = new ArrayList<>();
+        Runnable cancel = () -> versions.add(card().order().version());
+
+        model.whenDiagnosisUnsaved(() -> OrderCardViewModel.UnsavedDiagnosis.KEEP_EDITING);
+        model.endDiagnosis(cancel);
+        assertThat(versions).isEmpty();
+        assertThat(model.findingsProperty().get()).isEqualTo("The frame is cracked");
+
+        model.whenDiagnosisUnsaved(() -> OrderCardViewModel.UnsavedDiagnosis.SAVE);
+        model.endDiagnosis(cancel);
+        assertThat(versions).containsExactly(workflow.stored(id).version());
+        assertThat(card().diagnosis().findings()).isEqualTo("The frame is cracked");
+    }
+
+    @Test
     void discardedDiagnosisChangesDoNotStayOnTheCard() {
         model.whenDiagnosisUnsaved(() -> OrderCardViewModel.UnsavedDiagnosis.DISCARD);
         OrderId id = workflow.diagnosedOrder();

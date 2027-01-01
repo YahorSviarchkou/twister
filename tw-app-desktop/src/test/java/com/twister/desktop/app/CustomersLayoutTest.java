@@ -16,7 +16,9 @@ import com.twister.desktop.shared.ui.MoneyFormat;
 import com.twister.desktop.shared.ui.StatusChip;
 import com.twister.desktop.stock.SparesView;
 import com.twister.desktop.summary.SummaryView;
+import com.twister.domain.access.Actor;
 import com.twister.domain.access.Pin;
+import com.twister.domain.access.Role;
 import com.twister.domain.order.IntakeNotes;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderStatus;
@@ -643,24 +645,45 @@ abstract class CustomersLayoutTest {
         });
     }
 
+    // A mechanic has no action yet at all, so nothing but the missing findings can bring the button.
+    @Test
+    void aMechanicSeesTheEstimateButtonBeforeAnythingIsFound() throws Exception {
+        OrderId id = onFx(() -> {
+            signInAndSeedOnce();
+            OrderId accepted = acceptAnotherOrder();
+            context.getBean(StartDiagnosisHandler.class).handle(new StartDiagnosis(accepted));
+            return accepted;
+        });
+        try {
+            var card = show(
+                    OrderCardView.class,
+                    view -> {
+                        var session = context.getBean(DesktopSession.class);
+                        session.signIn(new Actor(session.current().userId(), "Max", Set.of(Role.MECHANIC)));
+                        view.show(id);
+                    },
+                    SCREEN_WIDTH,
+                    SCREEN_HEIGHT);
+            var actions = (Pane) card.getRoot().lookup("#actionsBox");
+            await(() -> !actions.getChildren().isEmpty());
+            onFx(() -> {
+                var submit = (Button) actions.getChildren().getFirst();
+                assertThat(submit.getText())
+                        .isEqualTo(context.getBean(FxMessages.class).get("order.action.SUBMIT_ESTIMATE"));
+                assertThat(submit.isDisabled()).isTrue();
+                return null;
+            });
+        } finally {
+            forgetOrder(id);
+        }
+    }
+
     // A vehicle that waits: since when and whether the customer knows, in the table and on the card.
     @Test
     void aReadyOrderShowsSinceWhenItWaitsAndTheCardTellsTheCustomer() throws Exception {
-        var jdbc = new JdbcTemplate(context.getBean(DataSource.class));
-        var id = onFx(() -> {
+        OrderId id = onFx(() -> {
             signInAndSeedOnce();
-            var first = context.getBean(ShowBoardHandler.class)
-                    .handle(new ShowBoard(Set.of(), null, 1, 0))
-                    .rows()
-                    .getFirst();
-            var ready = context.getBean(AcceptOrderHandler.class)
-                    .handle(new AcceptOrder(
-                            first.customerId(),
-                            first.subjectId(),
-                            "Noise",
-                            IntakeNotes.NONE,
-                            LocalDate.now(context.getBean(Clock.class))))
-                    .id();
+            OrderId ready = acceptAnotherOrder();
             context.getBean(StartDiagnosisHandler.class).handle(new StartDiagnosis(ready));
             context.getBean(RecordDiagnosisHandler.class).handle(new RecordDiagnosis(ready, "Worn pads", Money.ZERO));
             context.getBean(CloseWithoutRepairHandler.class).handle(new CloseWithoutRepair(ready));
@@ -710,12 +733,33 @@ abstract class CustomersLayoutTest {
                 return null;
             });
         } finally {
-            // The other tests share the installation and expect its one order.
-            String order = id.value().toString();
-            jdbc.update("DELETE FROM order_activities WHERE order_id = ?", order);
-            jdbc.update("DELETE FROM order_status_changes WHERE order_id = ?", order);
-            jdbc.update("DELETE FROM repair_orders WHERE id = ?", order);
+            forgetOrder(id);
         }
+    }
+
+    /** Accepts one more order of the seeded customer; {@link #forgetOrder} it in the end. */
+    private OrderId acceptAnotherOrder() {
+        var first = context.getBean(ShowBoardHandler.class)
+                .handle(new ShowBoard(Set.of(), null, 1, 0))
+                .rows()
+                .getFirst();
+        return context.getBean(AcceptOrderHandler.class)
+                .handle(new AcceptOrder(
+                        first.customerId(),
+                        first.subjectId(),
+                        "Noise",
+                        IntakeNotes.NONE,
+                        LocalDate.now(context.getBean(Clock.class))))
+                .id();
+    }
+
+    /** The other tests share the installation and expect its one order. */
+    private void forgetOrder(OrderId id) {
+        var jdbc = new JdbcTemplate(context.getBean(DataSource.class));
+        String order = id.value().toString();
+        jdbc.update("DELETE FROM order_activities WHERE order_id = ?", order);
+        jdbc.update("DELETE FROM order_status_changes WHERE order_id = ?", order);
+        jdbc.update("DELETE FROM repair_orders WHERE id = ?", order);
     }
 
     private Scene showCustomers() throws Exception {
