@@ -23,6 +23,7 @@ import com.twister.workflow.order.BoardRow;
 import com.twister.workflow.order.OrderCard;
 import com.twister.workflow.order.OrderCounts;
 import com.twister.workflow.order.OrderQueries;
+import com.twister.workflow.order.PersonAction;
 import com.twister.workflow.order.StatusEntry;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -73,6 +74,37 @@ public class JdbcOrderQueries implements OrderQueries {
                     + " FROM order_payments m WHERE m.order_id = o.id)";
     private static final String OWED =
             "o.status = 'HANDED_OVER' AND " + PAID + " < coalesce(o.diagnosis_fee, 0) + " + ESTIMATE_TOTAL;
+
+    // One branch for each place that names a person. rank and position settle entries of the same moment.
+    private static final String ACTIONS_OF_PERSON = """
+            SELECT 'ORDER' AS kind, 0 AS rank, 0 AS item, s.position, s.order_id, s.changed_at AS at, NULL AS service,
+                   s.from_status AS before, s.to_status AS after, s.note, NULL AS amount
+            FROM order_status_changes s WHERE s.changed_by = :person
+            UNION ALL
+            SELECT 'ITEM', 1, w.position, s.position, w.order_id, s.changed_at, w.service_name, s.from_status,
+                   s.to_status, s.note, NULL
+            FROM work_item_status_changes s JOIN work_items w ON w.id = s.work_item_id WHERE s.changed_by = :person
+            UNION ALL
+            SELECT 'DIAGNOSIS', 2, 0, 0, o.id, o.diagnosed_at, NULL, NULL, NULL, o.diagnosis_findings, NULL
+            FROM repair_orders o WHERE o.diagnosed_by = :person
+            UNION ALL
+            SELECT 'DIAGNOSIS', 3, 0, a.position, a.order_id, a.old_at, NULL, NULL, NULL, a.old_value, NULL
+            FROM order_activities a WHERE a.old_by = :person AND a.kind = 'DIAGNOSIS_REPLACED'
+            UNION ALL
+            SELECT 'ESTIMATE', 4, 0, 0, o.id, o.approved_at, NULL, NULL, o.approval_channel, NULL, NULL
+            FROM repair_orders o WHERE o.approval_recorded_by = :person
+            UNION ALL
+            SELECT 'EXTRA_WORK', 5, w.position, 0, w.order_id, w.approved_at, w.service_name, NULL, w.approval_channel,
+                   NULL, NULL
+            FROM work_items w WHERE w.approval_recorded_by = :person
+            UNION ALL
+            SELECT a.kind, 6, 0, a.position, a.order_id, a.changed_at, NULL, a.old_value, a.new_value, NULL, NULL
+            FROM order_activities a
+            WHERE a.changed_by = :person AND a.kind IN ('DUE_DATE_MOVED', 'CUSTOMER_TOLD')
+            UNION ALL
+            SELECT 'PAYMENT', 7, 0, m.position, m.order_id, m.recorded_at, NULL, NULL, m.kind, m.note, m.amount
+            FROM order_payments m WHERE m.recorded_by = :person
+            """;
 
     private static final String ROW_COLUMNS =
             "o.id, o.number_year, o.number_sequence, o.status, o.customer_id, c.surname, c.name, c.patronymic,"
@@ -290,6 +322,49 @@ public class JdbcOrderQueries implements OrderQueries {
         return items.entrySet().stream()
                 .map(item -> item.getValue().item(new WorkItemId(UUID.fromString(item.getKey()))))
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<PersonAction> recentBy(UserId person, int limit) {
+        return jdbc.sql("SELECT x.*, o.number_year, o.number_sequence FROM (" + ACTIONS_OF_PERSON
+                        + ") x JOIN repair_orders o ON o.id = x.order_id"
+                        + " ORDER BY x.at DESC, o.number_year DESC, o.number_sequence DESC, x.rank, x.item DESC,"
+                        + " x.position DESC LIMIT :limit")
+                .param("person", person.value().toString())
+                .param("limit", limit)
+                .query((rows, number) -> new PersonAction(
+                        new OrderId(UUID.fromString(rows.getString("order_id"))),
+                        new OrderNumber(rows.getInt("number_year"), rows.getInt("number_sequence")),
+                        StoredInstants.parse(rows.getString("at")),
+                        what(rows)))
+                .list();
+    }
+
+    private static PersonAction.What what(ResultSet rows) throws SQLException {
+        String before = rows.getString("before");
+        String after = rows.getString("after");
+        String note = rows.getString("note");
+        String service = rows.getString("service");
+        return switch (rows.getString("kind")) {
+            case "ORDER" ->
+                new PersonAction.OrderMoved(
+                        before == null ? null : OrderStatus.valueOf(before), OrderStatus.valueOf(after), note);
+            case "ITEM" ->
+                new PersonAction.ItemMoved(
+                        service,
+                        before == null ? null : WorkItemStatus.valueOf(before),
+                        WorkItemStatus.valueOf(after),
+                        note);
+            case "DIAGNOSIS" -> new PersonAction.Diagnosed(note);
+            case "ESTIMATE" -> new PersonAction.EstimateApproved(ApprovalChannel.valueOf(after));
+            case "EXTRA_WORK" -> new PersonAction.ExtraWorkApproved(service, ApprovalChannel.valueOf(after));
+            case "DUE_DATE_MOVED" -> new PersonAction.DueDateMoved(LocalDate.parse(before), LocalDate.parse(after));
+            case "CUSTOMER_TOLD" -> new PersonAction.CustomerTold(ContactChannel.valueOf(after));
+            case "PAYMENT" ->
+                new PersonAction.PaymentRecorded(PaymentKind.valueOf(after), new Money(rows.getLong("amount")), note);
+            default -> throw new IllegalStateException("Unknown action: " + rows.getString("kind"));
+        };
     }
 
     private List<OrderCard.DueDateMove> dueDateMoves(String orderKey) {
