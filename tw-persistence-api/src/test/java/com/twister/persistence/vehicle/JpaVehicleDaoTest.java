@@ -15,6 +15,7 @@ import com.twister.persistence.entity.reference.TransportTypeEntity;
 import com.twister.persistence.repository.reference.TransportTypeRepository;
 import com.twister.workflow.dao.CustomerDao;
 import com.twister.workflow.vehicle.VehicleDao;
+import com.twister.workflow.vehicle.VehicleDaoContract;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,7 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 /** Without a test transaction, so every read goes to the file. */
 @SqliteJpaTest
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-class JpaVehicleDaoTest {
+class JpaVehicleDaoTest extends VehicleDaoContract {
 
     @Autowired
     private VehicleDao vehicles;
@@ -53,6 +54,18 @@ class JpaVehicleDaoTest {
         bike = new VehicleType();
         bike.setId(
                 types.save(TransportTypeEntity.builder().name("BIKE").build()).getId());
+    }
+
+    @Override
+    protected VehicleDao vehicles() {
+        return vehicles;
+    }
+
+    @Override
+    protected CustomerId owner() {
+        return customers
+                .save(new Customer(CustomerId.newId(), "Petrova", "Anna", null, null, null))
+                .id();
     }
 
     @Test

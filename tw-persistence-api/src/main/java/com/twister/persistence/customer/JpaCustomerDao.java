@@ -94,12 +94,6 @@ public class JpaCustomerDao implements CustomerDao {
         return toDomain(repository.saveAndFlush(entity));
     }
 
-    @Override
-    @Transactional
-    public void deleteById(CustomerId customerId) {
-        repository.deleteById(customerId.value());
-    }
-
     private static Customer toDomain(CustomerEntity entity) {
         return new Customer(
                 new CustomerId(entity.getId()),
