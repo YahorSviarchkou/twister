@@ -15,6 +15,7 @@ import com.twister.domain.access.Actor;
 import com.twister.domain.access.RecoveryCode;
 import com.twister.domain.access.UserId;
 import com.twister.fx.javafx.dialog.Dialogs;
+import com.twister.fx.javafx.dialog.Notifier;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.navigation.Navigator;
 import com.twister.fx.javafx.view.FxView;
@@ -68,6 +69,7 @@ public class ShellView {
     private static final Insets DIVIDER_MARGIN = new Insets(10, 14, 10, 14);
 
     private final ShellViewModel model;
+    private final Notifier notifier;
     private final DesktopSession session;
     private final SignInPrompts prompts;
     private final Navigator navigator;
@@ -148,6 +150,7 @@ public class ShellView {
     private final SignInPrompts.Windows promptWindows = new PromptWindows();
 
     public ShellView(
+            Notifier notifier,
             ShellViewModel model,
             DesktopSession session,
             SignInPrompts prompts,
@@ -156,6 +159,7 @@ public class ShellView {
             Dialogs dialogs,
             FxMessages messages,
             ObjectProvider<IntakeStarter> intake) {
+        this.notifier = notifier;
         this.model = model;
         model.setIntakeStarter(intake.getIfAvailable());
         this.session = session;
@@ -320,6 +324,8 @@ public class ShellView {
     private void lock() {
         actions = List.of();
         userMenu.hide();
+        // What went wrong for this person is not for the next one.
+        notifier.dismissErrors();
         // Hidden, not only covered: keys must not reach the screen of the last person.
         shell.setVisible(false);
         overlay.setVisible(true);

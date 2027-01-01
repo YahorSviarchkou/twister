@@ -116,7 +116,7 @@ class OrderCardViewModelTest {
         model.feeProperty().set("twelve");
         model.recordDiagnosis();
 
-        assertThat(model.errorKeyProperty().get()).isEqualTo("money.invalid");
+        assertThat(model.diagnosisErrorKeyProperty().get()).isEqualTo("money.invalid");
         assertThat(card().diagnosis()).isNull();
     }
 
@@ -199,7 +199,7 @@ class OrderCardViewModelTest {
 
         model.submitEstimate();
 
-        assertThat(model.errorKeyProperty().get()).isEqualTo("money.invalid");
+        assertThat(model.diagnosisErrorKeyProperty().get()).isEqualTo("money.invalid");
         assertThat(card().order().status()).isEqualTo(OrderStatus.DIAGNOSIS);
         assertThat(model.feeProperty().get()).isEqualTo("thirty");
     }

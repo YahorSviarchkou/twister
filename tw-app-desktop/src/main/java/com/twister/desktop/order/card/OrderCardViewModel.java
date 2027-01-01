@@ -126,6 +126,7 @@ public class OrderCardViewModel {
     private final ReadOnlyIntegerWrapper pendingProposals = new ReadOnlyIntegerWrapper();
     private final StringProperty findings = new SimpleStringProperty("");
     private final StringProperty fee = new SimpleStringProperty("");
+    private final StringProperty diagnosisErrorKey = new SimpleStringProperty();
     private final StringProperty errorKey = new SimpleStringProperty();
     private final StringProperty doneKey = new SimpleStringProperty();
     private OrderId orderId;
@@ -208,8 +209,13 @@ public class OrderCardViewModel {
 
     private void recordDiagnosis(String typedFindings, String typedFee, Runnable onStored) {
         Optional<Money> charged = feeOf(typedFee);
+        diagnosisErrorKey.set(null);
         if (charged.isEmpty()) {
-            fail("money.invalid");
+            diagnosisErrorKey.set("money.invalid");
+            return;
+        }
+        if (typedFindings.isBlank()) {
+            diagnosisErrorKey.set("order.diagnosis.empty");
             return;
         }
         actOnDiagnosis(
@@ -269,6 +275,7 @@ public class OrderCardViewModel {
     }
 
     private void showStoredDiagnosis() {
+        diagnosisErrorKey.set(null);
         findings.set(shownDiagnosis == null ? "" : shownDiagnosis.findings());
         fee.set(shownDiagnosis == null ? "" : MoneyFormat.format(shownDiagnosis.fee(), locale));
     }
@@ -547,6 +554,11 @@ public class OrderCardViewModel {
     /** The findings as typed, filled from the stored diagnosis whenever that changes. */
     public StringProperty findingsProperty() {
         return findings;
+    }
+
+    /** The message key of what is wrong with the findings or the fee as typed, shown under the field. */
+    public StringProperty diagnosisErrorKeyProperty() {
+        return diagnosisErrorKey;
     }
 
     /** The diagnosis fee as typed. */
