@@ -23,6 +23,7 @@ import java.util.Set;
  * @param customer only the orders of this customer
  * @param subject only the orders opened for this subject
  * @param due only orders with unfinished work and a matching due date
+ * @param owed only handed-over orders the customer still owes money for
  */
 public record BoardFilter(
         Set<OrderStatus> statuses,
@@ -35,7 +36,8 @@ public record BoardFilter(
         int offset,
         CustomerId customer,
         SubjectId subject,
-        DueFilter due) {
+        DueFilter due,
+        boolean owed) {
 
     public BoardFilter {
         statuses = statuses == null ? Set.of() : Set.copyOf(statuses);
@@ -70,7 +72,8 @@ public record BoardFilter(
                 offset,
                 customer,
                 subject,
-                null);
+                null,
+                false);
     }
 
     /** Orders of any customer and subject. */
@@ -83,10 +86,22 @@ public record BoardFilter(
             LocalDate today,
             int limit,
             int offset) {
-        this(statuses, nameWords, numberYear, numberSequence, phoneDigits, today, limit, offset, null, null, null);
+        this(
+                statuses,
+                nameWords,
+                numberYear,
+                numberSequence,
+                phoneDigits,
+                today,
+                limit,
+                offset,
+                null,
+                null,
+                null,
+                false);
     }
 
-    /** Orders of any customer and subject, with an optional due date filter. */
+    /** Orders of any customer and subject, with optional due date and debt filters. */
     public BoardFilter(
             Set<OrderStatus> statuses,
             String nameWords,
@@ -96,8 +111,9 @@ public record BoardFilter(
             LocalDate today,
             int limit,
             int offset,
-            DueFilter due) {
-        this(statuses, nameWords, numberYear, numberSequence, phoneDigits, today, limit, offset, null, null, due);
+            DueFilter due,
+            boolean owed) {
+        this(statuses, nameWords, numberYear, numberSequence, phoneDigits, today, limit, offset, null, null, due, owed);
     }
 
     /** Every order, the first {@code limit} of them. */

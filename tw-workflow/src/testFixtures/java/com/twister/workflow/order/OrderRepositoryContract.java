@@ -13,6 +13,9 @@ import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderNumber;
 import com.twister.domain.order.OrderStatus;
 import com.twister.domain.order.PartLine;
+import com.twister.domain.order.Payment;
+import com.twister.domain.order.PaymentKind;
+import com.twister.domain.order.PaymentMethod;
 import com.twister.domain.order.RepairOrder;
 import com.twister.domain.order.SubjectId;
 import com.twister.domain.order.WorkItem;
@@ -264,6 +267,25 @@ public abstract class OrderRepositoryContract {
         assertThat(orders.nextNumber(Year.of(2027))).isEqualTo(new OrderNumber(2027, 1));
     }
 
+    @Test
+    void paymentsAreAppendedAndRestored() {
+        OrderRepository orders = repository();
+        RepairOrder order = newOrder(orders);
+        orders.save(order);
+        Payment deposit = new Payment(
+                PaymentKind.PAYMENT, new Money(2_000), PaymentMethod.TRANSFER, "0042", "By the sister", BY, AT);
+        Payment takenBack =
+                new Payment(PaymentKind.CORRECTION, new Money(500), PaymentMethod.CASH, null, "Too much", BY, AT);
+
+        for (Payment payment : List.of(deposit, takenBack)) {
+            RepairOrder stored = orders.get(order.id());
+            stored.recordPayment(stored.version(), payment);
+            orders.save(stored);
+        }
+
+        assertThat(orders.get(order.id()).payments()).containsExactly(deposit, takenBack);
+    }
+
     private static RepairOrder newOrder(OrderRepository orders) {
         return RepairOrder.accept(
                 orders.nextNumber(Year.of(2026)),
@@ -291,6 +313,7 @@ public abstract class OrderRepositoryContract {
                 saved.items(),
                 saved.history(),
                 saved.activities(),
+                saved.payments(),
                 version);
     }
 }

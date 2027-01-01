@@ -34,7 +34,8 @@ We will have staff accounts with fixed roles, sign-in by PIN and a role-based pe
   | ApproveEstimate, DeclineEstimate | `ORDER_APPROVE_ESTIMATE` | yes | yes | no |
   | CancelOrder | `ORDER_CANCEL` | yes | yes | no |
   | ChangeWorkItemStatus | `WORK_ITEM_CHANGE` | yes | no | yes |
-  | HandOverOrder | `ORDER_HAND_OVER` | yes | yes | no |
+  | HandOverOrder, with the payment taken then | `ORDER_HAND_OVER` | yes | yes | no |
+  | RecordPayment (payments and corrections) | `ORDER_TAKE_PAYMENT` | yes | yes | no |
   | FindCustomers, ListVehicleChoices | `CUSTOMER_VIEW` | yes | yes | yes |
   | RegisterCustomer, UpdateCustomer, RegisterVehicle, AddVehicleBrand | `CUSTOMER_MANAGE` | yes | yes | no |
   | ListServiceTypes, ListSpares, ListSpareChoices | `REFERENCES_VIEW` | yes | yes | yes |

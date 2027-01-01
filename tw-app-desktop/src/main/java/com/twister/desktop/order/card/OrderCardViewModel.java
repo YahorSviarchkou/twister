@@ -5,6 +5,7 @@ import com.twister.desktop.shared.ui.MoneyFormat;
 import com.twister.domain.access.Actor;
 import com.twister.domain.access.Permission;
 import com.twister.domain.order.ApprovalChannel;
+import com.twister.domain.order.Balance;
 import com.twister.domain.order.OrderAction;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderStatus;
@@ -23,8 +24,6 @@ import com.twister.workflow.order.CloseWithoutRepair;
 import com.twister.workflow.order.CloseWithoutRepairHandler;
 import com.twister.workflow.order.DeclineEstimate;
 import com.twister.workflow.order.DeclineEstimateHandler;
-import com.twister.workflow.order.HandOverOrder;
-import com.twister.workflow.order.HandOverOrderHandler;
 import com.twister.workflow.order.OpenOrder;
 import com.twister.workflow.order.OpenOrderHandler;
 import com.twister.workflow.order.OrderCard;
@@ -93,8 +92,12 @@ public class OrderCardViewModel {
     private static final Set<WorkItemStatus> ACTIVE = EnumSet.of(
             WorkItemStatus.CREATED, WorkItemStatus.WAITING_FOR_PARTS, WorkItemStatus.IN_PROGRESS, WorkItemStatus.DONE);
 
+    private static final Set<OrderStatus> DONE =
+            EnumSet.of(OrderStatus.READY, OrderStatus.HANDED_OVER, OrderStatus.CANCELLED);
+
     private static final Set<Permission> ASKED = Stream.concat(
-                    NEEDS.values().stream(), Stream.of(Permission.ORDER_ACCEPT, Permission.WORK_ITEM_CHANGE))
+                    NEEDS.values().stream(),
+                    Stream.of(Permission.ORDER_ACCEPT, Permission.WORK_ITEM_CHANGE, Permission.ORDER_TAKE_PAYMENT))
             .collect(Collectors.toCollection(() -> EnumSet.noneOf(Permission.class)));
 
     private final OpenOrderHandler openOrder;
@@ -104,7 +107,6 @@ public class OrderCardViewModel {
     private final CloseWithoutRepairHandler closeWithoutRepair;
     private final DeclineEstimateHandler declineEstimate;
     private final CancelOrderHandler cancel;
-    private final HandOverOrderHandler handOver;
     private final ChangeWorkItemStatusHandler changeWorkItem;
     private final CurrentActor actor;
     private final AccessPolicy access;
@@ -119,6 +121,7 @@ public class OrderCardViewModel {
     private final ReadOnlyBooleanWrapper mayChangeDueDate = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper mayChangeItems = new ReadOnlyBooleanWrapper();
     private final ReadOnlyObjectWrapper<WorkItemDialogViewModel.Mode> itemMode = new ReadOnlyObjectWrapper<>();
+    private final ReadOnlyBooleanWrapper mayTakePayment = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper mayDecideExtraWork = new ReadOnlyBooleanWrapper();
     private final ReadOnlyIntegerWrapper pendingProposals = new ReadOnlyIntegerWrapper();
     private final StringProperty findings = new SimpleStringProperty("");
@@ -139,7 +142,6 @@ public class OrderCardViewModel {
             CloseWithoutRepairHandler closeWithoutRepair,
             DeclineEstimateHandler declineEstimate,
             CancelOrderHandler cancel,
-            HandOverOrderHandler handOver,
             ChangeWorkItemStatusHandler changeWorkItem,
             CurrentActor actor,
             AccessPolicy access,
@@ -152,7 +154,6 @@ public class OrderCardViewModel {
         this.closeWithoutRepair = closeWithoutRepair;
         this.declineEstimate = declineEstimate;
         this.cancel = cancel;
-        this.handOver = handOver;
         this.changeWorkItem = changeWorkItem;
         this.actor = actor;
         this.access = access;
@@ -311,10 +312,6 @@ public class OrderCardViewModel {
                 loaded -> doneKey.set("orderCard.cancelled"));
     }
 
-    public void handOver() {
-        act(id -> handOver.handle(new HandOverOrder(id)), loaded -> doneKey.set("orderCard.handedOver"));
-    }
-
     /**
      * Moves the item as one rendering of the card showed it: the order, the item and the version all come from that
      * rendering, so a menu left open across a refresh never acts on a newer card. Ignored for another order.
@@ -350,6 +347,16 @@ public class OrderCardViewModel {
     /** After the approval dialog recorded the customer's consent. */
     public void approved() {
         announce("orderCard.estimate.approved");
+    }
+
+    /** After the payment dialog handed the vehicle over. */
+    public void handedOver() {
+        announce("orderCard.handedOver");
+    }
+
+    /** After the payment dialog recorded a payment or a correction. */
+    public void paymentRecorded() {
+        announce("orderCard.payment.recorded");
     }
 
     /** After the due date dialog moved the date. */
@@ -441,6 +448,23 @@ public class OrderCardViewModel {
                 .toList();
     }
 
+    /** Where the payments of the order stand: what is due, or that it is paid, or how much was paid beyond it. */
+    public static BalanceLine balanceLine(BoardRow order) {
+        Balance balance = order.balance();
+        if (!balance.overpaid().equals(Money.ZERO)) {
+            // Until the work is done its cost still grows, so money ahead of it is a deposit.
+            boolean done = DONE.contains(order.status());
+            return new BalanceLine(
+                    done ? "orderCard.balance.overpaid" : "orderCard.balance.prepaid", balance.overpaid());
+        }
+        return balance.isOwed() || balance.paid().equals(Money.ZERO)
+                ? new BalanceLine("orderCard.balance.due", balance.due())
+                : new BalanceLine("orderCard.balance.paid", balance.paid());
+    }
+
+    /** @param key the message key that names the amount */
+    public record BalanceLine(String key, Money amount) {}
+
     /**
      * The amounts of the card. The main one is what the work costs now, the same as in the orders table; what the
      * customer approved stands beside it once cancelled or extra work makes the two differ.
@@ -489,6 +513,11 @@ public class OrderCardViewModel {
     /** True while the diagnosis is being stored or ended; its fields wait. */
     public ReadOnlyBooleanProperty diagnosisBusyProperty() {
         return diagnosisBusy.getReadOnlyProperty();
+    }
+
+    /** Whether the person may record payments, which an order takes in every status. */
+    public ReadOnlyBooleanProperty mayTakePaymentProperty() {
+        return mayTakePayment.getReadOnlyProperty();
     }
 
     public ReadOnlyBooleanProperty mayChangeDueDateProperty() {
@@ -611,6 +640,7 @@ public class OrderCardViewModel {
                 && status != OrderStatus.HANDED_OVER
                 && status != OrderStatus.CANCELLED);
         mayChangeItems.set(granted.contains(Permission.WORK_ITEM_CHANGE));
+        mayTakePayment.set(granted.contains(Permission.ORDER_TAKE_PAYMENT));
         if (!granted.contains(Permission.ORDER_DIAGNOSE)) {
             itemMode.set(null);
         } else if (status == OrderStatus.DIAGNOSIS) {

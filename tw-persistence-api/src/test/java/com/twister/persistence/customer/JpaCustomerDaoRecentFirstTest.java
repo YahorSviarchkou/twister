@@ -65,7 +65,7 @@ class JpaCustomerDaoRecentFirstTest {
         bike.startDiagnosis(BY, at(2).plusSeconds(60));
         bike.recordDiagnosis("Nothing wrong", new Money(0), BY, at(2).plusSeconds(90));
         bike.closeWithoutRepair(BY, at(2).plusSeconds(120));
-        bike.handOver(BY, at(6));
+        bike.handOver(bike.version(), null, "Pays later", BY, at(6));
         orders.save(bike);
         CustomerId broughtIn = customer(UUID.randomUUID(), at(1));
         accepted(broughtIn, at(5));

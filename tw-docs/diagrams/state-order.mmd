@@ -10,7 +10,7 @@ stateDiagram-v2
   InProgress --> WaitingForParts: all open items wait for parts (auto)
   WaitingForParts --> InProgress: no open items or some no longer wait (auto)
   InProgress --> Ready: all active items done and no pending proposal (auto)
-  Ready --> HandedOver: handed over (payment not checked yet)
+  Ready --> HandedOver: handed over (a debt needs a reason)
   Accepted --> Cancelled
   Diagnosis --> Cancelled
   Approval --> Cancelled

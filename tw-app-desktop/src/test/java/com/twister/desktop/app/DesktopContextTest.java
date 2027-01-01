@@ -19,6 +19,7 @@ import com.twister.desktop.order.OrdersView;
 import com.twister.desktop.order.card.ApproveEstimateDialog;
 import com.twister.desktop.order.card.DueDateDialog;
 import com.twister.desktop.order.card.OrderCardView;
+import com.twister.desktop.order.card.PaymentDialog;
 import com.twister.desktop.order.card.WorkItemDialog;
 import com.twister.desktop.print.IntakePages;
 import com.twister.desktop.print.PrintPreviewDialog;
@@ -59,6 +60,7 @@ import com.twister.workflow.dao.reference.ReferenceDao;
 import com.twister.workflow.order.AcceptOrderHandler;
 import com.twister.workflow.order.HandOverOrderHandler;
 import com.twister.workflow.order.OrderRepository;
+import com.twister.workflow.order.RecordPaymentHandler;
 import com.twister.workflow.print.IntakeDocuments;
 import com.twister.workflow.service.reference.CountryService;
 import com.twister.workflow.shared.CurrentActor;
@@ -148,6 +150,7 @@ class DesktopContextTest {
     void startsTheOrderWorkflowOnTheDatabase() {
         assertThat(context.getBeanNamesForType(AcceptOrderHandler.class)).hasSize(1);
         assertThat(context.getBeanNamesForType(HandOverOrderHandler.class)).hasSize(1);
+        assertThat(context.getBeanNamesForType(RecordPaymentHandler.class)).hasSize(1);
         assertThat(context.getBeanNamesForType(RegisterVehicleHandler.class)).hasSize(1);
         assertThat(context.getBeanNamesForType(OrderRepository.class)).hasSize(1);
         // Each reference kind has a DAO of its own: the migrations seed the vehicle types, and no country.
@@ -240,6 +243,7 @@ class DesktopContextTest {
                 WorkItemDialog.class,
                 ApproveEstimateDialog.class,
                 DueDateDialog.class,
+                PaymentDialog.class,
                 CustomersView.class,
                 CustomerDialog.class,
                 VehicleDialog.class,

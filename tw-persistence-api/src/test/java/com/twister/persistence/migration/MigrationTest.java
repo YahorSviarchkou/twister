@@ -244,7 +244,7 @@ class MigrationTest {
             }
         }
 
-        assertThat(flyway().migrate().migrationsExecuted).isEqualTo(1);
+        assertThat(flyway("14").migrate().migrationsExecuted).isEqualTo(1);
 
         var dataSource = new DriverManagerDataSource(url);
         assertThat(new JdbcAccessSettings(dataSource).load()).isEqualTo(AccessSettings.defaults());
@@ -384,6 +384,39 @@ class MigrationTest {
         assertThat(query("SELECT due_date FROM repair_orders")).containsExactly("2026-12-12");
         assertThat(query("SELECT to_status FROM order_status_changes")).containsExactly("ACCEPTED");
         assertThat(query("SELECT order_id FROM order_activities")).isEmpty();
+    }
+
+    @Test
+    void ordersStoredBeforePaymentsStartWithoutAnyAndEntriesAreChecked() throws SQLException {
+        flyway("14").migrate();
+        storeAcceptedOrder();
+
+        flyway().migrate();
+
+        assertThat(query("SELECT order_id FROM order_payments")).isEmpty();
+        try (var connection = DriverManager.getConnection(url);
+                var statement = connection.createStatement()) {
+            statement.executeUpdate(payment(0, "'PAYMENT', 500, 'CARD', '0042', NULL"));
+            statement.executeUpdate(payment(1, "'CORRECTION', 500, 'CASH', NULL, 'Typed twice'"));
+            for (String wrong : List.of(
+                    "'PAYMENT', 0, 'CASH', NULL, NULL",
+                    "'PAYMENT', -5, 'CASH', NULL, NULL",
+                    "'PAYMENT', 500, 'CHEQUE', NULL, NULL",
+                    "'GIFT', 500, 'CASH', NULL, NULL",
+                    "'CORRECTION', 500, 'CASH', NULL, NULL")) {
+                assertThatThrownBy(() -> statement.executeUpdate(payment(2, wrong)))
+                        .as(wrong)
+                        .isInstanceOf(SQLException.class);
+            }
+        }
+        assertThat(query("SELECT position FROM order_payments ORDER BY position"))
+                .containsExactly("0", "1");
+    }
+
+    private static String payment(int position, String values) {
+        return "INSERT INTO order_payments (order_id, position, kind, amount, method, receipt_number, note,"
+                + " recorded_by, recorded_at) VALUES ('o1', " + position + ", " + values
+                + ", 'u1', '2026-12-05T23:30:00.000000000Z')";
     }
 
     private void storeAcceptedOrder() throws SQLException {

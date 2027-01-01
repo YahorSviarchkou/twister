@@ -79,6 +79,7 @@ public class ShowBoardHandler {
                 today,
                 command.limit(),
                 command.offset(),
-                command.due());
+                command.due(),
+                command.owed());
     }
 }

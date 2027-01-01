@@ -41,7 +41,7 @@ public class ShowSummaryHandler {
         LocalDate today = LocalDate.now(clock);
         OrderCounts counts = queries.counts(today);
         List<BoardRow> due = queries.board(new BoardFilter(
-                        Set.of(), null, null, null, null, today, command.limit(), 0, DueFilter.TODAY_OR_OVERDUE))
+                        Set.of(), null, null, null, null, today, command.limit(), 0, DueFilter.TODAY_OR_OVERDUE, false))
                 .rows();
         List<BoardRow> waiting = queries.board(new BoardFilter(
                         Set.of(OrderStatus.WAITING_FOR_PARTS), null, null, null, null, today, command.limit(), 0))

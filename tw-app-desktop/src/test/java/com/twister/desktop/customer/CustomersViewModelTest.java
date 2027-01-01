@@ -285,7 +285,7 @@ class CustomersViewModelTest {
     }
 
     @Test
-    void totalLeavesCancelledOrdersOut() {
+    void totalIsWhatTheOrdersCharge() {
         workflow.orders.session.switchTo(SwitchableActor.OWNER);
         OrderId estimated = workflow.order(anna, bike, "Brakes squeal");
         workflow.orders.startDiagnosis.handle(new StartDiagnosis(estimated));
@@ -293,13 +293,14 @@ class CustomersViewModelTest {
         workflow.orders.addItem(estimated, 2_500);
         OrderId cancelled = workflow.order(anna, bike, "Gears skip");
         workflow.orders.startDiagnosis.handle(new StartDiagnosis(cancelled));
-        workflow.orders.recordDiagnosis.handle(new RecordDiagnosis(cancelled, "Worn cable", Money.ZERO));
+        workflow.orders.recordDiagnosis.handle(new RecordDiagnosis(cancelled, "Worn cable", new Money(300)));
         workflow.orders.addItem(cancelled, 900);
         workflow.orders.cancel(cancelled, "Too expensive");
 
         pickAnna();
 
-        assertThat(model.ordersTotalProperty().get()).isEqualTo(new Money(2_500));
+        // The cancelled order charges its diagnosis, not the work that was not done.
+        assertThat(model.ordersTotalProperty().get()).isEqualTo(new Money(2_800));
 
         model.selectedProperty().set(null);
 

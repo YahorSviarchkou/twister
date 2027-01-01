@@ -128,7 +128,7 @@ class RepairOrderSnapshotTest {
                 TestOrders::ready,
                 () -> {
                     RepairOrder order = TestOrders.ready();
-                    order.handOver(FRONT_DESK, NOW);
+                    order.handOver(order.version(), null, "Pays on Friday", FRONT_DESK, NOW);
                     return order;
                 },
                 () -> {
@@ -181,6 +181,7 @@ class RepairOrderSnapshotTest {
                 snapshot.items(),
                 snapshot.history(),
                 snapshot.activities(),
+                snapshot.payments(),
                 5);
 
         assertEquals(5L, RepairOrder.restore(stored).version());
@@ -397,7 +398,7 @@ class RepairOrderSnapshotTest {
         void completedAndCancelledOrdersHaveNoPendingProposals() {
             RepairOrder ready = TestOrders.ready();
             var readySnapshot = ready.snapshot();
-            ready.handOver(FRONT_DESK, NOW);
+            ready.handOver(ready.version(), null, "Pays on Friday", FRONT_DESK, NOW);
             RepairOrder cancelled = TestOrders.inProgress();
             cancelled.cancel(cancelled.version(), "Customer took the bike back", FRONT_DESK, NOW);
 
@@ -469,6 +470,7 @@ class RepairOrderSnapshotTest {
                 base.items(),
                 base.history(),
                 activities,
+                base.payments(),
                 base.version());
     }
 
@@ -494,6 +496,7 @@ class RepairOrderSnapshotTest {
                 items,
                 history,
                 base.activities(),
+                base.payments(),
                 base.version());
     }
 

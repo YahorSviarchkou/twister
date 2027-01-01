@@ -1,19 +1,28 @@
-%% Сценарий 5: выдача и оплата с фискальным чеком.
+%% Сценарий 5: выдача и оплата (ADR 0013, реализовано). Фискальный плагин запланирован.
 sequenceDiagram
   actor Desk as Приёмщик
-  participant Shell as Оболочка JavaFX
-  participant Kernel as Ядро
-  participant Store as Хранилище
-  participant Fiscal as Фискальный плагин
+  participant Window as Окно выдачи
+  participant UseCase as HandOverOrder
+  participant Order as RepairOrder
+  participant Store as SQLite
   participant Register as Касса
 
-  Desk->>Shell: выдать, оплата картой
-  Shell->>Kernel: выдать заказ
-  Kernel->>Fiscal: TransitionGuard: можно выдать заказ?
-  Fiscal->>Register: напечатать чек
-  Register-->>Fiscal: фискальный признак
-  Fiscal-->>Kernel: разрешено
-  Kernel->>Store: оплата, заказ выдан
-  Kernel-->>Shell: готово
-  Shell-->>Desk: чек, гарантия
-  Note over Kernel,Register: Если касса не отвечает, переход блокируется:<br/>заказ остаётся готовым, приёмщик видит ошибку.
+  Desk->>Window: выдать
+  Window-->>Desk: заказ, клиент, техника, сумма к оплате
+  Desk->>Register: принять оплату, напечатать фискальный чек
+  Desk->>Window: сумма, способ, номер чека (необязательно)
+  opt сумма меньше суммы к оплате
+    Window-->>Desk: почему технику выдают без полной оплаты?
+    Desk->>Window: причина
+  end
+  Window->>UseCase: версия заказа перед глазами, оплата, причина
+  UseCase->>Order: выдать
+  alt заказ успел измениться
+    Order-->>Window: отказ
+    Window-->>Desk: сохранённый остаток, подтвердить ещё раз
+  else
+    Order->>Order: запись об оплате, готов -> выдан
+    UseCase->>Store: оплата, состояние, причина в истории
+    Window-->>Desk: выдано
+  end
+  Note over Window,Register: Позже фискальный плагин напечатает чек<br/>и подставит его номер.

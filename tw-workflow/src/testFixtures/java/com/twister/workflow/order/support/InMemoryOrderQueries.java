@@ -73,6 +73,9 @@ public class InMemoryOrderQueries implements OrderQueries {
                 .filter(order -> filter.customer() == null || filter.customer().equals(order.customerId()))
                 .filter(order -> filter.subject() == null || filter.subject().equals(order.subjectId()))
                 .filter(order -> matchesDue(order, today, filter.due()))
+                .filter(order -> !filter.owed()
+                        || order.status() == OrderStatus.HANDED_OVER
+                                && order.balance().isOwed())
                 .map(order -> row(order, today))
                 .filter(row -> matchesName(row, filter.nameWords()))
                 .filter(row -> matchesNumberOrPhone(row, filter))
@@ -139,6 +142,7 @@ public class InMemoryOrderQueries implements OrderQueries {
                 null,
                 order.complaint(),
                 order.estimateTotal(),
+                order.balance(),
                 order.history().getFirst().at(),
                 order.dueDate(),
                 order.isOverdue(today),
@@ -168,6 +172,17 @@ public class InMemoryOrderQueries implements OrderQueries {
                         .map(DueDateMoved.class::cast)
                         .map(move -> new OrderCard.DueDateMove(
                                 move.from(), move.to(), move.by(), users.get(move.by()), move.at()))
+                        .toList(),
+                order.payments().stream()
+                        .map(payment -> new OrderCard.PaymentLine(
+                                payment.kind(),
+                                payment.amount(),
+                                payment.method(),
+                                payment.receiptNumber(),
+                                payment.note(),
+                                payment.recordedBy(),
+                                users.get(payment.recordedBy()),
+                                payment.at()))
                         .toList(),
                 Set.of());
     }

@@ -602,7 +602,8 @@ class OrderCardViewModelTest {
         model.reload();
         assertThat(model.actions()).containsExactly(OrderAction.HAND_OVER);
 
-        model.handOver();
+        workflow.handOver(id);
+        model.handedOver();
 
         assertThat(card().order().status()).isEqualTo(OrderStatus.HANDED_OVER);
         assertThat(model.doneKeyProperty().get()).isEqualTo("orderCard.handedOver");
@@ -1380,7 +1381,6 @@ class OrderCardViewModelTest {
                 workflow.closeWithoutRepair,
                 workflow.declineEstimate,
                 workflow.cancel,
-                workflow.handOver,
                 workflow.changeWorkItem,
                 workflow.session,
                 workflow.access,

@@ -10,7 +10,6 @@ import com.twister.domain.shared.Money;
 import com.twister.domain.vehicle.VehicleId;
 import com.twister.workflow.customer.CustomerMatch.OwnedVehicle;
 import com.twister.workflow.order.CloseWithoutRepair;
-import com.twister.workflow.order.HandOverOrder;
 import com.twister.workflow.order.RecordDiagnosis;
 import com.twister.workflow.order.StartDiagnosis;
 import com.twister.workflow.order.support.TestWorkflow;
@@ -61,7 +60,7 @@ class CustomerCardScenarioTest {
         workflow.orders.recordDiagnosis.handle(new RecordDiagnosis(order, "Fine", Money.ZERO));
         workflow.orders.closeWithoutRepair.handle(new CloseWithoutRepair(order));
         workflow.orders.clock.advance(Duration.ofDays(1));
-        workflow.orders.handOver.handle(new HandOverOrder(order));
+        workflow.orders.handOver(order);
 
         assertThat(workflow.show.handle(new ShowCustomer(anna)).lastVisit())
                 .isEqualTo(TestWorkflow.NOW.plus(Duration.ofDays(1)));

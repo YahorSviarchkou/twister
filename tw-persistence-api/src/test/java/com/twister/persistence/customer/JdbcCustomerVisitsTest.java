@@ -68,7 +68,7 @@ class JdbcCustomerVisitsTest {
         handedOver.startDiagnosis(BY, MONDAY.plusSeconds(60));
         handedOver.recordDiagnosis("Nothing wrong", new Money(0), BY, MONDAY.plusSeconds(90));
         handedOver.closeWithoutRepair(BY, MONDAY.plusSeconds(120));
-        handedOver.handOver(BY, MONDAY.plusSeconds(3_600));
+        handedOver.handOver(handedOver.version(), null, "Pays later", BY, MONDAY.plusSeconds(3_600));
         orders.save(handedOver);
         RepairOrder cancelled = accepted(anna, MONDAY.plusSeconds(1_800));
         // A cancellation is no visit: the customer need not come for it.

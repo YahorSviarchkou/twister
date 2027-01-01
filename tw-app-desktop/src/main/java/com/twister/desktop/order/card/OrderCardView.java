@@ -9,6 +9,7 @@ import com.twister.domain.order.ApprovalChannel;
 import com.twister.domain.order.OrderAction;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderStatus;
+import com.twister.domain.order.PaymentKind;
 import com.twister.domain.order.WorkItemAction;
 import com.twister.domain.order.WorkItemStatus;
 import com.twister.domain.shared.Money;
@@ -142,6 +143,18 @@ public class OrderCardView {
     private Label approvedTotal;
 
     @FXML
+    private Label balanceLabel;
+
+    @FXML
+    private Label balance;
+
+    @FXML
+    private Label paid;
+
+    @FXML
+    private Hyperlink recordPayment;
+
+    @FXML
     private StackPane stepsBox;
 
     @FXML
@@ -188,6 +201,15 @@ public class OrderCardView {
 
     @FXML
     private TableView<OrderCard.Item> itemsTable;
+
+    @FXML
+    private HBox paymentsToolbar;
+
+    @FXML
+    private Button correctPayment;
+
+    @FXML
+    private TableView<OrderCard.PaymentLine> paymentsTable;
 
     @FXML
     private TableView<HistoryLine> historyTable;
@@ -242,6 +264,7 @@ public class OrderCardView {
         print.disableProperty().bind(model.cardProperty().isNull());
         setUpEstimateTable();
         setUpItemsTable();
+        setUpPaymentsTable();
         setUpHistoryTable();
         historyTable.setItems(model.history());
         model.whenDiagnosisUnsaved(this::askAboutUnsavedDiagnosis);
@@ -264,6 +287,10 @@ public class OrderCardView {
         itemsToolbar.managedProperty().bind(proposeExtraWork.visibleProperty());
         itemsTable.sceneProperty().addListener((observable, before, scene) -> fitItemColumns());
         changeDueDate.visibleProperty().bind(model.mayChangeDueDateProperty());
+        recordPayment.visibleProperty().bind(model.mayTakePaymentProperty());
+        recordPayment.managedProperty().bind(recordPayment.visibleProperty());
+        paymentsToolbar.visibleProperty().bind(model.mayTakePaymentProperty());
+        paymentsToolbar.managedProperty().bind(paymentsToolbar.visibleProperty());
         pendingProposals
                 .textProperty()
                 .bind(Bindings.createStringBinding(
@@ -381,6 +408,21 @@ public class OrderCardView {
         approvedTotal.setText(
                 amounts.approved() == null ? "" : messages.get("orderCard.approvedTotal", money(amounts.approved())));
         showWhen(approvedTotal, amounts.approved() != null);
+        OrderCardViewModel.BalanceLine line = OrderCardViewModel.balanceLine(order);
+        balanceLabel.setText(messages.get(line.key()));
+        balance.setText(money(line.amount()));
+        // Next to a debt only: otherwise the amount above says it.
+        boolean partlyPaid = order.balance().isOwed() && !order.balance().paid().equals(Money.ZERO);
+        paid.setText(
+                partlyPaid
+                        ? messages.get(
+                                "orderCard.balance.partlyPaid",
+                                money(order.balance().paid()))
+                        : "");
+        showWhen(paid, partlyPaid);
+        // Only what was paid can be taken back.
+        correctPayment.setDisable(order.balance().paid().equals(Money.ZERO));
+        paymentsTable.setItems(FXCollections.observableArrayList(card.payments()));
         approval.setText(card.approval() == null ? "" : approvalText(card.approval()));
         showWhen(approval, card.approval() != null);
         complaint.setText(order.complaint());
@@ -481,12 +523,30 @@ public class OrderCardView {
                 dialog.reason().ifPresent(reason -> model.cancel(card.order().version(), reason));
             }
             case HAND_OVER -> {
-                if (dialogs.confirm("orderCard.handOver.confirm")) {
-                    model.handOver();
-                }
+                takeMoney(PaymentDialogViewModel.Mode.HAND_OVER, model::handedOver);
             }
             default -> throw new IllegalStateException("The order takes " + action + " by itself");
         }
+    }
+
+    @FXML
+    void recordPayment() {
+        takeMoney(PaymentDialogViewModel.Mode.PAYMENT, model::paymentRecorded);
+    }
+
+    @FXML
+    void correctPayment() {
+        takeMoney(PaymentDialogViewModel.Mode.CORRECTION, model::paymentRecorded);
+    }
+
+    private void takeMoney(PaymentDialogViewModel.Mode mode, Runnable onSaved) {
+        OrderCard card = model.cardProperty().get();
+        dialogs.showModal(PaymentDialog.class, "paymentDialog.title." + mode.name(), controller -> {
+            controller.prepare(mode, card);
+            controller.whenChangedMeanwhile(
+                    () -> model.changedMeanwhile(card.order().id()));
+            controller.whenSaved(onSaved);
+        });
     }
 
     private OrderCardViewModel.UnsavedDiagnosis askAboutUnsavedDiagnosis() {
@@ -681,6 +741,46 @@ public class OrderCardView {
         statusColumn.setPrefWidth(status);
         actionsColumn.setMinWidth(actions);
         actionsColumn.setPrefWidth(actions);
+    }
+
+    private void setUpPaymentsTable() {
+        TableColumn<OrderCard.PaymentLine, String> time =
+                paymentColumn("orderCard.column.time", line -> times.format(line.at()));
+        time.getStyleClass().add("tw-num");
+        // The sign tells an amount taken back apart even where the kind is not read.
+        TableColumn<OrderCard.PaymentLine, String> amount = paymentColumn(
+                "orderCard.column.amount",
+                line -> line.kind() == PaymentKind.CORRECTION
+                        ? messages.get("orderCard.payment.takenBack", money(line.amount()))
+                        : money(line.amount()));
+        amount.getStyleClass().addAll("tw-num", "tw-money");
+        paymentsTable
+                .getColumns()
+                .setAll(List.of(
+                        time,
+                        paymentColumn(
+                                "orderCard.column.kind",
+                                line -> messages.get(
+                                        "payment.kind." + line.kind().name())),
+                        amount,
+                        paymentColumn(
+                                "orderCard.column.method",
+                                line -> messages.get(
+                                        "payment.method." + line.method().name())),
+                        paymentColumn(
+                                "orderCard.column.receiptNumber",
+                                line -> line.receiptNumber() == null ? "" : line.receiptNumber()),
+                        paymentColumn("orderCard.column.by", line -> nameOrUnknown(line.byName())),
+                        paymentColumn("orderCard.column.note", line -> line.note() == null ? "" : line.note())));
+    }
+
+    private TableColumn<OrderCard.PaymentLine, String> paymentColumn(
+            String key, Function<OrderCard.PaymentLine, String> text) {
+        TableColumn<OrderCard.PaymentLine, String> column = new TableColumn<>(messages.get(key));
+        column.setCellValueFactory(row -> new ReadOnlyStringWrapper(text.apply(row.getValue())));
+        // The entries stand in the order they were made.
+        column.setSortable(false);
+        return column;
     }
 
     private void setUpHistoryTable() {

@@ -6,11 +6,12 @@ As of 2026-12-13, the project is building a desktop MVP for one real repair work
 
 - **Intake.** Find or register the customer and vehicle, record the complaint and due date, and accept the order. Print an intake receipt and a QR order tag on A4 or an 80 mm roll.
 - **Repair.** Record diagnosis, add work and parts, agree the estimate, track parts on order, and propose extra work found during repair. Review the status history and hand the vehicle over once the work is ready.
+- **Payments.** Record deposits, several payments and corrections by cash, card or transfer. The card shows what is still due; handing over with a debt asks for a reason. Fiscal receipts come from your cash register.
 - **Customers and stock.** Open a customer card and a vehicle's service book, maintain the service price list and spare-parts catalogue, and update stock quantities.
 - **Workshop settings.** Set the details printed on receipts and the paper format. Assign staff roles and choose PIN or name-pick sign-in. Owners can use a recovery code to reset their own PIN.
 - **Local data.** The desktop assembly runs on SQLite. Flyway migrates the database and the assembly keeps backups in the data folder.
 
-Payments, the tablet interface and customer notifications are planned. See the [product phases](notes/2026-11-15-product-rethink.md#phases) for the roadmap.
+Documents for the completed work, the tablet interface and customer notifications are planned. See the [product phases](notes/2026-11-15-product-rethink.md#phases) for the roadmap.
 
 ## How the code fits together
 

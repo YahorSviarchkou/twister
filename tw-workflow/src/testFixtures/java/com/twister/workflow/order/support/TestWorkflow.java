@@ -2,6 +2,8 @@ package com.twister.workflow.order.support;
 
 import com.twister.domain.order.ApprovalPolicy;
 import com.twister.domain.order.OrderId;
+import com.twister.domain.order.PaymentKind;
+import com.twister.domain.order.PaymentMethod;
 import com.twister.domain.order.RepairOrder;
 import com.twister.domain.order.WorkItemAction;
 import com.twister.domain.order.WorkItemId;
@@ -24,14 +26,18 @@ import com.twister.workflow.order.ChangeWorkItemStatusHandler;
 import com.twister.workflow.order.CloseWithoutRepairHandler;
 import com.twister.workflow.order.DeclineEstimateHandler;
 import com.twister.workflow.order.DeclineExtraWorkHandler;
+import com.twister.workflow.order.HandOverOrder;
 import com.twister.workflow.order.HandOverOrderHandler;
 import com.twister.workflow.order.OpenOrderHandler;
 import com.twister.workflow.order.OrderChanges;
 import com.twister.workflow.order.OrderRepository;
+import com.twister.workflow.order.PaymentEntry;
 import com.twister.workflow.order.ProposeExtraWork;
 import com.twister.workflow.order.ProposeExtraWorkHandler;
 import com.twister.workflow.order.RecordDiagnosis;
 import com.twister.workflow.order.RecordDiagnosisHandler;
+import com.twister.workflow.order.RecordPayment;
+import com.twister.workflow.order.RecordPaymentHandler;
 import com.twister.workflow.order.ShowBoardHandler;
 import com.twister.workflow.order.ShowCustomerOrdersHandler;
 import com.twister.workflow.order.ShowSummaryHandler;
@@ -82,6 +88,7 @@ public class TestWorkflow {
     public final CancelOrderHandler cancel;
     public final ChangeWorkItemStatusHandler changeWorkItem;
     public final HandOverOrderHandler handOver;
+    public final RecordPaymentHandler recordPayment;
     public final ChangeDueDateHandler changeDueDate;
     public final ShowBoardHandler showBoard;
     public final ShowSummaryHandler showSummary;
@@ -110,6 +117,7 @@ public class TestWorkflow {
         cancel = new CancelOrderHandler(changes);
         changeWorkItem = new ChangeWorkItemStatusHandler(changes);
         handOver = new HandOverOrderHandler(changes);
+        recordPayment = new RecordPaymentHandler(changes);
         changeDueDate = new ChangeDueDateHandler(changes, clock);
         showBoard = new ShowBoardHandler(queries, subjects, session, access, clock);
         showSummary = new ShowSummaryHandler(queries, subjects, session, access, clock);
@@ -162,6 +170,19 @@ public class TestWorkflow {
         RepairOrder order = stored(id);
         changeWorkItem.handle(
                 new ChangeWorkItemStatus(id, item, order.item(item).status(), action, order.version()));
+    }
+
+    /** Hands the vehicle over without a payment; a debt goes with a reason. */
+    public void handOver(OrderId id) {
+        handOver.handle(new HandOverOrder(id, stored(id).version(), null, "Pays on Friday"));
+    }
+
+    /** Records a cash payment. */
+    public void pay(OrderId id, long minor) {
+        recordPayment.handle(new RecordPayment(
+                id,
+                stored(id).version(),
+                new PaymentEntry(PaymentKind.PAYMENT, new Money(minor), PaymentMethod.CASH, null, null)));
     }
 
     /** Cancels the order as the user would, from its stored version. */

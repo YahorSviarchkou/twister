@@ -73,7 +73,7 @@ class OrderBoardScenarioTest {
         intake("Ivanova", "Green Trek", DUE.plusDays(1));
         workflow.clock.advance(Duration.ofDays(5));
 
-        Board board = workflow.showBoard.handle(new ShowBoard(Set.of(), "Ivanova", 10, 0, DueFilter.OVERDUE));
+        Board board = workflow.showBoard.handle(new ShowBoard(Set.of(), "Ivanova", 10, 0, DueFilter.OVERDUE, false));
 
         assertThat(board.rows()).extracting(BoardRow::id).containsExactly(late);
         assertThat(board.total()).isOne();

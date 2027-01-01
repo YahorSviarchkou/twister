@@ -14,8 +14,11 @@ import com.twister.desktop.access.DesktopSession;
 import com.twister.domain.access.Pin;
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.order.ApprovalChannel;
+import com.twister.domain.order.Balance;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.PartLine;
+import com.twister.domain.order.PaymentKind;
+import com.twister.domain.order.PaymentMethod;
 import com.twister.domain.order.RepairOrder;
 import com.twister.domain.order.WorkItemAction;
 import com.twister.domain.order.WorkItemId;
@@ -43,6 +46,7 @@ import com.twister.workflow.order.ChangeWorkItemStatusHandler;
 import com.twister.workflow.order.HandOverOrder;
 import com.twister.workflow.order.HandOverOrderHandler;
 import com.twister.workflow.order.OrderRepository;
+import com.twister.workflow.order.PaymentEntry;
 import com.twister.workflow.order.RecordDiagnosis;
 import com.twister.workflow.order.RecordDiagnosisHandler;
 import com.twister.workflow.order.StartDiagnosis;
@@ -142,7 +146,10 @@ class OrderLifecycleTest {
         bean(ChangeDueDateHandler.class).handle(new ChangeDueDate(id, promised, today.plusDays(7)));
         change(id, brakes, WorkItemAction.PARTS_ARRIVED);
         change(id, brakes, WorkItemAction.FINISH);
-        bean(HandOverOrderHandler.class).handle(new HandOverOrder(id));
+        var payment = new PaymentEntry(PaymentKind.PAYMENT, new Money(10_000), PaymentMethod.CARD, "0042", null);
+        bean(HandOverOrderHandler.class)
+                .handle(new HandOverOrder(
+                        id, bean(OrderRepository.class).get(id).version(), payment, "Pays on Friday"));
 
         RepairOrder order = bean(OrderRepository.class).get(id);
         assertThat(order.number()).hasToString(Year.now() + "-0001");
@@ -164,7 +171,10 @@ class OrderLifecycleTest {
         assertThat(order.approval().orElseThrow().total()).isEqualTo(new Money(14_000));
         assertThat(order.diagnosis().orElseThrow().fee()).isEqualTo(new Money(1_000));
 
+        assertThat(order.balance()).isEqualTo(new Balance(new Money(15_000), new Money(10_000)));
+
         assertThat(queryFile("SELECT count(*) FROM work_items")).isEqualTo("2");
+        assertThat(queryFile("SELECT amount FROM order_payments")).isEqualTo("10000");
         assertThat(queryFile("SELECT status FROM repair_orders")).isEqualTo("HANDED_OVER");
         assertThat(queryFile("SELECT due_date FROM repair_orders"))
                 .isEqualTo(today.plusDays(7).toString());
