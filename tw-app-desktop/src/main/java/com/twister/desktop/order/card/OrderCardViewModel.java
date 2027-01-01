@@ -214,6 +214,10 @@ public class OrderCardViewModel {
             diagnosisErrorKey.set("money.invalid");
             return;
         }
+        if (Money.LIMIT.isLessThan(charged.get())) {
+            diagnosisErrorKey.set("money.tooLarge");
+            return;
+        }
         if (typedFindings.isBlank()) {
             diagnosisErrorKey.set("order.diagnosis.empty");
             return;

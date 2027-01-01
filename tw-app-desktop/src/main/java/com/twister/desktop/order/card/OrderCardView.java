@@ -303,7 +303,7 @@ public class OrderCardView {
                 messages,
                 diagnosisError,
                 model.diagnosisErrorKeyProperty(),
-                key -> "money.invalid".equals(key) ? fee : findings);
+                key -> key.startsWith("money.") ? fee : findings);
         diagnosisFields.field(findingsLabel, findings);
         diagnosisFields.field(feeLabel, fee, feeRow, fee.textProperty());
         saveDiagnosis.visibleProperty().bind(model.mayDiagnoseProperty());

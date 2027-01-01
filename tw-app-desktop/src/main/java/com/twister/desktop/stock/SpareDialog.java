@@ -149,7 +149,7 @@ public class SpareDialog {
             case String value when value.startsWith("spare.name.") -> name;
             case String value when value.startsWith("spareType.name.") -> type;
             case String value when value.startsWith("spareBrand.name.") -> brand;
-            case String value when value.startsWith("spare.price.") || value.equals("money.invalid") -> price;
+            case String value when value.startsWith("spare.price.") || value.startsWith("money.") -> price;
             case String value
             when value.startsWith("spare.quantity.") || value.equals("spareDialog.quantity.invalid") -> quantity;
             default -> null;
