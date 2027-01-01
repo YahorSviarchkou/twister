@@ -15,6 +15,7 @@ palantir-java-format = "2.103.0"
 atlantafx = "3.0.0"
 ikonli = "12.4.0"
 zxing = "3.5.4"
+license-report = "3.1.6"
 
 [libraries]
 # SPRING
@@ -57,6 +58,9 @@ spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }
 spring-dependency-management = { id = "io.spring.dependency-management", version.ref = "spring-dependency-management" }
 
 spotless-plugin = { id = "com.diffplug.spotless", version.ref = "spotless" }
+
+# The notices of the bundled libraries in the Windows installer.
+license-report-plugin = { id = "com.github.jk1.dependency-license-report", version.ref = "license-report" }
 
 javafx-plugin = { id = "org.openjfx.javafxplugin", version.ref = "javafx-plugin" }
 

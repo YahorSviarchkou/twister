@@ -1,3 +1,4 @@
+import com.github.jk1.license.render.TextReportRenderer
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 import org.gradle.internal.os.OperatingSystem
 import javax.inject.Inject
@@ -8,6 +9,12 @@ import javax.inject.Inject
  */
 plugins {
     id("twister.spring-conventions")
+    id("com.github.jk1.dependency-license-report")
+}
+
+licenseReport {
+    configurations = arrayOf("runtimeClasspath")
+    renderers = arrayOf(TextReportRenderer("libraries.txt"))
 }
 
 val appName = "Twister"
@@ -38,6 +45,9 @@ interface Tools {
 
     @get:Inject
     val archives: ArchiveOperations
+
+    @get:Inject
+    val exec: ExecOperations
 }
 
 val tools = objects.newInstance<Tools>()
@@ -64,7 +74,8 @@ val runtimeImage = tasks.register<Exec>("runtimeImage") {
             "--module-path", modules.asPath,
             "--add-modules", (javaModules + listOf("javafx.controls", "javafx.fxml")).joinToString(","),
             "--strip-debug", "--no-header-files", "--no-man-pages", "--strip-native-commands",
-            "--compress", "zip-6",
+            // The installer compresses it far better as a whole.
+            "--compress", "zip-0",
             // They are copied beside the other libraries of the runtime below. From inside a module JavaFX would
             // unpack them into the profile.
             "--exclude-resources", "glob:/javafx.graphics/*.dll",
@@ -101,7 +112,11 @@ val appImage = tasks.register<Exec>("appImage") {
     val mainJar = tasks.named<Jar>("jar").flatMap { it.archiveFileName }
     val mainClass = "com.twister.desktop.Launcher"
     val version = appVersion
-    inputs.files(runtimeImage, appFiles)
+    val licenses = tasks.named("generateLicenseReport")
+    val libraries = layout.buildDirectory.file("reports/dependency-license/libraries.txt")
+    val fontLicense = layout.projectDirectory.file("src/main/resources/fonts/ibm-plex/OFL.txt")
+    dependsOn(licenses)
+    inputs.files(runtimeImage, appFiles, libraries, fontLicense)
     inputs.dir(packaging)
     inputs.property("version", version)
     outputs.dir(parent)
@@ -116,6 +131,7 @@ val appImage = tasks.register<Exec>("appImage") {
             "--name", appName,
             "--app-version", version.get(),
             "--vendor", appName,
+            "--icon", packaging.file("twister.ico").asFile.path,
             "--input", appFiles.get().destinationDir.path,
             "--main-jar", mainJar.get(),
             "--main-class", mainClass,
@@ -123,6 +139,45 @@ val appImage = tasks.register<Exec>("appImage") {
             "--java-options", "--enable-native-access=javafx.graphics,ALL-UNNAMED",
             "--java-options", "-Dorg.sqlite.lib.path=\$APPDIR\\native",
             "--dest", parent.get().asFile.path,
+        )
+    }
+    val script = packaging.file("use-utf8-code-page.ps1")
+    doLast {
+        val exe = parent.get().file("$appName/$appName.exe").asFile.path
+        tools.exec.exec {
+            commandLine("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script.asFile.path, "-Exe", exe)
+        }
+        // Those of the Java runtime and of JavaFX are in runtime/legal.
+        tools.files.copy {
+            from(libraries)
+            from(fontLicense) { rename { "fonts-ibm-plex.txt" } }
+            into(parent.get().dir("$appName/licenses"))
+        }
+    }
+}
+
+tasks.register<Exec>("installer") {
+    group = "distribution"
+    description = "Builds the setup file of the Windows app. Needs Inno Setup 6; ISCC names its compiler if it is elsewhere."
+    val output = layout.buildDirectory.dir("windows/installer")
+    val image = layout.buildDirectory.dir("windows/image/$appName")
+    val version = appVersion
+    inputs.files(appImage)
+    inputs.dir(packaging)
+    inputs.property("version", version)
+    outputs.dir(output)
+    onWindowsOnly()
+    doFirst {
+        tools.files.delete { delete(output) }
+    }
+    executable = providers.environmentVariable("ISCC").getOrElse("C:/Program Files (x86)/Inno Setup 6/ISCC.exe")
+    argumentProviders.add {
+        listOf(
+            "/Qp",
+            "/DAppVersion=${version.get()}",
+            "/DAppImage=${image.get().asFile.path}",
+            "/DOutputDir=${output.get().asFile.path}",
+            packaging.file("installer.iss").asFile.path,
         )
     }
 }

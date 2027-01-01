@@ -7,5 +7,6 @@ fun Provider<PluginDependency>.marker() = map { "${it.pluginId}:${it.pluginId}.g
 
 dependencies {
     implementation(libs.plugins.spotless.plugin.marker())
+    implementation(libs.plugins.license.report.plugin.marker())
     implementation(libs.plugins.spring.dependency.management.marker())
 }
