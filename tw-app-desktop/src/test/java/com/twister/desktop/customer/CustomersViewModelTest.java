@@ -481,4 +481,51 @@ class CustomersViewModelTest {
                 .findFirst()
                 .orElseThrow();
     }
+
+    @Test
+    void aStoredCustomerDoesNotTakeOverFromTheOnePickedMeanwhile() {
+        var background = new HeldBackground();
+        var held = model(workflow, background);
+        held.shown();
+        background.finishAll();
+        held.selectedProperty().set(held.customers().getFirst());
+        background.finishAll();
+        CustomerId first = held.customers().getFirst().id();
+        CustomerMatch other = held.customers().getLast();
+
+        held.customerSaved(first);
+        held.selectedProperty().set(other);
+        background.finishAll();
+
+        assertThat(held.selectedProperty().get().id()).isEqualTo(other.id());
+    }
+
+    // Issue 224: the orders, the total and the service book of the customer before stayed until the read ended.
+    @Test
+    void nothingOfThePreviousCustomerStaysWhileTheNextIsRead() {
+        workflow.order(anna, bike, "Brakes squeal");
+        var background = new HeldBackground();
+        var held = model(workflow, background);
+        held.shown();
+        background.finishAll();
+        held.selectedProperty()
+                .set(held.customers().stream()
+                        .filter(customer -> customer.id().equals(anna))
+                        .findFirst()
+                        .orElseThrow());
+        background.finishAll();
+        assertThat(held.orders()).hasSize(1);
+
+        held.ordersChanged(Set.of());
+        assertThat(held.orders()).as("the same customer read again").hasSize(1);
+        held.selectedProperty()
+                .set(held.customers().stream()
+                        .filter(customer -> customer.id().equals(maria))
+                        .findFirst()
+                        .orElseThrow());
+
+        assertThat(held.orders()).isEmpty();
+        assertThat(held.ordersTotalProperty().get()).isNull();
+        assertThat(held.serviceBook()).isEmpty();
+    }
 }

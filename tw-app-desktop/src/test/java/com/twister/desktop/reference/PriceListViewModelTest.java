@@ -171,4 +171,21 @@ class PriceListViewModelTest {
             callbacks.get(index).run();
         }
     }
+
+    // Issue 224: the second error of the same kind in a row was not shown.
+    @Test
+    void everyFailedReadIsReported() {
+        var reported = new ArrayList<String>();
+        model.errorKeyProperty().addListener((observable, before, key) -> {
+            if (key != null) {
+                reported.add(key);
+            }
+        });
+        session.actor = null;
+
+        model.load();
+        model.load();
+
+        assertThat(reported).hasSize(2);
+    }
 }

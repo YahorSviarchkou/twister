@@ -3,6 +3,7 @@ package com.twister.desktop.order.card;
 import com.twister.desktop.order.CancelOrderDialog;
 import com.twister.desktop.order.OrdersChangedRelay;
 import com.twister.desktop.print.PrintPreview;
+import com.twister.desktop.shared.ui.FormFields;
 import com.twister.desktop.shared.ui.MoneyFormat;
 import com.twister.desktop.shared.ui.StatusChip;
 import com.twister.domain.order.ApprovalChannel;
@@ -191,6 +192,18 @@ public class OrderCardView {
     private TextField fee;
 
     @FXML
+    private Label findingsLabel;
+
+    @FXML
+    private Label feeLabel;
+
+    @FXML
+    private HBox feeRow;
+
+    @FXML
+    private Label diagnosisError;
+
+    @FXML
     private Button saveDiagnosis;
 
     @FXML
@@ -286,6 +299,13 @@ public class OrderCardView {
                 model.mayDiagnoseProperty().and(model.diagnosisBusyProperty().not());
         findings.editableProperty().bind(editable);
         fee.editableProperty().bind(editable);
+        var diagnosisFields = new FormFields(
+                messages,
+                diagnosisError,
+                model.diagnosisErrorKeyProperty(),
+                key -> "money.invalid".equals(key) ? fee : findings);
+        diagnosisFields.field(findingsLabel, findings);
+        diagnosisFields.field(feeLabel, fee, feeRow, fee.textProperty());
         saveDiagnosis.visibleProperty().bind(model.mayDiagnoseProperty());
         saveDiagnosis.managedProperty().bind(saveDiagnosis.visibleProperty());
         // Estimate jobs are added under the estimate; extra work above the items, where the repair is followed.
@@ -509,7 +529,8 @@ public class OrderCardView {
             case START_DIAGNOSIS -> model.startDiagnosis();
             case SUBMIT_ESTIMATE -> model.submitEstimate();
             case CLOSE_WITHOUT_REPAIR -> {
-                if (dialogs.confirm("orderCard.close.confirm")) {
+                if (dialogs.confirm(
+                        "orderCard.close.confirm", "orderCard.close.confirm.do", "orderCard.close.confirm.leave")) {
                     model.closeWithoutRepair();
                 }
             }
@@ -595,7 +616,11 @@ public class OrderCardView {
     }
 
     private void changeItem(OrderCardViewModel.ShownItem shown, WorkItemAction action) {
-        if (action == WorkItemAction.CANCEL && !dialogs.confirm("orderCard.item.cancel.confirm")) {
+        if (action == WorkItemAction.CANCEL
+                && !dialogs.confirm(
+                        "orderCard.item.cancel.confirm",
+                        "orderCard.item.cancel.confirm.do",
+                        "orderCard.item.cancel.confirm.leave")) {
             return;
         }
         model.changeItem(shown, action);

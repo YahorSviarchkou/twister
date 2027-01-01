@@ -1,6 +1,7 @@
 package com.twister.desktop.stock;
 
 import com.twister.desktop.shared.Background;
+import com.twister.desktop.shared.Operation;
 import com.twister.desktop.shared.ui.FormFields;
 import com.twister.desktop.shared.ui.FormFields.RequiredField;
 import com.twister.desktop.shared.ui.MoneyFormat;
@@ -53,6 +54,7 @@ public class SpareDialogViewModel {
     private final AddSpareTypeHandler addType;
     private final AddSpareBrandHandler addBrand;
     private final Background background;
+    private final Operation saving;
     private final Locale locale;
 
     private final StringProperty name = new SimpleStringProperty("");
@@ -90,6 +92,7 @@ public class SpareDialogViewModel {
         this.addType = addType;
         this.addBrand = addBrand;
         this.background = background;
+        saving = new Operation(background);
         this.locale = messages.locale();
     }
 
@@ -119,6 +122,9 @@ public class SpareDialogViewModel {
     }
 
     public void save() {
+        if (saving.isRunning() || saved.get()) {
+            return;
+        }
         Money amount = null;
         if (!price.get().isBlank()) {
             Optional<Money> parsed = MoneyFormat.parse(price.get(), locale);
@@ -142,7 +148,7 @@ public class SpareDialogViewModel {
                 Integer.parseInt(count),
                 editing,
                 known);
-        background.run(
+        saving.run(
                 () -> store(form),
                 id -> {
                     stored = id;
@@ -180,6 +186,11 @@ public class SpareDialogViewModel {
                 .findFirst()
                 .orElseGet(() -> addNew.apply(name))
                 .id();
+    }
+
+    /** Whether the form is being stored now; the window keeps open and its buttons wait. */
+    public ReadOnlyBooleanProperty busyProperty() {
+        return saving.runningProperty();
     }
 
     public StringProperty nameProperty() {

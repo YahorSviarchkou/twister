@@ -1,6 +1,7 @@
 package com.twister.desktop.order.card;
 
 import com.twister.desktop.shared.Background;
+import com.twister.desktop.shared.Operation;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.WorkItemId;
 import com.twister.workflow.order.DeclineExtraWork;
@@ -23,19 +24,18 @@ import org.springframework.stereotype.Component;
 public class DeclineExtraWorkDialogViewModel {
 
     private final DeclineExtraWorkHandler decline;
-    private final Background background;
 
     private final ReadOnlyObjectWrapper<OrderCard.Item> item = new ReadOnlyObjectWrapper<>();
     private final StringProperty note = new SimpleStringProperty("");
     private final StringProperty errorKey = new SimpleStringProperty();
     private final ReadOnlyBooleanWrapper saved = new ReadOnlyBooleanWrapper();
-    private final ReadOnlyBooleanWrapper busy = new ReadOnlyBooleanWrapper();
+    private final Operation saving;
     private Runnable onSaved = () -> {};
     private OrderId orderId;
 
     public DeclineExtraWorkDialogViewModel(DeclineExtraWorkHandler decline, Background background) {
         this.decline = decline;
-        this.background = background;
+        saving = new Operation(background);
     }
 
     /** The proposed item of the order that the customer declined. */
@@ -46,27 +46,24 @@ public class DeclineExtraWorkDialogViewModel {
 
     /** Stores the decision once; a blank note is no note. While it runs, and after it succeeded, saving does nothing. */
     public void save() {
-        if (busy.get() || saved.get()) {
+        if (saving.isRunning() || saved.get()) {
             return;
         }
         OrderId id = orderId;
         WorkItemId itemId = item.get().id();
         String text =
                 note.get() == null || note.get().isBlank() ? null : note.get().strip();
-        busy.set(true);
-        background.run(
+        saving.run(
                 () -> {
                     decline.handle(new DeclineExtraWork(id, itemId, text));
                     return null;
                 },
                 done -> {
-                    busy.set(false);
                     errorKey.set(null);
                     saved.set(true);
                     onSaved.run();
                 },
                 refused -> {
-                    busy.set(false);
                     errorKey.set(refused.messageKey());
                 });
     }
@@ -78,7 +75,7 @@ public class DeclineExtraWorkDialogViewModel {
 
     /** Whether the decision is being stored now; the window keeps open and its buttons wait. */
     public ReadOnlyBooleanProperty busyProperty() {
-        return busy.getReadOnlyProperty();
+        return saving.runningProperty();
     }
 
     /** The item being declined. */

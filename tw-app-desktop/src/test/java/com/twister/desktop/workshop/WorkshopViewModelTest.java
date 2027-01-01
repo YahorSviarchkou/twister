@@ -3,6 +3,7 @@ package com.twister.desktop.workshop;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.twister.desktop.shared.DirectBackground;
+import com.twister.desktop.shared.HeldBackground;
 import com.twister.domain.access.Actor;
 import com.twister.domain.access.Role;
 import com.twister.domain.access.UserId;
@@ -151,5 +152,23 @@ class WorkshopViewModelTest {
         session.actor = new Actor(UserId.newId(), "Anna", Set.of(Role.FRONT_DESK));
         model.load();
         assertThat(model.mayManageProperty().get()).as("front desk").isFalse();
+    }
+
+    @Test
+    void aSecondSaveWaitsForTheFirst() {
+        var held = new HeldBackground();
+        var slow = new WorkshopViewModel(workflow.show, workflow.change, new RolePermissions(), session, held);
+        slow.load();
+        held.finishAll();
+        slow.nameProperty().set("Velo");
+
+        slow.save();
+        slow.save();
+        assertThat(held.waiting()).isOne();
+        assertThat(slow.savingProperty().get()).isTrue();
+        held.finishAll();
+
+        assertThat(slow.savingProperty().get()).isFalse();
+        assertThat(slow.errorKeyProperty().get()).as("not refused as outdated").isNull();
     }
 }

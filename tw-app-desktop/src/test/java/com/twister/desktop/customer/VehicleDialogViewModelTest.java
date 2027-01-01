@@ -3,6 +3,7 @@ package com.twister.desktop.customer;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.twister.desktop.shared.DirectBackground;
+import com.twister.desktop.shared.HeldBackground;
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.vehicle.Vehicle;
 import com.twister.domain.vehicle.VehicleId;
@@ -135,5 +136,21 @@ class VehicleDialogViewModelTest {
 
         assertThat(model.errorKeyProperty().get()).isEqualTo("vehicle.name.taken");
         assertThat(model.savedProperty().get()).isNull();
+    }
+
+    @Test
+    void aDoubleClickRegistersTheVehicleOnce() {
+        var held = new HeldBackground();
+        var slow = new VehicleDialogViewModel(
+                workflow.registerVehicle, workflow.vehicleChoices, workflow.addVehicleBrand, held);
+        slow.forOwner(anna);
+        slow.nameProperty().set("Blue Merida");
+
+        slow.save();
+        slow.save();
+
+        assertThat(held.waiting()).isOne();
+        held.finishAll();
+        assertThat(slow.savedProperty().get()).isNotNull();
     }
 }

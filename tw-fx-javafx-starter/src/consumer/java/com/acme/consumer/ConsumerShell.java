@@ -106,11 +106,13 @@ public class ConsumerShell {
             }
             case "exit-with-dialog" -> {
                 onDialog(dialog -> Platform.exit());
-                Platform.runLater(() -> dialogs.confirm("consumer.confirm"));
+                Platform.runLater(
+                        () -> dialogs.confirm("consumer.confirm", "consumer.confirm.yes", "consumer.confirm.no"));
             }
             case "close-with-dialog" -> {
                 onDialog(dialog -> stage.hide());
-                Platform.runLater(() -> report("CONFIRMED " + dialogs.confirm("consumer.confirm")));
+                Platform.runLater(() -> report("CONFIRMED "
+                        + dialogs.confirm("consumer.confirm", "consumer.confirm.yes", "consumer.confirm.no")));
             }
             case "hung-task" -> {
                 var started = new CountDownLatch(1);

@@ -126,6 +126,7 @@ public class OrderCardViewModel {
     private final ReadOnlyIntegerWrapper pendingProposals = new ReadOnlyIntegerWrapper();
     private final StringProperty findings = new SimpleStringProperty("");
     private final StringProperty fee = new SimpleStringProperty("");
+    private final StringProperty diagnosisErrorKey = new SimpleStringProperty();
     private final StringProperty errorKey = new SimpleStringProperty();
     private final StringProperty doneKey = new SimpleStringProperty();
     private OrderId orderId;
@@ -208,13 +209,23 @@ public class OrderCardViewModel {
 
     private void recordDiagnosis(String typedFindings, String typedFee, Runnable onStored) {
         Optional<Money> charged = feeOf(typedFee);
+        diagnosisErrorKey.set(null);
         if (charged.isEmpty()) {
-            fail("money.invalid");
+            diagnosisErrorKey.set("money.invalid");
             return;
         }
-        actOnDiagnosis(
-                id -> recordDiagnosis.handle(new RecordDiagnosis(id, typedFindings, charged.get())),
-                loaded -> onStored.run());
+        if (typedFindings.isBlank()) {
+            diagnosisErrorKey.set("order.diagnosis.empty");
+            return;
+        }
+        actOnDiagnosis(id -> recordDiagnosis.handle(new RecordDiagnosis(id, typedFindings, charged.get())), loaded -> {
+            // A refresh of the card may still be on its way; what it brings is stored here already, so it
+            // leaves alone what is typed from now on.
+            if (loaded.card().order().id().equals(orderId)) {
+                takeDiagnosis(loaded.card().diagnosis());
+            }
+            onStored.run();
+        });
     }
 
     private Optional<Money> feeOf(String typed) {
@@ -268,7 +279,13 @@ public class OrderCardViewModel {
                 || !feeOf(fee.get()).equals(Optional.of(storedFee));
     }
 
+    private void takeDiagnosis(OrderCard.Diagnosis stored) {
+        shownDiagnosis = stored;
+        showStoredDiagnosis();
+    }
+
     private void showStoredDiagnosis() {
+        diagnosisErrorKey.set(null);
         findings.set(shownDiagnosis == null ? "" : shownDiagnosis.findings());
         fee.set(shownDiagnosis == null ? "" : MoneyFormat.format(shownDiagnosis.fee(), locale));
     }
@@ -549,6 +566,11 @@ public class OrderCardViewModel {
         return findings;
     }
 
+    /** The message key of what is wrong with the findings or the fee as typed, shown under the field. */
+    public StringProperty diagnosisErrorKeyProperty() {
+        return diagnosisErrorKey;
+    }
+
     /** The diagnosis fee as typed. */
     public StringProperty feeProperty() {
         return fee;
@@ -660,8 +682,7 @@ public class OrderCardViewModel {
         // Typing is kept while the stored report stays the same, so a refresh does not wipe it. Once the person cannot
         // store it any more, it would only look stored.
         if (!Objects.equals(read.diagnosis(), shownDiagnosis) || !mayDiagnose.get()) {
-            shownDiagnosis = read.diagnosis();
-            showStoredDiagnosis();
+            takeDiagnosis(read.diagnosis());
         }
         card.set(read);
     }

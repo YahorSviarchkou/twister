@@ -29,7 +29,8 @@ class MessageBundlesTest {
     private static final Pattern FXML_KEY = Pattern.compile("\"%" + KEY + "\"");
     // Menu items and sections take their section or id first, then the key.
     private static final Pattern CODE_KEY = Pattern.compile("(?:get|set|success|error|confirm)\\(\\s*\"" + KEY
-            + "\"|showModal\\([^,]+,\\s*\"" + KEY + "\"|Navigation(?:Item|Section)\\([^,]+,\\s*\"" + KEY + "\"");
+            + "\"|confirm\\(\\s*\"[^\"]+\",\\s*\"" + KEY + "\",\\s*\"" + KEY + "\"|showModal\\([^,]+,\\s*\"" + KEY
+            + "\"|Navigation(?:Item|Section)\\([^,]+,\\s*\"" + KEY + "\"");
 
     @Test
     void russianBundleTranslatesExactlyTheEnglishKeys() {

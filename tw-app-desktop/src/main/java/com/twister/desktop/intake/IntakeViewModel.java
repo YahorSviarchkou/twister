@@ -1,6 +1,7 @@
 package com.twister.desktop.intake;
 
 import com.twister.desktop.shared.Background;
+import com.twister.desktop.shared.Operation;
 import com.twister.desktop.shared.ui.DateFields;
 import com.twister.desktop.shared.ui.FormFields;
 import com.twister.desktop.shared.ui.FormFields.RequiredField;
@@ -30,6 +31,7 @@ import javafx.beans.binding.BooleanBinding;
 import javafx.beans.binding.ObjectBinding;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
@@ -71,7 +73,7 @@ public class IntakeViewModel {
     private final StringProperty itemsLeft = new SimpleStringProperty("");
     private final ObjectProperty<LocalDate> dueDate = new SimpleObjectProperty<>();
     private final BooleanProperty dueDateTyped = new SimpleBooleanProperty();
-    private final BooleanProperty busy = new SimpleBooleanProperty();
+    private final Operation accepting;
     private final ObjectProperty<AcceptedOrder> accepted = new SimpleObjectProperty<>();
     private final StringProperty errorKey = new SimpleStringProperty();
     private final ObjectBinding<List<String>> missingFields;
@@ -92,6 +94,8 @@ public class IntakeViewModel {
         this.accept = accept;
         this.clock = clock;
         this.background = background;
+        accepting = new Operation(background);
+        ReadOnlyBooleanProperty busy = accepting.runningProperty();
         newCustomer = new NewCustomerForm(registerCustomer, show, background);
         newVehicle = new NewVehicleForm(registerVehicle, vehicleChoices, addVehicleBrand, background, clock);
         // The customer signs for the notes, so those about one vehicle must not stay for another.
@@ -242,20 +246,9 @@ public class IntakeViewModel {
                 complaint.get().strip(),
                 notes,
                 dueDate.get());
-        busy.set(true);
         errorKey.set(null);
-        background.run(
-                () -> accept.handle(command),
-                order -> {
-                    busy.set(false);
-                    accepted.set(order);
-                },
-                refused -> {
-                    busy.set(false);
-                    errorKey.set(refused.messageKey());
-                },
-                // Nothing typed is lost after an unexpected failure: the desk can try again.
-                () -> busy.set(false));
+        // Nothing typed is lost after a failure: the desk can try again.
+        accepting.run(() -> accept.handle(command), accepted::set, refused -> errorKey.set(refused.messageKey()));
     }
 
     /**
@@ -344,8 +337,8 @@ public class IntakeViewModel {
     }
 
     /** True while the order is being accepted. */
-    public BooleanProperty busyProperty() {
-        return busy;
+    public ReadOnlyBooleanProperty busyProperty() {
+        return accepting.runningProperty();
     }
 
     /** The accepted order, {@code null} until then. */

@@ -1,6 +1,7 @@
 package com.twister.desktop.order.card;
 
 import com.twister.desktop.shared.MessageLabels;
+import com.twister.desktop.shared.ui.BusyWindow;
 import com.twister.desktop.shared.ui.DateFields;
 import com.twister.desktop.shared.ui.LocalizedDates;
 import com.twister.domain.order.OrderId;
@@ -38,6 +39,9 @@ public class DueDateDialog {
     @FXML
     private Button saveButton;
 
+    @FXML
+    private Button cancelButton;
+
     public DueDateDialog(DueDateDialogViewModel model, FxMessages messages, Clock clock) {
         this.model = model;
         this.messages = messages;
@@ -62,6 +66,8 @@ public class DueDateDialog {
         storedDueDate.visibleProperty().bind(model.storedDueDateProperty().isNotNull());
         storedDueDate.managedProperty().bind(storedDueDate.visibleProperty());
         saveButton.disableProperty().bind(model.busyProperty());
+        cancelButton.disableProperty().bind(model.busyProperty());
+        BusyWindow.holdOpenWhile(root, model.busyProperty());
         MessageLabels.bind(error, model.errorKeyProperty(), messages);
         model.savedProperty().addListener((observable, before, saved) -> {
             if (saved) {
@@ -93,6 +99,9 @@ public class DueDateDialog {
 
     @FXML
     void close() {
+        if (model.busyProperty().get()) {
+            return;
+        }
         root.getScene().getWindow().hide();
     }
 }
