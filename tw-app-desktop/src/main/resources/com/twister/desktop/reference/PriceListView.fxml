@@ -17,7 +17,6 @@
     </padding>
     <SectionHeader text="%priceList.title">
         <TextField fx:id="search" promptText="%priceList.search" prefColumnCount="20"/>
-        <CheckBox fx:id="showRetired" text="%priceList.showRetired"/>
         <Button fx:id="retire" onAction="#retire"/>
         <Button fx:id="edit" text="%priceList.edit" onAction="#edit"/>
         <Button fx:id="add" text="%priceList.add" onAction="#add" styleClass="accent"/>
@@ -40,4 +39,5 @@
             <TableColumn fx:id="priceColumn" text="%priceList.column.price"/>
         </columns>
     </TableView>
+    <CheckBox fx:id="showRetired" text="%priceList.showRetired"/>
 </VBox>

@@ -10,8 +10,10 @@ import com.twister.desktop.intake.IntakeView;
 import com.twister.desktop.order.OrdersPreset;
 import com.twister.desktop.order.OrdersView;
 import com.twister.desktop.order.card.OrderCardView;
+import com.twister.desktop.reference.PriceListView;
 import com.twister.desktop.shared.ui.MoneyFormat;
 import com.twister.desktop.shared.ui.StatusChip;
+import com.twister.desktop.stock.SparesView;
 import com.twister.desktop.summary.SummaryView;
 import com.twister.domain.access.Pin;
 import com.twister.domain.order.IntakeNotes;
@@ -44,6 +46,8 @@ import com.twister.workflow.order.SubmitEstimate;
 import com.twister.workflow.order.SubmitEstimateHandler;
 import com.twister.workflow.reference.AddServiceType;
 import com.twister.workflow.reference.AddServiceTypeHandler;
+import com.twister.workflow.stock.AddSpare;
+import com.twister.workflow.stock.AddSpareHandler;
 import com.twister.workflow.vehicle.RegisterVehicle;
 import com.twister.workflow.vehicle.RegisterVehicleHandler;
 import java.io.IOException;
@@ -87,6 +91,8 @@ import javafx.stage.StageStyle;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.kordamp.ikonli.feather.Feather;
 import org.kordamp.ikonli.javafx.FontIcon;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -376,6 +382,33 @@ abstract class CustomersLayoutTest {
         });
     }
 
+    @ParameterizedTest
+    @ValueSource(classes = {SparesView.class, PriceListView.class})
+    void theCatalogueShowsItsActionsWholeOnASmallWindow(Class<?> screen) throws Exception {
+        signInAndSeedOnce();
+        var root = onFx(() -> {
+            var themes = context.getBean(ThemeManager.class);
+            themes.apply();
+            Parent loaded = context.getBean(ViewLoader.class).load(screen).root();
+            stage = new Stage();
+            stage.setScene(new Scene(loaded, SCREEN_WIDTH, SCREEN_HEIGHT));
+            themes.style(stage.getScene());
+            stage.show();
+            return loaded;
+        });
+        await(() -> root.lookup("#retire").isVisible()
+                && ((TableView<?>) root.lookup("#table")).getItems().size() == 1);
+
+        onFx(() -> {
+            var table = (TableView<?>) root.lookup("#table");
+            table.getSelectionModel().select(0);
+            root.applyCss();
+            root.layout();
+            visibleTexts(root).forEach(CustomersLayoutTest::assertWholeText);
+            return null;
+        });
+    }
+
     @Test
     void theCardOffersNoCancellationBeforeTheOrderIsRead() throws Exception {
         onFx(() -> {
@@ -493,6 +526,7 @@ abstract class CustomersLayoutTest {
         context.getBean(RecordDiagnosisHandler.class).handle(new RecordDiagnosis(order, "Worn pads", Money.ZERO));
         var service = context.getBean(AddServiceTypeHandler.class)
                 .handle(new AddServiceType("Brake service", null, ESTIMATE));
+        context.getBean(AddSpareHandler.class).handle(new AddSpare("Brake pads", null, null, null, ESTIMATE, 4));
         context.getBean(AddWorkItemHandler.class).handle(new AddWorkItem(order, service, ESTIMATE, List.of()));
         context.getBean(SubmitEstimateHandler.class).handle(new SubmitEstimate(order));
     }
