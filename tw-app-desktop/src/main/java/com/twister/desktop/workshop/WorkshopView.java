@@ -34,7 +34,9 @@ import javafx.scene.layout.VBox;
 
 /**
  * The settings screen: the workshop's details and print settings (see {@link WorkshopViewModel}), the copies of the
- * database ({@link BackupSettingsView}), then the sign-in section of the access package ({@link SignInSettingsView}). Each section shows only for those who may use it.
+ * database ({@link BackupSettingsView}), the sign-in section of the access package
+ * ({@link SignInSettingsView}) and {@link AboutSettingsView}. Each section but the last shows only for those who may use
+ * it.
  */
 @FxView
 public class WorkshopView {
@@ -149,13 +151,17 @@ public class WorkshopView {
         signIn = views.load(SignInSettingsView.class);
         // TODO(discuss): settings sections are hard-coded here; a SettingsSection bean contribution would let new
         // sections (language) plug in without editing this screen.
-        sections.getChildren().addAll(backups.root(), signIn.root());
+        sections.getChildren()
+                .addAll(
+                        backups.root(),
+                        signIn.root(),
+                        views.load(AboutSettingsView.class).root());
         model.load();
     }
 
     /**
      * Brings the sign-in section into view and focuses its switch, for a screen that leads here to it; the section is
-     * last, below the workshop's. Does nothing for a person who may not see it.
+     * below the workshop's. Does nothing for a person who may not see it.
      */
     public void showSignIn() {
         bringIntoView(signIn.root(), signIn.controller()::focusSwitch);
