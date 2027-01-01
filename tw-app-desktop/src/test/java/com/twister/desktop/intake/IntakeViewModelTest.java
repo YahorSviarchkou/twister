@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.twister.desktop.shared.Background;
 import com.twister.desktop.shared.DeferredBackground;
 import com.twister.desktop.shared.DirectBackground;
+import com.twister.desktop.shared.FailingBackground;
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.order.IntakeNotes;
 import com.twister.domain.order.OrderNumber;
@@ -534,6 +535,23 @@ class IntakeViewModelTest {
         model.accept();
 
         assertThat(model.acceptedProperty().get()).isNotNull();
+    }
+
+    @Test
+    void anUnexpectedFailureKeepsTheInputForAnotherTry() {
+        chooseIvanova();
+        IntakeViewModel failing = modelOn(new FailingBackground());
+        failing.customerProperty().set(model.customerProperty().get());
+        failing.vehicleProperty().set(model.vehicleProperty().get());
+        failing.complaintProperty().set("Brakes squeal");
+        failing.conditionProperty().set("Scratched frame");
+        failing.dueInDays(4);
+
+        failing.accept();
+
+        assertThat(failing.acceptedProperty().get()).isNull();
+        assertThat(failing.conditionProperty().get()).isEqualTo("Scratched frame");
+        assertThat(failing.canAccept().get()).isTrue();
     }
 
     @Test

@@ -247,7 +247,9 @@ public class IntakeViewModel {
                 refused -> {
                     busy.set(false);
                     errorKey.set(refused.messageKey());
-                });
+                },
+                // Nothing typed is lost after an unexpected failure: the desk can try again.
+                () -> busy.set(false));
     }
 
     /**
