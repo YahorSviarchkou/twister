@@ -70,11 +70,15 @@ public class PrintPreviewViewModel {
         paperFormat.addListener((observable, before, now) -> checkRoll());
     }
 
-    /** Reads the order's documents and the printers of this PC. */
-    public void prepare(OrderId orderId) {
+    /**
+     * Reads the order's documents and the printers of this PC.
+     *
+     * @param reprint whether the receipt is marked as printed again
+     */
+    public void prepare(OrderId orderId, boolean reprint) {
         background.run(
                 () -> new Loaded(
-                        show.handle(new ShowIntakeDocuments(orderId)),
+                        show.handle(new ShowIntakeDocuments(orderId, reprint)),
                         access.allows(actor.current(), Permission.WORKSHOP_MANAGE),
                         printers.names(),
                         printers.defaultName()),

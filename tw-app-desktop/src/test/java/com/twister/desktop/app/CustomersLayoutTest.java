@@ -10,6 +10,7 @@ import com.twister.desktop.intake.IntakeView;
 import com.twister.desktop.order.OrdersPreset;
 import com.twister.desktop.order.OrdersView;
 import com.twister.desktop.order.card.OrderCardView;
+import com.twister.desktop.print.PrintPreviewDialog;
 import com.twister.desktop.reference.PriceListView;
 import com.twister.desktop.shared.ui.MoneyFormat;
 import com.twister.desktop.shared.ui.StatusChip;
@@ -17,6 +18,7 @@ import com.twister.desktop.stock.SparesView;
 import com.twister.desktop.summary.SummaryView;
 import com.twister.domain.access.Pin;
 import com.twister.domain.order.IntakeNotes;
+import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderStatus;
 import com.twister.domain.shared.Money;
 import com.twister.fx.javafx.i18n.FxMessages;
@@ -63,6 +65,7 @@ import java.time.format.FormatStyle;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
@@ -70,6 +73,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 import javafx.application.Platform;
+import javafx.css.CssParser;
 import javafx.event.Event;
 import javafx.scene.Node;
 import javafx.scene.Parent;
@@ -78,6 +82,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.ListView;
+import javafx.scene.control.RadioButton;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.TableCell;
@@ -85,6 +90,7 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
+import javafx.scene.control.ToggleButton;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.Pane;
@@ -451,6 +457,51 @@ abstract class CustomersLayoutTest {
         } finally {
             orders.update("UPDATE repair_orders SET due_date = ?", due);
         }
+    }
+
+    // The pages are styled in the window of the preview: opened again and again, no colour is looked up in vain.
+    @Test
+    void thePrintPreviewFitsTheReceiptToTheWindowWithoutStyleErrors() throws Exception {
+        onFx(() -> {
+            signInAndSeedOnce();
+            CssParser.errorsProperty().clear();
+            return null;
+        });
+        String id = new JdbcTemplate(context.getBean(DataSource.class))
+                .queryForObject("SELECT id FROM repair_orders", String.class);
+        var order = new OrderId(UUID.fromString(id));
+        for (int opened = 0; opened < 10; opened++) {
+            var scene = show(PrintPreviewDialog.class, preview -> preview.prepare(order, true), 1040, 760);
+            Parent root = scene.getRoot();
+            await(() -> root.lookup("#pages .tw-print-number") != null);
+            onFx(() -> {
+                root.applyCss();
+                root.layout();
+                root.layout();
+                var preview = (ScrollPane) root.lookup("#preview");
+                var sheet = (Region) root.lookup(".tw-print-paper");
+                double desk = preview.getViewportBounds().getWidth();
+                assertThat(sheet.getWidth()).isBetween(desk * 0.85, desk);
+                var printer = (ComboBox<?>) root.lookup("#printer");
+                // The picker shortens the name of a printer this PC happens to have.
+                visibleTexts(root)
+                        .filter(label -> !label.getText().equals(printer.getValue()))
+                        .forEach(CustomersLayoutTest::assertWholeText);
+
+                ((RadioButton) root.lookup("#roll")).fire();
+                ((ToggleButton) root.lookup("#wholePage")).fire();
+                root.applyCss();
+                root.layout();
+                root.layout();
+                assertThat(root.lookupAll(".tw-print-paper"))
+                        .hasSize(2)
+                        .allSatisfy(slip -> assertThat(slip.getBoundsInParent().getHeight())
+                                .isLessThanOrEqualTo(preview.getViewportBounds().getHeight()));
+                stage.close();
+                return null;
+            });
+        }
+        assertThat(onFx(() -> List.copyOf(CssParser.errorsProperty()))).isEmpty();
     }
 
     @Test

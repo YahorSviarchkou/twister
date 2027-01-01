@@ -1,6 +1,6 @@
 /*
- * The print preview (design Print.dc.html) over the tokens of styles/twister.css: options on the left, the pages on a
- * grey desk in the middle, the actions below. The pages carry their own stylesheet, IntakePages.css.
+ * The print preview (design Print.dc.html) over the tokens of styles/twister.css: the zoom above, the pages on a grey
+ * desk in the middle, the printer, the paper and the actions below, always in sight. The pages carry their own stylesheet, IntakePages.css.
  */
 
 .tw-print-dialog {
@@ -8,27 +8,30 @@
     -fx-pref-height: 760px;
 }
 
-.tw-print-options {
-    -fx-spacing: 20px;
-    -fx-padding: 20px;
-    -fx-pref-width: 320px;
-    -fx-min-width: 260px;
-}
-
-.tw-print-options-pane,
-.tw-print-options-pane > .viewport {
-    -fx-background-color: transparent;
-    -fx-background-insets: 0;
-}
-
-.tw-print-options-pane {
-    -fx-padding: 0;
+.tw-print-zoom {
+    -fx-alignment: center;
+    -fx-padding: 10px 20px 10px 20px;
     -fx-border-color: -tw-border;
-    -fx-border-width: 0 1px 0 0;
+    -fx-border-width: 0 0 1px 0;
+}
+
+.tw-print-zoom-gap {
+    -fx-min-width: 16px;
+}
+
+.tw-print-percent {
+    -fx-alignment: center;
+    -fx-pref-width: 64px;
 }
 
 .tw-print-option {
-    -fx-spacing: 8px;
+    -fx-spacing: 6px;
+}
+
+.tw-print-papers {
+    -fx-spacing: 16px;
+    -fx-min-height: 36px;
+    -fx-alignment: center-left;
 }
 
 .tw-print-warning {
@@ -52,10 +55,14 @@
     -fx-effect: dropshadow(gaussian, rgba(18, 32, 34, 0.18), 12, 0, 0, 2);
 }
 
-.tw-print-actions {
+.tw-print-bar {
     -fx-spacing: 8px;
     -fx-padding: 14px 20px 14px 20px;
-    -fx-alignment: center-right;
     -fx-border-color: -tw-border;
     -fx-border-width: 1px 0 0 0;
+}
+
+.tw-print-actions {
+    -fx-spacing: 16px;
+    -fx-alignment: bottom-left;
 }
