@@ -37,6 +37,30 @@ Invoke-Setup $Setup (Join-Path $Work 'install.log')
 if (-not (Test-Path -LiteralPath $shortcut)) { throw 'There is no shortcut in the start menu' }
 & $smokeTest -App $app -Data $data
 
+Write-Host '== Start from a folder with letters outside the code page'
+$foreign = Join-Path $data 'program'
+Copy-Item -Recurse -LiteralPath $app $foreign
+& $smokeTest -App $foreign -Data $data
+$unpacked = @(Get-Item "$env:TEMP\sqlite-*", "$env:USERPROFILE\.openjfx" -ErrorAction SilentlyContinue)
+if ($unpacked) { throw "Libraries were unpacked into the profile: $unpacked" }
+
+Write-Host '== A failed upgrade leaves the version before'
+$lock = [IO.File]::Open((Join-Path $app 'app\Twister.cfg'), 'Open', 'Read', 'None')
+try {
+    $failed = Start-Process -FilePath $Setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru -Wait
+} finally {
+    $lock.Dispose()
+}
+if ($failed.ExitCode -eq 0) { throw 'The upgrade succeeded although a file was in use' }
+& $smokeTest -App $app -Data $data
+
+Write-Host '== Finish what a setup that was cut off has left'
+New-Item -ItemType Directory (Join-Path $app 'previous') | Out-Null
+Move-Item (Join-Path $app 'app') (Join-Path $app 'previous\app')
+Invoke-Setup $Setup (Join-Path $Work 'repair.log')
+if (Test-Path (Join-Path $app 'previous')) { throw 'The version before was not removed' }
+& $smokeTest -App $app -Data $data
+
 Write-Host '== Install over the running app'
 $stale = Join-Path $app 'app\old-version.jar'
 Set-Content -LiteralPath $stale 'a jar of an earlier version'
@@ -46,13 +70,13 @@ $running = & $smokeTest -App $app -Data $data -KeepRunning
 Invoke-Setup $Setup (Join-Path $Work 'upgrade.log')
 if (Get-Process -Id $running -ErrorAction SilentlyContinue) { throw 'The running app was not closed' }
 # One copy a day is kept, the newest, so their number says nothing.
-if ((Get-ExitCopy) -eq $copyBefore) { throw 'The closed app made no copy of its database' }
+if (-not ((Get-ExitCopy) -gt $copyBefore)) { throw 'The closed app made no copy of its database' }
 if (Test-Path -LiteralPath $stale) { throw 'A file of the earlier version stayed' }
 & $smokeTest -App $app -Data $data
 if ((Get-Item -LiteralPath $database).CreationTimeUtc -ne $created) { throw 'The database was created anew' }
 
 Write-Host '== Uninstall'
 Invoke-Setup (Join-Path $app 'unins000.exe') (Join-Path $Work 'uninstall.log')
-if (Test-Path -LiteralPath (Join-Path $app 'Twister.exe')) { throw 'The app is still there' }
+if (Test-Path -LiteralPath $app) { throw 'The app is still there' }
 if (-not (Test-Path -LiteralPath $database)) { throw 'The data was removed' }
 Write-Host 'The installer works'
