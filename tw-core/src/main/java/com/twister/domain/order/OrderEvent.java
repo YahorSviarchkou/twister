@@ -11,6 +11,7 @@ public sealed interface OrderEvent extends DomainEvent
                 EstimateApproved,
                 ExtraWorkProposed,
                 DueDateChanged,
+                CustomerInformed,
                 ChargesChanged,
                 PaymentRecorded {
 

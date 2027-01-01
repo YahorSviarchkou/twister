@@ -122,6 +122,15 @@ class IntakeViewModelTest {
         assertThat(model.hasUnsavedInput()).as("an empty form").isFalse();
         model.newVehicle().nameProperty().set("Blue Cube");
         assertThat(model.hasUnsavedInput()).isTrue();
+        model.newVehicle().nameProperty().set("");
+        model.newVehicle().typeAndBrand().brandNameProperty().set("Cube");
+        assertThat(model.hasUnsavedInput()).as("a brand typed").isTrue();
+        model.newVehicle().typeAndBrand().brandNameProperty().set("");
+        model.newVehicle()
+                .typeAndBrand()
+                .typeProperty()
+                .set(model.newVehicle().typeAndBrand().types().getFirst());
+        assertThat(model.hasUnsavedInput()).as("a type picked").isTrue();
         model.newVehicle().cancel();
 
         model.openNewCustomer();
