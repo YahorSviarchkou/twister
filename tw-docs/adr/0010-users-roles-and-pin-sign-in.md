@@ -55,7 +55,7 @@ We will have staff accounts with fixed roles, sign-in by PIN and a role-based pe
   - A signed-in person without a PIN can also set their first PIN from the shell ("Set PIN" in the person menu), in either mode; it acts only on the signed-in person, and someone who has a PIN changes it with the current one. In `NAME_PICK` this means whoever picks a name can set that person's first PIN without notice, and the person then no longer appears among those without a PIN when the owner turns PIN sign-in back on. An owner's Reset PIN is the remedy.
   - The shell's "Sign out" (Ctrl+L) works in both modes; the idle lock works only in `PIN` mode.
   - A future LAN or web client always requires a PIN.
-- **Idle lock:** after 10 minutes without input the app locks and shows the sign-in screen (`twister.access.idle-lock`, `0` turns it off).
+- **Idle lock:** after 10 minutes without input the app locks and shows the sign-in screen (`twister.access.idle-lock`, `0` turns it off). Input dialogs that were open are hidden and come back for the same person; for anyone else they are discarded first. PINs typed in them are cleared (since #243).
 - **First run:** with no accounts, the app asks for the owner's name and PIN. Setting up a first owner is refused once any account exists.
 - **Accounts** live in SQLite (`user_accounts`, `user_account_roles`). They are deactivated, never deleted, so that histories keep their authors. At least one active owner must remain, and an owner cannot change their own roles or deactivate themselves.
 - **Changes of staff accounts** (since #250):
