@@ -1,6 +1,7 @@
 package com.twister.workflow.order.support;
 
 import com.twister.domain.order.ApprovalPolicy;
+import com.twister.domain.order.IntakeNotes;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.PaymentKind;
 import com.twister.domain.order.PaymentMethod;
@@ -140,7 +141,7 @@ public class TestWorkflow {
 
     /** Intake of a registered customer's registered vehicle, due on {@link #DUE}. */
     public AcceptOrder intake(String complaint) {
-        return new AcceptOrder(customers.register("Ivanova"), subjects.register(), complaint, DUE);
+        return new AcceptOrder(customers.register("Ivanova"), subjects.register(), complaint, IntakeNotes.NONE, DUE);
     }
 
     /** A new order at intake. */

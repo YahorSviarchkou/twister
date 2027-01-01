@@ -71,6 +71,7 @@ public class AcceptOrderHandler {
                 command.customerId(),
                 command.subjectId(),
                 command.complaint(),
+                command.intake(),
                 command.dueDate(),
                 today,
                 by,

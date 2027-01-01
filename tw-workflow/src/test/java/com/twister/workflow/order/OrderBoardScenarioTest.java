@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 import com.twister.domain.customer.CustomerId;
+import com.twister.domain.order.IntakeNotes;
 import com.twister.domain.order.OrderAction;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderStatus;
@@ -143,7 +144,7 @@ class OrderBoardScenarioTest {
         CustomerId customer = workflow.customers.register(surname);
         SubjectId subject = workflow.subjects.register(vehicle);
         return workflow.accept
-                .handle(new AcceptOrder(customer, subject, "Makes a noise", dueDate))
+                .handle(new AcceptOrder(customer, subject, "Makes a noise", IntakeNotes.NONE, dueDate))
                 .id();
     }
 

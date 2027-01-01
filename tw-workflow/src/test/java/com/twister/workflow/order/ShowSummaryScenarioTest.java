@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import com.twister.domain.access.Permission;
 import com.twister.domain.order.ApprovalChannel;
+import com.twister.domain.order.IntakeNotes;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderStatus;
 import com.twister.domain.order.SubjectId;
@@ -90,6 +91,7 @@ class ShowSummaryScenarioTest {
                         workflow.customers.register("Ivanova"),
                         workflow.subjects.register(subjectName),
                         "Makes a noise",
+                        IntakeNotes.NONE,
                         dueDate))
                 .id();
     }

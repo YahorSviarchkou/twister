@@ -168,6 +168,7 @@ public class InMemoryOrderQueries implements OrderQueries {
         DiagnosticReport diagnosis = order.diagnosis().orElse(null);
         return new OrderCard(
                 row(order, today),
+                order.intake(),
                 diagnosis == null
                         ? null
                         : new OrderCard.Diagnosis(
