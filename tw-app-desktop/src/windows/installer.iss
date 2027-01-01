@@ -1,4 +1,4 @@
-; The installer of the Windows app for one user, without administrator rights (tw-docs/adr/0011). The Gradle task
+﻿; The installer of the Windows app for one user, without administrator rights (tw-docs/adr/0011). The Gradle task
 ; `installer` compiles it and passes AppVersion, AppImage and OutputDir.
 
 [Setup]
@@ -18,9 +18,8 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 ; The first Windows that reads the code page from the manifest of Twister.exe.
 MinVersion=10.0.18362
-; A running app is closed as by its own close button, so it still makes its copy of the database.
-CloseApplications=yes
-RestartApplications=no
+; The Restart Manager gives up on the launcher of jpackage, a second process without a window. See CloseApp below.
+CloseApplications=no
 SetupIconFile=twister.ico
 UninstallDisplayIcon={app}\Twister.exe
 UninstallDisplayName=Twister
@@ -34,6 +33,10 @@ ShowLanguageDialog=auto
 [Languages]
 Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "ru"; MessagesFile: "compiler:Languages\Russian.isl"
+
+[CustomMessages]
+en.StillRunning=Twister is still running. Finish what is open in it, close it and run this setup again.
+ru.StillRunning=Twister ещё работает. Закончите в нём начатое, закройте его и запустите установку снова.
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"
@@ -53,3 +56,43 @@ Name: "{autodesktop}\Twister"; Filename: "{app}\Twister.exe"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\Twister.exe"; Description: "{cm:LaunchProgram,Twister}"; Flags: nowait postinstall skipifsilent
+
+[Code]
+{ Closes the app as its own close button does and waits for it to end, as it still makes its copy of the database then.
+  Never by force. An app with an open dialog does not close. }
+function CloseApp(): Boolean;
+var
+  Exe, Script: String;
+  ExitCode: Integer;
+begin
+  Exe := ExpandConstant('{app}\Twister.exe');
+  if not FileExists(Exe) then
+  begin
+    Result := True;
+    Exit;
+  end;
+  StringChangeEx(Exe, '''', '''''', True);
+  Script := '$exe = ''' + Exe + '''; ' +
+    'function running { @(Get-Process Twister -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe }) }; ' +
+    'running | ForEach-Object { [void] $_.CloseMainWindow() }; ' +
+    '$end = (Get-Date).AddSeconds(60); ' +
+    'while ((running).Count -gt 0) { if ((Get-Date) -gt $end) { exit 1 }; Start-Sleep -Milliseconds 300 }; ' +
+    'exit 0';
+  Result := Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+    '-NoProfile -NonInteractive -Command "' + Script + '"', '', SW_HIDE, ewWaitUntilTerminated, ExitCode)
+    and (ExitCode = 0);
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  Result := '';
+  if not CloseApp() then
+    Result := CustomMessage('StillRunning');
+end;
+
+function InitializeUninstall(): Boolean;
+begin
+  Result := CloseApp();
+  if not Result then
+    SuppressibleMsgBox(CustomMessage('StillRunning'), mbError, MB_OK, IDOK);
+end;
