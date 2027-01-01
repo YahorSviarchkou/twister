@@ -133,6 +133,17 @@ public abstract class UserAccountsContract {
     }
 
     @Test
+    void aSaveThatChangesNothingKeepsTheVersion() {
+        UserAccounts accounts = accounts();
+        var account = UserAccount.create(UserId.newId(), "Anna", Set.of(Role.FRONT_DESK), HASH);
+        accounts.save(account);
+
+        accounts.save(accounts.get(account.id()));
+
+        assertThat(accounts.get(account.id()).version()).isEqualTo(1);
+    }
+
+    @Test
     void accountChangedBySomeoneElseSinceLoadingIsNotOverwritten() {
         UserAccounts accounts = accounts();
         var account = UserAccount.create(UserId.newId(), "Anna", Set.of(Role.FRONT_DESK), HASH);

@@ -34,6 +34,9 @@ public class InMemoryUserAccounts implements UserAccounts {
             throw new StaleDataException("user", account.id());
         }
         UserAccount.Snapshot s = account.snapshot();
+        if (s.equals(current)) {
+            return;
+        }
         stored.put(
                 account.id(),
                 new UserAccount.Snapshot(
