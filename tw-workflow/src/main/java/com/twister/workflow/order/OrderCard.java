@@ -2,6 +2,7 @@ package com.twister.workflow.order;
 
 import com.twister.domain.access.UserId;
 import com.twister.domain.order.ApprovalChannel;
+import com.twister.domain.order.ContactChannel;
 import com.twister.domain.order.IntakeNotes;
 import com.twister.domain.order.OrderAction;
 import com.twister.domain.order.OrderStatus;
@@ -28,6 +29,7 @@ import java.util.function.Function;
  * @param items all work items in the order they were added, cancelled and declined ones included
  * @param dueDateMoves the moves in the order they were made, oldest first
  * @param earlierDiagnoses the replaced versions of the diagnosis, oldest first
+ * @param told when the customer was told that the vehicle is ready, oldest first
  * @param payments the payments and corrections in the order they were recorded; the balance is in the header
  * @param actions what a user may do with the order now, by the aggregate's rules; who may do it is a separate
  *     permission check. Empty from {@link OrderQueries}
@@ -41,6 +43,7 @@ public record OrderCard(
         List<StatusEntry<OrderStatus>> history,
         List<DueDateMove> dueDateMoves,
         List<EarlierDiagnosis> earlierDiagnoses,
+        List<Told> told,
         List<PaymentLine> payments,
         Set<OrderAction> actions) {
 
@@ -52,6 +55,7 @@ public record OrderCard(
         history = List.copyOf(history);
         dueDateMoves = List.copyOf(dueDateMoves);
         earlierDiagnoses = List.copyOf(earlierDiagnoses);
+        told = List.copyOf(told);
         payments = List.copyOf(payments);
         actions = Set.copyOf(actions);
     }
@@ -66,6 +70,7 @@ public record OrderCard(
                 history,
                 dueDateMoves,
                 earlierDiagnoses,
+                told,
                 payments,
                 actions);
     }
@@ -83,6 +88,7 @@ public record OrderCard(
                 history,
                 dueDateMoves,
                 earlierDiagnoses,
+                told,
                 payments,
                 orderActions);
     }
@@ -128,6 +134,13 @@ public record OrderCard(
      * @param at when it was changed
      */
     public record EarlierDiagnosis(Diagnosis before, UserId by, String byName, Instant at) {}
+
+    /**
+     * The customer was told that the vehicle is ready.
+     *
+     * @param byName the display name of who told them, {@code null} if the account is unknown
+     */
+    public record Told(ContactChannel channel, UserId by, String byName, Instant at) {}
 
     /**
      * An entry of the money taken for the order.

@@ -11,6 +11,7 @@ import com.twister.domain.customer.CustomerId;
 import com.twister.domain.order.ApprovalChannel;
 import com.twister.domain.order.ApprovalPolicy;
 import com.twister.domain.order.Balance;
+import com.twister.domain.order.ContactChannel;
 import com.twister.domain.order.IntakeNotes;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderNumber;
@@ -126,6 +127,8 @@ public abstract class OrderQueriesContract {
                         LocalDate.of(2026, 12, 12),
                         false,
                         0,
+                        null,
+                        null,
                         // Saved twice: once accepted, once estimated.
                         2));
     }
@@ -601,6 +604,54 @@ public abstract class OrderQueriesContract {
                         MONDAY.plusSeconds(120)));
     }
 
+    @Test
+    void aReadyOrderTellsHowLongItWaitsAndWhenTheCustomerWasTold() {
+        RepairOrder order = ready(accepted(ANNA, MONDAY, TODAY), MONDAY.plusSeconds(60));
+        orders().save(order);
+        assertThat(onlyRow(order).readySince()).isEqualTo(MONDAY.plusSeconds(60));
+        assertThat(onlyRow(order).toldAt()).isNull();
+
+        RepairOrder stored = orders().get(order.id());
+        stored.recordCustomerTold(ContactChannel.PHONE, FRONT_DESK, MONDAY.plusSeconds(120));
+        stored.recordCustomerTold(ContactChannel.MESSENGER, MECHANIC, MONDAY.plusSeconds(180));
+        orders().save(stored);
+
+        assertThat(onlyRow(order).toldAt()).isEqualTo(MONDAY.plusSeconds(180));
+        assertThat(queries().details(order.id(), TODAY).orElseThrow().told())
+                .containsExactly(
+                        new OrderCard.Told(ContactChannel.PHONE, FRONT_DESK, "Irina", MONDAY.plusSeconds(120)),
+                        new OrderCard.Told(ContactChannel.MESSENGER, MECHANIC, "Oleg", MONDAY.plusSeconds(180)));
+
+        RepairOrder leaving = orders().get(order.id());
+        leaving.handOver(leaving.version(), null, null, FRONT_DESK, MONDAY.plusSeconds(240));
+        orders().save(leaving);
+        assertThat(onlyRow(order).readySince()).isNull();
+        assertThat(onlyRow(order).toldAt()).isNull();
+    }
+
+    @Test
+    void amongReadyOrdersTheOneThatHasWaitedLongestComesFirst() {
+        RepairOrder dueFirst = ready(accepted(ANNA, MONDAY, TODAY), MONDAY.plusSeconds(200));
+        RepairOrder waitsLonger = ready(accepted(MARIA, MONDAY, TODAY.plusDays(5)), MONDAY.plusSeconds(100));
+        orders().save(dueFirst);
+        orders().save(waitsLonger);
+
+        assertThat(queries()
+                        .board(new BoardFilter(Set.of(OrderStatus.READY), null, null, null, null, TODAY, 10, 0))
+                        .rows())
+                .extracting(BoardRow::id)
+                .containsExactly(waitsLonger.id(), dueFirst.id());
+        assertThat(queries().board(BoardFilter.all(TODAY, 10)).rows())
+                .extracting(BoardRow::id)
+                .containsExactly(dueFirst.id(), waitsLonger.id());
+    }
+
+    private BoardRow onlyRow(RepairOrder order) {
+        BoardRow row = queries().board(BoardFilter.all(TODAY, 10)).rows().getFirst();
+        assertThat(row.id()).isEqualTo(order.id());
+        return row;
+    }
+
     // Issue 225: an order at the limit, paid in full and with as much cancelled work again, is still read.
     @Test
     void anOrderAtTheLimitOfAmountsIsRead() {
@@ -752,6 +803,14 @@ public abstract class OrderQueriesContract {
 
     private RepairOrder accepted(Customer customer, Instant at, LocalDate dueDate) {
         return accepted(customer, new SubjectId(UUID.randomUUID()), at, dueDate);
+    }
+
+    /** Diagnosed and closed without repair at {@code at}; not stored. */
+    private static RepairOrder ready(RepairOrder order, Instant at) {
+        order.startDiagnosis(MECHANIC, MONDAY);
+        order.recordDiagnosis("Worn pads", Money.ZERO, MECHANIC, MONDAY);
+        order.closeWithoutRepair(MECHANIC, at);
+        return order;
     }
 
     private OrderId inDiagnosis(LocalDate dueDate) {

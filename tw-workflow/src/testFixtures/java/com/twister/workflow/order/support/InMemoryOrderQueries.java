@@ -3,9 +3,11 @@ package com.twister.workflow.order.support;
 import com.twister.domain.access.UserId;
 import com.twister.domain.customer.Customer;
 import com.twister.domain.order.Approval;
+import com.twister.domain.order.CustomerTold;
 import com.twister.domain.order.DiagnosisReplaced;
 import com.twister.domain.order.DiagnosticReport;
 import com.twister.domain.order.DueDateMoved;
+import com.twister.domain.order.OrderActivity;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderStatus;
 import com.twister.domain.order.PartLine;
@@ -42,6 +44,8 @@ import java.util.stream.Stream;
  * that the storage adapter's queries agree with them.
  */
 public class InMemoryOrderQueries implements OrderQueries {
+
+    private static final Comparator<BoardRow> NOT_BY_WAITING = (one, other) -> 0;
 
     private final InMemoryOrderRepository orders;
     private final CustomerDao customers;
@@ -92,8 +96,8 @@ public class InMemoryOrderQueries implements OrderQueries {
                 .map(order -> row(order, today))
                 .filter(row -> matchesName(row, filter.nameWords()))
                 .filter(row -> matchesNumberOrPhone(row, filter))
-                .sorted(Comparator.comparing(BoardRow::overdue)
-                        .reversed()
+                .sorted((filter.onlyReady() ? Comparator.comparing(BoardRow::readySince) : NOT_BY_WAITING)
+                        .thenComparing(BoardRow::overdue, Comparator.reverseOrder())
                         .thenComparing(BoardRow::dueDate)
                         .thenComparing(row -> row.number().year())
                         .thenComparing(row -> row.number().sequence()))
@@ -166,6 +170,13 @@ public class InMemoryOrderQueries implements OrderQueries {
                 (int) order.items().stream()
                         .filter(item -> item.status() == WorkItemStatus.PROPOSED)
                         .count(),
+                order.status() == OrderStatus.READY ? order.history().getLast().at() : null,
+                order.status() == OrderStatus.READY
+                        ? activities(order, CustomerTold.class)
+                                .map(CustomerTold::at)
+                                .reduce((earlier, later) -> later)
+                                .orElse(null)
+                        : null,
                 order.version());
     }
 
@@ -178,17 +189,16 @@ public class InMemoryOrderQueries implements OrderQueries {
                 order.approval().map(this::approval).orElse(null),
                 order.items().stream().map(this::item).toList(),
                 entries(order.history()),
-                order.activities().stream()
-                        .filter(DueDateMoved.class::isInstance)
-                        .map(DueDateMoved.class::cast)
+                activities(order, DueDateMoved.class)
                         .map(move -> new OrderCard.DueDateMove(
                                 move.from(), move.to(), move.by(), users.get(move.by()), move.at()))
                         .toList(),
-                order.activities().stream()
-                        .filter(DiagnosisReplaced.class::isInstance)
-                        .map(DiagnosisReplaced.class::cast)
+                activities(order, DiagnosisReplaced.class)
                         .map(change -> new OrderCard.EarlierDiagnosis(
                                 diagnosis(change.previous()), change.by(), users.get(change.by()), change.at()))
+                        .toList(),
+                activities(order, CustomerTold.class)
+                        .map(told -> new OrderCard.Told(told.channel(), told.by(), users.get(told.by()), told.at()))
                         .toList(),
                 order.payments().stream()
                         .map(payment -> new OrderCard.PaymentLine(
@@ -202,6 +212,10 @@ public class InMemoryOrderQueries implements OrderQueries {
                                 payment.at()))
                         .toList(),
                 Set.of());
+    }
+
+    private static <A extends OrderActivity> Stream<A> activities(RepairOrder order, Class<A> kind) {
+        return order.activities().stream().filter(kind::isInstance).map(kind::cast);
     }
 
     private OrderCard.Diagnosis diagnosis(DiagnosticReport report) {
