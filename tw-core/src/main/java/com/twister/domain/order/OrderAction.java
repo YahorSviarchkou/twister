@@ -5,6 +5,7 @@ public enum OrderAction {
     START_DIAGNOSIS(true),
     SUBMIT_ESTIMATE(true),
     CLOSE_WITHOUT_REPAIR(true),
+    DECLINE_ESTIMATE(true),
     APPROVE_ESTIMATE(true),
     WAIT_FOR_PARTS(false),
     PARTS_ARRIVED(false),

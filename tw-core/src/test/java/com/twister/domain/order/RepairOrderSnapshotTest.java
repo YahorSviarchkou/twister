@@ -137,6 +137,11 @@ class RepairOrderSnapshotTest {
                     return order;
                 },
                 () -> {
+                    RepairOrder order = TestOrders.awaitingApproval();
+                    order.declineEstimate(order.version(), "Too expensive", FRONT_DESK, NOW);
+                    return order;
+                },
+                () -> {
                     RepairOrder order = TestOrders.inDiagnosis();
                     order.cancel(order.version(), "Customer took the bike back", FRONT_DESK, NOW);
                     return order;

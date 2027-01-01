@@ -245,6 +245,28 @@ class RepairOrderTest {
         }
 
         @Test
+        void aDeclinedEstimateCancelsItsItemsAndLeavesTheVehicleToBeHandedBack() {
+            RepairOrder order = TestOrders.awaitingApproval();
+            assertTrue(order.availableActions().contains(OrderAction.DECLINE_ESTIMATE));
+            Money fee = order.diagnosis().orElseThrow().fee();
+
+            var noReason = assertThrows(
+                    DomainException.class, () -> order.declineEstimate(order.version(), " ", FRONT_DESK, NOW));
+            assertEquals("order.decline.reason", noReason.messageKey());
+            assertEquals(OrderStatus.APPROVAL, order.status());
+
+            order.declineEstimate(order.version(), "Too expensive", FRONT_DESK, NOW);
+
+            assertEquals(OrderStatus.READY, order.status());
+            assertEquals("Too expensive", order.history().getLast().note());
+            assertTrue(order.items().stream().allMatch(item -> item.status() == WorkItemStatus.CANCELLED));
+            assertEquals(Money.ZERO, order.estimateTotal());
+            assertEquals(fee, order.diagnosis().orElseThrow().fee());
+            assertTrue(order.approval().isEmpty());
+            assertEquals(Set.of(OrderAction.HAND_OVER), order.availableActions());
+        }
+
+        @Test
         void submittingAboveTheThresholdWaitsForTheCustomer() {
             RepairOrder order = TestOrders.diagnosed();
             addBrakeJob(order);
@@ -373,18 +395,17 @@ class RepairOrderTest {
                             order.version(), ApprovalChannel.PHONE, "Ivan Petrov", FRONT_DESK, NOW));
 
             assertEquals("order.estimate.empty", error.reason());
-            assertEquals(Set.of(OrderAction.CANCEL), order.availableActions());
+            assertEquals(Set.of(OrderAction.DECLINE_ESTIMATE, OrderAction.CANCEL), order.availableActions());
         }
 
         @Test
-        void customerDeclinesTheEstimate() {
+        void anOrderInApprovalCanStillBeCancelled() {
             RepairOrder order = TestOrders.awaitingApproval();
 
-            order.cancel(order.version(), "Customer declined the estimate", FRONT_DESK, NOW);
+            order.cancel(order.version(), "Accepted twice by mistake", FRONT_DESK, NOW);
 
             assertEquals(OrderStatus.CANCELLED, order.status());
-            assertEquals(
-                    "Customer declined the estimate", order.history().getLast().note());
+            assertEquals("Accepted twice by mistake", order.history().getLast().note());
             assertTrue(order.items().stream().noneMatch(WorkItem::isActive));
         }
     }
