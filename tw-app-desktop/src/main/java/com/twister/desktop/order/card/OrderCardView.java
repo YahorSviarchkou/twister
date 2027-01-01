@@ -58,6 +58,7 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.Tooltip;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
@@ -159,6 +160,15 @@ public class OrderCardView {
     private StackPane stepsBox;
 
     @FXML
+    private FlowPane nextBox;
+
+    @FXML
+    private Label nextText;
+
+    @FXML
+    private Hyperlink nextLink;
+
+    @FXML
     private Label pendingProposals;
 
     @FXML
@@ -247,6 +257,7 @@ public class OrderCardView {
     private final List<TableColumn<OrderCard.Item, String>> moneyColumns = new ArrayList<>();
     // One instance, so that the relay can tell it apart when the card leaves the screen.
     private final Consumer<Set<OrderId>> ordersChanged;
+    private NextStep nextStep;
     private boolean shownBefore;
     private boolean tabChosen;
 
@@ -346,6 +357,8 @@ public class OrderCardView {
                 notifier.success(key);
             }
         });
+        tabs.getSelectionModel().selectedItemProperty().addListener((observable, before, now) -> showNextLink());
+        showWhen(nextBox, false);
         root.sceneProperty().addListener((observable, before, scene) -> onScreen(scene != null));
     }
 
@@ -480,9 +493,57 @@ public class OrderCardView {
         shownCard = card;
         itemsTable.setItems(FXCollections.observableArrayList(card.items()));
         fitMoneyColumns(card);
+        showNextStep(NextStep.of(card));
         if (!tabChosen) {
             tabs.getSelectionModel().select(ESTIMATE_FIRST.contains(order.status()) ? diagnosisTab : itemsTab);
             tabChosen = true;
+        }
+    }
+
+    private void showNextStep(NextStep next) {
+        nextStep = next;
+        showWhen(nextBox, next != null);
+        nextBox.getChildren().removeIf(node -> node.getStyleClass().contains("tw-next-condition"));
+        if (next == null) {
+            return;
+        }
+        nextText.setText(messages.get(
+                next.key(), next.args().stream().map(counts::format).toArray()));
+        int before = nextBox.getChildren().indexOf(nextLink);
+        for (NextStep.Condition condition : next.conditions()) {
+            var line = new Label(
+                    messages.get(condition.key()), new FontIcon(condition.met() ? "fth-check-circle" : "fth-circle"));
+            line.getStyleClass().addAll("tw-next-condition", condition.met() ? "tw-next-met" : "tw-next-missing");
+            line.setAccessibleText(messages.get(
+                    condition.met() ? "orderCard.next.met" : "orderCard.next.notMet", messages.get(condition.key())));
+            nextBox.getChildren().add(before++, line);
+        }
+        showNextLink();
+    }
+
+    // Only for who may take the step, and not when they are there already.
+    private void showNextLink() {
+        String key = switch (nextStep == null ? NextStep.Target.HEADER : nextStep.target()) {
+            case HEADER -> null;
+            case FINDINGS -> model.mayDiagnoseProperty().get() ? "orderCard.next.toFindings" : null;
+            case NEW_ITEM -> model.mayDiagnoseProperty().get() ? "orderCard.item.add" : null;
+            case WORK_ITEMS -> itemsTab.isSelected() ? null : "orderCard.next.toItems";
+        };
+        nextLink.setText(key == null ? "" : messages.get(key));
+        nextLink.setVisited(false);
+        showWhen(nextLink, key != null);
+    }
+
+    @FXML
+    void followNext() {
+        switch (nextStep.target()) {
+            case FINDINGS -> {
+                tabs.getSelectionModel().select(diagnosisTab);
+                findings.requestFocus();
+            }
+            case NEW_ITEM -> addItem();
+            case WORK_ITEMS -> tabs.getSelectionModel().select(itemsTab);
+            case HEADER -> {}
         }
     }
 
@@ -520,6 +581,13 @@ public class OrderCardView {
                 button.getStyleClass().add("accent");
             }
             buttons.add(button);
+        }
+        if (model.estimateBlockedProperty().get()) {
+            // In its place already, so that the way on is in sight; the line of the next step says what is missing.
+            var submit = new Button(messages.get("order.action." + OrderAction.SUBMIT_ESTIMATE.name()));
+            submit.getStyleClass().add("accent");
+            submit.setDisable(true);
+            buttons.add(submit);
         }
         actionsBox.getChildren().setAll(buttons);
     }

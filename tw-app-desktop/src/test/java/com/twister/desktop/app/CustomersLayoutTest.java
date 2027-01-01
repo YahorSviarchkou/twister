@@ -628,6 +628,9 @@ abstract class CustomersLayoutTest {
                             messages.get("order.action.APPROVE_ESTIMATE"));
             visibleTexts((Parent) buttons.getParent()).forEach(CustomersLayoutTest::assertWholeText);
             visibleTexts((Parent) root.lookup("#summary")).forEach(CustomersLayoutTest::assertWholeText);
+            assertThat(((Labeled) root.lookup("#nextText")).getText())
+                    .isEqualTo(messages.get("orderCard.next.APPROVAL"));
+            visibleTexts((Parent) root.lookup("#nextBox")).forEach(CustomersLayoutTest::assertWholeText);
             assertThat(buttons.localToScene(buttons.getLayoutBounds()).getMaxX())
                     .isLessThanOrEqualTo(scene.getWidth());
             assertThat(((Labeled) root.lookup("#condition")).getText()).isEqualTo("Scratched frame, bell missing");

@@ -92,6 +92,7 @@ class OrderCardViewModelTest {
         assertThat(card().order().status()).isEqualTo(OrderStatus.DIAGNOSIS);
         assertThat(model.mayDiagnoseProperty().get()).isTrue();
         assertThat(model.actions()).isEmpty();
+        assertThat(model.estimateBlockedProperty().get()).isTrue();
 
         model.findingsProperty().set("Worn chain, the cassette is fine");
         model.feeProperty().set("12.50");
@@ -104,6 +105,17 @@ class OrderCardViewModelTest {
         assertThat(model.feeProperty().get()).isEqualTo("12.50");
         // With a diagnosis and no items, the vehicle can go back unrepaired.
         assertThat(model.actions()).containsExactly(OrderAction.CLOSE_WITHOUT_REPAIR);
+        assertThat(model.estimateBlockedProperty().get()).isTrue();
+
+        // Who may not submit it is not shown the button either.
+        workflow.session.switchTo(SwitchableActor.FRONT_DESK);
+        model.reload();
+        assertThat(model.estimateBlockedProperty().get()).isFalse();
+        workflow.session.switchTo(SwitchableActor.MECHANIC);
+        workflow.addItem(id, 1500);
+        model.reload();
+        assertThat(model.estimateBlockedProperty().get()).isFalse();
+        assertThat(model.actions()).contains(OrderAction.SUBMIT_ESTIMATE);
     }
 
     @Test

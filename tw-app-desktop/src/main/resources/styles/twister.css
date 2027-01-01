@@ -935,6 +935,18 @@
 }
 
 /* Extra work awaiting the customer: amber like the proposed status, with an icon so it reads without colour. */
+.tw-next-condition {
+    -fx-graphic-text-gap: 6px;
+}
+
+.tw-next-missing {
+    -fx-font-family: "IBM Plex Sans SmBld";
+}
+
+.tw-next-met {
+    -fx-text-fill: -tw-text-2;
+}
+
 .tw-extra-work-pending {
     -fx-padding: 6px 10px;
     -fx-graphic-text-gap: 6px;

@@ -117,6 +117,7 @@ public class OrderCardViewModel {
     private final ObservableList<OrderAction> actions = FXCollections.observableArrayList();
     private final ObservableList<HistoryLine> history = FXCollections.observableArrayList();
     private final ReadOnlyBooleanWrapper mayDiagnose = new ReadOnlyBooleanWrapper();
+    private final ReadOnlyBooleanWrapper estimateBlocked = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper diagnosisBusy = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper mayChangeDueDate = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper mayChangeItems = new ReadOnlyBooleanWrapper();
@@ -531,6 +532,11 @@ public class OrderCardViewModel {
         return mayDiagnose.getReadOnlyProperty();
     }
 
+    /** Whether the person could submit the estimate if nothing were missing; {@link NextStep} says what is. */
+    public ReadOnlyBooleanProperty estimateBlockedProperty() {
+        return estimateBlocked.getReadOnlyProperty();
+    }
+
     /** True while the diagnosis is being stored or ended; its fields wait. */
     public ReadOnlyBooleanProperty diagnosisBusyProperty() {
         return diagnosisBusy.getReadOnlyProperty();
@@ -678,6 +684,7 @@ public class OrderCardViewModel {
         }
         mayDecideExtraWork.set(IN_REPAIR.contains(status) && granted.contains(Permission.ORDER_APPROVE_ESTIMATE));
         pendingProposals.set(read.order().pendingProposals());
+        estimateBlocked.set(mayDiagnose.get() && !read.missingForEstimate().isEmpty());
         actions.setAll(read.actions().stream()
                 .filter(action -> NEEDS.containsKey(action) && granted.contains(NEEDS.get(action)))
                 .sorted()

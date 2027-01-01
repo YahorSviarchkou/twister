@@ -77,6 +77,11 @@
             </VBox>
         </FlowPane>
         <StackPane fx:id="stepsBox"/>
+        <FlowPane fx:id="nextBox" hgap="12" vgap="4" rowValignment="CENTER" styleClass="tw-next-step">
+            <Label text="%orderCard.next" styleClass="tw-field-label"/>
+            <Label fx:id="nextText" styleClass="tw-strong"/>
+            <Hyperlink fx:id="nextLink" onAction="#followNext"/>
+        </FlowPane>
         <!-- Shown on every tab: a pending proposal keeps the order from becoming ready. -->
         <Label fx:id="pendingProposals" styleClass="tw-extra-work-pending" wrapText="true">
             <graphic>
