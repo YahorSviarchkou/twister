@@ -482,6 +482,7 @@ abstract class ModalDialogTextsTest {
                 List.of(new StatusEntry<>(null, OrderStatus.READY, mechanic, "Oleg", now, null)),
                 List.of(),
                 List.of(),
+                List.of(),
                 Set.of());
     }
 

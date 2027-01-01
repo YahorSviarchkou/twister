@@ -829,6 +829,15 @@ public class OrderCardView {
         if (move != null) {
             return messages.get("orderCard.history.dueDateMoved", dates.format(move.from()), dates.format(move.to()));
         }
+        OrderCard.EarlierDiagnosis earlier = line.earlierDiagnosis();
+        if (earlier != null) {
+            OrderCard.Diagnosis before = earlier.before();
+            return messages.get(
+                    "orderCard.history.diagnosisChanged",
+                    money(before.fee()),
+                    nameOrUnknown(before.byName()),
+                    times.format(before.at()));
+        }
         String to = messages.get(line.toKey());
         return line.fromKey() == null ? to : messages.get("orderCard.history.change", messages.get(line.fromKey()), to);
     }
