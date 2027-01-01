@@ -150,14 +150,37 @@ class PaymentDialogViewModelTest {
 
         assertThat(dialog.errorKeyProperty().get()).isEqualTo("order.stale");
         assertThat(dialog.cardProperty().get().order().balance().paid()).isEqualTo(new Money(200));
-        assertThat(dialog.amountProperty().get()).isEqualTo("3.00");
+        // The customer may have paid it all by now: the amount stays and the window says that it is too much.
+        assertThat(dialog.amountProperty().get()).isEqualTo("5.00");
+        assertThat(dialog.afterProperty().get().overpaid()).isEqualTo(new Money(200));
         assertThat(refreshes).hasValue(1);
         assertThat(workflow.stored(id).status()).isEqualTo(OrderStatus.READY);
 
+        dialog.amountProperty().set("3.00");
         dialog.save();
 
         assertThat(workflow.stored(id).balance().paid()).isEqualTo(new Money(500));
         assertThat(workflow.stored(id).status()).isEqualTo(OrderStatus.HANDED_OVER);
+    }
+
+    @Test
+    void aHandoverPaidMeanwhileTakesNothingMore() {
+        var dialog = dialog(PaymentDialogViewModel.Mode.HAND_OVER);
+        dialog.methodProperty().set(PaymentMethod.CASH);
+        dialog.amountProperty().set("2.00");
+        dialog.noteProperty().set("Pays on Friday");
+        workflow.pay(id, 500);
+
+        dialog.save();
+
+        assertThat(dialog.payableProperty().get()).isFalse();
+        assertThat(dialog.debtProperty().get()).isFalse();
+
+        dialog.save();
+
+        assertThat(workflow.stored(id).status()).isEqualTo(OrderStatus.HANDED_OVER);
+        assertThat(workflow.stored(id).payments()).hasSize(1);
+        assertThat(workflow.stored(id).history().getLast().note()).isNull();
     }
 
     @Test

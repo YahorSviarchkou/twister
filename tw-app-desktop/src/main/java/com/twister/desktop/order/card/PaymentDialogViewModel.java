@@ -66,6 +66,12 @@ public class PaymentDialogViewModel {
     private final StringProperty errorKey = new SimpleStringProperty();
     private final ReadOnlyBooleanWrapper saved = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper busy = new ReadOnlyBooleanWrapper();
+    // Nothing is due at the handover: there is nothing to pay and nothing to explain.
+    private final BooleanBinding payable = Bindings.createBooleanBinding(
+            () -> mode.get() != Mode.HAND_OVER
+                    || card.get() != null && card.get().order().balance().isOwed(),
+            mode,
+            card);
     private final ObjectBinding<Balance> after = Bindings.createObjectBinding(this::balanceAfter, card, mode, amount);
     private final BooleanBinding debt = Bindings.createBooleanBinding(
             () -> mode.get() == Mode.HAND_OVER
@@ -150,18 +156,15 @@ public class PaymentDialogViewModel {
     }
 
     /**
-     * Reads the order once, so that the next confirmation is about the balance in sight. An amount the user did not
-     * change follows what is due. If the read fails, the old version stays and the next try is refused as stale again.
+     * Reads the order once, so that the next confirmation is about the balance in sight. The amount stays as it was
+     * confirmed, because the money may be in the till and on a receipt by now; {@link #afterProperty()} says if it is
+     * more than what is due. If the read fails, the old version stays and the next try is refused as stale again.
      */
     private void showStoredBalance(OrderId id) {
         background.run(
                 () -> open.handle(new OpenOrder(id)),
                 stored -> {
-                    boolean untouched = amount.get().equals(offered(card.get()));
                     card.set(stored);
-                    if (untouched) {
-                        amount.set(offered(stored));
-                    }
                     busy.set(false);
                     onChangedMeanwhile.run();
                 },
@@ -178,6 +181,9 @@ public class PaymentDialogViewModel {
     }
 
     private Optional<Money> typedAmount() {
+        if (!payable.get()) {
+            return Optional.of(Money.ZERO);
+        }
         String typed = amount.get();
         return typed == null || typed.isBlank() ? Optional.of(Money.ZERO) : MoneyFormat.parse(typed, locale);
     }
@@ -232,6 +238,11 @@ public class PaymentDialogViewModel {
     /** The balance with the typed amount; {@code null} for a correction and while the amount cannot be read. */
     public ObjectBinding<Balance> afterProperty() {
         return after;
+    }
+
+    /** Whether money can be taken here; what was typed before is left out once a handover has nothing due. */
+    public BooleanBinding payableProperty() {
+        return payable;
     }
 
     /** Whether the vehicle would go with a debt, which needs a reason. */

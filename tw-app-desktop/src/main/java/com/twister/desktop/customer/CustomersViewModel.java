@@ -5,7 +5,6 @@ import com.twister.desktop.shared.IntakeStarter;
 import com.twister.domain.access.Permission;
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.order.OrderId;
-import com.twister.domain.order.OrderStatus;
 import com.twister.domain.shared.Money;
 import com.twister.domain.vehicle.VehicleId;
 import com.twister.workflow.access.AccessPolicy;
@@ -378,12 +377,9 @@ public class CustomersViewModel {
                 refused -> errorKey.set(refused.messageKey()));
     }
 
-    // Cancelled orders are not charged.
+    // A cancelled order still charges its diagnosis and the work done before.
     private static Money total(List<BoardRow> rows) {
-        return rows.stream()
-                .filter(row -> row.status() != OrderStatus.CANCELLED)
-                .map(BoardRow::estimateTotal)
-                .reduce(Money.ZERO, Money::plus);
+        return rows.stream().map(row -> row.balance().charged()).reduce(Money.ZERO, Money::plus);
     }
 
     private int indexOf(CustomerId id) {

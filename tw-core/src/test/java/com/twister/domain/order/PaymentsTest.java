@@ -116,6 +116,31 @@ class PaymentsTest {
     }
 
     @Test
+    void theHandoverTakesNoCorrection() {
+        RepairOrder order = TestOrders.ready();
+        order.recordPayment(order.version(), paid(1_000));
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> order.handOver(order.version(), takenBack(400), "Pays on Friday", FRONT_DESK, NOW));
+        assertEquals(new Money(1_000), order.balance().paid());
+        assertEquals(OrderStatus.READY, order.status());
+    }
+
+    @Test
+    void aNewChargeIsAnnouncedSoThatNoScreenQuotesTheOldBalance() {
+        RepairOrder order = TestOrders.accepted();
+        order.startDiagnosis(FRONT_DESK, NOW);
+        order.pullEvents();
+
+        order.recordDiagnosis("Worn pads", new Money(500), FRONT_DESK, NOW);
+        assertEquals(List.of(new ChargesChanged(order.id(), NOW)), order.pullEvents());
+
+        order.addWorkItem(7, new Money(2_000), List.of(), FRONT_DESK, NOW);
+        assertEquals(List.of(new ChargesChanged(order.id(), NOW)), order.pullEvents());
+    }
+
+    @Test
     void aPaidOrderIsHandedOverWithoutAReason() {
         RepairOrder order = TestOrders.ready();
         Payment rest = paid(order.balance().due().minor());
