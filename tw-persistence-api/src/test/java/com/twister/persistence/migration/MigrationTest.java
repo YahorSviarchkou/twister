@@ -388,6 +388,32 @@ class MigrationTest {
     }
 
     @Test
+    void dueDateMovesSurviveTheLogThatAlsoKeepsDiagnoses() throws SQLException {
+        flyway("18").migrate();
+        storeAcceptedOrder();
+        try (var connection = DriverManager.getConnection(url);
+                var statement = connection.createStatement()) {
+            statement.executeUpdate("INSERT INTO order_activities (order_id, position, kind, old_value, new_value,"
+                    + " changed_by, changed_at) SELECT 'o1', 0, 'DUE_DATE_MOVED', '2026-12-05', '2026-12-08', id,"
+                    + " '2026-12-05T10:00:00.000000000Z' FROM user_accounts LIMIT 1");
+        }
+
+        flyway().migrate();
+
+        assertThat(query("SELECT position || ' ' || kind || ' ' || old_value || ' ' || new_value || ' ' || changed_at"
+                        + " FROM order_activities WHERE old_fee IS NULL"))
+                .containsExactly("0 DUE_DATE_MOVED 2026-12-05 2026-12-08 2026-12-05T10:00:00.000000000Z");
+        try (var connection = DriverManager.getConnection(url);
+                var statement = connection.createStatement()) {
+            assertThatThrownBy(() -> statement.executeUpdate(
+                            "INSERT INTO order_activities (order_id, position, kind, old_value, changed_by, changed_at)"
+                                    + " SELECT 'o1', 1, 'DIAGNOSIS_REPLACED', 'Worn pads', id, 'x' FROM user_accounts"))
+                    .as("a diagnosis without its fee and author")
+                    .isInstanceOf(SQLException.class);
+        }
+    }
+
+    @Test
     void ordersStoredBeforePaymentsStartWithoutAnyAndEntriesAreChecked() throws SQLException {
         flyway("14").migrate();
         storeAcceptedOrder();

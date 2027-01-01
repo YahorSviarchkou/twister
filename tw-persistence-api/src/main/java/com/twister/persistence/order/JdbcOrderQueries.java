@@ -165,6 +165,7 @@ public class JdbcOrderQueries implements OrderQueries {
                                 key,
                                 OrderStatus::valueOf),
                         dueDateMoves(key),
+                        earlierDiagnoses(key),
                         payments(key),
                         Set.of()));
     }
@@ -285,6 +286,26 @@ public class JdbcOrderQueries implements OrderQueries {
                 .query((rows, number) -> new OrderCard.DueDateMove(
                         LocalDate.parse(rows.getString("old_value")),
                         LocalDate.parse(rows.getString("new_value")),
+                        new UserId(UUID.fromString(rows.getString("changed_by"))),
+                        rows.getString("display_name"),
+                        StoredInstants.parse(rows.getString("changed_at"))))
+                .list();
+    }
+
+    private List<OrderCard.EarlierDiagnosis> earlierDiagnoses(String orderKey) {
+        return jdbc.sql("SELECT a.old_value, a.old_fee, a.old_by, b.display_name AS old_by_name, a.old_at,"
+                        + " a.changed_by, u.display_name, a.changed_at"
+                        + " FROM order_activities a LEFT JOIN user_accounts u ON u.id = a.changed_by"
+                        + " LEFT JOIN user_accounts b ON b.id = a.old_by"
+                        + " WHERE a.order_id = ? AND a.kind = 'DIAGNOSIS_REPLACED' ORDER BY a.position")
+                .param(orderKey)
+                .query((rows, number) -> new OrderCard.EarlierDiagnosis(
+                        new OrderCard.Diagnosis(
+                                rows.getString("old_value"),
+                                new Money(rows.getLong("old_fee")),
+                                new UserId(UUID.fromString(rows.getString("old_by"))),
+                                rows.getString("old_by_name"),
+                                StoredInstants.parse(rows.getString("old_at"))),
                         new UserId(UUID.fromString(rows.getString("changed_by"))),
                         rows.getString("display_name"),
                         StoredInstants.parse(rows.getString("changed_at"))))
