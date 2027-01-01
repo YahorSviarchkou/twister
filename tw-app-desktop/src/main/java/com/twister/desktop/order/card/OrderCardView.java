@@ -295,7 +295,7 @@ public class OrderCardView {
         model.whenDiagnosisUnsaved(this::askAboutUnsavedDiagnosis);
         findings.textProperty().bindBidirectional(model.findingsProperty());
         fee.textProperty().bindBidirectional(model.feeProperty());
-        fee.setOnSeveralValues(() -> model.diagnosisErrorKeyProperty().set("money.severalValues"));
+        fee.reportTo(model.diagnosisErrorKeyProperty(), "money.severalValues");
         var editable =
                 model.mayDiagnoseProperty().and(model.diagnosisBusyProperty().not());
         findings.editableProperty().bind(editable);

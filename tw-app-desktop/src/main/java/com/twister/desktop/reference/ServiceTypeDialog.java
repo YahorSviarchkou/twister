@@ -62,7 +62,7 @@ public class ServiceTypeDialog {
         name.textProperty().bindBidirectional(model.nameProperty());
         description.textProperty().bindBidirectional(model.descriptionProperty());
         price.textProperty().bindBidirectional(model.priceProperty());
-        price.setOnSeveralValues(() -> model.errorKeyProperty().set("money.severalValues"));
+        price.reportTo(model.errorKeyProperty(), "money.severalValues");
         var fields = new FormFields(messages, error, model.errorKeyProperty(), this::errorField);
         fields.field(nameLabel, name);
         fields.field(descriptionLabel, description);
