@@ -64,6 +64,8 @@ public class IntakeViewModel {
 
     private final StringProperty query = new SimpleStringProperty("");
     private final ObservableList<CustomerMatch> matches = FXCollections.observableArrayList();
+    // What the matches were found by.
+    private String matchedQuery;
     private final BooleanProperty nobodyFound = new SimpleBooleanProperty();
     private final ObjectProperty<CustomerMatch> customer = new SimpleObjectProperty<>();
     private final ObservableList<OwnedVehicle> vehicles = FXCollections.observableArrayList();
@@ -139,6 +141,7 @@ public class IntakeViewModel {
                     // A slow answer to an earlier query must not replace the list of the current one.
                     if (text.equals(query.get())) {
                         matches.setAll(found);
+                        matchedQuery = text;
                         nobodyFound.set(found.isEmpty());
                     }
                 },
@@ -161,6 +164,18 @@ public class IntakeViewModel {
                             .ifPresent(vehicle::set);
                 },
                 refused -> errorKey.set(refused.messageKey()));
+    }
+
+    /** Takes in a customer from the matches, unless the query has changed since and they belong to the old one. */
+    public void chooseMatch(CustomerMatch match) {
+        if (match != null && matchesAreCurrent()) {
+            choose(match);
+        }
+    }
+
+    /** Whether the matches answer the query as it stands; while typing they are of the query before. */
+    public boolean matchesAreCurrent() {
+        return !matches.isEmpty() && query.get().equals(matchedQuery);
     }
 
     /** Takes this customer in; their only vehicle is picked at once. */

@@ -331,7 +331,7 @@ public class IntakeView {
             }
         });
         query.setOnKeyPressed(event -> {
-            if (event.getCode() == KeyCode.DOWN && !model.matches().isEmpty()) {
+            if (event.getCode() == KeyCode.DOWN && model.matchesAreCurrent()) {
                 matches.requestFocus();
                 matches.getSelectionModel().selectFirst();
             }
@@ -512,10 +512,7 @@ public class IntakeView {
     }
 
     private void chooseSelectedMatch() {
-        CustomerMatch match = matches.getSelectionModel().getSelectedItem();
-        if (match != null) {
-            model.choose(match);
-        }
+        model.chooseMatch(matches.getSelectionModel().getSelectedItem());
     }
 
     @FXML

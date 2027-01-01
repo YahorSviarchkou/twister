@@ -698,4 +698,19 @@ class IntakeViewModelTest {
         intake.newCustomer().nameProperty().set("Vera");
         intake.newCustomer().phoneProperty().set("+375 33 111-22-3" + surname.length());
     }
+
+    @Test
+    void aMatchOfTheQueryBeforeIsNotTakenIn() {
+        search("anna");
+        CustomerMatch anna = model.matches().getFirst();
+
+        model.queryProperty().set("29 999");
+        model.chooseMatch(anna);
+        assertThat(model.matchesAreCurrent()).isFalse();
+        assertThat(model.customerProperty().get()).isNull();
+
+        search("anna");
+        model.chooseMatch(model.matches().getFirst());
+        assertThat(model.customerProperty().get().id()).isEqualTo(ivanova);
+    }
 }

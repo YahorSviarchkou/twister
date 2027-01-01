@@ -71,6 +71,7 @@ import java.util.function.Consumer;
 import java.util.stream.Stream;
 import javafx.application.Platform;
 import javafx.event.Event;
+import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
@@ -435,19 +436,39 @@ abstract class CustomersLayoutTest {
                 root.applyCss();
                 root.layout();
                 var table = (TableView<?>) root.lookup("#table");
-                double columns = table.getVisibleLeafColumns().stream()
-                        .mapToDouble(TableColumn::getWidth)
-                        .sum();
                 assertThat(table.getVisibleLeafColumns()).hasSize(6);
-                assertThat(columns).isLessThanOrEqualTo(table.getWidth());
+                // With room for the bar that scrolls many orders.
+                assertThat(table.getVisibleLeafColumns().stream()
+                                .mapToDouble(TableColumn::getMinWidth)
+                                .sum())
+                        .isLessThanOrEqualTo(table.getWidth() - 16);
+                assertThat(table.getVisibleLeafColumns().stream()
+                                .mapToDouble(TableColumn::getWidth)
+                                .sum())
+                        .isLessThanOrEqualTo(table.getWidth());
                 assertThat(visibleTexts(table).toList())
                         .extracting(Labeled::getText)
                         .contains(PHONE, context.getBean(FxMessages.class).get("orders.due.OVERDUE"));
+                assertUnder(table, PHONE, NAME);
+                assertUnder(
+                        table,
+                        context.getBean(FxMessages.class).get("orders.due.OVERDUE"),
+                        DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT)
+                                .withLocale(context.getBean(FxMessages.class).locale())
+                                .format(LocalDate.of(2026, 12, 10)));
                 visibleTexts(table)
                         .filter(label -> !NAME.equals(label.getText()))
                         .forEach(CustomersLayoutTest::assertWholeText);
                 return null;
             });
+            onFx(() -> {
+                stage.setWidth(1200);
+                return null;
+            });
+            await(() -> ((TableView<?>) root.lookup("#table"))
+                            .getVisibleLeafColumns()
+                            .size()
+                    == 7);
         } finally {
             orders.update("UPDATE repair_orders SET due_date = ?", due);
         }
@@ -703,6 +724,23 @@ abstract class CustomersLayoutTest {
                     own, parent.getChildrenUnmodifiable().stream().flatMap(CustomersLayoutTest::visibleTexts));
         }
         return own;
+    }
+
+    private static void assertUnder(Node table, String lower, String upper) {
+        assertThat(textBounds(table, lower).getMinY())
+                .as("%s under %s", lower, upper)
+                .isGreaterThanOrEqualTo(textBounds(table, upper).getMaxY() - 1);
+    }
+
+    private static Bounds textBounds(Node table, String text) {
+        return table.lookupAll(".text").stream()
+                .filter(node -> node instanceof Text shown
+                        && (shown.getText().equals(text)
+                                || shown.getText().endsWith("...")
+                                        && text.startsWith(shown.getText().replace("...", ""))))
+                .findFirst()
+                .map(node -> node.localToScene(node.getBoundsInLocal()))
+                .orElseThrow(() -> new AssertionError("no text " + text));
     }
 
     // A label may hold another one as its graphic, so its own text is among those found.

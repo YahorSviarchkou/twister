@@ -7,7 +7,6 @@ import com.twister.desktop.shared.OrderOpener;
 import com.twister.domain.access.Permission;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderStatus;
-import com.twister.domain.shared.Money;
 import com.twister.workflow.access.AccessPolicy;
 import com.twister.workflow.order.Board;
 import com.twister.workflow.order.BoardRow;
@@ -277,8 +276,7 @@ public class OrdersViewModel {
 
     /** Whether nobody has priced the work yet, which is not the same as work for nothing. */
     public static boolean awaitsEstimate(BoardRow row) {
-        return (row.status() == OrderStatus.ACCEPTED || row.status() == OrderStatus.DIAGNOSIS)
-                && row.estimateTotal().equals(Money.ZERO);
+        return (row.status() == OrderStatus.ACCEPTED || row.status() == OrderStatus.DIAGNOSIS) && !row.hasWork();
     }
 
     private static boolean cancellable(OrderStatus status) {

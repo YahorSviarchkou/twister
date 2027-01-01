@@ -229,7 +229,16 @@ public class ShellView {
 
     @FXML
     void findOrder() {
-        model.findOrder(findOrder.getText(), findOrder::clear, notifier::error);
+        String number = findOrder.getText();
+        model.findOrder(
+                number,
+                () -> {
+                    // The next number may be half typed already.
+                    if (number.equals(findOrder.getText())) {
+                        findOrder.clear();
+                    }
+                },
+                notifier::error);
     }
 
     @FXML
