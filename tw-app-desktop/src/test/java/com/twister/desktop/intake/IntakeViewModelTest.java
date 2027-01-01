@@ -216,13 +216,15 @@ class IntakeViewModelTest {
     }
 
     @Test
-    void theNewVehicleFormNeedsOnlyTheName() {
+    void theNewVehicleFormNeedsTheTypeAndTheName() {
         chooseIvanova();
         model.openNewVehicle();
         var form = model.newVehicle();
 
-        assertThat(form.missingFieldsProperty().getValue()).containsExactly("intake.required.vehicleName");
+        assertThat(form.missingFieldsProperty().getValue())
+                .containsExactly("intake.vehicle.type", "intake.required.vehicleName");
 
+        form.typeAndBrand().typeProperty().set(new VehicleTypeChoice(1, "BIKE"));
         form.nameProperty().set(" ");
         form.yearProperty().set("2021");
 

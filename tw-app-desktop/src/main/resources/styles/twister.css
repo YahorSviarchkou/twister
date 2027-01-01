@@ -725,6 +725,11 @@
     -fx-alignment: CENTER_RIGHT;
 }
 
+/* Two lines: the phone under the name, "overdue" under the date. */
+.tw-orders-table .table-row-cell {
+    -fx-cell-size: 54px;
+}
+
 .tw-orders-table .table-row-cell:overdue {
     -fx-background-color: -tw-status-red-bg;
 }
@@ -735,6 +740,12 @@
 
 .tw-orders-table .table-row-cell:overdue .tw-due-cell {
     -fx-text-fill: -tw-danger;
+}
+
+.tw-due-late {
+    -fx-font-size: 12px;
+    -fx-text-fill: -tw-danger;
+    -fx-graphic-text-gap: 4px;
 }
 
 .tw-due-cell .ikonli-font-icon {

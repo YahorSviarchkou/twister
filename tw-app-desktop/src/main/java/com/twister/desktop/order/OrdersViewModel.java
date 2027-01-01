@@ -3,9 +3,11 @@ package com.twister.desktop.order;
 import com.twister.desktop.shared.Background;
 import com.twister.desktop.shared.EmptyList;
 import com.twister.desktop.shared.IntakeStarter;
+import com.twister.desktop.shared.OrderOpener;
 import com.twister.domain.access.Permission;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderStatus;
+import com.twister.domain.shared.Money;
 import com.twister.workflow.access.AccessPolicy;
 import com.twister.workflow.order.Board;
 import com.twister.workflow.order.BoardRow;
@@ -55,6 +57,7 @@ public class OrdersViewModel {
 
     private final ShowBoardHandler showBoard;
     private final CancelOrderHandler cancel;
+    private final OrderOpener byNumber;
     private final OrdersChangedRelay changes;
     private final AccessPolicy access;
     private final CurrentActor actor;
@@ -88,12 +91,14 @@ public class OrdersViewModel {
     public OrdersViewModel(
             ShowBoardHandler showBoard,
             CancelOrderHandler cancel,
+            OrderOpener byNumber,
             OrdersChangedRelay changes,
             AccessPolicy access,
             CurrentActor actor,
             Background background) {
         this.showBoard = showBoard;
         this.cancel = cancel;
+        this.byNumber = byNumber;
         this.changes = changes;
         this.access = access;
         this.actor = actor;
@@ -139,6 +144,15 @@ public class OrdersViewModel {
         }
         this.text = next;
         filterChanged();
+    }
+
+    /**
+     * Searches at once, and opens the card when the text is the whole number of an order: the table shows only the
+     * chosen statuses, but a scanned tag may belong to any.
+     */
+    public void submit(String text) {
+        search(text);
+        byNumber.open(this.text, opened -> {}, errorKey::set);
     }
 
     /** Empties the search and keeps the chosen groups or the preset. */
@@ -259,6 +273,12 @@ public class OrdersViewModel {
         return Stream.of(row.customerSurname(), row.customerName(), row.customerPatronymic())
                 .filter(part -> part != null && !part.isBlank())
                 .collect(Collectors.joining(" "));
+    }
+
+    /** Whether nobody has priced the work yet, which is not the same as work for nothing. */
+    public static boolean awaitsEstimate(BoardRow row) {
+        return (row.status() == OrderStatus.ACCEPTED || row.status() == OrderStatus.DIAGNOSIS)
+                && row.estimateTotal().equals(Money.ZERO);
     }
 
     private static boolean cancellable(OrderStatus status) {

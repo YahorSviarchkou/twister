@@ -92,6 +92,13 @@ class CustomersViewModelTest {
         model.nextPage();
 
         assertThat(model.pagerProperty().get()).isEqualTo(new Pager(101, 101, 101));
+        assertThat(model.pagerProperty().get().page()).isEqualTo(3);
+        assertThat(model.pagerProperty().get().pages()).isEqualTo(3);
+        model.openPage(1);
+        assertThat(model.pagerProperty().get()).isEqualTo(new Pager(1, 50, 101));
+        model.openPage(4);
+        assertThat(model.pagerProperty().get()).isEqualTo(new Pager(1, 50, 101));
+        model.openPage(3);
         assertThat(model.pagerProperty().get().hasNext()).isFalse();
         assertThat(ids()).containsExactly(anna);
 

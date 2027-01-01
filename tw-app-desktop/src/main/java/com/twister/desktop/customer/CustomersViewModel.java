@@ -171,6 +171,15 @@ public class CustomersViewModel {
         }
     }
 
+    /** Shows this page of every customer, counted from 1. */
+    public void openPage(int page) {
+        Pager now = pager.get();
+        if (now != null && page >= 1 && page <= now.pages() && page != now.page()) {
+            offset = (page - 1) * LIMIT;
+            readList();
+        }
+    }
+
     /** Shows the previous page of every customer, if there is one. */
     public void previousPage() {
         Pager now = pager.get();
@@ -522,6 +531,15 @@ public class CustomersViewModel {
      * @param total how many customers there are
      */
     public record Pager(int from, int to, int total) {
+
+        /** The page shown, counted from 1. */
+        public int page() {
+            return Math.ceilDiv(from, LIMIT);
+        }
+
+        public int pages() {
+            return Math.ceilDiv(total, LIMIT);
+        }
 
         public boolean hasPrevious() {
             return from > 1;

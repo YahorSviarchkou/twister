@@ -8,6 +8,7 @@ import com.twister.desktop.shared.Background;
 import com.twister.desktop.shared.DirectBackground;
 import com.twister.desktop.shared.EmptyList;
 import com.twister.desktop.shared.HeldBackground;
+import com.twister.desktop.shared.OrderOpener;
 import com.twister.desktop.shared.RecordingIntakeStarter;
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.order.ApprovalChannel;
@@ -47,6 +48,11 @@ class OrdersViewModelTest {
 
     private final TestWorkflow workflow = new TestWorkflow();
     private final OrdersChangedRelay relay = new OrdersChangedRelay(Runnable::run);
+    private final List<String> numbers = new ArrayList<>();
+    private final OrderOpener byNumber = (number, onDone, onRefused) -> {
+        numbers.add(number);
+        onDone.accept(false);
+    };
     private final OrdersViewModel model = model(new DirectBackground());
 
     @Test
@@ -721,7 +727,8 @@ class OrdersViewModelTest {
     }
 
     private OrdersViewModel model(Background background, ShowBoardHandler board) {
-        return new OrdersViewModel(board, workflow.cancel, relay, workflow.access, workflow.session, background);
+        return new OrdersViewModel(
+                board, workflow.cancel, byNumber, relay, workflow.access, workflow.session, background);
     }
 
     private List<OrderId> ids() {
@@ -752,5 +759,25 @@ class OrdersViewModelTest {
         OrderId order = workflow.diagnosedOrder();
         workflow.closeWithoutRepair.handle(new CloseWithoutRepair(order));
         return order;
+    }
+
+    @Test
+    void enterSearchesAndLooksForTheOrderWithThisNumberInAnyStatus() {
+        workflow.newOrder();
+        model.shown();
+
+        model.submit(" 1999-0001 ");
+
+        assertThat(numbers).containsExactly("1999-0001");
+        assertThat(model.rows()).isEmpty();
+    }
+
+    @Test
+    void workNobodyPricedYetIsNotFree() {
+        OrderId id = workflow.newOrder();
+        model.shown();
+        assertThat(model.rows()).extracting(BoardRow::id).containsExactly(id);
+
+        assertThat(OrdersViewModel.awaitsEstimate(model.rows().getFirst())).isTrue();
     }
 }

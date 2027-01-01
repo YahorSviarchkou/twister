@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import javafx.scene.input.KeyCode;
@@ -355,5 +356,25 @@ class ShellViewModelTest {
 
         model.sideMenu().toggle();
         assertThat(model.sideMenu().isCollapsed()).isFalse();
+    }
+
+    @Test
+    void anOrderIsFoundByItsNumberAndAMissingOneIsExplained() {
+        var opened = new AtomicInteger();
+        var failed = new ArrayList<String>();
+        var anna = new Actor(UserId.newId(), "Anna", Set.of(Role.FRONT_DESK));
+        assertThat(model.mayFindOrder(anna)).isFalse();
+
+        model.setOrderOpener((number, onDone, onRefused) -> onDone.accept(number.equals("2026-0142")));
+
+        assertThat(model.mayFindOrder(anna)).isTrue();
+        model.findOrder(" ", opened::incrementAndGet, failed::add);
+        model.findOrder("2026-0142", opened::incrementAndGet, failed::add);
+        assertThat(opened).hasValue(1);
+        assertThat(failed).isEmpty();
+
+        model.findOrder("2026-0143", opened::incrementAndGet, failed::add);
+        assertThat(opened).hasValue(1);
+        assertThat(failed).containsExactly("shell.findOrder.none");
     }
 }

@@ -44,8 +44,7 @@ public class VehicleDialogViewModel {
     private final StringProperty description = new SimpleStringProperty("");
     private final StringProperty errorKey = new SimpleStringProperty();
     private final ReadOnlyObjectWrapper<VehicleId> saved = new ReadOnlyObjectWrapper<>();
-    private final ObservableValue<List<String>> missingFields = FormFields.missingFields(
-            new RequiredField("vehicleDialog.name", name.map(String::isBlank).orElse(true)));
+    private final ObservableValue<List<String>> missingFields;
     private CustomerId owner;
 
     public VehicleDialogViewModel(
@@ -56,6 +55,11 @@ public class VehicleDialogViewModel {
         this.register = register;
         saving = new Operation(background);
         typeAndBrand = new TypeAndBrand(choices, addBrand, background);
+        missingFields = FormFields.missingFields(
+                new RequiredField(
+                        "vehicleDialog.name", name.map(String::isBlank).orElse(true)),
+                new RequiredField(
+                        "vehicleDialog.type", typeAndBrand.typeProperty().isNull()));
     }
 
     /** Loads the vehicle types and brands to pick from. */

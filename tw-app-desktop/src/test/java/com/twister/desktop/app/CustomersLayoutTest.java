@@ -75,12 +75,16 @@ import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Labeled;
+import javafx.scene.control.ListView;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.TableCell;
+import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
+import javafx.scene.control.TextField;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.Pane;
@@ -88,6 +92,7 @@ import javafx.scene.layout.Region;
 import javafx.scene.text.Text;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -100,6 +105,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.annotation.DirtiesContext;
 
 /**
@@ -409,6 +415,93 @@ abstract class CustomersLayoutTest {
         });
     }
 
+    // Beside the open side panel at 1100 px: every column in full, the phone under the name.
+    @Test
+    void theOrdersTableFitsWithoutScrollingSideways() throws Exception {
+        onFx(() -> {
+            signInAndSeedOnce();
+            return null;
+        });
+        // Overdue shows one more line; the other tests share the order, so it gets its date back.
+        var orders = new JdbcTemplate(context.getBean(DataSource.class));
+        String due = orders.queryForObject("SELECT due_date FROM repair_orders", String.class);
+        orders.update("UPDATE repair_orders SET due_date = '2026-12-10'");
+        try {
+            var scene = show(OrdersView.class, view -> {}, SCREEN_WIDTH, SCREEN_HEIGHT);
+            Parent root = scene.getRoot();
+            await(() -> !((TableView<?>) root.lookup("#table")).getItems().isEmpty()
+                    && root.lookup("#table .tw-status-chip") != null);
+            onFx(() -> {
+                root.applyCss();
+                root.layout();
+                var table = (TableView<?>) root.lookup("#table");
+                double columns = table.getVisibleLeafColumns().stream()
+                        .mapToDouble(TableColumn::getWidth)
+                        .sum();
+                assertThat(table.getVisibleLeafColumns()).hasSize(6);
+                assertThat(columns).isLessThanOrEqualTo(table.getWidth());
+                assertThat(visibleTexts(table).toList())
+                        .extracting(Labeled::getText)
+                        .contains(PHONE, context.getBean(FxMessages.class).get("orders.due.OVERDUE"));
+                visibleTexts(table)
+                        .filter(label -> !NAME.equals(label.getText()))
+                        .forEach(CustomersLayoutTest::assertWholeText);
+                return null;
+            });
+        } finally {
+            orders.update("UPDATE repair_orders SET due_date = ?", due);
+        }
+    }
+
+    @Test
+    void theNewVehicleFieldsTakeTwoColumnsWithWholePrompts() throws Exception {
+        var scene = show(IntakeView.class, view -> {}, SCREEN_WIDTH, 900);
+        Parent root = scene.getRoot();
+        onFx(() -> {
+            ((TextField) root.lookup("#query")).setText(PHONE.substring(4));
+            return null;
+        });
+        await(() -> root.lookup("#matches").isVisible());
+        onFx(() -> {
+            root.applyCss();
+            root.layout();
+            var matches = (ListView<?>) root.lookup("#matches");
+            assertThat(matches.getHeight()).isLessThan(60);
+            assertThat(root.lookup("#matchesHint").isVisible()).isTrue();
+            matches.getSelectionModel().selectFirst();
+            matches.getOnMouseClicked().handle(null);
+            return null;
+        });
+        await(() -> root.lookup("#customerCard").isVisible());
+        onFx(() -> {
+            var add = (Button) ((Parent) root.lookup("#vehicles"))
+                    .getChildrenUnmodifiable()
+                    .getLast();
+            add.fire();
+            root.applyCss();
+            root.layout();
+            var type = root.lookup("#vehicleType").localToScene(0, 0);
+            var name = root.lookup("#vehicleName").localToScene(0, 0);
+            var brand = (Region) root.lookup("#vehicleBrand");
+            assertThat(name.getX()).isGreaterThan(type.getX() + 300);
+            assertThat(brand.localToScene(0, 0).getX()).isCloseTo(type.getX(), within(1.0));
+            assertThat(brand.localToScene(0, 0).getY()).isGreaterThan(type.getY());
+            for (String field : List.of("#vehicleName", "#vehicleBrand")) {
+                var input = root.lookup(field) instanceof ComboBox<?> box
+                        ? box.getEditor()
+                        : (TextField) root.lookup(field);
+                var prompt = new Text(input.getPromptText());
+                prompt.setFont(input.getFont());
+                assertThat(prompt.getLayoutBounds().getWidth())
+                        .as(input.getPromptText())
+                        .isLessThanOrEqualTo(input.getWidth()
+                                - input.getPadding().getLeft()
+                                - input.getPadding().getRight());
+            }
+            return null;
+        });
+    }
+
     @Test
     void theCardOffersNoCancellationBeforeTheOrderIsRead() throws Exception {
         onFx(() -> {
@@ -612,11 +705,13 @@ abstract class CustomersLayoutTest {
         return own;
     }
 
+    // A label may hold another one as its graphic, so its own text is among those found.
     private static void assertWholeText(Labeled labeled) {
-        assertThat(labeled.lookup(".text"))
+        assertThat(labeled.lookupAll(".text"))
                 .as("text skin for %s", labeled.getText())
-                .isInstanceOfSatisfying(
-                        Text.class, rendered -> assertThat(rendered.getText()).isEqualTo(labeled.getText()));
+                .filteredOn(Text.class::isInstance)
+                .extracting(rendered -> ((Text) rendered).getText())
+                .contains(labeled.getText());
     }
 
     private static void await(BooleanSupplier condition) throws Exception {

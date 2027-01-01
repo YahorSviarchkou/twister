@@ -16,6 +16,7 @@
     <Label text="%form.required.legend" styleClass="tw-muted, tw-form-legend"/>
     <Label fx:id="nameLabel" text="%vehicleDialog.name" styleClass="tw-field-label"/>
     <TextField fx:id="name" prefColumnCount="28" promptText="%vehicleDialog.name.prompt"/>
+    <Label text="%vehicleDialog.name.hint" styleClass="tw-muted" wrapText="true" minHeight="-Infinity"/>
     <HBox spacing="12">
         <VBox spacing="8" HBox.hgrow="ALWAYS">
             <Label fx:id="typeLabel" text="%vehicleDialog.type" styleClass="tw-field-label"/>

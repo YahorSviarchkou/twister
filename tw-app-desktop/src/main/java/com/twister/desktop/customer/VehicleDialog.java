@@ -95,6 +95,7 @@ public class VehicleDialog {
         fields.field(yearLabel, year);
         fields.field(descriptionLabel, description);
         fields.required(nameLabel);
+        fields.required(typeLabel);
         fields.submit(submit, stillNeeded, model.missingFieldsProperty(), model.busyProperty());
         cancel.disableProperty().bind(model.busyProperty());
         BusyWindow.holdOpenWhile(root, model.busyProperty());

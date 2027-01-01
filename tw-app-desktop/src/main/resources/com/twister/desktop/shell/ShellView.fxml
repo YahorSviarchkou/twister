@@ -5,6 +5,7 @@
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.MenuItem?>
 <?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.TextField?>
 <?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
@@ -97,8 +98,15 @@
             <BorderPane fx:id="content">
                 <top>
                     <HBox styleClass="tw-topbar">
-                        <!-- The search goes here, on the left; global actions stay at the right end. -->
-                        <HBox fx:id="topbarStart" styleClass="tw-topbar-start" HBox.hgrow="ALWAYS"/>
+                        <!-- The search is on the left; global actions stay at the right end. -->
+                        <HBox fx:id="topbarStart" styleClass="tw-topbar-start" HBox.hgrow="ALWAYS">
+                            <TextField fx:id="findOrder" promptText="%shell.findOrder.prompt" onAction="#findOrder"
+                                       prefColumnCount="20">
+                                <tooltip>
+                                    <Tooltip text="%shell.findOrder.tooltip"/>
+                                </tooltip>
+                            </TextField>
+                        </HBox>
                         <HBox styleClass="tw-topbar-actions">
                             <Button fx:id="newOrder" text="%shell.newOrder" onAction="#newOrder"
                                     contentDisplay="GRAPHIC_ONLY" styleClass="accent, tw-new-order">
