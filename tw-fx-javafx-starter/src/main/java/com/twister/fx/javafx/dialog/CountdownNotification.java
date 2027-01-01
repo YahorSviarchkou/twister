@@ -20,7 +20,8 @@ import javafx.scene.transform.Scale;
 /**
  * One notification of the {@link Notifier} with a thin bar along its bottom edge that shrinks toward the left edge
  * while the notification is shown. The bar's animation is its only clock: when it runs out, the notification is
- * dismissed. The mouse over the notification holds the clock.
+ * dismissed. The mouse over the notification holds the clock. One without a time has no bar and stays until it is
+ * closed.
  */
 final class CountdownNotification {
 
@@ -31,6 +32,8 @@ final class CountdownNotification {
     private static final double BORDER = 1;
     private static final double RADIUS = 4;
 
+    private final String kind;
+    private final String text;
     private final StackPane root;
     private final Region bar;
     private final Timeline countdown;
@@ -38,6 +41,7 @@ final class CountdownNotification {
     /**
      * @param kind the AtlantaFX style class of the kind ({@link Styles#ACCENT}, {@link Styles#SUCCESS}, …), for the
      *     notification and its bar
+     * @param visibleFor {@code null} for a notification that stays until it is closed
      * @param dismiss called once the time runs out or the close button is clicked
      */
     CountdownNotification(
@@ -46,6 +50,15 @@ final class CountdownNotification {
         notification.getStyleClass().addAll(kind, Styles.ELEVATED_1);
         notification.setMaxWidth(maxWidth);
         notification.setOnClose(event -> dismiss.accept(this));
+        root = new StackPane(notification);
+        root.setMaxWidth(maxWidth);
+        this.kind = kind;
+        this.text = text;
+        if (visibleFor == null) {
+            bar = null;
+            countdown = null;
+            return;
+        }
 
         bar = new Region();
         bar.getStyleClass().addAll(BAR_STYLE_CLASS, kind);
@@ -70,8 +83,7 @@ final class CountdownNotification {
         clip.heightProperty().bind(track.heightProperty().subtract(2 * BORDER));
         track.setClip(clip);
 
-        root = new StackPane(notification, track);
-        root.setMaxWidth(maxWidth);
+        root.getChildren().add(track);
         root.getStylesheets()
                 .add(CountdownNotification.class.getResource(STYLESHEET).toExternalForm());
         root.setOnMouseEntered(event -> hold());
@@ -89,12 +101,25 @@ final class CountdownNotification {
         return root;
     }
 
+    /** Whether it stays until it is closed. */
+    boolean stays() {
+        return countdown == null;
+    }
+
+    boolean says(String otherKind, String otherText) {
+        return kind.equals(otherKind) && text.equals(otherText);
+    }
+
     void start() {
-        countdown.playFromStart();
+        if (countdown != null) {
+            countdown.playFromStart();
+        }
     }
 
     void stop() {
-        countdown.stop();
+        if (countdown != null) {
+            countdown.stop();
+        }
     }
 
     Region bar() {

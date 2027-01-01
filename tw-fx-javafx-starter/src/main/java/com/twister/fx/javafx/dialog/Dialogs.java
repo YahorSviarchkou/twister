@@ -53,11 +53,19 @@ public class Dialogs {
         showAlert(AlertType.ERROR, "javafx.dialog.error.title", null, messages.get(key, args), closeButton());
     }
 
-    /** @return true only for OK, false for Cancel and for closing the window */
-    public boolean confirm(String key, Object... args) {
+    /**
+     * Asks before something that is hard to take back. The buttons name what they do, such as "Cancel the order" and
+     * "Keep it": next to a question about cancelling, OK and Cancel can be read either way.
+     *
+     * @param doKey the message key of the button that does it
+     * @param leaveKey the message key of the button that leaves everything as it is
+     * @param args the arguments of the question
+     * @return true only for the first button, false for the second and for closing the window
+     */
+    public boolean confirm(String key, String doKey, String leaveKey, Object... args) {
         FxThread.check();
-        var ok = okButton();
-        var cancel = new ButtonType(messages.get("javafx.dialog.cancel"), ButtonData.CANCEL_CLOSE);
+        var ok = new ButtonType(messages.get(doKey), ButtonData.OK_DONE);
+        var cancel = new ButtonType(messages.get(leaveKey), ButtonData.CANCEL_CLOSE);
         return showAlert(
                         AlertType.CONFIRMATION,
                         "javafx.dialog.confirm.title",
