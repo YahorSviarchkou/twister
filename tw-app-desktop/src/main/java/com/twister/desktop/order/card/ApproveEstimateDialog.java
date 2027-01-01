@@ -5,6 +5,7 @@ import com.twister.desktop.shared.ui.BusyWindow;
 import com.twister.desktop.shared.ui.MoneyFormat;
 import com.twister.desktop.shared.ui.MoneyLabel;
 import com.twister.domain.order.ApprovalChannel;
+import com.twister.fx.javafx.dialog.SuspendableDialog;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
 import com.twister.workflow.order.OrderCard;
@@ -29,7 +30,7 @@ import javafx.scene.layout.VBox;
  * {@link ApproveEstimateDialogViewModel}.
  */
 @FxView
-public class ApproveEstimateDialog {
+public class ApproveEstimateDialog implements SuspendableDialog {
 
     private final ApproveEstimateDialogViewModel model;
     private final FxMessages messages;

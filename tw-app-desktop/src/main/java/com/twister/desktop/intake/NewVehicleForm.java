@@ -17,6 +17,7 @@ import java.time.Clock;
 import java.time.Year;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
@@ -151,6 +152,13 @@ public class NewVehicleForm {
 
     private static String blankAsNull(String text) {
         return text.isBlank() ? null : text.strip();
+    }
+
+    /** Whether something is typed or picked that is not stored yet. */
+    boolean hasInput() {
+        return typeAndBrand.typeProperty().get() != null
+                || Stream.of(name, model, year, typeAndBrand.brandNameProperty())
+                        .anyMatch(text -> text.get() != null && !text.get().isBlank());
     }
 
     private void clear() {

@@ -4,6 +4,8 @@ import com.twister.domain.access.UserId;
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.order.Approval;
 import com.twister.domain.order.ApprovalChannel;
+import com.twister.domain.order.ContactChannel;
+import com.twister.domain.order.CustomerTold;
 import com.twister.domain.order.DiagnosisReplaced;
 import com.twister.domain.order.DiagnosticReport;
 import com.twister.domain.order.DueDateMoved;
@@ -43,7 +45,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * {@link OrderRepository} on the tables of {@code V5__repair_orders.sql}, {@code V6__order_due_date.sql},
- * {@code V10__order_activities.sql}, {@code V19__diagnosis_changes.sql}, {@code V11__extra_work_approval.sql},
+ * {@code V10__order_activities.sql}, {@code V19__diagnosis_changes.sql}, {@code V22__customer_told.sql}, {@code V11__extra_work_approval.sql},
  * {@code V15__order_payments.sql}, {@code V16__names_in_orders.sql} and {@code V17__intake_notes.sql}, with plain
  * SQL over the
  * {@link RepairOrder.Snapshot}: the aggregate is a tree of immutable values, and the version check is one conditional
@@ -273,6 +275,18 @@ public class JdbcOrderRepository implements OrderRepository {
                                     text(change.by().value()),
                                     StoredInstants.format(change.at()))
                             .update();
+                case CustomerTold told ->
+                    jdbc.sql(
+                                    "INSERT INTO order_activities (order_id, position, kind, new_value, changed_by, changed_at)"
+                                            + " VALUES (?, ?, 'CUSTOMER_TOLD', ?, ?, ?)"
+                                            + " ON CONFLICT (order_id, position) DO NOTHING")
+                            .params(
+                                    orderKey,
+                                    position,
+                                    told.channel().name(),
+                                    text(told.by().value()),
+                                    StoredInstants.format(told.at()))
+                            .update();
             }
         }
     }
@@ -295,6 +309,11 @@ public class JdbcOrderRepository implements OrderRepository {
                                         new Money(rows.getLong("old_fee")),
                                         new UserId(UUID.fromString(rows.getString("old_by"))),
                                         StoredInstants.parse(rows.getString("old_at"))),
+                                new UserId(UUID.fromString(rows.getString("changed_by"))),
+                                StoredInstants.parse(rows.getString("changed_at")));
+                    case "CUSTOMER_TOLD" ->
+                        new CustomerTold(
+                                ContactChannel.valueOf(rows.getString("new_value")),
                                 new UserId(UUID.fromString(rows.getString("changed_by"))),
                                 StoredInstants.parse(rows.getString("changed_at")));
                     default -> throw new IllegalStateException("Unknown order activity: " + rows.getString("kind"));

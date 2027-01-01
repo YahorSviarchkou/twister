@@ -6,6 +6,7 @@ import com.twister.domain.access.Actor;
 import com.twister.domain.access.Permission;
 import com.twister.domain.order.ApprovalChannel;
 import com.twister.domain.order.Balance;
+import com.twister.domain.order.ContactChannel;
 import com.twister.domain.order.OrderAction;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderStatus;
@@ -27,6 +28,8 @@ import com.twister.workflow.order.DeclineEstimateHandler;
 import com.twister.workflow.order.OpenOrder;
 import com.twister.workflow.order.OpenOrderHandler;
 import com.twister.workflow.order.OrderCard;
+import com.twister.workflow.order.RecordCustomerTold;
+import com.twister.workflow.order.RecordCustomerToldHandler;
 import com.twister.workflow.order.RecordDiagnosis;
 import com.twister.workflow.order.RecordDiagnosisHandler;
 import com.twister.workflow.order.StartDiagnosis;
@@ -108,6 +111,7 @@ public class OrderCardViewModel {
     private final DeclineEstimateHandler declineEstimate;
     private final CancelOrderHandler cancel;
     private final ChangeWorkItemStatusHandler changeWorkItem;
+    private final RecordCustomerToldHandler recordTold;
     private final CurrentActor actor;
     private final AccessPolicy access;
     private final Background background;
@@ -117,10 +121,12 @@ public class OrderCardViewModel {
     private final ObservableList<OrderAction> actions = FXCollections.observableArrayList();
     private final ObservableList<HistoryLine> history = FXCollections.observableArrayList();
     private final ReadOnlyBooleanWrapper mayDiagnose = new ReadOnlyBooleanWrapper();
+    private final ReadOnlyBooleanWrapper estimateBlocked = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper diagnosisBusy = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper mayChangeDueDate = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper mayChangeItems = new ReadOnlyBooleanWrapper();
     private final ReadOnlyObjectWrapper<WorkItemDialogViewModel.Mode> itemMode = new ReadOnlyObjectWrapper<>();
+    private final ReadOnlyBooleanWrapper mayTellCustomer = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper mayTakePayment = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper mayDecideExtraWork = new ReadOnlyBooleanWrapper();
     private final ReadOnlyIntegerWrapper pendingProposals = new ReadOnlyIntegerWrapper();
@@ -144,6 +150,7 @@ public class OrderCardViewModel {
             DeclineEstimateHandler declineEstimate,
             CancelOrderHandler cancel,
             ChangeWorkItemStatusHandler changeWorkItem,
+            RecordCustomerToldHandler recordTold,
             CurrentActor actor,
             AccessPolicy access,
             Background background,
@@ -156,6 +163,7 @@ public class OrderCardViewModel {
         this.declineEstimate = declineEstimate;
         this.cancel = cancel;
         this.changeWorkItem = changeWorkItem;
+        this.recordTold = recordTold;
         this.actor = actor;
         this.access = access;
         this.background = background;
@@ -237,10 +245,10 @@ public class OrderCardViewModel {
     }
 
     /**
-     * Runs the step once nothing typed would be lost by it. A refused save or step keeps the order in the diagnosis
-     * and the typing on the card.
+     * Runs the step once nothing typed would be lost by it, see {@link #whenDiagnosisUnsaved}. A refused save or step
+     * keeps the order in the diagnosis and the typing on the card.
      */
-    private void endDiagnosis(Runnable step) {
+    public void endDiagnosis(Runnable step) {
         if (diagnosisBusy.get()) {
             return;
         }
@@ -273,7 +281,8 @@ public class OrderCardViewModel {
                 () -> diagnosisBusy.set(false));
     }
 
-    private boolean diagnosisUnsaved() {
+    /** Whether findings or a fee are typed that are not stored. */
+    public boolean diagnosisUnsaved() {
         if (!mayDiagnose.get()) {
             return false;
         }
@@ -331,6 +340,13 @@ public class OrderCardViewModel {
         act(
                 id -> cancel.handle(new CancelOrder(id, expectedVersion, reason)),
                 loaded -> doneKey.set("orderCard.cancelled"));
+    }
+
+    /** Notes that the customer was told of the ready vehicle: after a call, or once the message is copied. */
+    public void customerTold(ContactChannel channel) {
+        act(
+                id -> recordTold.handle(new RecordCustomerTold(id, channel)),
+                loaded -> doneKey.set("orderCard.tell.done." + channel.name()));
     }
 
     /**
@@ -531,6 +547,11 @@ public class OrderCardViewModel {
         return mayDiagnose.getReadOnlyProperty();
     }
 
+    /** Whether the person could submit the estimate if nothing were missing; {@link NextStep} says what is. */
+    public ReadOnlyBooleanProperty estimateBlockedProperty() {
+        return estimateBlocked.getReadOnlyProperty();
+    }
+
     /** True while the diagnosis is being stored or ended; its fields wait. */
     public ReadOnlyBooleanProperty diagnosisBusyProperty() {
         return diagnosisBusy.getReadOnlyProperty();
@@ -539,6 +560,11 @@ public class OrderCardViewModel {
     /** Whether the person may record payments, which an order takes in every status. */
     public ReadOnlyBooleanProperty mayTakePaymentProperty() {
         return mayTakePayment.getReadOnlyProperty();
+    }
+
+    /** Whether the vehicle waits to be collected and the person may note that the customer was told. */
+    public ReadOnlyBooleanProperty mayTellCustomerProperty() {
+        return mayTellCustomer.getReadOnlyProperty();
     }
 
     public ReadOnlyBooleanProperty mayChangeDueDateProperty() {
@@ -666,6 +692,7 @@ public class OrderCardViewModel {
                 && status != OrderStatus.HANDED_OVER
                 && status != OrderStatus.CANCELLED);
         mayChangeItems.set(granted.contains(Permission.WORK_ITEM_CHANGE));
+        mayTellCustomer.set(status == OrderStatus.READY && granted.contains(Permission.ORDER_HAND_OVER));
         mayTakePayment.set(granted.contains(Permission.ORDER_TAKE_PAYMENT));
         if (!granted.contains(Permission.ORDER_DIAGNOSE)) {
             itemMode.set(null);
@@ -678,6 +705,7 @@ public class OrderCardViewModel {
         }
         mayDecideExtraWork.set(IN_REPAIR.contains(status) && granted.contains(Permission.ORDER_APPROVE_ESTIMATE));
         pendingProposals.set(read.order().pendingProposals());
+        estimateBlocked.set(mayDiagnose.get() && !read.missingForEstimate().isEmpty());
         actions.setAll(read.actions().stream()
                 .filter(action -> NEEDS.containsKey(action) && granted.contains(NEEDS.get(action)))
                 .sorted()

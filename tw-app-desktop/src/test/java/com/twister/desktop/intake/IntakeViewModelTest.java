@@ -109,6 +109,39 @@ class IntakeViewModelTest {
     }
 
     @Test
+    void onlyTypedInputIsWorthAQuestionBeforeLeaving() {
+        chooseIvanova();
+        assertThat(model.hasUnsavedInput()).as("a customer picked").isFalse();
+
+        model.complaintProperty().set("Puncture");
+        assertThat(model.hasUnsavedInput()).isTrue();
+        model.complaintProperty().set(" ");
+        assertThat(model.hasUnsavedInput()).isFalse();
+
+        model.openNewVehicle();
+        assertThat(model.hasUnsavedInput()).as("an empty form").isFalse();
+        model.newVehicle().nameProperty().set("Blue Cube");
+        assertThat(model.hasUnsavedInput()).isTrue();
+        model.newVehicle().nameProperty().set("");
+        model.newVehicle().typeAndBrand().brandNameProperty().set("Cube");
+        assertThat(model.hasUnsavedInput()).as("a brand typed").isTrue();
+        model.newVehicle().typeAndBrand().brandNameProperty().set("");
+        model.newVehicle()
+                .typeAndBrand()
+                .typeProperty()
+                .set(model.newVehicle().typeAndBrand().types().getFirst());
+        assertThat(model.hasUnsavedInput()).as("a type picked").isTrue();
+        model.newVehicle().cancel();
+
+        model.openNewCustomer();
+        model.newCustomer().nameProperty().set("Anna");
+        assertThat(model.hasUnsavedInput()).isTrue();
+
+        model.newIntake();
+        assertThat(model.hasUnsavedInput()).isFalse();
+    }
+
+    @Test
     void registersANewCustomerFromTheTypedPhone() {
         search("+375 33 765-43-21");
         model.openNewCustomer();

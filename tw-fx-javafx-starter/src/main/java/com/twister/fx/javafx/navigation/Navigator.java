@@ -27,7 +27,36 @@ public interface Navigator {
     /** @param prepare receives the controller before the screen is shown, to pass parameters */
     <C> C switchTo(Class<C> controllerType, Consumer<? super C> prepare);
 
-    /** @return false if there was nowhere to go back to */
+    /**
+     * As {@link #switchTo}, but asks first if an open screen has {@link UnsavedInput}. For every step a user takes;
+     * {@code switchTo} itself never asks, as for the screen of the next person.
+     *
+     * @return false if the user stays
+     */
+    default <C> boolean leaveFor(Class<C> controllerType, Consumer<? super C> prepare) {
+        if (!confirmLeaving()) {
+            return false;
+        }
+        switchTo(controllerType, prepare);
+        return true;
+    }
+
+    default <C> boolean leaveFor(Class<C> controllerType) {
+        return leaveFor(controllerType, controller -> {});
+    }
+
+    /**
+     * Asks whether to lose the {@link UnsavedInput} of the current screen and of those behind it.
+     *
+     * @return true if there is none or the user lets it go
+     */
+    boolean confirmLeaving();
+
+    /**
+     * Asks first if the current screen has {@link UnsavedInput}.
+     *
+     * @return false if there was nowhere to go back to or the user stays
+     */
     boolean back();
 
     ReadOnlyObjectProperty<View<?>> currentProperty();

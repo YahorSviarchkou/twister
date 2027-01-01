@@ -10,6 +10,7 @@ import com.twister.domain.order.OrderId;
 import com.twister.domain.order.WorkItemId;
 import com.twister.domain.shared.Money;
 import com.twister.fx.javafx.dialog.Dialogs;
+import com.twister.fx.javafx.dialog.SuspendableDialog;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
 import com.twister.workflow.reference.ServiceTypeRow;
@@ -44,7 +45,7 @@ import org.kordamp.ikonli.javafx.FontIcon;
  * {@link WorkItemDialogViewModel}.
  */
 @FxView
-public class WorkItemDialog {
+public class WorkItemDialog implements SuspendableDialog {
 
     private static final double PARTS_HEIGHT = 240;
 

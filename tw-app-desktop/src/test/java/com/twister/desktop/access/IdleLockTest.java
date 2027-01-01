@@ -15,7 +15,7 @@ class IdleLockTest {
     private final DesktopSession session = new DesktopSession(Runnable::run);
     private final AccessTestWorkflow workflow = new AccessTestWorkflow(session);
     private final SignInModeState modes = new SignInModeState(workflow.showSignInMode, session, new DirectBackground());
-    private final IdleLock lock = new IdleLock(session, modes, new AccessProperties(Duration.ofMinutes(10)));
+    private final IdleLock lock = new IdleLock(session, modes, null, new AccessProperties(Duration.ofMinutes(10)));
 
     @Test
     void locksAfterIdleTimeOnlyInPinMode() {

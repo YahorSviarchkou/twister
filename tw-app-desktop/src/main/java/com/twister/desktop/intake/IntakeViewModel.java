@@ -26,6 +26,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.stream.Stream;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
 import javafx.beans.binding.ObjectBinding;
@@ -278,6 +279,21 @@ public class IntakeViewModel {
         }
         newIntake();
         return true;
+    }
+
+    /**
+     * Whether something typed here is not stored: the order until it is accepted, or a customer or vehicle being
+     * registered. A customer and a vehicle only picked are found again at once.
+     */
+    public boolean hasUnsavedInput() {
+        return accepted.get() == null
+                && (Stream.of(complaint, condition, itemsLeft)
+                                .anyMatch(text ->
+                                        text.get() != null && !text.get().isBlank())
+                        || dueDate.get() != null
+                        || dueDateTyped.get()
+                        || newCustomer.hasInput()
+                        || newVehicle.hasInput());
     }
 
     /** Clears the screen for the next customer. */

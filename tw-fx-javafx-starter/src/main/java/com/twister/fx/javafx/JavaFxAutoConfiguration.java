@@ -91,8 +91,9 @@ public class JavaFxAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    Navigator navigator(ViewLoader views) {
-        return new StackNavigator(views);
+    Navigator navigator(ViewLoader views, Dialogs dialogs) {
+        return new StackNavigator(
+                views, () -> dialogs.confirm("javafx.unsaved.question", "javafx.unsaved.leave", "javafx.unsaved.stay"));
     }
 
     @Bean

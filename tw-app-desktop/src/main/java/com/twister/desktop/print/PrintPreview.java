@@ -44,7 +44,7 @@ public class PrintPreview {
         if (dialog.printed()) {
             notifier.success("print.printed");
         } else if (dialog.workshopWanted()) {
-            navigator.switchTo(WorkshopView.class);
+            navigator.leaveFor(WorkshopView.class);
         }
         return dialog.printed();
     }

@@ -365,11 +365,15 @@ public class OrdersView {
             private final Label proposals = new Label(null, new FontIcon(Feather.MESSAGE_CIRCLE));
             private final Tooltip proposalsTip = new Tooltip();
             private final HBox box = new HBox(6, chip, proposals);
+            private final Label since = new Label();
+            private final VBox lines = new VBox(2, box, since);
 
             {
                 proposals.getStyleClass().addAll("tw-proposals-marker", "tw-num");
                 proposals.setTooltip(proposalsTip);
                 box.setAlignment(Pos.CENTER_LEFT);
+                lines.setAlignment(Pos.CENTER_LEFT);
+                since.getStyleClass().addAll("tw-waiting", "tw-num");
             }
 
             @Override
@@ -386,7 +390,11 @@ public class OrdersView {
                     proposalsTip.setText(messages.get("orders.extraWork.pending", count));
                     proposals.setAccessibleText(proposalsTip.getText());
                 }
-                setGraphic(shown ? box : null);
+                boolean waits = shown && row.readySince() != null;
+                since.setText(waits ? messages.get("orders.ready.since", dates.format(row.readySince())) : null);
+                since.setVisible(waits);
+                since.setManaged(waits);
+                setGraphic(shown ? lines : null);
             }
         };
     }
@@ -396,9 +404,11 @@ public class OrdersView {
             private final Label warning =
                     new Label(messages.get("orders.due.OVERDUE"), new FontIcon(Feather.ALERT_TRIANGLE));
             private final Tooltip overdue = new Tooltip(messages.get("orders.overdue"));
+            private final Label told = new Label();
 
             {
                 warning.getStyleClass().add("tw-due-late");
+                told.getStyleClass().addAll("tw-waiting", "tw-num");
             }
 
             @Override
@@ -406,7 +416,15 @@ public class OrdersView {
                 super.updateItem(row, empty);
                 boolean late = !empty && row != null && row.overdue();
                 setText(empty || row == null ? null : dates.format(row.dueDate()));
-                setGraphic(late ? warning : null);
+                // A ready order is never late, so the two do not meet.
+                boolean waits = !empty && row != null && row.readySince() != null;
+                told.setText(
+                        !waits
+                                ? null
+                                : row.toldAt() == null
+                                        ? messages.get("orders.told.none")
+                                        : messages.get("orders.told", dates.format(row.toldAt())));
+                setGraphic(late ? warning : waits ? told : null);
                 setTooltip(late ? overdue : null);
             }
         };

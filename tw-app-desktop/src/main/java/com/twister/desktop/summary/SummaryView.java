@@ -150,7 +150,7 @@ public class SummaryView {
     }
 
     private void openOrders(OrdersPreset preset) {
-        navigator.switchTo(OrdersView.class, orders -> orders.show(preset));
+        navigator.leaveFor(OrdersView.class, orders -> orders.show(preset));
     }
 
     // Opened over the summary, so Back on the card returns here, where the summary is read again.

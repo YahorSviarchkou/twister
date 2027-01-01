@@ -20,6 +20,7 @@ import javafx.application.Platform;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.DialogPane;
+import javafx.scene.control.TextField;
 import javafx.scene.layout.Pane;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
@@ -56,6 +57,107 @@ class DialogsTest {
         when(views.load(Object.class)).thenReturn(view);
 
         assertStyle(() -> dialogs.showModal(Object.class, INFO_TITLE, controller -> {}), owner, StageStyle.UTILITY);
+    }
+
+    private static class Kept implements SuspendableDialog {}
+
+    @Test
+    void aSuspendedDialogComesBackAsItWasAndItsOpenerKeepsWaiting() throws Exception {
+        showOwner();
+        var outer = new TextField("typed");
+        var inner = new TextField("typed on top");
+        when(views.load(Kept.class))
+                .thenReturn(Fx.call(() -> new View<>(new Pane(outer), new Kept())))
+                .thenReturn(Fx.call(() -> new View<>(new Pane(inner), new Kept())));
+        var opener = open(Kept.class);
+        var openerOfInner = open(Kept.class);
+
+        Fx.run(dialogs::suspend);
+        Fx.run(() -> assertThat(Window.getWindows()).hasSize(1));
+        assertThat(opener.isDone()).isFalse();
+        assertThat(openerOfInner.isDone()).isFalse();
+
+        Fx.run(dialogs::resume);
+        Fx.run(() -> {
+            assertThat(outer.getText()).isEqualTo("typed");
+            assertThat(inner.getScene().getWindow().isShowing()).isTrue();
+            inner.getScene().getWindow().hide();
+        });
+        openerOfInner.get(Fx.TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        assertThat(opener.isDone()).isFalse();
+        Fx.run(() -> outer.getScene().getWindow().hide());
+        opener.get(Fx.TIMEOUT_SECONDS, TimeUnit.SECONDS);
+    }
+
+    @Test
+    void discardedDialogsEndForTheirOpenersWithoutComingBack() throws Exception {
+        showOwner();
+        when(views.load(Kept.class))
+                .thenReturn(Fx.call(() -> new View<>(new Pane(), new Kept())))
+                .thenReturn(Fx.call(() -> new View<>(new Pane(), new Kept())));
+        var opener = open(Kept.class);
+        var openerOfInner = open(Kept.class);
+        Fx.run(dialogs::suspend);
+
+        Fx.run(dialogs::discardSuspended);
+
+        openerOfInner.get(Fx.TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        opener.get(Fx.TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        Fx.run(dialogs::resume);
+        Fx.run(() -> assertThat(Window.getWindows()).hasSize(1));
+    }
+
+    @Test
+    void aDialogThatIsNotKeptClosesWithWhatLiesOverIt() throws Exception {
+        showOwner();
+        when(views.load(Object.class)).thenReturn(Fx.call(() -> new View<>(new Pane(), new Object())));
+        when(views.load(Kept.class)).thenReturn(Fx.call(() -> new View<>(new Pane(), new Kept())));
+        var opener = open(Object.class);
+        var openerOfInner = open(Kept.class);
+
+        Fx.run(dialogs::suspend);
+
+        openerOfInner.get(Fx.TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        opener.get(Fx.TIMEOUT_SECONDS, TimeUnit.SECONDS);
+    }
+
+    @Test
+    void closingTheAppEndsASuspendedDialog() throws Exception {
+        var owner = showOwner();
+        when(views.load(Kept.class)).thenReturn(Fx.call(() -> new View<>(new Pane(), new Kept())));
+        var opener = open(Kept.class);
+        Fx.run(dialogs::suspend);
+
+        Fx.run(owner::hide);
+
+        opener.get(Fx.TIMEOUT_SECONDS, TimeUnit.SECONDS);
+    }
+
+    @Test
+    void closingTheAppEndsSuspendedDialogsThatLieOverEachOther() throws Exception {
+        var owner = showOwner();
+        when(views.load(Kept.class))
+                .thenReturn(Fx.call(() -> new View<>(new Pane(), new Kept())))
+                .thenReturn(Fx.call(() -> new View<>(new Pane(), new Kept())));
+        var opener = open(Kept.class);
+        var openerOfInner = open(Kept.class);
+        Fx.run(() -> assertThat(((Stage) Window.getWindows().getLast()).getOwner())
+                .isNotNull()
+                .isNotEqualTo(owner));
+        Fx.run(dialogs::suspend);
+
+        Fx.run(owner::hide);
+
+        openerOfInner.get(Fx.TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        opener.get(Fx.TIMEOUT_SECONDS, TimeUnit.SECONDS);
+    }
+
+    /** Opens the dialog over the one opened last and returns once it is on the screen. */
+    private FutureTask<Void> open(Class<?> controller) throws Exception {
+        var opener = new FutureTask<Void>(() -> dialogs.showModal(controller, INFO_TITLE, opened -> {}), null);
+        Platform.runLater(opener);
+        Fx.run(() -> {});
+        return opener;
     }
 
     @Test

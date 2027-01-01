@@ -3,6 +3,7 @@ package com.twister.desktop.customer;
 import com.twister.desktop.shared.ui.BusyWindow;
 import com.twister.desktop.shared.ui.FormFields;
 import com.twister.domain.customer.CustomerId;
+import com.twister.fx.javafx.dialog.SuspendableDialog;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
 import com.twister.workflow.customer.CustomerMatch;
@@ -16,7 +17,7 @@ import javafx.scene.layout.VBox;
 
 /** The window to register a customer or change one's contacts; see {@link CustomerDialogViewModel}. */
 @FxView
-public class CustomerDialog {
+public class CustomerDialog implements SuspendableDialog {
 
     private final CustomerDialogViewModel model;
     private final FxMessages messages;

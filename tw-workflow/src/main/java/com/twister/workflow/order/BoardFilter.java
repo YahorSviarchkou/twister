@@ -14,6 +14,9 @@ import java.util.Set;
  * numberSequence} or {@code phoneDigits} is set, an order matches if its number has that sequence (and that year, if
  * {@code numberYear} is set) or its customer's phone contains those digits.
  *
+ * <p>Overdue orders come first, then by due date. When only ready orders are asked for, the one that has waited longest to
+ * be collected comes first.
+ *
  * @param statuses the statuses to show; empty shows every status
  * @param nameWords words that each occur in the customer's surname, name or patronymic, ignoring case
  * @param phoneDigits digits that occur in the customer's phone, which keeps only digits and a leading {@code +}
@@ -38,6 +41,11 @@ public record BoardFilter(
         SubjectId subject,
         DueFilter due,
         boolean owed) {
+
+    /** Whether only orders waiting to be collected are asked for. */
+    public boolean onlyReady() {
+        return statuses.equals(Set.of(OrderStatus.READY));
+    }
 
     public BoardFilter {
         statuses = statuses == null ? Set.of() : Set.copyOf(statuses);

@@ -8,6 +8,7 @@ import com.twister.desktop.shared.ui.MoneyFormat;
 import com.twister.desktop.shared.ui.NumberField;
 import com.twister.desktop.shared.ui.StatusChip;
 import com.twister.domain.order.ApprovalChannel;
+import com.twister.domain.order.ContactChannel;
 import com.twister.domain.order.OrderAction;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderStatus;
@@ -19,6 +20,7 @@ import com.twister.fx.javafx.dialog.Dialogs;
 import com.twister.fx.javafx.dialog.Notifier;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.navigation.Navigator;
+import com.twister.fx.javafx.navigation.UnsavedInput;
 import com.twister.fx.javafx.view.FxView;
 import com.twister.workflow.order.BoardRow;
 import com.twister.workflow.order.OrderCard;
@@ -58,6 +60,9 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.Tooltip;
+import javafx.scene.input.Clipboard;
+import javafx.scene.input.ClipboardContent;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
@@ -72,7 +77,7 @@ import org.kordamp.ikonli.javafx.FontIcon;
  * the order again whenever {@link OrdersChangedRelay} reports a change of it.
  */
 @FxView
-public class OrderCardView {
+public class OrderCardView implements UnsavedInput {
 
     // The order's own steps open on the estimate; once the work runs, the items matter most.
     private static final EnumSet<OrderStatus> ESTIMATE_FIRST =
@@ -120,6 +125,9 @@ public class OrderCardView {
     private Label phone;
 
     @FXML
+    private Label told;
+
+    @FXML
     private Label vehicle;
 
     @FXML
@@ -157,6 +165,15 @@ public class OrderCardView {
 
     @FXML
     private StackPane stepsBox;
+
+    @FXML
+    private FlowPane nextBox;
+
+    @FXML
+    private Label nextText;
+
+    @FXML
+    private Hyperlink nextLink;
 
     @FXML
     private Label pendingProposals;
@@ -247,6 +264,7 @@ public class OrderCardView {
     private final List<TableColumn<OrderCard.Item, String>> moneyColumns = new ArrayList<>();
     // One instance, so that the relay can tell it apart when the card leaves the screen.
     private final Consumer<Set<OrderId>> ordersChanged;
+    private NextStep nextStep;
     private boolean shownBefore;
     private boolean tabChosen;
 
@@ -335,6 +353,8 @@ public class OrderCardView {
         pendingProposals.managedProperty().bind(pendingProposals.visibleProperty());
         changeDueDate.managedProperty().bind(changeDueDate.visibleProperty());
         model.actions().addListener((ListChangeListener<OrderAction>) change -> showActions());
+        // A list of actions that stays empty tells nobody.
+        model.estimateBlockedProperty().addListener((observable, before, now) -> showActions());
         model.cardProperty().addListener((observable, before, card) -> fill(card));
         model.errorKeyProperty().addListener((observable, before, key) -> {
             if (key != null) {
@@ -346,6 +366,8 @@ public class OrderCardView {
                 notifier.success(key);
             }
         });
+        tabs.getSelectionModel().selectedItemProperty().addListener((observable, before, now) -> showNextLink());
+        showWhen(nextBox, false);
         root.sceneProperty().addListener((observable, before, scene) -> onScreen(scene != null));
     }
 
@@ -357,6 +379,11 @@ public class OrderCardView {
     @FXML
     void back() {
         navigator.back();
+    }
+
+    @Override
+    public boolean hasUnsavedInput() {
+        return model.diagnosisUnsaved();
     }
 
     /** Whether this card is about the order. */
@@ -432,6 +459,7 @@ public class OrderCardView {
         customer.setText(OrderCardViewModel.customerName(order));
         phone.setText(order.customerPhone() == null ? "" : order.customerPhone());
         showWhen(phone, order.customerPhone() != null);
+        showTold(card);
         vehicle.setText(order.subjectName() == null ? messages.get("orderCard.unknown") : order.subjectName());
         dueDate.setText(dates.format(order.dueDate()));
         dueDate.getStyleClass().remove("tw-overdue");
@@ -480,9 +508,75 @@ public class OrderCardView {
         shownCard = card;
         itemsTable.setItems(FXCollections.observableArrayList(card.items()));
         fitMoneyColumns(card);
+        showNextStep(NextStep.of(card));
         if (!tabChosen) {
             tabs.getSelectionModel().select(ESTIMATE_FIRST.contains(order.status()) ? diagnosisTab : itemsTab);
             tabChosen = true;
+        }
+    }
+
+    // While the vehicle waits: afterwards the history is enough.
+    private void showTold(OrderCard card) {
+        boolean waits = card.order().status() == OrderStatus.READY;
+        showWhen(told, waits);
+        if (!waits) {
+            return;
+        }
+        if (card.told().isEmpty()) {
+            told.setText(messages.get("orderCard.told.none"));
+            return;
+        }
+        OrderCard.Told last = card.told().getLast();
+        told.setText(messages.get(
+                "orderCard.told",
+                times.format(last.at()),
+                messages.get("order.contactChannel." + last.channel().name())));
+    }
+
+    private void showNextStep(NextStep next) {
+        nextStep = next;
+        showWhen(nextBox, next != null);
+        nextBox.getChildren().removeIf(node -> node.getStyleClass().contains("tw-next-condition"));
+        if (next == null) {
+            return;
+        }
+        nextText.setText(messages.get(
+                next.key(), next.args().stream().map(counts::format).toArray()));
+        int before = nextBox.getChildren().indexOf(nextLink);
+        for (NextStep.Condition condition : next.conditions()) {
+            var line = new Label(
+                    messages.get(condition.key()), new FontIcon(condition.met() ? "fth-check-circle" : "fth-circle"));
+            line.getStyleClass().addAll("tw-next-condition", condition.met() ? "tw-next-met" : "tw-next-missing");
+            line.setAccessibleText(messages.get(
+                    condition.met() ? "orderCard.next.met" : "orderCard.next.notMet", messages.get(condition.key())));
+            nextBox.getChildren().add(before++, line);
+        }
+        showNextLink();
+    }
+
+    // Only for who may take the step, and not when they are there already.
+    private void showNextLink() {
+        String key = switch (nextStep == null ? NextStep.Target.HEADER : nextStep.target()) {
+            case HEADER -> null;
+            case FINDINGS -> model.mayDiagnoseProperty().get() ? "orderCard.next.toFindings" : null;
+            case NEW_ITEM -> model.mayDiagnoseProperty().get() ? "orderCard.item.add" : null;
+            case WORK_ITEMS -> itemsTab.isSelected() ? null : "orderCard.next.toItems";
+        };
+        nextLink.setText(key == null ? "" : messages.get(key));
+        nextLink.setVisited(false);
+        showWhen(nextLink, key != null);
+    }
+
+    @FXML
+    void followNext() {
+        switch (nextStep.target()) {
+            case FINDINGS -> {
+                tabs.getSelectionModel().select(diagnosisTab);
+                findings.requestFocus();
+            }
+            case NEW_ITEM -> addItem();
+            case WORK_ITEMS -> tabs.getSelectionModel().select(itemsTab);
+            case HEADER -> {}
         }
     }
 
@@ -510,6 +604,9 @@ public class OrderCardView {
     private void showActions() {
         showWhen(cancelOrder, model.actions().contains(OrderAction.CANCEL));
         List<Node> buttons = new ArrayList<>();
+        if (model.mayTellCustomerProperty().get()) {
+            buttons.add(tellButton());
+        }
         for (OrderAction action : model.actions()) {
             if (action == OrderAction.CANCEL) {
                 continue;
@@ -521,7 +618,34 @@ public class OrderCardView {
             }
             buttons.add(button);
         }
+        if (model.estimateBlockedProperty().get()) {
+            // In its place already, so that the way on is in sight; the line of the next step says what is missing.
+            var submit = new Button(messages.get("order.action." + OrderAction.SUBMIT_ESTIMATE.name()));
+            submit.getStyleClass().add("accent");
+            submit.setDisable(true);
+            buttons.add(submit);
+        }
         actionsBox.getChildren().setAll(buttons);
+    }
+
+    private MenuButton tellButton() {
+        var copy = new MenuItem(messages.get("orderCard.tell.copy"), new FontIcon("fth-copy"));
+        copy.setOnAction(event -> copyReadyMessage());
+        var called = new MenuItem(messages.get("orderCard.tell.called"), new FontIcon("fth-phone"));
+        called.setOnAction(event -> model.customerTold(ContactChannel.PHONE));
+        var tell = new MenuButton(messages.get("orderCard.tell"), null, copy, called);
+        tell.setId("tellCustomer");
+        return tell;
+    }
+
+    private void copyReadyMessage() {
+        var message = new ClipboardContent();
+        message.putString(ReadyMessage.of(model.cardProperty().get().order(), messages));
+        if (Clipboard.getSystemClipboard().setContent(message)) {
+            model.customerTold(ContactChannel.MESSENGER);
+        } else {
+            notifier.error("orderCard.tell.copyFailed");
+        }
     }
 
     @FXML
@@ -557,19 +681,21 @@ public class OrderCardView {
                     controller.whenSaved(model::approved);
                 });
             }
-            case CANCEL -> {
-                var dialog = dialogs.showModal(
-                        CancelOrderDialog.class,
-                        "cancelDialog.title",
-                        controller -> controller.forOrder(
-                                card.order().number(), card.order().status()));
-                dialog.reason().ifPresent(reason -> model.cancel(card.order().version(), reason));
-            }
+            case CANCEL -> model.endDiagnosis(this::askReasonAndCancel);
             case HAND_OVER -> {
                 takeMoney(PaymentDialogViewModel.Mode.HAND_OVER, model::handedOver);
             }
             default -> throw new IllegalStateException("The order takes " + action + " by itself");
         }
+    }
+
+    private void askReasonAndCancel() {
+        BoardRow order = model.cardProperty().get().order();
+        var dialog = dialogs.showModal(
+                CancelOrderDialog.class,
+                "cancelDialog.title",
+                controller -> controller.forOrder(order.number(), order.status()));
+        dialog.reason().ifPresent(reason -> model.cancel(order.version(), reason));
     }
 
     @FXML
@@ -868,6 +994,11 @@ public class OrderCardView {
                     money(before.fee()),
                     nameOrUnknown(before.byName()),
                     times.format(before.at()));
+        }
+        if (line.told() != null) {
+            return messages.get(
+                    "orderCard.history.told",
+                    messages.get("order.contactChannel." + line.told().channel().name()));
         }
         String to = messages.get(line.toKey());
         return line.fromKey() == null ? to : messages.get("orderCard.history.change", messages.get(line.fromKey()), to);

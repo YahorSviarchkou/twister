@@ -48,6 +48,7 @@
                 <Label text="%orderCard.customer" styleClass="tw-field-label"/>
                 <Label fx:id="customer" styleClass="tw-strong"/>
                 <Label fx:id="phone" styleClass="tw-num, tw-muted"/>
+                <Label fx:id="told" styleClass="tw-muted"/>
             </VBox>
             <VBox spacing="2">
                 <Label text="%orderCard.vehicle" styleClass="tw-field-label"/>
@@ -77,6 +78,11 @@
             </VBox>
         </FlowPane>
         <StackPane fx:id="stepsBox"/>
+        <FlowPane fx:id="nextBox" hgap="12" vgap="4" rowValignment="CENTER" styleClass="tw-next-step">
+            <Label text="%orderCard.next" styleClass="tw-field-label"/>
+            <Label fx:id="nextText" styleClass="tw-strong"/>
+            <Hyperlink fx:id="nextLink" onAction="#followNext"/>
+        </FlowPane>
         <!-- Shown on every tab: a pending proposal keeps the order from becoming ready. -->
         <Label fx:id="pendingProposals" styleClass="tw-extra-work-pending" wrapText="true">
             <graphic>

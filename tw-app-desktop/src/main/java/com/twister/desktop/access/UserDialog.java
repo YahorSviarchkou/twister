@@ -3,6 +3,7 @@ package com.twister.desktop.access;
 import com.twister.desktop.shared.ui.BusyWindow;
 import com.twister.desktop.shared.ui.FormFields;
 import com.twister.domain.access.Role;
+import com.twister.fx.javafx.dialog.SuspendableDialog;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
 import com.twister.workflow.access.UserSummary;
@@ -23,7 +24,7 @@ import lombok.RequiredArgsConstructor;
 /** The window to add or edit a person; see {@link UserDialogViewModel}. */
 @FxView
 @RequiredArgsConstructor
-public class UserDialog {
+public class UserDialog implements SuspendableDialog {
 
     private final UserDialogViewModel model;
     private final FxMessages messages;
@@ -133,6 +134,21 @@ public class UserDialog {
         submit.setText(messages.get("form.saveChanges"));
         pinFields.setVisible(false);
         pinFields.setManaged(false);
+    }
+
+    /** What to do when the save is refused because the person changed since the list was read. */
+    public void whenOutdated(Runnable refresh) {
+        model.errorKeyProperty().addListener((observable, before, key) -> {
+            if ("user.stale".equals(key)) {
+                refresh.run();
+            }
+        });
+    }
+
+    /** The name and the roles may wait for the same person, a PIN may not. */
+    @Override
+    public void suspending() {
+        model.clearPins();
     }
 
     /** Whether the person was stored before the window closed. */

@@ -5,6 +5,7 @@ import com.twister.desktop.shared.ui.FormFields;
 import com.twister.desktop.shared.ui.MoneyFormat;
 import com.twister.desktop.shared.ui.NumberField;
 import com.twister.domain.shared.Money;
+import com.twister.fx.javafx.dialog.SuspendableDialog;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
 import com.twister.workflow.stock.SpareRow;
@@ -22,7 +23,7 @@ import lombok.RequiredArgsConstructor;
 /** The window to add or change a spare; see {@link SpareDialogViewModel}. */
 @FxView
 @RequiredArgsConstructor
-public class SpareDialog {
+public class SpareDialog implements SuspendableDialog {
 
     private final SpareDialogViewModel model;
     private final FxMessages messages;

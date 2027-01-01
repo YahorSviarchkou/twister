@@ -4,6 +4,7 @@ import com.twister.domain.access.UserId;
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.order.ApprovalChannel;
 import com.twister.domain.order.Balance;
+import com.twister.domain.order.ContactChannel;
 import com.twister.domain.order.IntakeNotes;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderNumber;
@@ -25,6 +26,7 @@ import com.twister.workflow.order.OrderQueries;
 import com.twister.workflow.order.StatusEntry;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -84,6 +86,12 @@ public class JdbcOrderQueries implements OrderQueries {
                     + " ORDER BY s.position DESC LIMIT 1) = 'PROPOSED') AS pending_proposals,"
                     + " EXISTS (SELECT 1 FROM work_items w WHERE w.order_id = o.id AND " + ACTIVE_WORK
                     + ") AS has_work,"
+                    + " CASE o.status WHEN 'READY' THEN (SELECT r.changed_at FROM order_status_changes r"
+                    + " WHERE r.order_id = o.id AND r.to_status = 'READY' ORDER BY r.position DESC LIMIT 1) END"
+                    + " AS ready_since,"
+                    + " CASE o.status WHEN 'READY' THEN (SELECT t.changed_at FROM order_activities t"
+                    + " WHERE t.order_id = o.id AND t.kind = 'CUSTOMER_TOLD' ORDER BY t.position DESC LIMIT 1) END"
+                    + " AS told_at,"
                     + " (" + OVERDUE + ") AS overdue";
     private static final String FROM = " FROM repair_orders o JOIN customers c ON c.id = o.customer_id";
 
@@ -106,7 +114,9 @@ public class JdbcOrderQueries implements OrderQueries {
         params.put("limit", filter.limit());
         params.put("offset", filter.offset());
         List<BoardRow> rows = jdbc.sql("SELECT " + ROW_COLUMNS + FROM + where
-                        + " ORDER BY overdue DESC, o.due_date, o.number_year, o.number_sequence"
+                        + " ORDER BY "
+                        + (filter.onlyReady() ? "ready_since, " : "")
+                        + "overdue DESC, o.due_date, o.number_year, o.number_sequence"
                         + " LIMIT :limit OFFSET :offset")
                 .params(params)
                 .query(JdbcOrderQueries::row)
@@ -169,6 +179,7 @@ public class JdbcOrderQueries implements OrderQueries {
                                 OrderStatus::valueOf),
                         dueDateMoves(key),
                         earlierDiagnoses(key),
+                        told(key),
                         payments(key),
                         Set.of()));
     }
@@ -315,6 +326,19 @@ public class JdbcOrderQueries implements OrderQueries {
                 .list();
     }
 
+    private List<OrderCard.Told> told(String orderKey) {
+        return jdbc.sql("SELECT a.new_value, a.changed_by, u.display_name, a.changed_at"
+                        + " FROM order_activities a LEFT JOIN user_accounts u ON u.id = a.changed_by"
+                        + " WHERE a.order_id = ? AND a.kind = 'CUSTOMER_TOLD' ORDER BY a.position")
+                .param(orderKey)
+                .query((rows, number) -> new OrderCard.Told(
+                        ContactChannel.valueOf(rows.getString("new_value")),
+                        userId(rows.getString("changed_by")),
+                        rows.getString("display_name"),
+                        StoredInstants.parse(rows.getString("changed_at"))))
+                .list();
+    }
+
     private List<OrderCard.PaymentLine> payments(String orderKey) {
         return jdbc.sql("SELECT m.kind, m.amount, m.method, m.receipt_number, m.note, m.recorded_by, u.display_name,"
                         + " m.recorded_at FROM order_payments m LEFT JOIN user_accounts u ON u.id = m.recorded_by"
@@ -371,7 +395,13 @@ public class JdbcOrderQueries implements OrderQueries {
                 LocalDate.parse(rows.getString("due_date")),
                 rows.getBoolean("overdue"),
                 rows.getInt("pending_proposals"),
+                instant(rows.getString("ready_since")),
+                instant(rows.getString("told_at")),
                 rows.getLong("version"));
+    }
+
+    private static Instant instant(String stored) {
+        return stored == null ? null : StoredInstants.parse(stored);
     }
 
     private static OrderCard.Diagnosis diagnosis(ResultSet rows) throws SQLException {

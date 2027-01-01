@@ -7,6 +7,7 @@ import com.twister.desktop.shared.ui.NumberField;
 import com.twister.domain.order.Balance;
 import com.twister.domain.order.PaymentMethod;
 import com.twister.domain.shared.Money;
+import com.twister.fx.javafx.dialog.SuspendableDialog;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
 import com.twister.workflow.order.BoardRow;
@@ -27,7 +28,7 @@ import javafx.scene.layout.VBox;
 
 /** The window to take a payment, correct one, or hand the vehicle over; see {@link PaymentDialogViewModel}. */
 @FxView
-public class PaymentDialog {
+public class PaymentDialog implements SuspendableDialog {
 
     private final PaymentDialogViewModel model;
     private final FxMessages messages;

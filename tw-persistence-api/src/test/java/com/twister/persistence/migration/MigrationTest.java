@@ -414,6 +414,38 @@ class MigrationTest {
     }
 
     @Test
+    void theActivityLogSurvivesKeepingWhenTheCustomerWasTold() throws SQLException {
+        flyway("21").migrate();
+        storeAcceptedOrder();
+        try (var connection = DriverManager.getConnection(url);
+                var statement = connection.createStatement()) {
+            statement.executeUpdate(
+                    "INSERT INTO order_activities (order_id, position, kind, old_value, old_fee, old_by,"
+                            + " old_at, changed_by, changed_at) SELECT 'o1', 0, 'DIAGNOSIS_REPLACED', 'Worn pads', 500, id,"
+                            + " '2026-12-05T10:00:00.000000000Z', id, '2026-12-05T11:00:00.000000000Z'"
+                            + " FROM user_accounts LIMIT 1");
+        }
+
+        flyway().migrate();
+
+        assertThat(query("SELECT kind || ' ' || old_value || ' ' || old_fee || ' ' || old_at || ' ' || changed_at"
+                        + " FROM order_activities WHERE old_by = changed_by"))
+                .containsExactly("DIAGNOSIS_REPLACED Worn pads 500 2026-12-05T10:00:00.000000000Z"
+                        + " 2026-12-05T11:00:00.000000000Z");
+        try (var connection = DriverManager.getConnection(url);
+                var statement = connection.createStatement()) {
+            String told = "INSERT INTO order_activities (order_id, position, kind, new_value, changed_by, changed_at)"
+                    + " SELECT 'o1', 1, 'CUSTOMER_TOLD', %s, id, 'x' FROM user_accounts LIMIT 1";
+            for (String wrong : List.of("NULL", "'LETTER'")) {
+                assertThatThrownBy(() -> statement.executeUpdate(told.formatted(wrong)))
+                        .as(wrong)
+                        .isInstanceOf(SQLException.class);
+            }
+            statement.executeUpdate(told.formatted("'PHONE'"));
+        }
+    }
+
+    @Test
     void ordersStoredBeforePaymentsStartWithoutAnyAndEntriesAreChecked() throws SQLException {
         flyway("14").migrate();
         storeAcceptedOrder();

@@ -307,10 +307,15 @@ public class ShellView {
         bottomMenu.setManaged(bottomMenu.isVisible());
         showCollapsed();
         markCurrent(navigator.currentProperty().get());
-        if (model.switchesTo(actor)) {
+        boolean someoneElse = model.switchesTo(actor);
+        if (someoneElse) {
+            dialogs.discardSuspended();
             navigator.switchTo(sections.getFirst().items().getFirst().screen());
         }
         focusScreen();
+        if (!someoneElse) {
+            dialogs.resume();
+        }
     }
 
     // The sign-in screen held the focus; left alone, the scene hands it to its first control, the panel's toggle.
@@ -452,7 +457,7 @@ public class ShellView {
         }
         button.setAccessibleText(title);
         button.setMaxWidth(Double.MAX_VALUE);
-        button.setOnAction(event -> navigator.switchTo(item.screen()));
+        button.setOnAction(event -> navigator.leaveFor(item.screen()));
         return button;
     }
 

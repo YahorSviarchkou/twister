@@ -232,7 +232,7 @@ abstract class ModalDialogTextsTest {
     @Test
     void theChangesOfAnotherOwnerAskForThePinAndFit() throws Exception {
         var messages = context.getBean(FxMessages.class);
-        var owner = new UserSummary(UserId.newId(), "Konstantin Konstantinopolsky", Set.of(Role.OWNER), true);
+        var owner = new UserSummary(UserId.newId(), "Konstantin Konstantinopolsky", Set.of(Role.OWNER), true, 0);
 
         showForm(OwnerChangeDialog.class, "ownerChange.title", dialog -> dialog.prepare(owner));
         Stage leaves = await(() -> dialogWindow("#intro"));
@@ -473,6 +473,8 @@ abstract class ModalDialogTextsTest {
                 LocalDate.of(2026, 12, 8),
                 false,
                 0,
+                now,
+                null,
                 5);
         return new OrderCard(
                 row,
@@ -481,6 +483,7 @@ abstract class ModalDialogTextsTest {
                 null,
                 List.of(),
                 List.of(new StatusEntry<>(null, OrderStatus.READY, mechanic, "Oleg", now, null)),
+                List.of(),
                 List.of(),
                 List.of(),
                 List.of(),

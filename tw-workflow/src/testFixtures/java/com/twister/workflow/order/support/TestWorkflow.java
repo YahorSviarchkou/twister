@@ -40,6 +40,7 @@ import com.twister.workflow.order.OrderRepository;
 import com.twister.workflow.order.PaymentEntry;
 import com.twister.workflow.order.ProposeExtraWork;
 import com.twister.workflow.order.ProposeExtraWorkHandler;
+import com.twister.workflow.order.RecordCustomerToldHandler;
 import com.twister.workflow.order.RecordDiagnosis;
 import com.twister.workflow.order.RecordDiagnosisHandler;
 import com.twister.workflow.order.RecordPayment;
@@ -96,6 +97,7 @@ public class TestWorkflow {
     public final HandOverOrderHandler handOver;
     public final RecordPaymentHandler recordPayment;
     public final ChangeDueDateHandler changeDueDate;
+    public final RecordCustomerToldHandler recordCustomerTold;
     /** Empty unless a test fills them: work on an order names services and spares only by id. */
     public final InMemoryReferenceDao<ServiceType> serviceTypes = new InMemoryReferenceDao<>();
 
@@ -131,6 +133,7 @@ public class TestWorkflow {
         handOver = new HandOverOrderHandler(changes);
         recordPayment = new RecordPaymentHandler(changes);
         changeDueDate = new ChangeDueDateHandler(changes, clock);
+        recordCustomerTold = new RecordCustomerToldHandler(changes);
         showBoard = new ShowBoardHandler(queries, subjects, session, access, clock);
         find = new FindOrderHandler(queries, session, access, clock);
         showSummary = new ShowSummaryHandler(queries, subjects, session, access, clock);

@@ -95,6 +95,11 @@ public class AccessTestWorkflow {
     }
 
     /** Signs the person in to {@link #session}. */
+    /** The version the staff list shows for the person now. */
+    public long versionOf(UserId id) {
+        return users.get(id).version();
+    }
+
     public void signedInAs(UserAccount account) {
         session.actor = users.get(account.id()).toActor();
     }

@@ -147,7 +147,8 @@ public class UserDialogViewModel {
             }
             action = () -> create.handle(command);
         } else {
-            var command = new UpdateUser(editing.get().userId(), name.get(), chosen, confirmation);
+            var command =
+                    new UpdateUser(editing.get().userId(), editing.get().version(), name.get(), chosen, confirmation);
             action = () -> update.handle(command);
         }
         saving.run(
@@ -167,6 +168,12 @@ public class UserDialogViewModel {
                                     ? "userDialog.ownerNeedsPin"
                                     : refused.messageKey());
                 });
+    }
+
+    public void clearPins() {
+        pin.set("");
+        pinRepeat.set("");
+        ownerPin.set("");
     }
 
     /** Whether a change is being stored: a second click must not store it, or count a wrong PIN, twice. */

@@ -377,6 +377,20 @@ public final class RepairOrder {
     }
 
     /**
+     * Notes in the activity log that the customer was told the vehicle is ready; it may be told more than once. Raises
+     * {@link CustomerInformed} for listeners.
+     *
+     * @throws DomainException {@code order.contact.notReady} unless the order is ready
+     */
+    public void recordCustomerTold(ContactChannel channel, UserId by, Instant at) {
+        if (status() != OrderStatus.READY) {
+            throw new DomainException("order.contact.notReady", status());
+        }
+        activities.add(new CustomerTold(channel, by, at));
+        pendingEvents.add(new CustomerInformed(id, by, at));
+    }
+
+    /**
      * Moves the day the vehicle is promised back while the order is still open. Logs the move and raises
      * {@link DueDateChanged} for listeners. The same date changes nothing.
      *
@@ -616,6 +630,10 @@ public final class RepairOrder {
             }
             if (activity instanceof DiagnosisReplaced && diagnosis == null) {
                 throw inconsistent("an earlier diagnosis without a current one");
+            }
+            if (activity instanceof CustomerTold
+                    && history.stream().noneMatch(change -> change.to() == OrderStatus.READY)) {
+                throw inconsistent("the customer told about an order that was never ready");
             }
         }
         if (lastMovedTo != null && !lastMovedTo.equals(dueDate)) {

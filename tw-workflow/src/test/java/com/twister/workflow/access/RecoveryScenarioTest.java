@@ -195,7 +195,8 @@ class RecoveryScenarioTest {
                 "access.recovery.none",
                 () -> workflow.confirmCode.handle(new ConfirmRecoveryCodeSaved(owner, manager.code())));
         workflow.session.actor = manager.actor();
-        workflow.updateUser.handle(new UpdateUser(owner, "Anna", Set.of(Role.MECHANIC), OLD_PIN));
+        workflow.updateUser.handle(
+                new UpdateUser(owner, workflow.versionOf(owner), "Anna", Set.of(Role.MECHANIC), OLD_PIN));
 
         workflow.session.actor = account.toActor();
         assertKey("access.recovery.notOwner", () -> issue(OLD_PIN));
@@ -237,7 +238,8 @@ class RecoveryScenarioTest {
         RecoveryCode replacement = issue(OLD_PIN);
 
         workflow.signedInAs(manager);
-        workflow.updateUser.handle(new UpdateUser(owner, "Ivan", Set.of(Role.FRONT_DESK), new Pin("1111")));
+        workflow.updateUser.handle(
+                new UpdateUser(owner, workflow.versionOf(owner), "Ivan", Set.of(Role.FRONT_DESK), new Pin("1111")));
 
         assertThat(workflow.users.get(owner).recoveryCode()).isEmpty();
         assertThat(workflow.recover.handle(new RecoverWithCode(owner, replacement.value(), NEW_PIN)))

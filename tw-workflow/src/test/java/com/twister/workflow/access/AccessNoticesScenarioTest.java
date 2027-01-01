@@ -102,7 +102,8 @@ class AccessNoticesScenarioTest {
 
         UserId hired = workflow.createUser.handle(new CreateUser("Hired", Set.of(Role.OWNER), PIN, NEW_PIN));
         assertReadsFromNow(hired);
-        workflow.updateUser.handle(new UpdateUser(promoted, "Promoted", Set.of(Role.OWNER), NEW_PIN));
+        workflow.updateUser.handle(
+                new UpdateUser(promoted, workflow.versionOf(promoted), "Promoted", Set.of(Role.OWNER), NEW_PIN));
         assertReadsFromNow(promoted);
         workflow.reactivate.handle(new ReactivateUser(returning, NEW_PIN));
         assertReadsFromNow(returning);
