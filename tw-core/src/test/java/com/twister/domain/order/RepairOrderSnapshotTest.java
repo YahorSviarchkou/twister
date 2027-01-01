@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import com.twister.domain.shared.DomainException;
 import com.twister.domain.shared.Money;
 import com.twister.domain.shared.StatusChange;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -83,6 +84,27 @@ class RepairOrderSnapshotTest {
                         new DueDateMoved(DUE, first, FRONT_DESK, firstMoveAt),
                         new DueDateMoved(first, second, FRONT_DESK, secondMoveAt)),
                 restored.activities());
+    }
+
+    // Issue 226: the clock ran days ahead at intake, was corrected, and the date moved before the recorded intake day.
+    @Test
+    void restoresADateMovedAfterTheClockWasCorrected() {
+        LocalDate wrongToday = TODAY.plusDays(40);
+        RepairOrder order = TestOrders.accepted(wrongToday.plusDays(1), NOW.plus(Duration.ofDays(40)), wrongToday);
+        order.changeDueDate(order.dueDate(), TODAY.plusDays(2), TODAY, FRONT_DESK, NOW);
+
+        assertEquals(order.snapshot(), RepairOrder.restore(order.snapshot()).snapshot());
+    }
+
+    @Test
+    void restoresTheEarlierVersionsOfADiagnosis() {
+        RepairOrder order = TestOrders.diagnosed();
+        DiagnosticReport first = order.diagnosis().orElseThrow();
+        order.recordDiagnosis("Bent rotor", new Money(700), FRONT_DESK, NOW.plusSeconds(5));
+
+        RepairOrder restored = RepairOrder.restore(order.snapshot());
+
+        assertEquals(List.of(new DiagnosisReplaced(first, FRONT_DESK, NOW.plusSeconds(5))), restored.activities());
     }
 
     @Test
@@ -200,6 +222,22 @@ class RepairOrderSnapshotTest {
                     List.of(
                             new DueDateMoved(DUE.minusDays(3), DUE.minusDays(2), FRONT_DESK, NOW),
                             new DueDateMoved(DUE.minusDays(1), DUE, FRONT_DESK, NOW))));
+        }
+
+        @Test
+        void rejectsAMoveIntoThePastOfItsOwnDay() {
+            RepairOrder.Snapshot base = TestOrders.accepted().snapshot();
+
+            assertInconsistent(withActivities(
+                    base, List.of(new DueDateMoved(DUE.plusDays(90), DUE, FRONT_DESK, NOW.plus(Duration.ofDays(60))))));
+        }
+
+        @Test
+        void rejectsAnEarlierDiagnosisWithoutACurrentOne() {
+            RepairOrder.Snapshot base = TestOrders.accepted().snapshot();
+            var earlier = new DiagnosticReport("Worn pads", Money.ZERO, MECHANIC, NOW);
+
+            assertInconsistent(withActivities(base, List.of(new DiagnosisReplaced(earlier, MECHANIC, NOW))));
         }
 
         @Test

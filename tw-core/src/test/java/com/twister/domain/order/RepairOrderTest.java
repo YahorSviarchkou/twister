@@ -26,6 +26,7 @@ import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 
 class RepairOrderTest {
 
@@ -160,6 +161,60 @@ class RepairOrderTest {
             assertEquals("Worn pads and a bent rotor", report.findings());
             assertEquals(new Money(700), report.fee());
             assertEquals(MECHANIC, report.diagnosedBy());
+        }
+
+        @Test
+        void theSameDiagnosisAgainChangesNothing() {
+            RepairOrder order = TestOrders.diagnosed();
+            DiagnosticReport first = order.diagnosis().orElseThrow();
+            order.pullEvents();
+
+            order.recordDiagnosis(first.findings(), first.fee(), FRONT_DESK, NOW.plusSeconds(5));
+
+            assertEquals(first, order.diagnosis().orElseThrow());
+            assertEquals(List.of(), order.activities());
+            assertEquals(List.of(), order.pullEvents());
+        }
+
+        // Issue 225: items that each fit came to a sum that could not be read back.
+        @Test
+        void chargesBeyondTheLimitAreRefusedBeforeTheyAreAdded() {
+            RepairOrder order = TestOrders.diagnosed();
+            Money half = new Money(Money.LIMIT.minor() / 2);
+            WorkItem first = order.addWorkItem(1L, half, List.of(), MECHANIC, NOW);
+            var before = order.snapshot();
+            var huge = new Money(Long.MAX_VALUE);
+
+            assertTooLarge(() -> order.addWorkItem(1L, half.plus(new Money(1_000)), List.of(), MECHANIC, NOW));
+            assertTooLarge(() -> order.addWorkItem(1L, huge, List.of(), MECHANIC, NOW));
+            assertTooLarge(() -> order.addWorkItem(
+                    1L, Money.ZERO, List.of(new PartLine(1L, 10_000, new Money(Long.MAX_VALUE / 2))), MECHANIC, NOW));
+            assertTooLarge(() -> order.recordDiagnosis("Worn pads", half.plus(new Money(1)), MECHANIC, NOW));
+            assertTooLarge(() -> order.recordPayment(
+                    order.version(),
+                    new Payment(PaymentKind.PAYMENT, huge, PaymentMethod.CASH, null, null, FRONT_DESK, NOW)));
+            assertEquals(before, order.snapshot());
+
+            // A cancelled item no longer counts.
+            order.changeWorkItem(first.id(), first.status(), WorkItemAction.CANCEL, order.version(), MECHANIC, NOW);
+            order.addWorkItem(1L, half.plus(new Money(1_000)), List.of(), MECHANIC, NOW);
+        }
+
+        @Test
+        void oneItemTakesALimitedQuantityOfAPart() {
+            RepairOrder order = TestOrders.diagnosed();
+            var tooMany = List.of(new PartLine(1L, PartLine.MAX_QUANTITY + 1, new Money(1)));
+
+            var error = assertThrows(
+                    DomainException.class, () -> order.addWorkItem(1L, Money.ZERO, tooMany, MECHANIC, NOW));
+
+            assertEquals("workItem.part.quantity.tooLarge", error.messageKey());
+        }
+
+        private static void assertTooLarge(Executable change) {
+            assertEquals(
+                    "money.tooLarge",
+                    assertThrows(DomainException.class, change).messageKey());
         }
 
         @Test

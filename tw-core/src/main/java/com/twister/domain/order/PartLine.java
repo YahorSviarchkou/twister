@@ -12,6 +12,9 @@ import java.util.Objects;
  */
 public record PartLine(long spareId, int quantity, Money unitPrice) {
 
+    /** The most of one part a new work item may take; a stored one is read whatever it has. */
+    public static final int MAX_QUANTITY = 10_000;
+
     public PartLine {
         if (quantity < 1) {
             throw new DomainException("workItem.part.quantity", quantity);
