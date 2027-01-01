@@ -20,9 +20,12 @@ import com.twister.domain.order.WorkItemAction;
 import com.twister.domain.order.WorkItemId;
 import com.twister.domain.order.WorkItemStatus;
 import com.twister.domain.order.WorkItemStatusChanged;
+import com.twister.domain.reference.ServiceType;
+import com.twister.domain.reference.Spare;
 import com.twister.domain.shared.DomainException;
 import com.twister.domain.shared.Money;
 import com.twister.domain.shared.StatusChange;
+import com.twister.workflow.order.support.SwitchableActor;
 import com.twister.workflow.order.support.TestWorkflow;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -294,5 +297,32 @@ class ExtraWorkScenarioTest {
     private void finish(WorkItemId item) {
         workflow.move(id, item, WorkItemAction.START);
         workflow.move(id, item, WorkItemAction.FINISH);
+    }
+
+    @Test
+    void whatIsNoLongerOfferedCannotBeAddedFromAnOldList() {
+        ServiceType chain = workflow.serviceTypes.save(
+                ServiceType.builder().name("Chain").retired(true).build());
+        ServiceType brakes =
+                workflow.serviceTypes.save(ServiceType.builder().name("Brakes").build());
+        Spare pads =
+                workflow.spares.save(Spare.builder().name("Pads").retired(true).build());
+        workflow.session.switchTo(SwitchableActor.OWNER);
+        OrderId id = workflow.diagnosedOrder();
+        List<PartLine> parts = List.of(new PartLine(pads.getId(), 1, new Money(100)));
+
+        assertThatThrownBy(() ->
+                        workflow.addWorkItem.handle(new AddWorkItem(id, chain.getId(), new Money(100), List.of())))
+                .hasFieldOrPropertyWithValue("messageKey", "serviceType.retired");
+        assertThatThrownBy(
+                        () -> workflow.addWorkItem.handle(new AddWorkItem(id, brakes.getId(), new Money(100), parts)))
+                .hasFieldOrPropertyWithValue("messageKey", "spare.retired");
+        assertThatThrownBy(() -> workflow.proposeExtraWork.handle(
+                        new ProposeExtraWork(id, chain.getId(), new Money(100), List.of())))
+                .hasFieldOrPropertyWithValue("messageKey", "serviceType.retired");
+        assertThat(workflow.stored(id).items()).isEmpty();
+
+        workflow.addWorkItem.handle(new AddWorkItem(id, brakes.getId(), new Money(100), List.of()));
+        assertThat(workflow.stored(id).items()).hasSize(1);
     }
 }
