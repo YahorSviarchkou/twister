@@ -62,7 +62,8 @@ val runtimeImage = tasks.register<Exec>("runtimeImage") {
     val modules = javafxModules
     inputs.files(modules)
     inputs.property("modules", javaModules)
-    inputs.property("jdk", jdk.map { it.asFile.path })
+    // The version, as a JDK may be updated in place.
+    inputs.file(jdk.map { it.file("release") })
     outputs.dir(image)
     onWindowsOnly()
     doFirst {
@@ -103,6 +104,11 @@ val appFiles = tasks.register<Sync>("appFiles") {
         includeEmptyDirs = false
     }
     into(layout.buildDirectory.dir("windows/app"))
+    val sqlite = layout.buildDirectory.file("windows/app/native/sqlitejdbc.dll")
+    doLast {
+        // Without it SQLite would unpack its own into the profile, and nobody would notice.
+        check(sqlite.get().asFile.isFile) { "sqlite-jdbc has no library for Windows at the expected place" }
+    }
 }
 
 val appImage = tasks.register<Exec>("appImage") {
@@ -147,10 +153,11 @@ val appImage = tasks.register<Exec>("appImage") {
         tools.exec.exec {
             commandLine("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script.asFile.path, "-Exe", exe)
         }
-        // Those of the Java runtime and of JavaFX are in runtime/legal.
+        // Those of the Java runtime are in runtime/legal. The jars of JavaFX have none, so they are in src/windows.
         tools.files.copy {
             from(libraries)
             from(fontLicense) { rename { "fonts-ibm-plex.txt" } }
+            from(packaging.dir("licenses"))
             into(parent.get().dir("$appName/licenses"))
         }
     }

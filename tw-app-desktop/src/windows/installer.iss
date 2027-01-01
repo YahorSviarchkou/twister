@@ -23,6 +23,8 @@ CloseApplications=no
 SetupIconFile=twister.ico
 UninstallDisplayIcon={app}\Twister.exe
 UninstallDisplayName=Twister
+; One setup at a time, as both would move the same folders.
+SetupMutex=TwisterDesktopSetup
 OutputDir={#OutputDir}
 OutputBaseFilename=Twister-{#AppVersion}-setup
 Compression=lzma2/max
@@ -37,15 +39,11 @@ Name: "ru"; MessagesFile: "compiler:Languages\Russian.isl"
 [CustomMessages]
 en.StillRunning=Twister is still running. Finish what is open in it, close it and run this setup again.
 ru.StillRunning=Twister ещё работает. Закончите в нём начатое, закройте его и запустите установку снова.
+en.FilesInUse=Another program is using the files of Twister. Close it or restart the computer, then run this setup again. Nothing has been changed.
+ru.FilesInUse=Файлы Twister заняты другой программой. Закройте её или перезагрузите компьютер и запустите установку снова. Ничего не изменилось.
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"
-
-[InstallDelete]
-; The jars carry their version in the name, so those of the version before would stay.
-Type: filesandordirs; Name: "{app}\app"
-Type: filesandordirs; Name: "{app}\runtime"
-Type: filesandordirs; Name: "{app}\licenses"
 
 [Files]
 Source: "{#AppImage}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -83,11 +81,121 @@ begin
     and (ExitCode = 0);
 end;
 
+{ An upgrade first moves the version before aside: its jars have other names and would stay, and Setup cannot undo what
+  it replaces or deletes. It comes back when the installation fails or is cancelled, or with the next setup when the
+  computer went off. It also cannot be started meanwhile. }
+const
+  PartCount = 4;
+
+var
+  Installed: Boolean;
+
+function Part(Index: Integer): String;
+begin
+  case Index of
+    0: Result := 'Twister.exe';
+    1: Result := 'app';
+    2: Result := 'runtime';
+  else
+    Result := 'licenses';
+  end;
+end;
+
+function Previous(): String;
+begin
+  Result := ExpandConstant('{app}\previous');
+end;
+
+function Exists(const Path: String): Boolean;
+begin
+  Result := FileExists(Path) or DirExists(Path);
+end;
+
+{ Only what was moved, so it also undoes a move that stopped half way. }
+procedure RestorePrevious();
+var
+  Index: Integer;
+  Current, Saved: String;
+begin
+  for Index := 0 to PartCount - 1 do
+  begin
+    Current := ExpandConstant('{app}\') + Part(Index);
+    Saved := Previous() + '\' + Part(Index);
+    if Exists(Saved) then
+    begin
+      if DirExists(Current) then
+        DelTree(Current, True, True, True)
+      else
+        DeleteFile(Current);
+      if not RenameFile(Saved, Current) then
+        Log('Could not restore ' + Current);
+    end;
+  end;
+  RemoveDir(Previous());
+end;
+
+function MovePrevious(): Boolean;
+var
+  Index: Integer;
+  Current: String;
+begin
+  Result := True;
+  for Index := 0 to PartCount - 1 do
+  begin
+    Current := ExpandConstant('{app}\') + Part(Index);
+    if Result and Exists(Current) then
+      Result := ForceDirectories(Previous()) and RenameFile(Current, Previous() + '\' + Part(Index));
+  end;
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
   if not CloseApp() then
+  begin
     Result := CustomMessage('StillRunning');
+    Exit;
+  end;
+  { Left by a setup that was cut off. }
+  RestorePrevious();
+  if not MovePrevious() then
+  begin
+    RestorePrevious();
+    Result := CustomMessage('FilesInUse');
+  end;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Replaced: String;
+begin
+  if CurStep = ssPostInstall then
+  begin
+    Installed := True;
+    { Under another name first: if a file of it cannot be deleted, a later setup must not bring it back. }
+    Replaced := ExpandConstant('{app}\replaced');
+    DelTree(Replaced, True, True, True);
+    if RenameFile(Previous(), Replaced) then
+      DelTree(Replaced, True, True, True);
+  end;
+end;
+
+procedure DeinitializeSetup();
+begin
+  { Without a folder the setup ended before it came to PrepareToInstall. }
+  if not Installed and (WizardForm <> nil) then
+    if (WizardDirValue() <> '') and DirExists(WizardDirValue() + '\previous') then
+      RestorePrevious();
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usPostUninstall then
+  begin
+    DelTree(ExpandConstant('{app}\previous'), True, True, True);
+    DelTree(ExpandConstant('{app}\replaced'), True, True, True);
+    RemoveDir(ExpandConstant('{app}'));
+  end;
 end;
 
 function InitializeUninstall(): Boolean;
