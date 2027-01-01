@@ -5,6 +5,7 @@ import com.twister.fx.javafx.splash.StartupSplash;
 import com.twister.fx.javafx.theme.ThemeManager;
 import com.twister.fx.javafx.window.WindowState;
 import java.util.List;
+import java.util.function.Consumer;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.scene.control.Alert;
@@ -14,7 +15,12 @@ import javafx.stage.Window;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.boot.context.event.ApplicationEnvironmentPreparedEvent;
+import org.springframework.boot.context.logging.LoggingApplicationListener;
+import org.springframework.context.ApplicationListener;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.core.Ordered;
+import org.springframework.core.env.ConfigurableEnvironment;
 
 /**
  * Runs Spring inside the JavaFX lifecycle: the context starts in {@link #init()}, {@link StageReadyEvent} is
@@ -24,17 +30,23 @@ import org.springframework.context.ConfigurableApplicationContext;
  * follow.
  *
  * <p>The class with {@code main} must not extend {@link Application}, otherwise the JVM refuses to start it from
- * the classpath. It calls {@code Application.launch(subclass, args)}. Exit with {@code Platform.exit()}.
+ * the classpath. It calls {@link SpringFxLauncher#launch}. Exit with {@code Platform.exit()}.
  *
  * <p>A {@link StartRefusedException} from the start of the context is shown in an alert, after which the application
- * exits without opening its window.
+ * exits without opening its window. After any other failure the alert says where the log is.
  */
 @Slf4j
 public abstract class SpringFxApplication extends Application {
 
+    // Static, as the launcher never sees the instance.
+    private static volatile boolean startSettled;
+
     private ConfigurableApplicationContext context;
     private StartupSplash splash;
     private StartRefusedException refusal;
+    private Throwable failure;
+    private volatile ConfigurableEnvironment environment;
+    private volatile boolean logOpen;
     private Thread.UncaughtExceptionHandler previousHandler;
 
     /** The {@code @SpringBootApplication} class of the assembly. */
@@ -49,14 +61,19 @@ public abstract class SpringFxApplication extends Application {
                     .headless(false)
                     .web(WebApplicationType.NONE)
                     .applicationStartup(splash.startup())
-                    .listeners(new DefaultLocale(), splash)
+                    .listeners(
+                            // Around the one that opens the log.
+                            new WhenPrepared(
+                                    LoggingApplicationListener.DEFAULT_ORDER - 1, prepared -> environment = prepared),
+                            new WhenPrepared(LoggingApplicationListener.DEFAULT_ORDER + 1, prepared -> logOpen = true),
+                            new DefaultLocale(),
+                            splash)
                     .run(getParameters().getRaw().toArray(String[]::new));
-        } catch (RuntimeException e) {
+        } catch (Throwable e) {
+            // Also an error, such as a native library that cannot be loaded. Shown by start(), on the FX thread.
             splash.close();
             refusal = StartRefusedException.find(e);
-            if (refusal == null) {
-                throw e;
-            }
+            failure = refusal == null ? e : null;
         }
     }
 
@@ -65,17 +82,24 @@ public abstract class SpringFxApplication extends Application {
         previousHandler = Thread.getDefaultUncaughtExceptionHandler();
         if (refusal != null) {
             showRefusal();
+            startSettled = true;
             return;
+        }
+        if (failure != null) {
+            throw explained(failure);
         }
         try {
             Thread.setDefaultUncaughtExceptionHandler(context.getBean(FxErrorHandler.class));
             context.getBean(ThemeManager.class).apply();
             context.getBean(WindowState.class).attach(primaryStage);
             context.publishEvent(new StageReadyEvent(primaryStage));
-        } catch (RuntimeException e) {
-            // The launcher only prints it to the console, which an installed application does not have.
+            startSettled = true;
+        } catch (Throwable e) {
             log.error("The application failed to start", e);
-            throw e;
+            splash.close();
+            // One message is enough, whatever else fails from here on.
+            context.getBeanProvider(FxErrorHandler.class).ifAvailable(FxErrorHandler::onlyLog);
+            throw explained(e);
         } finally {
             splash.close();
         }
@@ -93,6 +117,18 @@ public abstract class SpringFxApplication extends Application {
         }
     }
 
+    /** Whether the start succeeded or the user was told why it did not. */
+    static boolean startSettled() {
+        return startSettled;
+    }
+
+    /** What to throw after the user has closed the alert. */
+    private IllegalStateException explained(Throwable cause) {
+        new StartFailure(cause, environment, logOpen).show();
+        startSettled = true;
+        return new IllegalStateException("The application failed to start", cause);
+    }
+
     private void showRefusal() {
         if (refusal.getMessage().isEmpty()) {
             Platform.exit();
@@ -103,5 +139,19 @@ public abstract class SpringFxApplication extends Application {
         alert.setHeaderText(null);
         alert.showAndWait();
         Platform.exit();
+    }
+
+    private record WhenPrepared(int order, Consumer<ConfigurableEnvironment> action)
+            implements ApplicationListener<ApplicationEnvironmentPreparedEvent>, Ordered {
+
+        @Override
+        public void onApplicationEvent(ApplicationEnvironmentPreparedEvent event) {
+            action.accept(event.getEnvironment());
+        }
+
+        @Override
+        public int getOrder() {
+            return order;
+        }
     }
 }

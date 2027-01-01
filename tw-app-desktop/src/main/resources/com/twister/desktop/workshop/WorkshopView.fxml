@@ -14,8 +14,8 @@
 <?import com.twister.desktop.shared.ui.SectionHeader?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
-<!-- The settings screen (design Settings.dc.html): the workshop's details for documents, print, then the sign-in
-     section, which the view adds from the access package. Each section shows only for those who may use it. -->
+<!-- The settings screen (design Settings.dc.html): the workshop's details for documents, print, then the
+     sections the view adds: backup copies, sign-in and the version with the log. -->
 <VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml" fx:id="root"
       fx:controller="com.twister.desktop.workshop.WorkshopView" spacing="12" styleClass="tw-page"
       stylesheets="@WorkshopView.css">

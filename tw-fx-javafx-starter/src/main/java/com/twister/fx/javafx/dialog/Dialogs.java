@@ -1,6 +1,8 @@
 package com.twister.fx.javafx.dialog;
 
 import com.twister.fx.javafx.concurrent.FxThread;
+import com.twister.fx.javafx.error.LogLocation;
+import com.twister.fx.javafx.error.OpenLogButton;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.theme.ThemeManager;
 import com.twister.fx.javafx.view.View;
@@ -17,6 +19,7 @@ import javafx.scene.control.Alert.AlertType;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar.ButtonData;
 import javafx.scene.control.ButtonType;
+import javafx.scene.control.DialogPane;
 import javafx.scene.layout.Region;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
@@ -33,6 +36,7 @@ public class Dialogs {
     private final FxMessages messages;
     private final ViewLoader views;
     private final ThemeManager themes;
+    private final LogLocation log;
 
     public void info(String key, Object... args) {
         FxThread.check();
@@ -90,14 +94,22 @@ public class Dialogs {
                 .map(answers::get);
     }
 
-    /** The dialog for an error nobody handled. Technical details are in the log, not here. */
+    /** The dialog for an error nobody handled. Technical details are in the log, whose folder it opens. */
     public void unexpectedError() {
         FxThread.check();
+        boolean hasFile = log.file() != null;
         showAlert(
                 AlertType.ERROR,
                 "javafx.dialog.error.title",
                 messages.get("javafx.dialog.unexpected.header"),
-                messages.get("javafx.dialog.unexpected.message"),
+                hasFile
+                        ? messages.get("javafx.dialog.unexpected.messageWithLog", log.file())
+                        : messages.get("javafx.dialog.unexpected.message"),
+                pane -> {
+                    if (hasFile) {
+                        OpenLogButton.addTo(pane, messages.get("javafx.log.open"), log);
+                    }
+                },
                 closeButton());
     }
 
@@ -146,12 +158,23 @@ public class Dialogs {
 
     private Optional<ButtonType> showAlert(
             AlertType type, String titleKey, String header, String text, ButtonType... buttons) {
+        return showAlert(type, titleKey, header, text, pane -> {}, buttons);
+    }
+
+    private Optional<ButtonType> showAlert(
+            AlertType type,
+            String titleKey,
+            String header,
+            String text,
+            Consumer<DialogPane> prepare,
+            ButtonType... buttons) {
         var alert = new Alert(type, text, buttons);
         alert.setTitle(messages.get(titleKey));
         alert.setHeaderText(header);
         var pane = alert.getDialogPane();
         pane.setMinHeight(Region.USE_PREF_SIZE); // otherwise long translations are cut off
-        for (ButtonType button : buttons) {
+        prepare.accept(pane);
+        for (ButtonType button : pane.getButtonTypes()) {
             ((Button) pane.lookupButton(button)).setMinWidth(Region.USE_PREF_SIZE);
         }
         var activeWindow = ActiveWindow.find();

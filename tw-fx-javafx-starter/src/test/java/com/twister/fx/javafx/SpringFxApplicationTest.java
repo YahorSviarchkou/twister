@@ -124,10 +124,58 @@ class SpringFxApplicationTest {
 
     @Test
     void aFailedStartIsLoggedAndClosesTheContext() throws Exception {
-        Run run = launch("fail");
+        Path logFile = profile.resolve("app.log");
+
+        Run run = launch("fail", "--consumer.close-alerts", "--logging.file.name=" + logFile);
 
         assertThat(run.exitCode()).as(run.output()).isNotZero();
-        assertThat(run.output()).contains("The application failed to start", "shell failed", CLOSED_BY_STOP);
+        assertThat(run.output())
+                .contains("The application failed to start", "shell failed", CLOSED_BY_STOP)
+                .contains("ALERT ", logFile.toString(), "BUTTONS [Close, Open the log folder]");
+        assertThat(logFile).content().contains("shell failed");
+    }
+
+    @Test
+    void aContextThatDoesNotComeUpIsExplainedInTheSelectedLanguage() throws Exception {
+        Path logFile = profile.resolve("app.log");
+
+        Run run = launch(
+                "--consumer.close-alerts",
+                "--spring.application.name=Consumer",
+                "--twister.javafx.locale=ru",
+                "--twister.javafx.theme=nonsense",
+                "--logging.file.name=" + logFile);
+
+        assertThat(run.exitCode()).as(run.output()).isNotZero();
+        assertThat(run.output())
+                .contains("ALERT Consumer: Причина записана", logFile.toString(), "BUTTONS [Закрыть,")
+                .doesNotContain("SPLASH", "LAUNCH RETURNED");
+        assertThat(logFile).content().contains("nonsense");
+    }
+
+    @Test
+    void withoutALogTheReasonIsWrittenToAFileOfItsOwn() throws Exception {
+        Run run = launch(
+                "--consumer.close-alerts",
+                "--spring.application.name=Consumer",
+                "--spring.messages.basename=missing",
+                "--logging.config=missing-logback.xml");
+
+        Path own = profile.resolve("Consumer").resolve("start-error.log");
+        assertThat(run.exitCode()).as(run.output()).isNotZero();
+        assertThat(run.output()).contains("ALERT Consumer: The reason is written", own.toString());
+        assertThat(own).content().contains("missing-logback.xml", "\tat ");
+    }
+
+    @Test
+    void aFailureOfJavaFxItselfIsExplainedToo() throws Exception {
+        // Headless AWT, so that no real window opens: the text is then only logged.
+        Run run = launch(List.of("-Dprism.order=missing", "-Djava.awt.headless=true", "-Duser.language=en"));
+
+        Path own = profile.resolve("javafx-application").resolve("start-error.log");
+        assertThat(run.exitCode()).as(run.output()).isEqualTo(1);
+        assertThat(run.output()).contains("The application could not start", own.toString());
+        assertThat(own).content().contains("\tat ");
     }
 
     @Test

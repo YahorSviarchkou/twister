@@ -40,6 +40,11 @@ public class FxErrorHandler implements Thread.UncaughtExceptionHandler, Applicat
     // A dialog opened while the application exits would keep the process alive.
     @Override
     public void onApplicationEvent(ContextClosedEvent event) {
+        onlyLog();
+    }
+
+    /** Shows no dialogs any more, also not one that is already waiting for the FX thread. */
+    public void onlyLog() {
         closing = true;
     }
 

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml" styleClass="tw-workshop-panel"
+      fx:controller="com.twister.desktop.workshop.AboutSettingsView">
+    <HBox styleClass="tw-workshop-panel-head">
+        <FontIcon iconLiteral="fth-info" styleClass="tw-workshop-panel-icon"/>
+        <Label text="%about.title" styleClass="tw-workshop-panel-title"/>
+    </HBox>
+    <VBox styleClass="tw-workshop-field">
+        <Label text="%about.version" styleClass="tw-field-label"/>
+        <Label fx:id="version" styleClass="tw-num"/>
+    </VBox>
+    <HBox styleClass="tw-backup-place">
+        <VBox styleClass="tw-workshop-field" HBox.hgrow="ALWAYS">
+            <Label text="%about.log" styleClass="tw-field-label"/>
+            <Label fx:id="logFile" wrapText="true"/>
+            <Label text="%about.log.hint" wrapText="true" styleClass="tw-workshop-hint"/>
+        </VBox>
+        <Button fx:id="openLog" text="%javafx.log.open" onAction="#openLog" minWidth="-Infinity"/>
+    </HBox>
+</VBox>

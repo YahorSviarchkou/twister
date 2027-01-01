@@ -1,6 +1,6 @@
 package com.acme.consumer;
 
-import javafx.application.Application;
+import com.twister.fx.javafx.SpringFxLauncher;
 
 public final class Launcher {
 
@@ -10,7 +10,7 @@ public final class Launcher {
         if (!"Headless".equals(System.getProperty("glass.platform"))) {
             throw new IllegalStateException("This application is for tests and must not open real windows");
         }
-        Application.launch(ConsumerFx.class, args);
+        SpringFxLauncher.launch(ConsumerFx.class, args);
         System.out.println("LAUNCH RETURNED");
     }
 }
