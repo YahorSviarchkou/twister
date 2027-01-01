@@ -218,9 +218,14 @@ public class OrderCardViewModel {
             diagnosisErrorKey.set("order.diagnosis.empty");
             return;
         }
-        actOnDiagnosis(
-                id -> recordDiagnosis.handle(new RecordDiagnosis(id, typedFindings, charged.get())),
-                loaded -> onStored.run());
+        actOnDiagnosis(id -> recordDiagnosis.handle(new RecordDiagnosis(id, typedFindings, charged.get())), loaded -> {
+            // A refresh of the card may still be on its way; what it brings is stored here already, so it
+            // leaves alone what is typed from now on.
+            if (loaded.card().order().id().equals(orderId)) {
+                takeDiagnosis(loaded.card().diagnosis());
+            }
+            onStored.run();
+        });
     }
 
     private Optional<Money> feeOf(String typed) {
@@ -272,6 +277,11 @@ public class OrderCardViewModel {
         Money storedFee = shownDiagnosis == null ? Money.ZERO : shownDiagnosis.fee();
         return !findings.get().strip().equals(storedFindings.strip())
                 || !feeOf(fee.get()).equals(Optional.of(storedFee));
+    }
+
+    private void takeDiagnosis(OrderCard.Diagnosis stored) {
+        shownDiagnosis = stored;
+        showStoredDiagnosis();
     }
 
     private void showStoredDiagnosis() {
@@ -672,8 +682,7 @@ public class OrderCardViewModel {
         // Typing is kept while the stored report stays the same, so a refresh does not wipe it. Once the person cannot
         // store it any more, it would only look stored.
         if (!Objects.equals(read.diagnosis(), shownDiagnosis) || !mayDiagnose.get()) {
-            shownDiagnosis = read.diagnosis();
-            showStoredDiagnosis();
+            takeDiagnosis(read.diagnosis());
         }
         card.set(read);
     }

@@ -237,6 +237,25 @@ class OrderCardViewModelTest {
     }
 
     @Test
+    void whatIsTypedAfterASaveSurvivesTheRefreshItCaused() {
+        OrderId id = workflow.diagnosedOrder();
+        var held = new HeldBackground();
+        var slow = modelOn(held);
+        slow.open(id);
+        held.finishAll();
+        slow.feeProperty().set("30");
+        slow.recordDiagnosis();
+        // The change the save announces reads the card again before the save has answered.
+        slow.reload();
+        held.finishNext();
+
+        slow.feeProperty().set("45");
+        held.finishAll();
+
+        assertThat(slow.feeProperty().get()).isEqualTo("45");
+    }
+
+    @Test
     void theDiagnosisCanBeEditedAgainAfterAnUnexpectedFailure() {
         OrderId id = workflow.diagnosedOrder();
         var failing = new FailingBackground();

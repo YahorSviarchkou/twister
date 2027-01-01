@@ -7,6 +7,7 @@ import com.twister.desktop.shared.DeferredBackground;
 import com.twister.desktop.shared.DirectBackground;
 import com.twister.desktop.shared.FailingBackground;
 import com.twister.desktop.shared.HeldBackground;
+import com.twister.domain.customer.Customer;
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.order.IntakeNotes;
 import com.twister.domain.order.OrderNumber;
@@ -636,6 +637,8 @@ class IntakeViewModelTest {
 
         slow.newCustomer().cancel();
         typeNewCustomer(slow, "Orlova");
+        slow.saveNewCustomer();
+        assertThat(held.waiting()).as("the first is still being stored").isOne();
         held.finishAll();
         assertThat(slow.customerProperty().get()).as("cancelled meanwhile").isNull();
         assertThat(slow.newCustomer().surnameProperty().get()).isEqualTo("Orlova");
@@ -643,6 +646,48 @@ class IntakeViewModelTest {
         slow.saveNewCustomer();
         held.finishAll();
         assertThat(slow.customerProperty().get().surname()).isEqualTo("Orlova");
+    }
+
+    @Test
+    void aCustomerStoredButNotReadBackIsNotRegisteredAgain() {
+        var held = new HeldBackground();
+        IntakeViewModel slow = modelOn(held);
+        typeNewCustomer(slow, "Sidorova");
+        slow.saveNewCustomer();
+        held.finishNext();
+        // The read back fails, as it would on a busy database.
+        Customer stored = people.customers.findRecentFirst(0, 100).stream()
+                .filter(customer -> customer.surname().equals("Sidorova"))
+                .findFirst()
+                .orElseThrow();
+        people.customers.deleteById(stored.id());
+        held.finishNext();
+        assertThat(slow.newCustomer().errorKeyProperty().get()).isEqualTo("customer.notFound");
+
+        people.customers.save(stored);
+        slow.saveNewCustomer();
+        held.finishAll();
+
+        assertThat(slow.customerProperty().get().surname()).isEqualTo("Sidorova");
+    }
+
+    @Test
+    void aVehicleFormOpenedAnewWaitsForTheOneStillBeingStored() {
+        chooseIvanova();
+        var held = new HeldBackground();
+        IntakeViewModel slow = modelOn(held);
+        slow.choose(model.customerProperty().get());
+        held.finishAll();
+        slow.openNewVehicle();
+        slow.newVehicle().nameProperty().set("Bike");
+        slow.saveNewVehicle();
+        slow.newVehicle().cancel();
+        slow.openNewVehicle();
+        slow.newVehicle().nameProperty().set("Blue bike");
+
+        slow.saveNewVehicle();
+
+        assertThat(held.waiting()).isOne();
     }
 
     private static void typeNewCustomer(IntakeViewModel intake, String surname) {

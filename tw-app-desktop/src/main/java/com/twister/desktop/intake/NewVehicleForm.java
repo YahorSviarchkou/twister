@@ -151,7 +151,6 @@ public class NewVehicleForm {
 
     private void clear() {
         entry++;
-        saving.abandon();
         open.set(false);
         name.set("");
         typeAndBrand.clear();

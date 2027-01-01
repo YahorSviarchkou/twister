@@ -44,20 +44,6 @@ class OperationTest {
         assertThat(failing.isRunning()).isFalse();
     }
 
-    @Test
-    void workThatWasAbandonedDoesNotReleaseTheNext() {
-        start("old");
-        operation.abandon();
-        start("new");
-
-        held.finishNext();
-        assertThat(operation.isRunning()).isTrue();
-        held.finishNext();
-
-        assertThat(operation.isRunning()).isFalse();
-        assertThat(log).containsExactly("old", "new");
-    }
-
     private void start(String name) {
         operation.run(() -> name, log::add, refused -> {});
     }

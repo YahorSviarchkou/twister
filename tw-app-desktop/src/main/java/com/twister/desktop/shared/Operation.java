@@ -15,8 +15,6 @@ public final class Operation {
 
     private final Background background;
     private final ReadOnlyBooleanWrapper running = new ReadOnlyBooleanWrapper();
-    // The run whose end releases the operation; an abandoned one ends unnoticed.
-    private int current;
 
     public Operation(Background background) {
         this.background = background;
@@ -28,25 +26,18 @@ public final class Operation {
         if (running.get()) {
             return;
         }
-        int run = ++current;
         running.set(true);
         background.run(
                 work,
                 done -> {
-                    release(run);
+                    release();
                     onDone.accept(done);
                 },
                 refused -> {
-                    release(run);
+                    release();
                     onRefused.accept(refused);
                 },
-                () -> release(run));
-    }
-
-    /** Lets new work start although the last one still runs, as for a form that was closed and opened anew. */
-    public void abandon() {
-        current++;
-        running.set(false);
+                () -> release());
     }
 
     public boolean isRunning() {
@@ -57,9 +48,7 @@ public final class Operation {
         return running.getReadOnlyProperty();
     }
 
-    private void release(int run) {
-        if (run == current) {
-            running.set(false);
-        }
+    private void release() {
+        running.set(false);
     }
 }

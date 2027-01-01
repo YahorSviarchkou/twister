@@ -40,6 +40,8 @@ public class NewCustomerForm {
     private final StringProperty errorKey = new SimpleStringProperty();
     // Grows whenever the form is opened or closed, so a late answer can tell that its input is gone.
     private int entry;
+    // Stored already, but not read back yet: trying again must not register the customer twice.
+    private CustomerId registered;
     // Intake needs the phone as well as the names the customer record requires; see save.
     private final ObservableValue<List<String>> missingFields = FormFields.missingFields(
             new RequiredField(
@@ -72,12 +74,17 @@ public class NewCustomerForm {
 
     /**
      * Registers the customer once and hands them over as the search would show them, with the details as stored. An
-     * answer that comes after the form was closed is dropped: the search finds the customer.
+     * answer that comes after the form was closed is dropped: the search finds the customer. A form opened anew waits
+     * until the one before is stored.
      *
      * @param onRegistered receives the new customer, who has no vehicles and no visits yet
      */
     public void save(Consumer<CustomerMatch> onRegistered) {
         if (saving.isRunning()) {
+            return;
+        }
+        if (registered != null) {
+            handOver(onRegistered);
             return;
         }
         // The workshop calls the customer when the vehicle is ready, so intake needs a phone the record may lack.
@@ -88,10 +95,25 @@ public class NewCustomerForm {
         var command = new RegisterCustomer(surname.get(), name.get(), patronymic.get(), phone.get(), email.get());
         int saved = entry;
         saving.run(
-                () -> {
-                    CustomerId id = register.handle(command);
-                    return show.handle(new ShowCustomer(id));
+                () -> register.handle(command),
+                id -> {
+                    if (saved == entry) {
+                        registered = id;
+                        handOver(onRegistered);
+                    }
                 },
+                refused -> {
+                    if (saved == entry) {
+                        errorKey.set(refused.messageKey());
+                    }
+                });
+    }
+
+    private void handOver(Consumer<CustomerMatch> onRegistered) {
+        CustomerId id = registered;
+        int saved = entry;
+        saving.run(
+                () -> show.handle(new ShowCustomer(id)),
                 customer -> {
                     if (saved == entry) {
                         clear();
@@ -107,7 +129,7 @@ public class NewCustomerForm {
 
     private void clear() {
         entry++;
-        saving.abandon();
+        registered = null;
         open.set(false);
         surname.set("");
         name.set("");
