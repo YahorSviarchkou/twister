@@ -1,5 +1,5 @@
 plugins {
-    id("twister.spring-conventions")
+    id("twister.windows-app")
     alias(libs.plugins.spring.boot)
     alias(libs.plugins.javafx.plugin)
 }
