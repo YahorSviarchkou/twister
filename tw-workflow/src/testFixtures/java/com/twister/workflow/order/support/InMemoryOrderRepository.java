@@ -10,6 +10,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 /**
  * Keeps snapshots, not objects, so every use case goes through {@link RepairOrder#restore} and the version check like
@@ -19,6 +20,12 @@ public class InMemoryOrderRepository implements OrderRepository {
 
     private final Map<OrderId, RepairOrder.Snapshot> stored = new HashMap<>();
     private final Map<Integer, Integer> lastSequence = new HashMap<>();
+    private Consumer<RepairOrder> onSaved = order -> {};
+
+    /** Called with every order after it is stored. */
+    void whenSaved(Consumer<RepairOrder> action) {
+        onSaved = action;
+    }
 
     @Override
     public Optional<RepairOrder> find(OrderId id) {
@@ -54,6 +61,7 @@ public class InMemoryOrderRepository implements OrderRepository {
                         s.activities(),
                         s.payments(),
                         storedVersion + 1));
+        onSaved.accept(order);
     }
 
     @Override

@@ -69,7 +69,8 @@ class JdbcOrderQueriesTest extends OrderQueriesContract {
     protected void storeServiceType(long id, String name) {
         new JdbcTemplate(dataSource)
                 .update(
-                        "INSERT INTO service_types (id, name, created_at, created_by) VALUES (?, ?, ?, 'SYSTEM')",
+                        "INSERT INTO service_types (id, name, created_at, created_by) VALUES (?, ?, ?, 'SYSTEM')"
+                                + " ON CONFLICT (id) DO UPDATE SET name = excluded.name",
                         id,
                         name,
                         AT);
@@ -79,7 +80,8 @@ class JdbcOrderQueriesTest extends OrderQueriesContract {
     protected void storeSpare(long id, String name) {
         new JdbcTemplate(dataSource)
                 .update(
-                        "INSERT INTO spares (id, name, created_at, created_by) VALUES (?, ?, ?, 'SYSTEM')",
+                        "INSERT INTO spares (id, name, created_at, created_by) VALUES (?, ?, ?, 'SYSTEM')"
+                                + " ON CONFLICT (id) DO UPDATE SET name = excluded.name",
                         id,
                         name,
                         AT);

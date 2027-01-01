@@ -10,6 +10,7 @@ import com.twister.domain.order.OrderStatus;
 import com.twister.domain.order.PartLine;
 import com.twister.domain.order.RepairOrder;
 import com.twister.domain.order.WorkItem;
+import com.twister.domain.order.WorkItemId;
 import com.twister.domain.order.WorkItemStatus;
 import com.twister.domain.shared.StatusChange;
 import com.twister.workflow.dao.CustomerDao;
@@ -46,11 +47,22 @@ public class InMemoryOrderQueries implements OrderQueries {
     private final Map<UserId, String> users = new HashMap<>();
     private final Map<Long, String> serviceTypes = new HashMap<>();
     private final Map<Long, String> spares = new HashMap<>();
+    // The names when the item was first stored, as the database keeps them.
+    private final Map<WorkItemId, NamesThen> namesThen = new HashMap<>();
 
     public InMemoryOrderQueries(InMemoryOrderRepository orders, CustomerDao customers) {
         this.orders = orders;
         this.customers = customers;
+        orders.whenSaved(order -> order.items().forEach(item -> namesThen.computeIfAbsent(item.id(), id -> now(item))));
     }
+
+    private NamesThen now(WorkItem item) {
+        Map<Long, String> parts = new HashMap<>();
+        item.parts().forEach(part -> parts.put(part.spareId(), spares.get(part.spareId())));
+        return new NamesThen(serviceTypes.get(item.serviceTypeId()), parts);
+    }
+
+    private record NamesThen(String service, Map<Long, String> spares) {}
 
     public void nameUser(UserId id, String displayName) {
         users.put(id, displayName);
@@ -188,13 +200,14 @@ public class InMemoryOrderQueries implements OrderQueries {
     }
 
     private OrderCard.Item item(WorkItem item) {
+        NamesThen names = namesThen.get(item.id());
         return new OrderCard.Item(
                 item.id(),
                 item.serviceTypeId(),
-                serviceTypes.get(item.serviceTypeId()),
+                names.service(),
                 item.status(),
                 item.labour(),
-                item.parts().stream().map(this::part).toList(),
+                item.parts().stream().map(part -> part(part, names)).toList(),
                 item.total(),
                 item.approval().map(this::approval).orElse(null),
                 entries(item.history()),
@@ -211,9 +224,9 @@ public class InMemoryOrderQueries implements OrderQueries {
                 approval.at());
     }
 
-    private OrderCard.Part part(PartLine line) {
+    private static OrderCard.Part part(PartLine line, NamesThen names) {
         return new OrderCard.Part(
-                line.spareId(), spares.get(line.spareId()), line.quantity(), line.unitPrice(), line.total());
+                line.spareId(), names.spares().get(line.spareId()), line.quantity(), line.unitPrice(), line.total());
     }
 
     private <S> List<StatusEntry<S>> entries(List<StatusChange<S>> history) {

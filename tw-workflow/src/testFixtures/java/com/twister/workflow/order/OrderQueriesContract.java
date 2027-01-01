@@ -76,8 +76,10 @@ public abstract class OrderQueriesContract {
 
     protected abstract void storeCustomer(Customer customer);
 
+    /** Adds the service, or renames it if it is stored. */
     protected abstract void storeServiceType(long id, String name);
 
+    /** Adds the spare, or renames it if it is stored. */
     protected abstract void storeSpare(long id, String name);
 
     @BeforeEach
@@ -567,6 +569,31 @@ public abstract class OrderQueriesContract {
         assertThat(card.dueDateMoves()).isEmpty();
         assertThat(card.order().estimateTotal()).isEqualTo(Money.ZERO);
         assertThat(card.order().customerPatronymic()).isNull();
+    }
+
+    @Test
+    void aRenameLeavesEarlierOrdersAsTheyWere() {
+        RepairOrder earlier = accepted(ANNA, MONDAY, TODAY);
+        estimated(earlier);
+
+        storeServiceType(BRAKES, "Brake overhaul");
+        storeSpare(PADS, "Ceramic pads");
+        // A later change of the earlier order does not take the new names over.
+        RepairOrder changed = orders().get(earlier.id());
+        changed.approveEstimate(
+                changed.version(), ApprovalChannel.PHONE, "Anna Petrova", FRONT_DESK, MONDAY.plusSeconds(600));
+        orders().save(changed);
+        RepairOrder later = accepted(MARIA, MONDAY, TODAY);
+        estimated(later);
+
+        assertThat(firstItem(earlier).serviceTypeName()).isEqualTo("Brake service");
+        assertThat(firstItem(earlier).parts().getFirst().spareName()).isEqualTo("Brake pads");
+        assertThat(firstItem(later).serviceTypeName()).isEqualTo("Brake overhaul");
+        assertThat(firstItem(later).parts().getFirst().spareName()).isEqualTo("Ceramic pads");
+    }
+
+    private OrderCard.Item firstItem(RepairOrder order) {
+        return queries().details(order.id(), TODAY).orElseThrow().items().getFirst();
     }
 
     @Test

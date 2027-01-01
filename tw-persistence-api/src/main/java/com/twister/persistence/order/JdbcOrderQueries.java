@@ -226,10 +226,9 @@ public class JdbcOrderQueries implements OrderQueries {
 
     private List<OrderCard.Item> items(String orderKey) {
         Map<String, ItemRows> items = new LinkedHashMap<>();
-        jdbc.sql("SELECT w.id, w.service_type_id, s.name, w.labour, w.approval_channel, w.approved_by,"
+        jdbc.sql("SELECT w.id, w.service_type_id, w.service_name, w.labour, w.approval_channel, w.approved_by,"
                         + " w.approval_total, w.approval_recorded_by, w.approved_at,"
                         + " r.display_name AS recorded_by_name FROM work_items w"
-                        + " LEFT JOIN service_types s ON s.id = w.service_type_id"
                         + " LEFT JOIN user_accounts r ON r.id = w.approval_recorded_by"
                         + " WHERE w.order_id = :id ORDER BY w.position")
                 .param("id", orderKey)
@@ -238,12 +237,12 @@ public class JdbcOrderQueries implements OrderQueries {
                             rows.getString("id"),
                             new ItemRows(
                                     rows.getLong("service_type_id"),
-                                    rows.getString("name"),
+                                    rows.getString("service_name"),
                                     new Money(rows.getLong("labour")),
                                     approval(rows)));
                 });
-        jdbc.sql("SELECT p.work_item_id, p.spare_id, s.name, p.quantity, p.unit_price FROM work_item_parts p"
-                        + " JOIN work_items w ON w.id = p.work_item_id LEFT JOIN spares s ON s.id = p.spare_id"
+        jdbc.sql("SELECT p.work_item_id, p.spare_id, p.spare_name, p.quantity, p.unit_price FROM work_item_parts p"
+                        + " JOIN work_items w ON w.id = p.work_item_id"
                         + " WHERE w.order_id = :id ORDER BY w.position, p.position")
                 .param("id", orderKey)
                 .query(rows -> {
@@ -253,7 +252,7 @@ public class JdbcOrderQueries implements OrderQueries {
                             .parts()
                             .add(new OrderCard.Part(
                                     rows.getLong("spare_id"),
-                                    rows.getString("name"),
+                                    rows.getString("spare_name"),
                                     quantity,
                                     unitPrice,
                                     unitPrice.times(quantity)));

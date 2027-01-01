@@ -41,7 +41,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * {@link OrderRepository} on the tables of {@code V5__repair_orders.sql}, {@code V6__order_due_date.sql},
- * {@code V10__order_activities.sql}, {@code V11__extra_work_approval.sql} and {@code V15__order_payments.sql}, with plain SQL over the
+ * {@code V10__order_activities.sql}, {@code V11__extra_work_approval.sql},
+ * {@code V15__order_payments.sql} and {@code V16__names_in_orders.sql}, with plain SQL over the
  * {@link RepairOrder.Snapshot}: the aggregate is a tree of immutable values, and the version check is one conditional
  * {@code UPDATE}. Due dates are ISO text ({@code 2026-12-09}), as {@link LocalDate} prints and parses them.
  *
@@ -167,10 +168,12 @@ public class JdbcOrderRepository implements OrderRepository {
     private void insertItem(String orderKey, int position, WorkItem.Snapshot item) {
         String itemKey = text(item.id().value());
         Approval approval = item.approval();
-        // A stored item keeps its order, position and prices; only the approval of extra work may have come since.
-        jdbc.sql("INSERT INTO work_items (id, order_id, position, service_type_id, labour, approval_channel,"
-                        + " approved_by, approval_total, approval_recorded_by, approved_at)"
-                        + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET"
+        // A stored item keeps its order, position, prices and the name the service had when the item was added; only
+        // the approval of extra work may have come since.
+        jdbc.sql("INSERT INTO work_items (id, order_id, position, service_type_id, service_name, labour,"
+                        + " approval_channel, approved_by, approval_total, approval_recorded_by, approved_at)"
+                        + " VALUES (?, ?, ?, ?, (SELECT name FROM service_types WHERE id = ?), ?, ?, ?, ?, ?, ?)"
+                        + " ON CONFLICT (id) DO UPDATE SET"
                         + " approval_channel = excluded.approval_channel, approved_by = excluded.approved_by,"
                         + " approval_total = excluded.approval_total,"
                         + " approval_recorded_by = excluded.approval_recorded_by, approved_at = excluded.approved_at")
@@ -178,6 +181,7 @@ public class JdbcOrderRepository implements OrderRepository {
                         itemKey,
                         orderKey,
                         position,
+                        item.serviceTypeId(),
                         item.serviceTypeId(),
                         item.labour().minor(),
                         approval == null ? null : approval.channel().name(),
@@ -189,11 +193,13 @@ public class JdbcOrderRepository implements OrderRepository {
         List<PartLine> parts = item.parts();
         for (int part = 0; part < parts.size(); part++) {
             PartLine line = parts.get(part);
-            jdbc.sql("INSERT INTO work_item_parts (work_item_id, position, spare_id, quantity, unit_price)"
-                            + " VALUES (?, ?, ?, ?, ?) ON CONFLICT (work_item_id, position) DO NOTHING")
+            jdbc.sql("INSERT INTO work_item_parts (work_item_id, position, spare_id, spare_name, quantity, unit_price)"
+                            + " VALUES (?, ?, ?, (SELECT name FROM spares WHERE id = ?), ?, ?)"
+                            + " ON CONFLICT (work_item_id, position) DO NOTHING")
                     .params(
                             itemKey,
                             part,
+                            line.spareId(),
                             line.spareId(),
                             line.quantity(),
                             line.unitPrice().minor())

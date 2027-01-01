@@ -116,7 +116,7 @@ public record OrderCard(
     /**
      * One work item.
      *
-     * @param serviceTypeName the service in the price list, {@code null} if it is unknown
+     * @param serviceTypeName the service as it was called when the item was added, {@code null} if it is unknown
      * @param total labour plus all parts
      * @param approval the extra work approval, {@code null} when none was recorded
      * @param actions what a user may do with the item now; empty from {@link OrderQueries}
@@ -148,7 +148,7 @@ public record OrderCard(
     /**
      * A spare part on a work item.
      *
-     * @param spareName {@code null} if the spare is unknown
+     * @param spareName the spare as it was called when the part was added, {@code null} if it is unknown
      * @param unitPrice the price when the part was added
      * @param total the unit price times the quantity
      */

@@ -2903,6 +2903,10 @@ INSERT INTO work_item_parts (work_item_id, position, spare_id, quantity, unit_pr
     ('32c62f0a-cbb8-48cf-84a1-97865758c28e', 1, 45, 1, 1990),
     ('e942cbd5-29a8-489b-a7ea-136e2045dc74', 0, 55, 1, 2490);
 
+-- The names the app copies when it adds a work item or a part.
+UPDATE work_items SET service_name = (SELECT s.name FROM service_types s WHERE s.id = work_items.service_type_id);
+UPDATE work_item_parts SET spare_name = (SELECT s.name FROM spares s WHERE s.id = work_item_parts.spare_id);
+
 INSERT INTO work_item_status_changes (work_item_id, position, from_status, to_status, changed_by, changed_at, note)
 SELECT work_item_id, position, from_status, to_status, changed_by, CASE WHEN day IS NULL THEN NULL WHEN day = 0 THEN strftime('%Y-%m-%dT%H:%M:%S', 'now', '-' || minute || ' minutes') || '.000000000Z' ELSE strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime', 'start of day', '-' || day || ' days', '+' || minute || ' minutes', 'utc') || '.000000000Z' END, note
 FROM sample_item_changes;
