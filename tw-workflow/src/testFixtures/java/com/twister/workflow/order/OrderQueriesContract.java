@@ -559,6 +559,45 @@ public abstract class OrderQueriesContract {
     }
 
     @Test
+    void cardShowsEarlierDiagnosesWithStaffNames() {
+        RepairOrder order = accepted(ANNA, MONDAY, TODAY);
+        order.startDiagnosis(MECHANIC, MONDAY);
+        order.recordDiagnosis("Worn pads", new Money(500), MECHANIC, MONDAY.plusSeconds(60));
+        order.recordDiagnosis("Worn pads, bent rotor", new Money(700), FRONT_DESK, MONDAY.plusSeconds(120));
+        orders().save(order);
+
+        OrderCard card = queries().details(order.id(), TODAY).orElseThrow();
+
+        assertThat(card.diagnosis().findings()).isEqualTo("Worn pads, bent rotor");
+        assertThat(card.earlierDiagnoses())
+                .containsExactly(new OrderCard.EarlierDiagnosis(
+                        new OrderCard.Diagnosis("Worn pads", new Money(500), MECHANIC, "Oleg", MONDAY.plusSeconds(60)),
+                        FRONT_DESK,
+                        "Irina",
+                        MONDAY.plusSeconds(120)));
+    }
+
+    // Issue 225: an order at the limit, paid in full and with as much cancelled work again, is still read.
+    @Test
+    void anOrderAtTheLimitOfAmountsIsRead() {
+        RepairOrder order = accepted(ANNA, MONDAY, TODAY);
+        order.startDiagnosis(MECHANIC, MONDAY);
+        order.recordDiagnosis("Worn pads", Money.ZERO, MECHANIC, MONDAY);
+        WorkItem dropped = order.addWorkItem(BRAKES, Money.LIMIT, List.of(), MECHANIC, MONDAY);
+        order.changeWorkItem(dropped.id(), dropped.status(), WorkItemAction.CANCEL, order.version(), MECHANIC, MONDAY);
+        order.addWorkItem(BRAKES, Money.LIMIT, List.of(), MECHANIC, MONDAY);
+        order.recordPayment(
+                order.version(),
+                new Payment(PaymentKind.PAYMENT, Money.LIMIT, PaymentMethod.CARD, null, null, FRONT_DESK, MONDAY));
+        orders().save(order);
+
+        OrderCard card = queries().details(order.id(), TODAY).orElseThrow();
+
+        assertThat(card.order().estimateTotal()).isEqualTo(Money.LIMIT);
+        assertThat(card.order().balance().paid()).isEqualTo(Money.LIMIT);
+    }
+
+    @Test
     void cardOfAnOverdueOrderSaysSo() {
         RepairOrder order = accepted(MARIA, MONDAY, LocalDate.of(2026, 12, 1));
 

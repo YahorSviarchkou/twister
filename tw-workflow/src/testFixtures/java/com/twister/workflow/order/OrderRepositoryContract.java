@@ -8,6 +8,8 @@ import com.twister.domain.customer.CustomerId;
 import com.twister.domain.order.Approval;
 import com.twister.domain.order.ApprovalChannel;
 import com.twister.domain.order.ApprovalPolicy;
+import com.twister.domain.order.DiagnosisReplaced;
+import com.twister.domain.order.DiagnosticReport;
 import com.twister.domain.order.DueDateMoved;
 import com.twister.domain.order.IntakeNotes;
 import com.twister.domain.order.OrderId;
@@ -129,6 +131,23 @@ public abstract class OrderRepositoryContract {
                         new DueDateMoved(original, first, BY, movedAt),
                         new DueDateMoved(first, second, BY, movedAt.plusSeconds(60)));
         assertThat(found.snapshot()).isEqualTo(savedAs(loaded, 2));
+    }
+
+    @Test
+    void aReplacedDiagnosisIsKept() {
+        OrderRepository orders = repository();
+        RepairOrder order = newOrder(orders);
+        order.startDiagnosis(BY, AT);
+        order.recordDiagnosis("Worn brake pads", new Money(500), BY, AT);
+        orders.save(order);
+
+        RepairOrder loaded = orders.get(order.id());
+        loaded.recordDiagnosis("Bent rotor", Money.ZERO, BY, AT.plusSeconds(60));
+        orders.save(loaded);
+
+        assertThat(orders.get(order.id()).activities())
+                .containsExactly(new DiagnosisReplaced(
+                        new DiagnosticReport("Worn brake pads", new Money(500), BY, AT), BY, AT.plusSeconds(60)));
     }
 
     @Test

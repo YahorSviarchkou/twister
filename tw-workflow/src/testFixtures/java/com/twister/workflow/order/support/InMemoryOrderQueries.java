@@ -3,6 +3,7 @@ package com.twister.workflow.order.support;
 import com.twister.domain.access.UserId;
 import com.twister.domain.customer.Customer;
 import com.twister.domain.order.Approval;
+import com.twister.domain.order.DiagnosisReplaced;
 import com.twister.domain.order.DiagnosticReport;
 import com.twister.domain.order.DueDateMoved;
 import com.twister.domain.order.OrderId;
@@ -169,14 +170,7 @@ public class InMemoryOrderQueries implements OrderQueries {
         return new OrderCard(
                 row(order, today),
                 order.intake(),
-                diagnosis == null
-                        ? null
-                        : new OrderCard.Diagnosis(
-                                diagnosis.findings(),
-                                diagnosis.fee(),
-                                diagnosis.diagnosedBy(),
-                                users.get(diagnosis.diagnosedBy()),
-                                diagnosis.at()),
+                diagnosis == null ? null : diagnosis(diagnosis),
                 order.approval().map(this::approval).orElse(null),
                 order.items().stream().map(this::item).toList(),
                 entries(order.history()),
@@ -185,6 +179,12 @@ public class InMemoryOrderQueries implements OrderQueries {
                         .map(DueDateMoved.class::cast)
                         .map(move -> new OrderCard.DueDateMove(
                                 move.from(), move.to(), move.by(), users.get(move.by()), move.at()))
+                        .toList(),
+                order.activities().stream()
+                        .filter(DiagnosisReplaced.class::isInstance)
+                        .map(DiagnosisReplaced.class::cast)
+                        .map(change -> new OrderCard.EarlierDiagnosis(
+                                diagnosis(change.previous()), change.by(), users.get(change.by()), change.at()))
                         .toList(),
                 order.payments().stream()
                         .map(payment -> new OrderCard.PaymentLine(
@@ -198,6 +198,11 @@ public class InMemoryOrderQueries implements OrderQueries {
                                 payment.at()))
                         .toList(),
                 Set.of());
+    }
+
+    private OrderCard.Diagnosis diagnosis(DiagnosticReport report) {
+        return new OrderCard.Diagnosis(
+                report.findings(), report.fee(), report.diagnosedBy(), users.get(report.diagnosedBy()), report.at());
     }
 
     private OrderCard.Item item(WorkItem item) {

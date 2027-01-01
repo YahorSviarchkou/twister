@@ -26,6 +26,7 @@ import java.util.function.Function;
  * @param approval {@code null} until the estimate is approved
  * @param items all work items in the order they were added, cancelled and declined ones included
  * @param dueDateMoves the moves in the order they were made, oldest first
+ * @param earlierDiagnoses the replaced versions of the diagnosis, oldest first
  * @param payments the payments and corrections in the order they were recorded; the balance is in the header
  * @param actions what a user may do with the order now, by the aggregate's rules; who may do it is a separate
  *     permission check. Empty from {@link OrderQueries}
@@ -38,6 +39,7 @@ public record OrderCard(
         List<Item> items,
         List<StatusEntry<OrderStatus>> history,
         List<DueDateMove> dueDateMoves,
+        List<EarlierDiagnosis> earlierDiagnoses,
         List<PaymentLine> payments,
         Set<OrderAction> actions) {
 
@@ -45,6 +47,7 @@ public record OrderCard(
         items = List.copyOf(items);
         history = List.copyOf(history);
         dueDateMoves = List.copyOf(dueDateMoves);
+        earlierDiagnoses = List.copyOf(earlierDiagnoses);
         payments = List.copyOf(payments);
         actions = Set.copyOf(actions);
     }
@@ -58,6 +61,7 @@ public record OrderCard(
                 items,
                 history,
                 dueDateMoves,
+                earlierDiagnoses,
                 payments,
                 actions);
     }
@@ -74,6 +78,7 @@ public record OrderCard(
                         .toList(),
                 history,
                 dueDateMoves,
+                earlierDiagnoses,
                 payments,
                 orderActions);
     }
@@ -92,6 +97,15 @@ public record OrderCard(
      * @param byName the display name of the staff member, {@code null} if the account is unknown
      */
     public record DueDateMove(LocalDate from, LocalDate to, UserId by, String byName, Instant at) {}
+
+    /**
+     * A diagnosis that was changed later.
+     *
+     * @param before what was recorded until then
+     * @param byName the display name of who changed it, {@code null} if the account is unknown
+     * @param at when it was changed
+     */
+    public record EarlierDiagnosis(Diagnosis before, UserId by, String byName, Instant at) {}
 
     /**
      * An entry of the money taken for the order.
