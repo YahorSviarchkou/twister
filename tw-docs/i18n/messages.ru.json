@@ -154,6 +154,10 @@
       "title": "0012 Одна валюта на установку",
       "path": "i18n/ru/adr/0012-one-currency-per-installation.md"
     },
+    "adr-0013": {
+      "title": "0013 Оплаты заказа",
+      "path": "i18n/ru/adr/0013-payments-as-append-only-entries.md"
+    },
     "adr-template": {
       "title": "Шаблон ADR",
       "path": "i18n/ru/adr/0000-template.md"

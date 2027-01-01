@@ -252,6 +252,19 @@
       ]
     },
     {
+      "id": "adr-0013",
+      "title": "0013 Payments on the order",
+      "type": "md",
+      "section": "adr",
+      "path": "adr/0013-payments-as-append-only-entries.md",
+      "date": "2027-01-01",
+      "status": "Accepted",
+      "tags": [
+        "domain",
+        "money"
+      ]
+    },
+    {
       "id": "adr-template",
       "title": "ADR template",
       "type": "md",

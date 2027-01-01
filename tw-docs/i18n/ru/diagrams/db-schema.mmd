@@ -1,4 +1,4 @@
-%% Основные таблицы SQLite до V14 (ADR 0009). Таблицы STRICT, UUID как текст, деньги в минимальных единицах,
+%% Основные таблицы SQLite до V15 (ADR 0009). Таблицы STRICT, UUID как текст, деньги в минимальных единицах,
 %% отметки времени как текст в UTC. Колонки аудита (created_at, created_by, updated_at, updated_by) опущены.
 %% repair_orders.subject_id хранит идентификатор техники без внешнего ключа (ADR 0005).
 erDiagram
@@ -7,6 +7,7 @@ erDiagram
   repair_orders ||--|{ order_status_changes : "история"
   repair_orders ||--o{ work_items : "содержит"
   repair_orders ||--o{ order_activities : "записывает"
+  repair_orders ||--o{ order_payments : "оплачен"
   work_items ||--o{ work_item_parts : "использует"
   work_items ||--|{ work_item_status_changes : "история"
   service_types ||--o{ work_items : "цена по"
@@ -106,6 +107,17 @@ erDiagram
     text new_value
     text changed_by FK
     text changed_at
+  }
+  order_payments {
+    text order_id PK, FK
+    integer position PK
+    text kind
+    integer amount
+    text method
+    text receipt_number
+    text note
+    text recorded_by FK
+    text recorded_at
   }
   service_types {
     integer id PK

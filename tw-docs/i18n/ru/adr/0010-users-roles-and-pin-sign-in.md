@@ -24,7 +24,8 @@
 | ApproveEstimate, DeclineEstimate | `ORDER_APPROVE_ESTIMATE` | Да | Да | Нет |
 | CancelOrder | `ORDER_CANCEL` | Да | Да | Нет |
 | ChangeWorkItemStatus | `WORK_ITEM_CHANGE` | Да | Нет | Да |
-| HandOverOrder | `ORDER_HAND_OVER` | Да | Да | Нет |
+| HandOverOrder вместе с оплатой при выдаче | `ORDER_HAND_OVER` | Да | Да | Нет |
+| RecordPayment (оплаты и исправления) | `ORDER_TAKE_PAYMENT` | Да | Да | Нет |
 | FindCustomers, ListVehicleChoices | `CUSTOMER_VIEW` | Да | Да | Да |
 | RegisterCustomer, UpdateCustomer, RegisterVehicle, AddVehicleBrand | `CUSTOMER_MANAGE` | Да | Да | Нет |
 | ListServiceTypes, ListSpares, ListSpareChoices | `REFERENCES_VIEW` | Да | Да | Да |

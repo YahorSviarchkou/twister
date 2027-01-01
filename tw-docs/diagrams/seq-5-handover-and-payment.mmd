@@ -1,19 +1,28 @@
-%% Sequence 5: handover and payment with a fiscal receipt.
+%% Sequence 5: handover and payment (ADR 0013, implemented). The fiscal plugin is planned.
 sequenceDiagram
   actor Desk as Front desk
-  participant Shell as JavaFX shell
-  participant Kernel
-  participant Store as Storage
-  participant Fiscal as Fiscal plugin
+  participant Window as Handover window
+  participant UseCase as HandOverOrder
+  participant Order as RepairOrder
+  participant Store as SQLite
   participant Register as Cash register
 
-  Desk->>Shell: hand over, card payment
-  Shell->>Kernel: hand over order
-  Kernel->>Fiscal: TransitionGuard: may go to Handed over?
-  Fiscal->>Register: print receipt
-  Register-->>Fiscal: fiscal sign
-  Fiscal-->>Kernel: allowed
-  Kernel->>Store: payment, order -> Handed over
-  Kernel-->>Shell: done
-  Shell-->>Desk: receipt, warranty
-  Note over Kernel,Register: If the register does not answer, the guard vetoes the transition:<br/>the order stays Ready and the desk sees a clear error.
+  Desk->>Window: hand over
+  Window-->>Desk: order, customer, vehicle, what is due
+  Desk->>Register: take the payment, print the fiscal receipt
+  Desk->>Window: amount, method, receipt number (optional)
+  opt the amount does not cover what is due
+    Window-->>Desk: why does the vehicle go without full payment?
+    Desk->>Window: reason
+  end
+  Window->>UseCase: version of the order in sight, payment, reason
+  UseCase->>Order: hand over
+  alt the order changed meanwhile
+    Order-->>Window: refused
+    Window-->>Desk: the stored balance, confirm again
+  else
+    Order->>Order: payment entry, Ready -> Handed over
+    UseCase->>Store: payment, status, reason in the history
+    Window-->>Desk: handed over
+  end
+  Note over Window,Register: Later a fiscal plugin prints the receipt<br/>and fills in its number.

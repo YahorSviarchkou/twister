@@ -16,12 +16,13 @@ The desktop app can already:
 - accept a vehicle in three steps: customer, vehicle, complaint and due date;
 - print intake documents with a QR-coded tag, on A4 or an 80 mm receipt roll;
 - run an order: diagnosis, work items with parts, estimate approval with who approved it and how, waiting for parts, the order's history;
+- record deposits, payments and refunds, show what is still due, and find vehicles handed over with a debt;
 - keep customers and their vehicles, with a service book of past repairs for each vehicle;
 - keep a price list of services and a list of spares;
 - sign staff in by PIN, with roles for the owner, the front desk and mechanics, and lock itself when nobody uses it;
 - speak English and Russian.
 
-Coming next: payments, a tablet mode for mechanics at the stand and "your bike is ready" notifications. The plan is in the [product phases](tw-docs/notes/2026-11-15-product-rethink.md#phases), the work in [Issues](https://github.com/YahorSviarchkou/twister/issues).
+Coming next: documents for the completed work, a tablet mode for mechanics at the stand and "your bike is ready" notifications. The plan is in the [product phases](tw-docs/notes/2026-11-15-product-rethink.md#phases), the work in [Issues](https://github.com/YahorSviarchkou/twister/issues).
 
 ## Run it
 

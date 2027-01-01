@@ -11,7 +11,7 @@
   - an order whose items are all cancelled during repair becomes Ready;
   - work items are added only during Diagnosis; approving extra work found later is a separate issue (amended in TW-34);
   - an estimate strictly below the configured threshold is approved automatically;
-  - handover does not check payment yet; that comes with a later payment issue;
+  - handover does not check payment yet (changed in #231: a debt needs a reason, ADR 0013);
   - money is stored as integer minor units without a currency (ADR 0012).
 - **Amended:** 2027-01-01 by the owner, while implementing #229: a declined estimate no longer cancels the order. "Close without repair" from Approval cancels the items, keeps the diagnosis fee and makes the order Ready, with the reason recorded, so that the vehicle stays visible until it is handed back.
 
