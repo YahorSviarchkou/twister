@@ -1,6 +1,7 @@
 package com.twister.desktop.access;
 
 import com.twister.desktop.shared.Background;
+import com.twister.domain.access.Role;
 import com.twister.domain.access.SignInMode;
 import com.twister.workflow.access.DeactivateUser;
 import com.twister.workflow.access.DeactivateUserHandler;
@@ -121,6 +122,11 @@ public class UsersViewModel {
     public BooleanBinding selectedIsActive() {
         return Bindings.createBooleanBinding(
                 () -> selected.get() != null && selected.get().active(), selected);
+    }
+
+    /** Whether the selected person is an owner, also one who has left: changing them needs the PIN of the one who does. */
+    public boolean selectedIsOwner() {
+        return selected.get() != null && selected.get().roles().contains(Role.OWNER);
     }
 
     /**

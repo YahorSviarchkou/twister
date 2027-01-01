@@ -123,8 +123,8 @@ public class UsersView {
     @FXML
     void resetPin() {
         UserSummary user = model.selectedProperty().get();
-        var dialog = dialogs.showModal(
-                ChangePinDialog.class, "users.resetPin", controller -> controller.resetFor(user.userId()));
+        var dialog =
+                dialogs.showModal(ChangePinDialog.class, "users.resetPin", controller -> controller.resetFor(user));
         if (dialog.saved()) {
             model.saved();
         }
@@ -132,14 +132,29 @@ public class UsersView {
 
     @FXML
     void deactivate() {
-        if (dialogs.confirm("users.deactivate.confirm")) {
+        if (model.selectedIsOwner()) {
+            changeOwner();
+        } else if (dialogs.confirm("users.deactivate.confirm")) {
             model.deactivateSelected();
         }
     }
 
     @FXML
     void reactivate() {
-        model.reactivateSelected();
+        if (model.selectedIsOwner()) {
+            changeOwner();
+        } else {
+            model.reactivateSelected();
+        }
+    }
+
+    private void changeOwner() {
+        UserSummary owner = model.selectedProperty().get();
+        var dialog = dialogs.showModal(
+                OwnerChangeDialog.class, "ownerChange.title", controller -> controller.prepare(owner));
+        if (dialog.saved()) {
+            model.saved();
+        }
     }
 
     private String roles(UserSummary user) {

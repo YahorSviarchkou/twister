@@ -1,6 +1,7 @@
 package com.twister.workflow.access;
 
 import com.twister.domain.access.UserId;
+import com.twister.domain.shared.DomainException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -73,6 +74,22 @@ public class SignInAttempts {
             return count >= MAX_FAILURES ? new Failures(count, now.plus(LOCK)) : new Failures(count, null);
         });
         return Optional.ofNullable(updated.lockedUntil());
+    }
+
+    /**
+     * Counts one check of the person's own PIN inside the app: a wrong one counts as at the sign-in, and nothing is
+     * accepted while the person is locked.
+     *
+     * @throws DomainException {@code access.pin.locked}, or {@code wrongKey} for a wrong PIN that did not lock yet
+     */
+    void require(UserId user, boolean matches, String wrongKey) {
+        if (lockedUntil(user).isPresent()) {
+            throw new DomainException("access.pin.locked");
+        }
+        if (!matches) {
+            throw new DomainException(failed(user).isPresent() ? "access.pin.locked" : wrongKey);
+        }
+        succeeded(user);
     }
 
     /** Forgets failed attempts once a successful credential check completes. */

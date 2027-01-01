@@ -10,6 +10,7 @@ import com.twister.domain.access.Role;
 import com.twister.domain.access.UserAccount;
 import com.twister.domain.access.UserId;
 import com.twister.workflow.access.AccessTestWorkflow;
+import com.twister.workflow.access.UserSummary;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -70,7 +71,7 @@ class ChangePinViewModelTest {
     @Test
     void ownerResetsTheForgottenPinOfAnother() {
         UserAccount anna = workflow.person("Anna", "2468", Role.FRONT_DESK);
-        model.resetFor(anna.id());
+        model.resetFor(new UserSummary(anna.id(), "Anna", anna.roles(), true));
         assertThat(model.asksCurrent()).isFalse();
         model.nextProperty().set("1111");
         model.repeatProperty().set("1111");
@@ -80,6 +81,45 @@ class ChangePinViewModelTest {
         assertThat(model.savedProperty().get()).isTrue();
         assertThat(model.savedNoteKey()).as("the staff screen tells").isNull();
         assertThat(workflow.users.get(anna.id()).pinHash()).isEqualTo(workflow.hasher.hash(new Pin("1111")));
+    }
+
+    @Test
+    void thePinOfAnotherOwnerIsResetWithOnesOwn() {
+        UserAccount maria = workflow.person("Maria", "2468", Role.OWNER);
+        model.resetFor(new UserSummary(maria.id(), "Maria", maria.roles(), true));
+        assertThat(model.asksCurrent()).isTrue();
+        assertThat(model.asksAsOwner()).isTrue();
+        model.nextProperty().set("1111");
+        model.repeatProperty().set("1111");
+
+        model.currentProperty().set("2468");
+        model.save();
+        assertThat(model.errorKeyProperty().get()).isEqualTo("access.ownerPin.wrong");
+
+        model.currentProperty().set("1357");
+        model.save();
+        assertThat(model.savedProperty().get()).isTrue();
+        assertThat(workflow.users.get(maria.id()).pinHash()).isEqualTo(workflow.hasher.hash(new Pin("1111")));
+    }
+
+    @Test
+    void aSecondClickCountsOneWrongPinAndTheWrongPinIsCleared() {
+        var held = new HeldBackground();
+        ChangePinViewModel slow = model(held);
+        slow.currentProperty().set("0000");
+        slow.nextProperty().set("1111");
+        slow.repeatProperty().set("1111");
+
+        for (int click = 0; click < 5; click++) {
+            slow.save();
+        }
+        assertThat(slow.busyProperty().get()).isTrue();
+        held.finishAll();
+
+        assertThat(slow.busyProperty().get()).isFalse();
+        assertThat(slow.errorKeyProperty().get()).isEqualTo("access.pin.current.wrong");
+        assertThat(slow.currentProperty().get()).isEmpty();
+        assertThat(workflow.attempts.lockedUntil(owner.id())).isEmpty();
     }
 
     @Test

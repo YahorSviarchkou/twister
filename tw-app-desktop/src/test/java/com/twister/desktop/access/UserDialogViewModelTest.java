@@ -3,13 +3,16 @@ package com.twister.desktop.access;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.twister.desktop.shared.DirectBackground;
+import com.twister.desktop.shared.HeldBackground;
 import com.twister.domain.access.AccessSettings;
 import com.twister.domain.access.Pin;
 import com.twister.domain.access.Role;
 import com.twister.domain.access.SignInMode;
 import com.twister.domain.access.UserAccount;
 import com.twister.workflow.access.AccessTestWorkflow;
+import com.twister.workflow.access.CreateUser;
 import com.twister.workflow.access.UserSummary;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -120,6 +123,71 @@ class UserDialogViewModelTest {
     }
 
     @Test
+    void makingSomebodyAnOwnerNeedsThePinOfTheOwner() {
+        UserAccount anna = workflow.person("Anna", "2468", Role.FRONT_DESK);
+        model.edit(new UserSummary(anna.id(), "Anna", anna.roles(), true));
+        assertThat(model.ownerPinRequired().get()).isFalse();
+
+        model.roleProperty(Role.OWNER).set(true);
+        assertThat(model.ownerPinRequired().get()).isTrue();
+        assertThat(model.missingFieldsProperty().getValue()).containsExactly("userDialog.required.ownerPin");
+
+        model.ownerPinProperty().set("2468");
+        model.save();
+        assertThat(model.errorKeyProperty().get()).isEqualTo("access.ownerPin.wrong");
+        assertThat(model.ownerPinProperty().get()).isEmpty();
+        assertThat(workflow.users.get(anna.id()).roles()).containsExactly(Role.FRONT_DESK);
+
+        model.ownerPinProperty().set("1357");
+        model.save();
+        assertThat(model.savedProperty().get()).isTrue();
+        assertThat(workflow.users.get(anna.id()).isActiveOwner()).isTrue();
+    }
+
+    @Test
+    void someoneWithoutAPinIsSentToSetOneBeforeBecomingAnOwner() {
+        workflow.accessSettings.save(new AccessSettings(SignInMode.NAME_PICK, 0));
+        modes.refresh();
+        var anna = workflow.createUser.handle(new CreateUser("Anna", Set.of(Role.FRONT_DESK), null));
+        model.edit(new UserSummary(anna, "Anna", Set.of(Role.FRONT_DESK), true));
+        model.roleProperty(Role.OWNER).set(true);
+        model.ownerPinProperty().set("1357");
+
+        model.save();
+
+        assertThat(model.errorKeyProperty().get()).isEqualTo("userDialog.ownerNeedsPin");
+    }
+
+    @Test
+    void aSecondClickAddsThePersonOnce() {
+        var held = new HeldBackground();
+        var slow = new UserDialogViewModel(workflow.createUser, workflow.updateUser, modes, held);
+        slow.nameProperty().set("Anna");
+        slow.roleProperty(Role.FRONT_DESK).set(true);
+        slow.pinProperty().set("2468");
+        slow.pinRepeatProperty().set("2468");
+
+        slow.save();
+        slow.save();
+        held.finishAll();
+
+        assertThat(slow.errorKeyProperty().get()).isNull();
+        assertThat(slow.savedProperty().get()).isTrue();
+        assertThat(workflow.users.all()).hasSize(2);
+    }
+
+    @Test
+    void anOwnerStaysOneWithoutThePin() {
+        UserAccount maria = workflow.person("Maria", "2468", Role.OWNER);
+        model.edit(new UserSummary(maria.id(), "Maria", maria.roles(), true));
+        assertThat(model.ownerPinRequired().get()).isFalse();
+
+        model.roleProperty(Role.OWNER).set(false);
+
+        assertThat(model.ownerPinRequired().get()).isTrue();
+    }
+
+    @Test
     void inNamePickModeAPersonWhoIsNotAnOwnerNeedsNoPin() {
         workflow.accessSettings.save(new AccessSettings(SignInMode.NAME_PICK, 0));
         modes.refresh();
@@ -131,7 +199,8 @@ class UserDialogViewModelTest {
         model.roleProperty(Role.OWNER).set(true);
         assertThat(model.pinOptional().get()).isFalse();
         assertThat(model.missingFieldsProperty().getValue())
-                .containsExactly("userDialog.required.pin", "userDialog.required.pinRepeat");
+                .containsExactly(
+                        "userDialog.required.pin", "userDialog.required.pinRepeat", "userDialog.required.ownerPin");
         model.roleProperty(Role.OWNER).set(false);
         assertThat(model.missingFieldsProperty().getValue()).isEmpty();
 

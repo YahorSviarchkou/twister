@@ -70,14 +70,14 @@ public class AccessTestWorkflow {
                 actor, access, users, hasher, attempts, codes, accessSettings, accessEvents, clock);
         signInByName = new SignInByNameHandler(accessSettings, users);
         setOwnPin = new SetOwnPinHandler(accessSettings, users, hasher);
-        changeOwnPin = new ChangeOwnPinHandler(users, hasher, actor);
+        changeOwnPin = new ChangeOwnPinHandler(users, hasher, actor, attempts);
         setMissingOwnPin = new SetMissingOwnPinHandler(users, hasher, actor);
-        var userChanges = new UserChanges(users, actor, access, accessEvents);
+        var userChanges = new UserChanges(users, actor, access, accessEvents, hasher, attempts, clock);
         peopleWithoutPin = new PeopleWithoutPinHandler(users, userChanges);
         listUsers = new ListUsersHandler(users, userChanges);
         createUser = new CreateUserHandler(userChanges, hasher, accessSettings);
         updateUser = new UpdateUserHandler(userChanges, accessSettings);
-        resetPin = new ResetPinHandler(userChanges, users, hasher, accessEvents, clock);
+        resetPin = new ResetPinHandler(userChanges, users, hasher);
         deactivate = new DeactivateUserHandler(userChanges);
         reactivate = new ReactivateUserHandler(userChanges, accessSettings);
         issueCode = new IssueRecoveryCodeHandler(actor, users, hasher, attempts, codes, accessEvents, clock);

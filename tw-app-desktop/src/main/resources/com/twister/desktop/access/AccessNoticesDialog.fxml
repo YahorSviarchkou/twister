@@ -23,7 +23,7 @@
     <ScrollPane fx:id="scroll" fitToWidth="true" hbarPolicy="NEVER" styleClass="edge-to-edge">
         <VBox fx:id="notices" spacing="8"/>
     </ScrollPane>
-    <Label text="%accessNotices.hint" styleClass="tw-muted" wrapText="true" minHeight="-Infinity"/>
+    <Label fx:id="hint" text="%accessNotices.hint" styleClass="tw-muted" wrapText="true" minHeight="-Infinity"/>
     <HBox alignment="CENTER_RIGHT">
         <Button text="%javafx.dialog.ok" onAction="#ok" defaultButton="true" styleClass="accent"/>
     </HBox>

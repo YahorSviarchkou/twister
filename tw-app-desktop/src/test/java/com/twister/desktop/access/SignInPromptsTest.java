@@ -97,7 +97,7 @@ class SignInPromptsTest {
     void whatWasLeftForSomeoneElseIsNotShown() {
         FirstOwner first = workflow.setUpFirstOwner.handle(new SetUpFirstOwner("Ivan", PIN));
         session.signIn(first.actor());
-        UserId anna = workflow.createUser.handle(new CreateUser("Anna", Set.of(Role.OWNER), PIN));
+        UserId anna = workflow.createUser.handle(new CreateUser("Anna", Set.of(Role.OWNER), PIN, PIN));
         prompts.showCode(anna, first.code());
 
         assertThat(prompts.showsCodeFirst(first.actor())).isFalse();
@@ -145,7 +145,7 @@ class SignInPromptsTest {
     void anOwnerSeesWhatOthersDidAndAcknowledgesUpToTheNewestShown() {
         FirstOwner first = workflow.setUpFirstOwner.handle(new SetUpFirstOwner("Ivan", PIN));
         session.signIn(first.actor());
-        UserId anna = workflow.createUser.handle(new CreateUser("Anna", Set.of(Role.OWNER), PIN));
+        UserId anna = workflow.createUser.handle(new CreateUser("Anna", Set.of(Role.OWNER), PIN, PIN));
         workflow.clock.advance(Duration.ofMinutes(1));
         workflow.recover.handle(
                 new RecoverWithCode(first.actor().userId(), first.code().value(), new Pin("2468")));
@@ -161,7 +161,8 @@ class SignInPromptsTest {
                         AccessEventKind.RECOVERED_WITH_CODE,
                         "Ivan",
                         "Ivan",
-                        workflow.clock.instant()));
+                        workflow.clock.instant(),
+                        false));
         assertThat(workflow.pendingNotices.handle(new PendingAccessNotices())).isEmpty();
     }
 
@@ -169,7 +170,7 @@ class SignInPromptsTest {
     void closingTheNoticesWithoutOkShowsThemAgainNextTime() {
         FirstOwner first = workflow.setUpFirstOwner.handle(new SetUpFirstOwner("Ivan", PIN));
         session.signIn(first.actor());
-        UserId anna = workflow.createUser.handle(new CreateUser("Anna", Set.of(Role.OWNER), PIN));
+        UserId anna = workflow.createUser.handle(new CreateUser("Anna", Set.of(Role.OWNER), PIN, PIN));
         workflow.clock.advance(Duration.ofMinutes(1));
         workflow.recover.handle(
                 new RecoverWithCode(first.actor().userId(), first.code().value(), new Pin("2468")));

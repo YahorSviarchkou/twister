@@ -29,7 +29,8 @@ public class PendingAccessNoticesHandler {
             return List.of();
         }
         return events.seenUpTo(actor.userId()).map(events::after).orElseGet(List::of).stream()
-                .filter(event -> !event.subject().equals(actor.userId()))
+                // Whoever did it knows; the owner it was done to has to hear of it.
+                .filter(event -> !event.actor().equals(actor.userId()))
                 .filter(event -> event.kind() == AccessEventKind.RECOVERED_WITH_CODE
                         || event.kind() == AccessEventKind.OWNER_PIN_RESET)
                 .map(event -> new AccessNotice(
@@ -37,7 +38,8 @@ public class PendingAccessNoticesHandler {
                         event.kind(),
                         users.get(event.subject()).displayName(),
                         users.get(event.actor()).displayName(),
-                        event.at()))
+                        event.at(),
+                        event.subject().equals(actor.userId())))
                 .toList();
     }
 }

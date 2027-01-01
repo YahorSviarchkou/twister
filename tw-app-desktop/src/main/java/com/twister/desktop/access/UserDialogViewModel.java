@@ -49,12 +49,15 @@ public class UserDialogViewModel {
     private final Map<Role, BooleanProperty> roles = new EnumMap<>(Role.class);
     private final StringProperty pin = new SimpleStringProperty("");
     private final StringProperty pinRepeat = new SimpleStringProperty("");
+    private final StringProperty ownerPin = new SimpleStringProperty("");
+    private final ReadOnlyBooleanWrapper busy = new ReadOnlyBooleanWrapper();
     private final StringProperty errorKey = new SimpleStringProperty();
     private final ReadOnlyBooleanWrapper saved = new ReadOnlyBooleanWrapper();
     private final BooleanBinding pinOptional;
     private final ObjectProperty<UserSummary> editing = new SimpleObjectProperty<>();
     private final BooleanBinding newPerson = editing.isNull();
     private final BooleanBinding pinRequired;
+    private final BooleanBinding ownerPinRequired;
     private final ObservableValue<List<String>> missingFields;
 
     public UserDialogViewModel(
@@ -72,19 +75,25 @@ public class UserDialogViewModel {
                 modes.modeProperty(),
                 roles.get(Role.OWNER));
         pinRequired = newPerson.and(pinOptional.not());
+        ownerPinRequired = Bindings.createBooleanBinding(
+                () -> roles.get(Role.OWNER).get()
+                        != (editing.get() != null && editing.get().roles().contains(Role.OWNER)),
+                roles.get(Role.OWNER),
+                editing);
         var rolesMissing = Bindings.createBooleanBinding(
                 () -> roles.values().stream().noneMatch(BooleanProperty::get),
                 roles.values().toArray(BooleanProperty[]::new));
         missingFields = FormFields.missingFields(
                 new RequiredField("userDialog.name", name.map(String::isBlank).orElse(true)),
                 new RequiredField("userDialog.roles", rolesMissing),
-                new RequiredField("userDialog.required.pin", pinMissing(pin)),
-                new RequiredField("userDialog.required.pinRepeat", pinMissing(pinRepeat)));
+                new RequiredField("userDialog.required.pin", missing(pin, pinRequired)),
+                new RequiredField("userDialog.required.pinRepeat", missing(pinRepeat, pinRequired)),
+                new RequiredField("userDialog.required.ownerPin", missing(ownerPin, ownerPinRequired)));
     }
 
-    private BooleanBinding pinMissing(StringProperty entry) {
+    private static BooleanBinding missing(StringProperty entry, BooleanBinding required) {
         return Bindings.createBooleanBinding(
-                () -> pinRequired.get() && (entry.get() == null || entry.get().isBlank()), pinRequired, entry);
+                () -> required.get() && (entry.get() == null || entry.get().isBlank()), required, entry);
     }
 
     /** Edits this person instead of adding a new one. */
@@ -104,12 +113,23 @@ public class UserDialogViewModel {
     }
 
     public void save() {
+        if (busy.get() || saved.get()) {
+            return;
+        }
         Set<Role> chosen = EnumSet.noneOf(Role.class);
         roles.forEach((role, on) -> {
             if (on.get()) {
                 chosen.add(role);
             }
         });
+        Pin confirmation;
+        try {
+            // A blank one is left to the use case, which explains what is missing.
+            confirmation = ownerPinRequired.get() && !ownerPin.get().isBlank() ? new Pin(ownerPin.get()) : null;
+        } catch (DomainException malformed) {
+            errorKey.set("access.ownerPin.wrong");
+            return;
+        }
         Runnable action;
         if (isNew()) {
             if (!pin.get().equals(pinRepeat.get())) {
@@ -120,26 +140,42 @@ public class UserDialogViewModel {
             try {
                 // Without digits in name-pick mode the person has no PIN; for an owner the use case refuses that.
                 Pin first = pin.get().isEmpty() && modes.mode() == SignInMode.NAME_PICK ? null : new Pin(pin.get());
-                command = new CreateUser(name.get(), chosen, first);
+                command = new CreateUser(name.get(), chosen, first, confirmation);
             } catch (DomainException e) {
                 errorKey.set(e.messageKey());
                 return;
             }
             action = () -> create.handle(command);
         } else {
-            var command = new UpdateUser(editing.get().userId(), name.get(), chosen);
+            var command = new UpdateUser(editing.get().userId(), name.get(), chosen, confirmation);
             action = () -> update.handle(command);
         }
+        busy.set(true);
         background.run(
                 () -> {
                     action.run();
                     return null;
                 },
                 done -> {
+                    busy.set(false);
                     errorKey.set(null);
                     saved.set(true);
                 },
-                refused -> errorKey.set(refused.messageKey()));
+                refused -> {
+                    busy.set(false);
+                    ownerPin.set("");
+                    // The first PIN is only on view for a new person; for others the Staff screen sets one.
+                    errorKey.set(
+                            !isNew() && refused.messageKey().equals("access.owner.pinRequired")
+                                    ? "userDialog.ownerNeedsPin"
+                                    : refused.messageKey());
+                },
+                () -> busy.set(false));
+    }
+
+    /** Whether a change is being stored: a second click must not store it, or count a wrong PIN, twice. */
+    public ReadOnlyBooleanProperty busyProperty() {
+        return busy.getReadOnlyProperty();
     }
 
     public StringProperty nameProperty() {
@@ -169,6 +205,15 @@ public class UserDialogViewModel {
 
     public StringProperty pinRepeatProperty() {
         return pinRepeat;
+    }
+
+    /** The PIN of the signed-in owner, who confirms with it that somebody becomes an owner or stops being one. */
+    public StringProperty ownerPinProperty() {
+        return ownerPin;
+    }
+
+    public BooleanBinding ownerPinRequired() {
+        return ownerPinRequired;
     }
 
     /** The message key of the last problem, {@code null} if there is none. */

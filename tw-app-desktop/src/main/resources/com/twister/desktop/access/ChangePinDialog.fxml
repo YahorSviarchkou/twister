@@ -13,7 +13,8 @@
         <Insets topRightBottomLeft="20"/>
     </padding>
     <VBox fx:id="currentFields" spacing="8">
-        <Label text="%pinDialog.current" styleClass="tw-field-label"/>
+        <Label fx:id="currentLabel" text="%pinDialog.current" styleClass="tw-field-label" wrapText="true"
+               minHeight="-Infinity"/>
         <PasswordField fx:id="current" prefColumnCount="8"/>
     </VBox>
     <Label fx:id="nextLabel" text="%pinDialog.new" styleClass="tw-field-label"/>
@@ -22,7 +23,7 @@
     <PasswordField fx:id="repeat" prefColumnCount="8"/>
     <Label fx:id="error" styleClass="tw-error" wrapText="true" minHeight="-Infinity"/>
     <HBox spacing="8" alignment="CENTER_RIGHT">
-        <Button text="%javafx.dialog.ok" onAction="#save" defaultButton="true" styleClass="accent"/>
-        <Button text="%javafx.dialog.cancel" onAction="#close" cancelButton="true"/>
+        <Button fx:id="saveButton" text="%javafx.dialog.ok" onAction="#save" defaultButton="true" styleClass="accent"/>
+        <Button fx:id="cancelButton" text="%javafx.dialog.cancel" onAction="#close" cancelButton="true"/>
     </HBox>
 </VBox>

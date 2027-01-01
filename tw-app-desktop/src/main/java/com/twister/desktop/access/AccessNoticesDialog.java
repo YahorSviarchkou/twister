@@ -36,6 +36,9 @@ public class AccessNoticesDialog {
     private VBox notices;
 
     @FXML
+    private Label hint;
+
+    @FXML
     void initialize() {
         // The list takes the height it needs up to a bound, then scrolls; the window follows.
         scroll.prefViewportHeightProperty().bind(Bindings.min(LIST_HEIGHT, notices.heightProperty()));
@@ -51,17 +54,29 @@ public class AccessNoticesDialog {
 
     private boolean acknowledged;
 
-    /** The message key of a notice of this kind. */
-    public static String messageKey(AccessEventKind kind) {
+    /**
+     * The message key of a notice of this kind.
+     *
+     * @param aboutReader whether it happened to the owner who reads it
+     */
+    public static String messageKey(AccessEventKind kind, boolean aboutReader) {
         return switch (kind) {
             case RECOVERED_WITH_CODE -> "accessNotices.recovered";
-            case OWNER_PIN_RESET -> "accessNotices.pinReset";
-            case RECOVERY_CODE_ISSUED, SIGN_IN_MODE_CHANGED ->
-                throw new IllegalArgumentException("Not a notice: " + kind);
+            case OWNER_PIN_RESET -> aboutReader ? "accessNotices.ownPinReset" : "accessNotices.pinReset";
+            case RECOVERY_CODE_ISSUED,
+                    SIGN_IN_MODE_CHANGED,
+                    USER_CREATED,
+                    USER_ROLES_CHANGED,
+                    USER_DEACTIVATED,
+                    USER_REACTIVATED,
+                    USER_PIN_RESET -> throw new IllegalArgumentException("Not a notice: " + kind);
         };
     }
 
     public void show(List<AccessNotice> shown) {
+        // The hint is about other owners; a notice about the reader says itself what to do.
+        hint.setVisible(!shown.stream().allMatch(AccessNotice::aboutReader));
+        hint.setManaged(hint.isVisible());
         var at = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT)
                 .withLocale(messages.locale())
                 .withZone(ZoneId.systemDefault());
@@ -69,7 +84,7 @@ public class AccessNoticesDialog {
                 .setAll(shown.stream()
                         .map(notice -> {
                             var line = new Label(messages.get(
-                                    messageKey(notice.kind()),
+                                    messageKey(notice.kind(), notice.aboutReader()),
                                     notice.subjectName(),
                                     notice.actorName(),
                                     at.format(notice.at())));

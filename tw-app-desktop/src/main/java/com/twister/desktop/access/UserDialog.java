@@ -1,11 +1,14 @@
 package com.twister.desktop.access;
 
+import com.twister.desktop.shared.ui.BusyWindow;
 import com.twister.desktop.shared.ui.FormFields;
 import com.twister.domain.access.Role;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
 import com.twister.workflow.access.UserSummary;
 import java.util.Arrays;
+import javafx.application.Platform;
+import javafx.beans.binding.Bindings;
 import javafx.beans.value.ObservableValue;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
@@ -48,6 +51,15 @@ public class UserDialog {
     private PasswordField pinRepeat;
 
     @FXML
+    private VBox ownerPinFields;
+
+    @FXML
+    private Label ownerPinLabel;
+
+    @FXML
+    private PasswordField ownerPin;
+
+    @FXML
     private Label error;
 
     @FXML
@@ -84,6 +96,15 @@ public class UserDialog {
                         .map(optional -> messages.get(optional ? "userDialog.pin.optional" : "userDialog.pin")));
         pin.textProperty().bindBidirectional(model.pinProperty());
         pinRepeat.textProperty().bindBidirectional(model.pinRepeatProperty());
+        ownerPin.textProperty().bindBidirectional(model.ownerPinProperty());
+        ownerPinFields.visibleProperty().bind(model.ownerPinRequired());
+        ownerPinFields.managedProperty().bind(ownerPinFields.visibleProperty());
+        model.ownerPinRequired().addListener((observable, before, now) -> {
+            // The window is already open when the role is ticked.
+            if (root.getScene() != null && root.getScene().getWindow() != null) {
+                Platform.runLater(() -> root.getScene().getWindow().sizeToScene());
+            }
+        });
         var fields = new FormFields(messages, error, model.errorKeyProperty(), this::errorField);
         fields.field(nameLabel, name);
         fields.field(
@@ -92,11 +113,20 @@ public class UserDialog {
                 Arrays.stream(Role.values()).map(model::roleProperty).toArray(ObservableValue<?>[]::new));
         fields.field(pinLabel, pin, pin.textProperty(), pinRepeat.textProperty());
         fields.field(pinRepeatLabel, pinRepeat);
+        fields.field(ownerPinLabel, ownerPin);
         fields.required(nameLabel);
         fields.required(pinLabel, model.pinRequired());
         fields.required(pinRepeatLabel, model.pinRequired());
         fields.required(rolesLabel);
-        fields.submit(submit, stillNeeded, model.missingFieldsProperty());
+        fields.required(ownerPinLabel, model.ownerPinRequired());
+        fields.stillNeeded(submit, stillNeeded, model.missingFieldsProperty());
+        submit.disableProperty()
+                .bind(Bindings.createBooleanBinding(
+                        () -> model.busyProperty().get()
+                                || !model.missingFieldsProperty().getValue().isEmpty(),
+                        model.busyProperty(),
+                        model.missingFieldsProperty()));
+        BusyWindow.holdOpenWhile(root, model.busyProperty());
         model.savedProperty().addListener((observable, before, saved) -> {
             if (saved) {
                 close();
@@ -124,6 +154,9 @@ public class UserDialog {
 
     @FXML
     void close() {
+        if (model.busyProperty().get()) {
+            return;
+        }
         root.getScene().getWindow().hide();
     }
 
@@ -132,6 +165,8 @@ public class UserDialog {
             case String value
             when value.equals("access.user.nameTaken") || value.startsWith("access.user.name.") -> name;
             case "access.user.roles.empty" -> roles;
+            case String value
+            when value.startsWith("access.ownerPin.") || value.equals("access.pin.locked") -> ownerPin;
             case String value
             when value.startsWith("access.pin.")
                     || value.equals("pin.mismatch")

@@ -1,5 +1,6 @@
 package com.twister.workflow.access;
 
+import com.twister.domain.access.Actor;
 import com.twister.domain.access.OwnerPinRequiredException;
 import com.twister.domain.access.Role;
 import com.twister.domain.access.SignInMode;
@@ -7,6 +8,8 @@ import com.twister.domain.access.UserAccount;
 import com.twister.domain.access.UserId;
 import com.twister.domain.shared.DomainException;
 import com.twister.workflow.shared.UseCase;
+import java.util.Optional;
+import java.util.Set;
 
 @UseCase
 public class CreateUserHandler {
@@ -22,12 +25,18 @@ public class CreateUserHandler {
     }
 
     public UserId handle(CreateUser command) {
-        changes.manager();
+        Actor manager = changes.manager();
         UserAccount account = command.pin() == null
                 ? createWithoutPin(command)
                 : UserAccount.create(
                         UserId.newId(), command.displayName(), command.roles(), hasher.hash(command.pin()));
-        changes.save(account, false);
+        if (account.roles().contains(Role.OWNER)) {
+            changes.confirmAsOwner(manager, command.ownerPin(), account);
+        }
+        changes.save(
+                account,
+                false,
+                Optional.of(changes.rolesEvent(AccessEventKind.USER_CREATED, account, Set.of(), manager)));
         return account.id();
     }
 
