@@ -1,0 +1,30 @@
+# Updates of dependencies and actions, once a month and in few pull requests: each one costs a full CI run.
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directories: ["/", "/build-logic"]
+    target-branch: dev
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    labels: ["module:build"]
+    commit-message:
+      prefix: "chore(build)"
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # Changed by hand with its licence texts, see gradle/libs.versions.toml and #256.
+      - dependency-name: "org.openjfx:*"
+
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: monthly
+    labels: ["module:ci"]
+    commit-message:
+      prefix: "chore(ci)"
+    groups:
+      actions:
+        patterns: ["*"]
