@@ -8,8 +8,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
 import javafx.application.Platform;
+import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
@@ -27,19 +27,25 @@ class NumberFieldTest {
 
     // Pasting calls replaceSelection with the text of the clipboard; the clipboard of the PC stays untouched here.
     @ParameterizedTest
-    @ValueSource(strings = {"2\t12.50", "2\n12.50", "2\r\n12.50\r\n", "\t12.50", "2\u202812.50"})
+    @ValueSource(
+            strings = {"2\t12.50", "2\n12.50", "2\r\n12.50\r\n", "\t12.50", "2\u202812.50", "\t\r\n", "\n", "12.50\t\n"
+            })
     void severalCellsAreRefusedAndTheFieldKeepsItsText(String pasted) throws Exception {
         onFx(() -> {
             var field = new NumberField();
-            var refused = new AtomicInteger();
-            field.setOnSeveralValues(refused::incrementAndGet);
+            var errorKey = new SimpleStringProperty();
+            field.reportTo(errorKey, "money.severalValues");
             field.setText("7");
             field.selectAll();
 
             field.replaceSelection(pasted);
 
             assertThat(field.getText()).isEqualTo("7");
-            assertThat(refused).hasValue(1);
+            assertThat(errorKey.get()).isEqualTo("money.severalValues");
+
+            field.replaceSelection("12.50\n");
+            assertThat(field.getText()).isEqualTo("12.50");
+            assertThat(errorKey.get()).isNull();
         });
     }
 
@@ -48,15 +54,15 @@ class NumberFieldTest {
     void oneCellReplacesTheSelection(String pasted) throws Exception {
         onFx(() -> {
             var field = new NumberField();
-            field.setOnSeveralValues(() -> {
-                throw new AssertionError("refused");
-            });
+            var errorKey = new SimpleStringProperty("save.refused");
+            field.reportTo(errorKey, "money.severalValues");
             field.setText("7");
             field.selectAll();
 
             field.replaceSelection(pasted);
 
             assertThat(field.getText()).isEqualTo("1 212.50");
+            assertThat(errorKey.get()).isEqualTo("save.refused");
         });
     }
 

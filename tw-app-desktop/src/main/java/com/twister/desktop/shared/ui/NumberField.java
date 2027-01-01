@@ -1,5 +1,7 @@
 package com.twister.desktop.shared.ui;
 
+import javafx.beans.property.SimpleStringProperty;
+import javafx.beans.property.StringProperty;
 import javafx.scene.control.TextField;
 
 /**
@@ -9,22 +11,31 @@ import javafx.scene.control.TextField;
  */
 public class NumberField extends TextField {
 
-    private Runnable onSeveralValues = () -> {};
+    private StringProperty errorKey = new SimpleStringProperty();
+    private String refusedKey;
 
-    /** Called when a paste was refused because it holds more than one value. */
-    public void setOnSeveralValues(Runnable action) {
-        onSeveralValues = action;
+    /**
+     * Shows a refused paste as this message key among the errors of the form; the next text the field takes clears it.
+     */
+    public void reportTo(StringProperty errorKey, String refusedKey) {
+        this.errorKey = errorKey;
+        this.refusedKey = refusedKey;
     }
 
     // Typing and every kind of paste end here, before the text field cleans the text.
     @Override
     public void replaceText(int start, int end, String text) {
-        String value = text == null ? "" : text.replaceFirst("[\\t\\r\\n\\x0B\\f]+$", "");
-        if (value.chars().anyMatch(NumberField::separatesCells)) {
-            onSeveralValues.run();
+        String pasted = text == null ? "" : text;
+        String value = pasted.replaceFirst("(\\r\\n|[\\t\\r\\n])$", "");
+        // Empty cells are refused too: they would silently wipe the amount that is there.
+        if (value.chars().anyMatch(NumberField::separatesCells) || value.isEmpty() && !pasted.isEmpty()) {
+            errorKey.set(refusedKey);
             return;
         }
         super.replaceText(start, end, value);
+        if (refusedKey != null && refusedKey.equals(errorKey.get())) {
+            errorKey.set(null);
+        }
     }
 
     private static boolean separatesCells(int character) {

@@ -8,11 +8,14 @@ import com.twister.domain.order.PaymentMethod;
 import com.twister.domain.order.RepairOrder;
 import com.twister.domain.order.WorkItemAction;
 import com.twister.domain.order.WorkItemId;
+import com.twister.domain.reference.ServiceType;
 import com.twister.domain.shared.Money;
 import com.twister.workflow.access.AccessPolicy;
 import com.twister.workflow.access.AccessTestWorkflow.MovingClock;
 import com.twister.workflow.access.RolePermissions;
 import com.twister.workflow.customer.InMemoryCustomerDao;
+import com.twister.workflow.dao.reference.InMemoryReferenceDao;
+import com.twister.workflow.dao.reference.InMemorySpareDao;
 import com.twister.workflow.order.AcceptOrder;
 import com.twister.workflow.order.AcceptOrderHandler;
 import com.twister.workflow.order.AddWorkItem;
@@ -30,6 +33,7 @@ import com.twister.workflow.order.DeclineExtraWorkHandler;
 import com.twister.workflow.order.FindOrderHandler;
 import com.twister.workflow.order.HandOverOrder;
 import com.twister.workflow.order.HandOverOrderHandler;
+import com.twister.workflow.order.OfferedWork;
 import com.twister.workflow.order.OpenOrderHandler;
 import com.twister.workflow.order.OrderChanges;
 import com.twister.workflow.order.OrderRepository;
@@ -92,6 +96,10 @@ public class TestWorkflow {
     public final HandOverOrderHandler handOver;
     public final RecordPaymentHandler recordPayment;
     public final ChangeDueDateHandler changeDueDate;
+    /** Empty unless a test fills them: work on an order names services and spares only by id. */
+    public final InMemoryReferenceDao<ServiceType> serviceTypes = new InMemoryReferenceDao<>();
+
+    public final InMemorySpareDao spares = new InMemorySpareDao();
     public final ShowBoardHandler showBoard;
     public final FindOrderHandler find;
     public final ShowSummaryHandler showSummary;
@@ -109,10 +117,11 @@ public class TestWorkflow {
         accept = new AcceptOrderHandler(store, customers, subjects, events, session, clock, access);
         startDiagnosis = new StartDiagnosisHandler(changes);
         recordDiagnosis = new RecordDiagnosisHandler(changes);
-        addWorkItem = new AddWorkItemHandler(changes);
+        var offered = new OfferedWork(serviceTypes, spares);
+        addWorkItem = new AddWorkItemHandler(changes, offered);
         submitEstimate = new SubmitEstimateHandler(changes, () -> approvalPolicy);
         approveEstimate = new ApproveEstimateHandler(changes);
-        proposeExtraWork = new ProposeExtraWorkHandler(changes, () -> approvalPolicy);
+        proposeExtraWork = new ProposeExtraWorkHandler(changes, () -> approvalPolicy, offered);
         approveExtraWork = new ApproveExtraWorkHandler(changes);
         declineExtraWork = new DeclineExtraWorkHandler(changes);
         closeWithoutRepair = new CloseWithoutRepairHandler(changes);

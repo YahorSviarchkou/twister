@@ -129,7 +129,7 @@ public class WorkItemDialog {
                 : messages.get("workItemDialog.service.choice", row.name(), money(row.price()))));
         service.valueProperty().bindBidirectional(model.serviceProperty());
         labour.textProperty().bindBidirectional(model.labourProperty());
-        labour.setOnSeveralValues(() -> model.errorKeyProperty().set("money.severalValues"));
+        labour.reportTo(model.errorKeyProperty(), "money.severalValues");
         spare.setItems(model.spareChoices());
         spare.setConverter(picked(row -> messages.get(
                 "workItemDialog.spare.choice",
@@ -255,14 +255,14 @@ public class WorkItemDialog {
         name.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(name, Priority.ALWAYS);
         var quantity = new NumberField();
-        quantity.setOnSeveralValues(() -> model.errorKeyProperty().set("quantity.severalValues"));
+        quantity.reportTo(model.errorKeyProperty(), "quantity.severalValues");
         quantity.setPrefColumnCount(4);
         quantity.getStyleClass().add("tw-num");
         quantity.setPromptText(messages.get("workItemDialog.quantity"));
         quantity.setTooltip(new Tooltip(messages.get("workItemDialog.quantity")));
         quantity.textProperty().bindBidirectional(part.quantityProperty());
         var price = new NumberField();
-        price.setOnSeveralValues(() -> model.errorKeyProperty().set("money.severalValues"));
+        price.reportTo(model.errorKeyProperty(), "money.severalValues");
         price.setPrefColumnCount(8);
         price.getStyleClass().add("tw-num");
         price.setPromptText(messages.get("workItemDialog.unitPrice"));

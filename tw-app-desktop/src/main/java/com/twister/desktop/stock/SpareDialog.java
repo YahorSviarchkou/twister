@@ -86,8 +86,8 @@ public class SpareDialog {
         description.textProperty().bindBidirectional(model.descriptionProperty());
         price.textProperty().bindBidirectional(model.priceProperty());
         quantity.textProperty().bindBidirectional(model.quantityProperty());
-        price.setOnSeveralValues(() -> model.errorKeyProperty().set("money.severalValues"));
-        quantity.setOnSeveralValues(() -> model.errorKeyProperty().set("quantity.severalValues"));
+        price.reportTo(model.errorKeyProperty(), "money.severalValues");
+        quantity.reportTo(model.errorKeyProperty(), "quantity.severalValues");
         var fields = new FormFields(messages, error, model.errorKeyProperty(), this::errorField);
         fields.field(nameLabel, name);
         fields.field(typeLabel, type, model.typeNameProperty());

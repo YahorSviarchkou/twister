@@ -92,7 +92,7 @@ public class PaymentDialog {
     void initialize() {
         model.cardProperty().addListener((observable, before, card) -> show(card));
         amount.textProperty().bindBidirectional(model.amountProperty());
-        amount.setOnSeveralValues(() -> model.errorKeyProperty().set("money.severalValues"));
+        amount.reportTo(model.errorKeyProperty(), "money.severalValues");
         receiptNumber.textProperty().bindBidirectional(model.receiptNumberProperty());
         note.textProperty().bindBidirectional(model.noteProperty());
         bindMethods();
