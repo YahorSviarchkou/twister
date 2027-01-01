@@ -24,4 +24,6 @@ public class ServiceTypeEntity extends ReferenceEntity {
 
     @Convert(converter = PriceAsMinorUnits.class)
     private BigDecimal price;
+
+    private boolean retired;
 }

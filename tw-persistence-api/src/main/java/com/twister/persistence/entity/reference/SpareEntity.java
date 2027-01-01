@@ -28,4 +28,6 @@ public class SpareEntity extends CompositeReferenceEntity<SpareTypeEntity, Spare
 
     @Convert(converter = PriceAsMinorUnits.class)
     private BigDecimal price;
+
+    private boolean retired;
 }
