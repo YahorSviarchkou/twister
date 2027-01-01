@@ -21,10 +21,25 @@ class StackNavigatorTest {
 
     private static class Order {}
 
+    private static class Form implements UnsavedInput {
+
+        boolean typed;
+
+        @Override
+        public boolean hasUnsavedInput() {
+            return typed;
+        }
+    }
+
     private final ViewLoader views = mock(ViewLoader.class);
     private final View<Board> board = new View<>(new Pane(), new Board());
     private final View<Order> order = new View<>(new Pane(), new Order());
-    private final StackNavigator navigator = new StackNavigator(views);
+    private int questions;
+    private boolean leaves;
+    private final StackNavigator navigator = new StackNavigator(views, () -> {
+        questions++;
+        return leaves;
+    });
     private final List<Parent> shown = new ArrayList<>();
 
     @BeforeAll
@@ -61,6 +76,36 @@ class StackNavigatorTest {
             navigator.switchTo(Board.class);
 
             assertThat(navigator.back()).isFalse();
+        });
+    }
+
+    @Test
+    void asksBeforeUnsavedInputIsDroppedAlsoOnAScreenBehind() throws Exception {
+        var form = new View<>(new Pane(), new Form());
+        when(views.load(Board.class)).thenReturn(board);
+        when(views.load(Order.class)).thenReturn(order);
+        when(views.load(Form.class)).thenReturn(form);
+
+        Fx.run(() -> {
+            navigator.switchTo(Board.class);
+            navigator.open(Form.class);
+            assertThat(navigator.back()).as("nothing typed").isTrue();
+            assertThat(questions).isZero();
+
+            navigator.open(Form.class).typed = true;
+            assertThat(navigator.back()).isFalse();
+            assertThat(navigator.currentProperty().get()).isEqualTo(form);
+
+            navigator.open(Order.class);
+            assertThat(navigator.leaveFor(Board.class))
+                    .as("typed behind the order")
+                    .isFalse();
+            assertThat(navigator.back()).as("the order has nothing to lose").isTrue();
+            assertThat(questions).isEqualTo(2);
+
+            leaves = true;
+            assertThat(navigator.leaveFor(Board.class)).isTrue();
+            assertThat(navigator.currentProperty().get()).isEqualTo(board);
         });
     }
 

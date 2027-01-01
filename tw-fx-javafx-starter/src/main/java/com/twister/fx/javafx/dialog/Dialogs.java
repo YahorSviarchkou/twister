@@ -37,6 +37,9 @@ public class Dialogs {
     private final ViewLoader views;
     private final ThemeManager themes;
     private final LogLocation log;
+    // Outermost first.
+    private final List<OpenModal> modals = new ArrayList<>();
+    private boolean suspending;
 
     public void info(String key, Object... args) {
         FxThread.check();
@@ -152,16 +155,60 @@ public class Dialogs {
         stage.setTitle(title);
         stage.setScene(scene);
         ContentFit.keep(stage);
+        var modal = new OpenModal(stage, view.controller());
+        // An owner that is only suspended takes its dialogs along; one that closes ends them.
+        Runnable ownerHides = () -> {
+            if (suspending) {
+                modal.hide();
+            } else {
+                modal.close();
+            }
+        };
+        modals.add(modal);
         try {
-            ActiveWindow.closingWith(activeWindow, stage::hide, () -> {
-                stage.showAndWait();
+            ActiveWindow.closingWith(activeWindow, ownerHides, () -> {
+                modal.showAndWait();
                 return view;
             });
         } finally {
+            modals.remove(modal);
             // A node can be the root of one scene only, and a cached view comes back.
             scene.setRoot(new Region());
         }
         return view.controller();
+    }
+
+    /**
+     * Takes every modal window off the screen, for example while the app is locked. Whoever opened a
+     * {@link SuspendableDialog} keeps waiting for it until {@link #resume} or {@link #discardSuspended}; the other
+     * windows close, and so does all that lies over one of them.
+     */
+    public void suspend() {
+        FxThread.check();
+        for (OpenModal modal : modals) {
+            if (!modal.isSuspendable()) {
+                break;
+            }
+            modal.suspend();
+        }
+        suspending = true;
+        try {
+            List.copyOf(modals).reversed().forEach(OpenModal::hide);
+        } finally {
+            suspending = false;
+        }
+    }
+
+    /** Shows the suspended dialogs again, as they were. */
+    public void resume() {
+        FxThread.check();
+        List.copyOf(modals).forEach(OpenModal::resume);
+    }
+
+    /** Ends the suspended dialogs as if the user had closed them: what was typed there is not for the next person. */
+    public void discardSuspended() {
+        FxThread.check();
+        List.copyOf(modals).reversed().stream().filter(OpenModal::isSuspended).forEach(OpenModal::close);
     }
 
     private Optional<ButtonType> showAlert(

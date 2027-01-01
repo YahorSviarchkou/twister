@@ -5,7 +5,9 @@ import com.twister.fx.javafx.view.View;
 import com.twister.fx.javafx.view.ViewLoader;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.scene.Parent;
@@ -16,6 +18,8 @@ import lombok.RequiredArgsConstructor;
 public class StackNavigator implements Navigator {
 
     private final ViewLoader views;
+    // Asks the user whether to lose what was typed.
+    private final BooleanSupplier askToLeave;
     private final Deque<View<?>> history = new ArrayDeque<>();
     private final ReadOnlyObjectWrapper<View<?>> current = new ReadOnlyObjectWrapper<>(this, "current");
     private Consumer<? super Parent> host = root -> {};
@@ -56,11 +60,22 @@ public class StackNavigator implements Navigator {
     @Override
     public boolean back() {
         FxThread.check();
-        if (history.isEmpty()) {
+        if (history.isEmpty() || !mayLeave(Stream.of(current.get()))) {
             return false;
         }
         show(history.pop());
         return true;
+    }
+
+    @Override
+    public boolean confirmLeaving() {
+        FxThread.check();
+        return mayLeave(Stream.concat(Stream.ofNullable(current.get()), history.stream()));
+    }
+
+    private boolean mayLeave(Stream<View<?>> left) {
+        return left.noneMatch(view -> view.controller() instanceof UnsavedInput input && input.hasUnsavedInput())
+                || askToLeave.getAsBoolean();
     }
 
     @Override
