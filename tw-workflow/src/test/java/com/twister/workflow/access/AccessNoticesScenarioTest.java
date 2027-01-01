@@ -32,22 +32,25 @@ class AccessNoticesScenarioTest {
         workflow.clock.advance(Duration.ofMinutes(1));
         workflow.recover.handle(new RecoverWithCode(subject, issued.code().value(), NEW_PIN));
         var recovery = new AccessNotice(
-                workflow.accessEvents.lastSeq(), RECOVERED_WITH_CODE, "Ivan", "Ivan", workflow.clock.instant());
+                workflow.accessEvents.lastSeq(), RECOVERED_WITH_CODE, "Ivan", "Ivan", workflow.clock.instant(), false);
         workflow.clock.advance(Duration.ofMinutes(1));
         signInAs(anna);
-        workflow.resetPin.handle(new ResetPin(subject, PIN));
+        workflow.resetPin.handle(new ResetPin(subject, PIN, PIN));
         var reset = new AccessNotice(
-                workflow.accessEvents.lastSeq(), OWNER_PIN_RESET, "Ivan", "Anna", workflow.clock.instant());
+                workflow.accessEvents.lastSeq(), OWNER_PIN_RESET, "Ivan", "Anna", workflow.clock.instant(), false);
 
-        assertThat(workflow.pendingNotices.handle(new PendingAccessNotices())).containsExactly(recovery, reset);
+        // Anna reset the PIN herself, so only the recovery is news to her.
+        assertThat(workflow.pendingNotices.handle(new PendingAccessNotices())).containsExactly(recovery);
         workflow.acknowledgeNotices.handle(new AcknowledgeAccessNotices(anna, recovery.seq()));
-        assertThat(workflow.pendingNotices.handle(new PendingAccessNotices())).containsExactly(reset);
-        workflow.acknowledgeNotices.handle(new AcknowledgeAccessNotices(anna, reset.seq()));
         assertThat(workflow.pendingNotices.handle(new PendingAccessNotices())).isEmpty();
 
         signInAs(oleg);
         assertThat(workflow.pendingNotices.handle(new PendingAccessNotices())).containsExactly(recovery, reset);
+        // Ivan recovered himself, but has to hear that somebody else reset his PIN.
         signInAs(subject);
+        assertThat(workflow.pendingNotices.handle(new PendingAccessNotices()))
+                .containsExactly(new AccessNotice(reset.seq(), OWNER_PIN_RESET, "Ivan", "Anna", reset.at(), true));
+        workflow.acknowledgeNotices.handle(new AcknowledgeAccessNotices(subject, reset.seq()));
         assertThat(workflow.pendingNotices.handle(new PendingAccessNotices())).isEmpty();
         signInAs(staff);
         assertThat(workflow.pendingNotices.handle(new PendingAccessNotices())).isEmpty();
@@ -92,17 +95,19 @@ class AccessNoticesScenarioTest {
         UserId subject = first.actor().userId();
         UserId promoted = create("Promoted", Role.FRONT_DESK);
         UserId returning = create("Returning", Role.OWNER);
-        workflow.deactivate.handle(new DeactivateUser(returning));
+        workflow.deactivate.handle(new DeactivateUser(returning, PIN));
         workflow.clock.advance(Duration.ofHours(1));
         workflow.recover.handle(new RecoverWithCode(subject, first.code().value(), NEW_PIN));
         workflow.clock.advance(Duration.ofHours(1));
 
-        UserId hired = create("Hired", Role.OWNER);
-        workflow.updateUser.handle(new UpdateUser(promoted, "Promoted", Set.of(Role.OWNER)));
-        workflow.reactivate.handle(new ReactivateUser(returning));
+        UserId hired = workflow.createUser.handle(new CreateUser("Hired", Set.of(Role.OWNER), PIN, NEW_PIN));
+        assertReadsFromNow(hired);
+        workflow.updateUser.handle(new UpdateUser(promoted, "Promoted", Set.of(Role.OWNER), NEW_PIN));
+        assertReadsFromNow(promoted);
+        workflow.reactivate.handle(new ReactivateUser(returning, NEW_PIN));
+        assertReadsFromNow(returning);
 
         for (UserId owner : Set.of(hired, promoted, returning)) {
-            assertThat(workflow.accessEvents.seenUpTo(owner)).contains(workflow.accessEvents.lastSeq());
             signInAs(owner);
             assertThat(workflow.pendingNotices.handle(new PendingAccessNotices()))
                     .isEmpty();
@@ -123,6 +128,10 @@ class AccessNoticesScenarioTest {
         assertThat(workflow.accessEvents.seenUpTo(legacy.id())).isEmpty();
     }
 
+    private void assertReadsFromNow(UserId owner) {
+        assertThat(workflow.accessEvents.seenUpTo(owner)).contains(workflow.accessEvents.lastSeq());
+    }
+
     private FirstOwner setup() {
         FirstOwner first = workflow.setUpFirstOwner.handle(new SetUpFirstOwner("Ivan", PIN));
         workflow.session.actor = first.actor();
@@ -130,7 +139,7 @@ class AccessNoticesScenarioTest {
     }
 
     private UserId create(String name, Role role) {
-        return workflow.createUser.handle(new CreateUser(name, Set.of(role), PIN));
+        return workflow.createUser.handle(new CreateUser(name, Set.of(role), PIN, role == Role.OWNER ? PIN : null));
     }
 
     private void signInAs(UserId user) {

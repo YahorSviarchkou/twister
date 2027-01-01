@@ -4,7 +4,7 @@ import com.twister.domain.access.Actor;
 import com.twister.domain.access.Role;
 import com.twister.domain.access.UserAccount;
 import com.twister.workflow.shared.UseCase;
-import java.time.Clock;
+import java.util.Optional;
 
 @UseCase
 public class ResetPinHandler {
@@ -12,15 +12,11 @@ public class ResetPinHandler {
     private final UserChanges changes;
     private final UserAccounts users;
     private final PinHasher hasher;
-    private final AccessEvents events;
-    private final Clock clock;
 
-    ResetPinHandler(UserChanges changes, UserAccounts users, PinHasher hasher, AccessEvents events, Clock clock) {
+    ResetPinHandler(UserChanges changes, UserAccounts users, PinHasher hasher) {
         this.changes = changes;
         this.users = users;
         this.hasher = hasher;
-        this.events = events;
-        this.clock = clock;
     }
 
     public void handle(ResetPin command) {
@@ -29,14 +25,14 @@ public class ResetPinHandler {
         // Their own PIN changes with the current one, which keeps their recovery code.
         UserChanges.requireNotSelf(manager, account);
         boolean owner = account.roles().contains(Role.OWNER);
+        if (owner) {
+            changes.confirmAsOwner(manager, command.ownerPin());
+        }
         account.changePin(hasher.hash(command.pin()));
         if (owner) {
             account.dropRecoveryCode();
         }
-        changes.save(account, account.isActiveOwner());
-        if (owner) {
-            events.record(
-                    new AccessEvent(AccessEventKind.OWNER_PIN_RESET, account.id(), manager.userId(), clock.instant()));
-        }
+        AccessEventKind kind = owner ? AccessEventKind.OWNER_PIN_RESET : AccessEventKind.USER_PIN_RESET;
+        changes.save(account, account.isActiveOwner(), Optional.of(changes.event(kind, account, manager)));
     }
 }

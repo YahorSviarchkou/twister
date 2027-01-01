@@ -231,13 +231,13 @@ class SignInModeScenarioTest {
                 "access.owner.pinRequired",
                 () -> workflow.createUser.handle(new CreateUser("Boris", Set.of(Role.OWNER), null)));
         UserId staff = workflow.createUser.handle(new CreateUser("Boris", Set.of(Role.MECHANIC), null));
-        var promote = new UpdateUser(staff, "Boris", Set.of(Role.MECHANIC, Role.OWNER));
+        var promote = new UpdateUser(staff, "Boris", Set.of(Role.MECHANIC, Role.OWNER), OWNER_PIN);
         assertKey("access.owner.pinRequired", () -> workflow.updateUser.handle(promote));
 
         workflow.resetPin.handle(new ResetPin(staff, STAFF_PIN));
         workflow.updateUser.handle(promote);
-        workflow.deactivate.handle(new DeactivateUser(staff));
-        workflow.reactivate.handle(new ReactivateUser(staff));
+        workflow.deactivate.handle(new DeactivateUser(staff, OWNER_PIN));
+        workflow.reactivate.handle(new ReactivateUser(staff, OWNER_PIN));
 
         assertThat(workflow.peopleWithoutPin.handle(new PeopleWithoutPin())).isEmpty();
         var signedIn = workflow.signInByName.handle(new SignInByName(staff)).signedIn();

@@ -4,6 +4,7 @@ import com.twister.domain.access.Role;
 import com.twister.domain.access.SignInMode;
 import com.twister.domain.shared.DomainException;
 import com.twister.workflow.shared.UseCase;
+import java.util.Optional;
 import java.util.Set;
 
 @UseCase
@@ -28,7 +29,12 @@ public class UpdateUserHandler {
                 if (!account.hasPin() && settings.load().mode() == SignInMode.PIN) {
                     throw new DomainException("access.user.pinFirst");
                 }
+                if (before.contains(Role.OWNER) != account.roles().contains(Role.OWNER)) {
+                    changes.confirmAsOwner(manager, command.ownerPin());
+                }
+                return Optional.of(changes.rolesEvent(AccessEventKind.USER_ROLES_CHANGED, account, before, manager));
             }
+            return Optional.empty();
         });
     }
 }

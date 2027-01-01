@@ -11,6 +11,7 @@ import com.twister.domain.access.SignInMode;
 import com.twister.domain.access.UserAccount;
 import com.twister.domain.access.UserId;
 import java.time.Instant;
+import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
@@ -62,6 +63,38 @@ public abstract class AccessEventsContract {
 
         assertThat(events().after(0)).containsExactly(event.withSeq(stored.seq()));
         assertThat(events().latest(owner, AccessEventKind.SIGN_IN_MODE_CHANGED)).contains(stored);
+    }
+
+    @Test
+    void aRolesChangeKeepsTheRolesBeforeAndAfter() {
+        UserId owner = owner("Anna");
+        UserId ivan = owner("Ivan");
+        var created = events().record(AccessEvent.rolesChanged(
+                AccessEventKind.USER_CREATED, ivan, owner, NOW, Set.of(), Set.of(Role.OWNER)));
+        var changed = events().record(AccessEvent.rolesChanged(
+                AccessEventKind.USER_ROLES_CHANGED,
+                ivan,
+                owner,
+                NOW,
+                Set.of(Role.OWNER),
+                Set.of(Role.FRONT_DESK, Role.MECHANIC)));
+
+        assertThat(events().after(0)).containsExactly(created, changed);
+        assertThat(events().latest(ivan, AccessEventKind.USER_ROLES_CHANGED)
+                        .orElseThrow()
+                        .rolesChange())
+                .contains(new AccessEvent.RolesChange(Set.of(Role.OWNER), Set.of(Role.FRONT_DESK, Role.MECHANIC)));
+    }
+
+    @Test
+    void everyKindOfAStaffChangeIsStored() {
+        UserId owner = owner("Anna");
+        UserId ivan = owner("Ivan");
+        for (AccessEventKind kind : List.of(
+                AccessEventKind.USER_DEACTIVATED, AccessEventKind.USER_REACTIVATED, AccessEventKind.USER_PIN_RESET)) {
+            var stored = events().record(new AccessEvent(kind, ivan, owner, NOW));
+            assertThat(events().latest(ivan, kind)).contains(stored);
+        }
     }
 
     @Test

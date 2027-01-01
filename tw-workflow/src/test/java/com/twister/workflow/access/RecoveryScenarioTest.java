@@ -137,7 +137,7 @@ class RecoveryScenarioTest {
         FirstOwner first = firstOwner();
         UserId owner = first.actor().userId();
         workflow.session.actor = first.actor();
-        UserId anna = workflow.createUser.handle(new CreateUser("Anna", Set.of(Role.OWNER), OLD_PIN));
+        UserId anna = workflow.createUser.handle(new CreateUser("Anna", Set.of(Role.OWNER), OLD_PIN, OLD_PIN));
 
         assertThatThrownBy(() -> workflow.confirmCode.handle(new ConfirmRecoveryCodeSaved(anna, first.code())))
                 .isInstanceOf(NotSignedInException.class);
@@ -156,7 +156,7 @@ class RecoveryScenarioTest {
         FirstOwner first = firstOwner();
         UserId ivan = first.actor().userId();
         workflow.session.actor = first.actor();
-        UserId anna = workflow.createUser.handle(new CreateUser("Anna", Set.of(Role.OWNER), OLD_PIN));
+        UserId anna = workflow.createUser.handle(new CreateUser("Anna", Set.of(Role.OWNER), OLD_PIN, OLD_PIN));
         workflow.signedInAs(workflow.users.get(anna));
 
         assertThatThrownBy(() -> workflow.issueCode.handle(new IssueRecoveryCode(ivan, OLD_PIN)))
@@ -188,14 +188,14 @@ class RecoveryScenarioTest {
     void confirmingRequiresACodeAndIssueChecksTheStoredOwnerRole() {
         FirstOwner manager = firstOwner();
         workflow.session.actor = manager.actor();
-        UserId owner = workflow.createUser.handle(new CreateUser("Anna", Set.of(Role.OWNER), OLD_PIN));
+        UserId owner = workflow.createUser.handle(new CreateUser("Anna", Set.of(Role.OWNER), OLD_PIN, OLD_PIN));
         var account = workflow.users.get(owner);
         workflow.signedInAs(account);
         assertKey(
                 "access.recovery.none",
                 () -> workflow.confirmCode.handle(new ConfirmRecoveryCodeSaved(owner, manager.code())));
         workflow.session.actor = manager.actor();
-        workflow.updateUser.handle(new UpdateUser(owner, "Anna", Set.of(Role.MECHANIC)));
+        workflow.updateUser.handle(new UpdateUser(owner, "Anna", Set.of(Role.MECHANIC), OLD_PIN));
 
         workflow.session.actor = account.toActor();
         assertKey("access.recovery.notOwner", () -> issue(OLD_PIN));
@@ -210,7 +210,7 @@ class RecoveryScenarioTest {
         var manager = workflow.person("Oleg", "1111", Role.OWNER);
         workflow.signedInAs(manager);
 
-        workflow.resetPin.handle(new ResetPin(owner, NEW_PIN));
+        workflow.resetPin.handle(new ResetPin(owner, NEW_PIN, new Pin("1111")));
 
         assertThat(workflow.users.get(owner).recoveryCode()).isEmpty();
         assertThat(workflow.recover.handle(
@@ -230,14 +230,14 @@ class RecoveryScenarioTest {
         UserId owner = first.actor().userId();
         var manager = workflow.person("Oleg", "1111", Role.OWNER);
         workflow.signedInAs(manager);
-        workflow.deactivate.handle(new DeactivateUser(owner));
+        workflow.deactivate.handle(new DeactivateUser(owner, new Pin("1111")));
         assertThat(workflow.users.get(owner).recoveryCode()).isEmpty();
-        workflow.reactivate.handle(new ReactivateUser(owner));
+        workflow.reactivate.handle(new ReactivateUser(owner, new Pin("1111")));
         workflow.session.actor = first.actor();
         RecoveryCode replacement = issue(OLD_PIN);
 
         workflow.signedInAs(manager);
-        workflow.updateUser.handle(new UpdateUser(owner, "Ivan", Set.of(Role.FRONT_DESK)));
+        workflow.updateUser.handle(new UpdateUser(owner, "Ivan", Set.of(Role.FRONT_DESK), new Pin("1111")));
 
         assertThat(workflow.users.get(owner).recoveryCode()).isEmpty();
         assertThat(workflow.recover.handle(new RecoverWithCode(owner, replacement.value(), NEW_PIN)))
