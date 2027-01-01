@@ -60,7 +60,7 @@ class IntakeDocumentsScenarioTest {
         setUpWorkshop(PaperFormat.ROLL_80);
         OrderId order = workflow.intake.order(andrei, bike, "Gears skip");
 
-        IntakeDocuments documents = workflow.documents.handle(new ShowIntakeDocuments(order));
+        IntakeDocuments documents = workflow.documents.handle(new ShowIntakeDocuments(order, false));
 
         assertThat(documents.workshopSetUp()).isTrue();
         assertThat(documents.workshop().name()).isEqualTo("Spitsa");
@@ -68,6 +68,8 @@ class IntakeDocumentsScenarioTest {
         assertThat(documents.paperFormat()).isEqualTo(PaperFormat.ROLL_80);
         assertThat(documents.number()).isEqualTo(new OrderNumber(2026, 1));
         assertThat(documents.acceptedAt()).isEqualTo(LocalDateTime.of(2026, 12, 5, 10, 0));
+        assertThat(documents.acceptedBy()).isEqualTo("Front desk");
+        assertThat(documents.reprintedAt()).isNull();
         assertThat(documents.customerName()).isEqualTo("Smirnov andrei Viktorovich");
         assertThat(documents.customerShortName()).isEqualTo("Smirnov A. V.");
         assertThat(documents.customerPhone()).isEqualTo("+79162045517");
@@ -83,7 +85,7 @@ class IntakeDocumentsScenarioTest {
     void beforeTheOwnerSetsUpTheWorkshopTheDocumentsHaveNoHeaderAndAreA4() {
         OrderId order = workflow.intake.order(andrei, bike, "Gears skip");
 
-        IntakeDocuments documents = workflow.documents.handle(new ShowIntakeDocuments(order));
+        IntakeDocuments documents = workflow.documents.handle(new ShowIntakeDocuments(order, false));
 
         assertThat(documents.workshopSetUp()).isFalse();
         assertThat(documents.workshop()).isNull();
@@ -101,7 +103,9 @@ class IntakeDocumentsScenarioTest {
                 .handle(new AcceptOrder(andrei, bike.asSubject(), "Gears skip", notes, TestWorkflow.DUE))
                 .id();
 
-        assertThat(workflow.documents.handle(new ShowIntakeDocuments(order)).intake())
+        assertThat(workflow.documents
+                        .handle(new ShowIntakeDocuments(order, false))
+                        .intake())
                 .isEqualTo(notes);
     }
 
@@ -112,9 +116,10 @@ class IntakeDocumentsScenarioTest {
                 new ChangeDueDate(order, TestWorkflow.DUE, TestWorkflow.DUE.plusDays(3)));
         setUpWorkshop(PaperFormat.A4);
 
-        IntakeDocuments documents = workflow.documents.handle(new ShowIntakeDocuments(order));
+        IntakeDocuments documents = workflow.documents.handle(new ShowIntakeDocuments(order, true));
 
         assertThat(documents.dueDate()).isEqualTo(TestWorkflow.DUE.plusDays(3));
+        assertThat(documents.reprintedAt()).isEqualTo(LocalDateTime.of(2026, 12, 5, 10, 0));
         assertThat(documents.workshopSetUp()).isTrue();
     }
 
@@ -124,7 +129,7 @@ class IntakeDocumentsScenarioTest {
         VehicleId scooter = workflow.intake.vehicle(anna, "Xiaomi 4 Pro");
         OrderId order = workflow.intake.order(anna, scooter, "Flat tyre");
 
-        IntakeDocuments documents = workflow.documents.handle(new ShowIntakeDocuments(order));
+        IntakeDocuments documents = workflow.documents.handle(new ShowIntakeDocuments(order, false));
 
         assertThat(documents.customerName()).isEqualTo("Petrova Anna");
         assertThat(documents.customerShortName()).isEqualTo("Petrova A.");
@@ -144,7 +149,7 @@ class IntakeDocumentsScenarioTest {
                 .handle(new AcceptOrder(andrei, unknown, "Noise", IntakeNotes.NONE, TestWorkflow.DUE))
                 .id();
 
-        IntakeDocuments documents = workflow.documents.handle(new ShowIntakeDocuments(order));
+        IntakeDocuments documents = workflow.documents.handle(new ShowIntakeDocuments(order, false));
 
         assertThat(documents.vehicleName()).isNull();
         assertThat(documents.vehicleType()).isNull();
@@ -157,7 +162,9 @@ class IntakeDocumentsScenarioTest {
         OrderId order = workflow.intake.order(andrei, bike, "Gears skip");
         workflow.intake.orders.session.switchTo(role.actor);
 
-        assertThat(workflow.documents.handle(new ShowIntakeDocuments(order)).number())
+        assertThat(workflow.documents
+                        .handle(new ShowIntakeDocuments(order, false))
+                        .number())
                 .isEqualTo(new OrderNumber(2026, 1));
     }
 
@@ -172,13 +179,14 @@ class IntakeDocumentsScenarioTest {
                 (actor, permission) -> permission != Permission.ORDER_VIEW,
                 workflow.intake.orders.clock);
 
-        assertThatThrownBy(() -> denying.handle(new ShowIntakeDocuments(order)))
+        assertThatThrownBy(() -> denying.handle(new ShowIntakeDocuments(order, false)))
                 .isInstanceOf(AccessDeniedException.class);
     }
 
     @Test
     void anUnknownOrderIsNotFound() {
-        assertThatThrownBy(() -> workflow.documents.handle(new ShowIntakeDocuments(new OrderId(UUID.randomUUID()))))
+        assertThatThrownBy(
+                        () -> workflow.documents.handle(new ShowIntakeDocuments(new OrderId(UUID.randomUUID()), false)))
                 .isInstanceOf(NotFoundException.class)
                 .hasMessageContaining("order.notFound");
     }
