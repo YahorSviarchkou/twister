@@ -133,6 +133,22 @@ class DialogsTest {
         opener.get(Fx.TIMEOUT_SECONDS, TimeUnit.SECONDS);
     }
 
+    @Test
+    void closingTheAppEndsSuspendedDialogsThatLieOverEachOther() throws Exception {
+        var owner = showOwner();
+        when(views.load(Kept.class))
+                .thenReturn(Fx.call(() -> new View<>(new Pane(), new Kept())))
+                .thenReturn(Fx.call(() -> new View<>(new Pane(), new Kept())));
+        var opener = open(Kept.class);
+        var openerOfInner = open(Kept.class);
+        Fx.run(dialogs::suspend);
+
+        Fx.run(owner::hide);
+
+        openerOfInner.get(Fx.TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        opener.get(Fx.TIMEOUT_SECONDS, TimeUnit.SECONDS);
+    }
+
     /** Opens the dialog over the one opened last and returns once it is on the screen. */
     private FutureTask<Void> open(Class<?> controller) throws Exception {
         var opener = new FutureTask<Void>(() -> dialogs.showModal(controller, INFO_TITLE, opened -> {}), null);

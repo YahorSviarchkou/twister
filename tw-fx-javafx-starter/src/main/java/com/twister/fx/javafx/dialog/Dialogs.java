@@ -161,7 +161,7 @@ public class Dialogs {
             if (suspending) {
                 modal.hide();
             } else {
-                modal.close();
+                closeFrom(modal);
             }
         };
         modals.add(modal);
@@ -197,6 +197,13 @@ public class Dialogs {
         } finally {
             suspending = false;
         }
+    }
+
+    /** Ends the modal with those over it, innermost first: a suspended window tells nobody that it closes. */
+    private void closeFrom(OpenModal modal) {
+        int from = modals.indexOf(modal);
+        List<OpenModal> over = from < 0 ? List.of(modal) : List.copyOf(modals.subList(from, modals.size()));
+        over.reversed().forEach(OpenModal::close);
     }
 
     /** Shows the suspended dialogs again, as they were. */
