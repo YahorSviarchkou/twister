@@ -155,6 +155,10 @@ public class InMemoryOrderQueries implements OrderQueries {
                 null,
                 order.complaint(),
                 order.estimateTotal(),
+                order.items().stream().anyMatch(item -> switch (item.status()) {
+                    case CREATED, WAITING_FOR_PARTS, IN_PROGRESS, DONE -> true;
+                    case PROPOSED, DECLINED, CANCELLED -> false;
+                }),
                 order.balance(),
                 order.history().getFirst().at(),
                 order.dueDate(),

@@ -324,6 +324,7 @@ public class CustomersViewModel {
                         int index = indexOf(customer.id());
                         if (index < 0) {
                             customers.addFirst(customer);
+                            countNewCustomer();
                         } else {
                             customers.set(index, customer);
                         }
@@ -340,6 +341,19 @@ public class CustomersViewModel {
                     }
                 },
                 refused -> fail(sameCustomer(before, selected.get()), refused));
+    }
+
+    // Without a search the list had every customer of its page, so this one is new; they stand above the page until the
+    // list is read again, and the pages count them.
+    private void countNewCustomer() {
+        if (!query.isEmpty()) {
+            return;
+        }
+        Pager now = pager.get();
+        pager.set(
+                now == null
+                        ? new Pager(1, 1, 1)
+                        : new Pager(now.from(), Math.min(now.to() + 1, now.from() - 1 + LIMIT), now.total() + 1));
     }
 
     private static boolean sameCustomer(CustomerMatch before, CustomerMatch now) {

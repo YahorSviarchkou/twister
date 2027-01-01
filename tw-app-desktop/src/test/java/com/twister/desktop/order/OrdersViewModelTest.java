@@ -712,6 +712,7 @@ class OrdersViewModelTest {
                 null,
                 "Noise",
                 new Money(0),
+                true,
                 new Balance(Money.ZERO, Money.ZERO),
                 TestWorkflow.NOW,
                 TestWorkflow.DUE,
@@ -779,5 +780,14 @@ class OrdersViewModelTest {
         assertThat(model.rows()).extracting(BoardRow::id).containsExactly(id);
 
         assertThat(OrdersViewModel.awaitsEstimate(model.rows().getFirst())).isTrue();
+
+        // Work for nothing is an estimate.
+        OrderId free = workflow.diagnosedOrder();
+        workflow.addItem(free, 0);
+        model.shown();
+        assertThat(model.rows())
+                .filteredOn(row -> row.id().equals(free))
+                .singleElement()
+                .matches(row -> !OrdersViewModel.awaitsEstimate(row));
     }
 }

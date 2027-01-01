@@ -119,6 +119,7 @@ public abstract class OrderQueriesContract {
                         "Squeaky brakes",
                         // Brakes 3000 + 2 x 1250 for pads, chain 2000; the cancelled wash does not count.
                         new Money(7_500),
+                        true,
                         // The work and the diagnosis fee of 1500.
                         new Balance(new Money(9_000), Money.ZERO),
                         MONDAY,
@@ -127,6 +128,29 @@ public abstract class OrderQueriesContract {
                         0,
                         // Saved twice: once accepted, once estimated.
                         2));
+    }
+
+    @Test
+    void workForNothingIsToldFromNoWork() {
+        RepairOrder order = accepted(ANNA, MONDAY, TODAY);
+        assertThat(onlyRow().hasWork()).isFalse();
+
+        order = orders().get(order.id());
+        order.startDiagnosis(MECHANIC, MONDAY);
+        order.addWorkItem(BRAKES, Money.ZERO, List.of(), MECHANIC, MONDAY);
+        orders().save(order);
+        assertThat(onlyRow().hasWork()).isTrue();
+        assertThat(onlyRow().estimateTotal()).isEqualTo(Money.ZERO);
+
+        order = orders().get(order.id());
+        WorkItem free = order.items().getFirst();
+        order.changeWorkItem(free.id(), free.status(), WorkItemAction.CANCEL, order.version(), MECHANIC, MONDAY);
+        orders().save(order);
+        assertThat(onlyRow().hasWork()).isFalse();
+    }
+
+    private BoardRow onlyRow() {
+        return queries().board(BoardFilter.all(TODAY, 10)).rows().getFirst();
     }
 
     @Test

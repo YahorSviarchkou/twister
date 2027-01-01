@@ -359,6 +359,11 @@ public class OrderCardView {
         navigator.back();
     }
 
+    /** Whether this card is about the order. */
+    public boolean shows(OrderId id) {
+        return id.equals(model.orderId());
+    }
+
     @FXML
     void print() {
         printPreview.openAgain(model.orderId());
