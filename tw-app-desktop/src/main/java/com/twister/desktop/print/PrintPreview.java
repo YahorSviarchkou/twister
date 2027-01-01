@@ -24,9 +24,13 @@ public class PrintPreview {
         this.notifier = notifier;
     }
 
-    /** Shows the preview right after the intake and waits until it closes; call it on the FX thread. */
-    public void open(OrderId orderId) {
-        open(orderId, false);
+    /**
+     * Shows the preview right after the intake and waits until it closes; call it on the FX thread.
+     *
+     * @return whether the documents went to the printer; the next print is then {@link #openAgain another one}
+     */
+    public boolean open(OrderId orderId) {
+        return open(orderId, false);
     }
 
     /** Like {@link #open}, later: the receipt says that it was printed again and when. */
@@ -34,7 +38,7 @@ public class PrintPreview {
         open(orderId, true);
     }
 
-    private void open(OrderId orderId, boolean reprint) {
+    private boolean open(OrderId orderId, boolean reprint) {
         var dialog = dialogs.showModal(
                 PrintPreviewDialog.class, "print.title", preview -> preview.prepare(orderId, reprint));
         if (dialog.printed()) {
@@ -42,5 +46,6 @@ public class PrintPreview {
         } else if (dialog.workshopWanted()) {
             navigator.switchTo(WorkshopView.class);
         }
+        return dialog.printed();
     }
 }

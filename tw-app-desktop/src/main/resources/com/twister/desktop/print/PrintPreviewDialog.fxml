@@ -36,7 +36,7 @@
     </top>
     <center>
         <!-- The bar is always there: one that comes and goes changes the width the page is fitted to. -->
-        <ScrollPane fx:id="preview" fitToWidth="true" vbarPolicy="ALWAYS" minHeight="160"
+        <ScrollPane fx:id="preview" fitToWidth="true" vbarPolicy="ALWAYS" minHeight="100"
                     styleClass="tw-print-preview">
             <VBox fx:id="pages" styleClass="tw-print-pages"/>
         </ScrollPane>
@@ -53,10 +53,11 @@
                 <Hyperlink fx:id="openWorkshop" text="%print.workshop.fillIn" onAction="#openWorkshop"/>
             </VBox>
             <Label fx:id="error" styleClass="tw-error" wrapText="true" minHeight="-Infinity" maxWidth="Infinity"/>
+            <Label text="%print.paper.hint" styleClass="tw-muted" wrapText="true" minHeight="-Infinity"/>
             <HBox styleClass="tw-print-actions">
                 <VBox styleClass="tw-print-option">
                     <Label text="%print.printer" styleClass="tw-field-label"/>
-                    <ComboBox fx:id="printer" prefWidth="260" minWidth="240"/>
+                    <ComboBox fx:id="printer" prefWidth="260" minWidth="180"/>
                 </VBox>
                 <VBox styleClass="tw-print-option">
                     <Label text="%print.paper" styleClass="tw-field-label" minWidth="-Infinity"/>
@@ -65,8 +66,7 @@
                         <RadioButton fx:id="roll" text="%workshop.paperFormat.ROLL_80" minWidth="-Infinity"/>
                     </HBox>
                 </VBox>
-                <Label text="%print.paper.hint" styleClass="tw-muted" wrapText="true" minHeight="-Infinity"
-                       maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                <Region HBox.hgrow="ALWAYS"/>
                 <Button text="%javafx.dialog.close" onAction="#close" cancelButton="true" minWidth="-Infinity"/>
                 <Button fx:id="print" text="%print.print" onAction="#print" defaultButton="true" styleClass="accent"
                         minWidth="-Infinity">

@@ -51,23 +51,27 @@ class FxPrinters implements Printers {
     }
 
     @Override
-    public boolean print(String name, PaperFormat format, IntakeDocuments documents) {
+    public Outcome print(String name, PaperFormat format, IntakeDocuments documents) {
         Optional<Printer> printer = find(name);
         if (printer.isEmpty()) {
             log.warn("The printer {} is gone", name);
-            return false;
+            return Outcome.FAILED;
         }
         PageLayout layout = layout(printer.get(), format);
+        List<Region> pages = new IntakePages(messages)
+                .build(documents, format, layout.getPrintableWidth(), layout.getPrintableHeight());
+        if (pages.stream().anyMatch(page -> isCut(page.getBoundsInParent().getHeight(), layout.getPrintableHeight()))) {
+            log.warn("The paper of the printer {} is too short for order {}", name, documents.number());
+            return Outcome.TOO_LONG;
+        }
         PrinterJob job = PrinterJob.createPrinterJob(printer.get());
         if (job == null) {
             log.warn("The printer {} refused a new job", name);
-            return false;
+            return Outcome.FAILED;
         }
         job.getJobSettings()
                 .setJobName(messages.get("print.jobName", documents.number().toString()));
         job.getJobSettings().setPageLayout(layout);
-        List<Region> pages = new IntakePages(messages)
-                .build(documents, format, layout.getPrintableWidth(), layout.getPrintableHeight());
         for (Region page : pages) {
             if (!job.printPage(layout, page)) {
                 log.warn(
@@ -76,10 +80,15 @@ class FxPrinters implements Printers {
                         documents.number(),
                         job.getJobStatus());
                 job.cancelJob();
-                return false;
+                return Outcome.FAILED;
             }
         }
-        return job.endJob();
+        return job.endJob() ? Outcome.PRINTED : Outcome.FAILED;
+    }
+
+    /** Whether a page of this height loses its end on paper this high; rounding of a fitted page does not count. */
+    static boolean isCut(double page, double paper) {
+        return page > paper + 1;
     }
 
     private static PageLayout layout(Printer printer, PaperFormat format) {

@@ -23,7 +23,15 @@ public interface Printers {
     /**
      * Sends the documents to the printer as one job.
      *
-     * @return false if the printer is gone or did not take the job
+     * @return what became of it; nothing is printed unless it is {@link Outcome#PRINTED}
      */
-    boolean print(String printer, PaperFormat format, IntakeDocuments documents);
+    Outcome print(String printer, PaperFormat format, IntakeDocuments documents);
+
+    enum Outcome {
+        PRINTED,
+        /** The printer is gone or did not take the job. */
+        FAILED,
+        /** A slip is longer than the roll the driver offers: its end, where the signatures are, would be cut off. */
+        TOO_LONG
+    }
 }

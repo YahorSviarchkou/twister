@@ -23,6 +23,7 @@ import java.util.Locale;
 import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 import javafx.application.Platform;
 import javafx.geometry.Bounds;
 import javafx.scene.Group;
@@ -199,6 +200,25 @@ class IntakePagesTest {
             assertThat(first).as(paper.name()).noneMatch(text -> text.startsWith("Printed again"));
             assertThat(again).as(paper.name()).anyMatch(text -> text.startsWith("Printed again Dec 20, 2026"));
         }
+    }
+
+    // The signatures are at the end: a roll paper of a fixed length must not cut them off unnoticed.
+    @Test
+    void aReceiptLongerThanTheRollPaperIsNoticedAndAnUsualOneFits() throws Exception {
+        double paper = 297 * IntakePages.POINTS_PER_MM;
+        var wordy = new WorkshopDetails(
+                "Spitsa", null, null, null, null, null, "Terms of storage and warranty. ".repeat(120));
+        var heights = onFx(() -> Stream.of(SPITSA, wordy)
+                .map(workshop -> pages(Locale.US)
+                        .build(documents(workshop), PaperFormat.ROLL_80, IntakePages.ROLL_WIDTH, paper)
+                        .getFirst()
+                        .getBoundsInParent()
+                        .getHeight())
+                .toList());
+
+        assertThat(heights)
+                .extracting(height -> FxPrinters.isCut(height, paper))
+                .containsExactly(false, true);
     }
 
     // A thermal printer has one colour and about eight dots a millimetre.
