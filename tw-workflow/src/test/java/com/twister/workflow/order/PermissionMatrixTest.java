@@ -77,6 +77,13 @@ class PermissionMatrixTest {
                     () -> workflow.approveEstimate.handle(
                             new ApproveEstimate(id, workflow.stored(id).version(), ApprovalChannel.PHONE, "Customer")));
         }),
+        DECLINE_ESTIMATE(workflow -> {
+            OrderId id = estimated(workflow);
+            return new Prepared(
+                    id,
+                    () -> workflow.declineEstimate.handle(
+                            new DeclineEstimate(id, workflow.stored(id).version(), "Too expensive")));
+        }),
         APPROVE_EXTRA_WORK(workflow -> {
             OrderId id = approved(workflow);
             WorkItemId item = workflow.proposeExtraWork(id, 600);
@@ -148,6 +155,7 @@ class PermissionMatrixTest {
                 case ACCEPT,
                         CHANGE_DUE_DATE,
                         APPROVE_ESTIMATE,
+                        DECLINE_ESTIMATE,
                         APPROVE_EXTRA_WORK,
                         DECLINE_EXTRA_WORK,
                         CANCEL,
