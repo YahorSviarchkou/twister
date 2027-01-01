@@ -377,7 +377,8 @@ public final class RepairOrder {
     }
 
     /**
-     * Notes in the activity log that the customer was told the vehicle is ready; it may be told more than once.
+     * Notes in the activity log that the customer was told the vehicle is ready; it may be told more than once. Raises
+     * {@link CustomerInformed} for listeners.
      *
      * @throws DomainException {@code order.contact.notReady} unless the order is ready
      */
@@ -386,6 +387,7 @@ public final class RepairOrder {
             throw new DomainException("order.contact.notReady", status());
         }
         activities.add(new CustomerTold(channel, by, at));
+        pendingEvents.add(new CustomerInformed(id, by, at));
     }
 
     /**

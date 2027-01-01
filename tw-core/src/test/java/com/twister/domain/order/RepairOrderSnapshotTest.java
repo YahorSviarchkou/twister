@@ -162,7 +162,10 @@ class RepairOrderSnapshotTest {
     @Test
     void tellingTheCustomerIsLoggedOnlyWhileTheVehicleWaits() {
         RepairOrder order = TestOrders.ready();
+        order.pullEvents();
         order.recordCustomerTold(ContactChannel.PHONE, FRONT_DESK, NOW);
+
+        assertEquals(List.of(new CustomerInformed(order.id(), FRONT_DESK, NOW)), order.pullEvents());
 
         assertEquals(
                 List.of(new CustomerTold(ContactChannel.PHONE, FRONT_DESK, NOW)),
