@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.ToLongFunction;
 import javafx.beans.binding.BooleanBinding;
@@ -63,6 +64,9 @@ public class WorkItemDialogViewModel {
         /** Extra work found during the repair; the customer approves it unless it is below the no-call threshold. */
         EXTRA_WORK
     }
+
+    // The pick lists are older than the owner's change.
+    private static final Set<String> RETIRED = Set.of("serviceType.retired", "spare.retired");
 
     private final ListServiceTypesHandler services;
     private final ListSparesHandler spares;
@@ -242,6 +246,9 @@ public class WorkItemDialogViewModel {
                     // The typed item stays for another try; the card behind shows the order as it is now.
                     if ("order.stale".equals(refused.messageKey())) {
                         onChangedMeanwhile.run();
+                    }
+                    if (RETIRED.contains(refused.messageKey())) {
+                        load();
                     }
                 });
     }

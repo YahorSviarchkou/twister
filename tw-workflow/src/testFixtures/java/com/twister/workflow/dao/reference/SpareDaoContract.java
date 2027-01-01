@@ -82,4 +82,16 @@ public abstract class SpareDaoContract {
                 .warehouseQuantity(5)
                 .build();
     }
+
+    @Test
+    void keepsWhatIsNoLongerOffered() {
+        SpareDao spares = spares();
+        Spare saved = spares.save(spare("Brake pads", "Organic"));
+        assertThat(spares.findById(saved.getId()).orElseThrow().isRetired()).isFalse();
+
+        saved.setRetired(true);
+        spares.save(saved);
+
+        assertThat(spares.findById(saved.getId()).orElseThrow().isRetired()).isTrue();
+    }
 }

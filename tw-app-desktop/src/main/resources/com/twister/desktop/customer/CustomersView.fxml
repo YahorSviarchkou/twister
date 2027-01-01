@@ -35,9 +35,9 @@
                     <TableView fx:constant="CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN"/>
                 </columnResizePolicy>
                 <columns>
-                    <TableColumn fx:id="nameColumn" text="%customers.column.name"/>
-                    <TableColumn fx:id="vehiclesColumn" text="%customers.column.vehicles"/>
-                    <TableColumn fx:id="ordersColumn" text="%customers.column.orders"/>
+                    <TableColumn fx:id="nameColumn" text="%customers.column.name" sortable="false"/>
+                    <TableColumn fx:id="vehiclesColumn" text="%customers.column.vehicles" sortable="false"/>
+                    <TableColumn fx:id="ordersColumn" text="%customers.column.orders" sortable="false"/>
                 </columns>
             </TableView>
             <HBox fx:id="pager" spacing="8" alignment="CENTER_RIGHT">
@@ -131,11 +131,11 @@
                         <TableView fx:constant="CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN"/>
                     </columnResizePolicy>
                     <columns>
-                        <TableColumn fx:id="orderNumberColumn" text="%orders.column.number"/>
-                        <TableColumn fx:id="orderStatusColumn" text="%orders.column.status"/>
-                        <TableColumn fx:id="orderAcceptedColumn" text="%orders.column.accepted"/>
-                        <TableColumn fx:id="orderVehicleColumn" text="%orders.column.subject"/>
-                        <TableColumn fx:id="orderTotalColumn" text="%orders.column.estimate"/>
+                        <TableColumn fx:id="orderNumberColumn" text="%orders.column.number" sortable="false"/>
+                        <TableColumn fx:id="orderStatusColumn" text="%orders.column.status" sortable="false"/>
+                        <TableColumn fx:id="orderAcceptedColumn" text="%orders.column.accepted" sortable="false"/>
+                        <TableColumn fx:id="orderVehicleColumn" text="%orders.column.subject" sortable="false"/>
+                        <TableColumn fx:id="orderTotalColumn" text="%orders.column.estimate" sortable="false"/>
                     </columns>
                 </TableView>
                 <SectionHeader fx:id="bookHeader" text="%customers.book"/>

@@ -3,6 +3,7 @@ package com.twister.desktop.reference;
 import com.twister.desktop.shared.ui.BusyWindow;
 import com.twister.desktop.shared.ui.FormFields;
 import com.twister.desktop.shared.ui.MoneyFormat;
+import com.twister.desktop.shared.ui.NumberField;
 import com.twister.domain.shared.Money;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
@@ -33,7 +34,7 @@ public class ServiceTypeDialog {
     private TextField description;
 
     @FXML
-    private TextField price;
+    private NumberField price;
 
     @FXML
     private Label error;
@@ -61,6 +62,7 @@ public class ServiceTypeDialog {
         name.textProperty().bindBidirectional(model.nameProperty());
         description.textProperty().bindBidirectional(model.descriptionProperty());
         price.textProperty().bindBidirectional(model.priceProperty());
+        price.reportTo(model.errorKeyProperty(), "money.severalValues");
         var fields = new FormFields(messages, error, model.errorKeyProperty(), this::errorField);
         fields.field(nameLabel, name);
         fields.field(descriptionLabel, description);

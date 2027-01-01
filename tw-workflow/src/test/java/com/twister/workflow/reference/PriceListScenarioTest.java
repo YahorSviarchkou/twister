@@ -39,7 +39,7 @@ class PriceListScenarioTest {
                 .extracting(ServiceTypeRow::name)
                 .containsExactly("Диагностика", "Замена цепи", "Настройка тормозов");
         assertThat(workflow.list.handle(new ListServiceTypes("ЦЕПИ")))
-                .containsExactly(new ServiceTypeRow(chain, "Замена цепи", null, new Money(45_000)));
+                .containsExactly(new ServiceTypeRow(chain, "Замена цепи", null, new Money(45_000), false));
         // Every word must occur, in the name or the description.
         assertThat(workflow.list.handle(new ListServiceTypes("тормоз диск")))
                 .extracting(ServiceTypeRow::name)
@@ -54,7 +54,8 @@ class PriceListScenarioTest {
         workflow.change.handle(new ChangeServiceType(chain, "Chain replacement", "With a new pin", new Money(32_50)));
 
         assertThat(workflow.list.handle(new ListServiceTypes("")))
-                .containsExactly(new ServiceTypeRow(chain, "Chain replacement", "With a new pin", new Money(32_50)));
+                .containsExactly(
+                        new ServiceTypeRow(chain, "Chain replacement", "With a new pin", new Money(32_50), false));
         assertThat(workflow.serviceTypes.findById(chain).orElseThrow().getPrice())
                 .isEqualByComparingTo(new BigDecimal("32.50"));
     }
@@ -107,5 +108,21 @@ class PriceListScenarioTest {
                 .singleElement()
                 .extracting(ServiceTypeRow::price)
                 .isNull();
+    }
+
+    @Test
+    void aRetiredServiceLeavesTheListsUntilItIsOfferedAgain() {
+        long chain = workflow.add.handle(new AddServiceType("Chain replacement", null, new Money(32_50)));
+
+        workflow.retire.handle(new RetireServiceType(chain, true));
+
+        assertThat(workflow.list.handle(new ListServiceTypes(""))).isEmpty();
+        assertThat(workflow.list.handle(new ListServiceTypes("", true)))
+                .containsExactly(new ServiceTypeRow(chain, "Chain replacement", null, new Money(32_50), true));
+        assertThatThrownBy(() -> workflow.add.handle(new AddServiceType("CHAIN replacement", null, new Money(1))))
+                .hasFieldOrPropertyWithValue("messageKey", "serviceType.name.retired");
+
+        workflow.retire.handle(new RetireServiceType(chain, false));
+        assertThat(workflow.list.handle(new ListServiceTypes(""))).hasSize(1);
     }
 }

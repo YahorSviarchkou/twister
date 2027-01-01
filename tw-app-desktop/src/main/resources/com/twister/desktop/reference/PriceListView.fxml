@@ -2,6 +2,7 @@
 
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.TableColumn?>
 <?import javafx.scene.control.TableView?>
@@ -16,6 +17,7 @@
     </padding>
     <SectionHeader text="%priceList.title">
         <TextField fx:id="search" promptText="%priceList.search" prefColumnCount="20"/>
+        <Button fx:id="retire" onAction="#retire"/>
         <Button fx:id="edit" text="%priceList.edit" onAction="#edit"/>
         <Button fx:id="add" text="%priceList.add" onAction="#add" styleClass="accent"/>
     </SectionHeader>
@@ -37,4 +39,5 @@
             <TableColumn fx:id="priceColumn" text="%priceList.column.price"/>
         </columns>
     </TableView>
+    <CheckBox fx:id="showRetired" text="%priceList.showRetired"/>
 </VBox>

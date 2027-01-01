@@ -1,7 +1,8 @@
 package com.twister.desktop.reference;
 
 import com.twister.desktop.shared.EmptyList;
-import com.twister.desktop.shared.ui.MoneyFormat;
+import com.twister.desktop.shared.ui.NumberColumns;
+import com.twister.domain.shared.Money;
 import com.twister.fx.javafx.dialog.Dialogs;
 import com.twister.fx.javafx.dialog.Notifier;
 import com.twister.fx.javafx.i18n.FxMessages;
@@ -11,6 +12,7 @@ import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableRow;
@@ -38,6 +40,12 @@ public class PriceListView {
     private Button edit;
 
     @FXML
+    private Button retire;
+
+    @FXML
+    private CheckBox showRetired;
+
+    @FXML
     private TableView<ServiceTypeRow> table;
 
     @FXML
@@ -59,20 +67,15 @@ public class PriceListView {
     private TableColumn<ServiceTypeRow, String> descriptionColumn;
 
     @FXML
-    private TableColumn<ServiceTypeRow, String> priceColumn;
+    private TableColumn<ServiceTypeRow, Money> priceColumn;
 
     @FXML
     void initialize() {
-        nameColumn.setCellValueFactory(
-                row -> new ReadOnlyStringWrapper(row.getValue().name()));
+        nameColumn.setCellValueFactory(row -> new ReadOnlyStringWrapper(nameOf(row.getValue())));
         descriptionColumn.setCellValueFactory(
                 row -> new ReadOnlyStringWrapper(row.getValue().description()));
-        priceColumn.setCellValueFactory(row -> new ReadOnlyStringWrapper(
-                row.getValue().price() == null
-                        ? ""
-                        : MoneyFormat.format(row.getValue().price(), messages.locale())));
-        priceColumn.getStyleClass().addAll("tw-num", "tw-money");
-        table.setItems(model.services());
+        NumberColumns.money(priceColumn, ServiceTypeRow::price, messages.locale());
+        NumberColumns.sortable(table, model.services());
         table.setRowFactory(view -> {
             var row = new TableRow<ServiceTypeRow>();
             row.setOnMouseClicked(event -> {
@@ -103,6 +106,17 @@ public class PriceListView {
         edit.visibleProperty().bind(model.mayManageProperty());
         edit.managedProperty().bind(edit.visibleProperty());
         edit.disableProperty().bind(model.nothingSelected());
+        retire.visibleProperty().bind(model.mayManageProperty());
+        retire.managedProperty().bind(retire.visibleProperty());
+        retire.disableProperty().bind(model.nothingSelected().or(model.busyProperty()));
+        retire.textProperty()
+                .bind(model.selectedProperty()
+                        .map(ServiceTypeRow::retired)
+                        .orElse(false)
+                        .map(retired -> messages.get(retired ? "priceList.restore" : "priceList.retire")));
+        showRetired.selectedProperty().bindBidirectional(model.withRetiredProperty());
+        showRetired.visibleProperty().bind(model.mayManageProperty());
+        showRetired.managedProperty().bind(showRetired.visibleProperty());
         model.emptyProperty().addListener((observable, before, now) -> showEmpty(now));
         model.mayManageProperty()
                 .addListener((observable, before, now) ->
@@ -127,6 +141,11 @@ public class PriceListView {
         if (dialog.saved()) {
             model.saved();
         }
+    }
+
+    @FXML
+    void retire() {
+        model.retireOrRestore();
     }
 
     @FXML
@@ -161,5 +180,9 @@ public class PriceListView {
         if (dialog.saved()) {
             model.saved();
         }
+    }
+
+    private String nameOf(ServiceTypeRow service) {
+        return service.retired() ? messages.get("priceList.retiredName", service.name()) : service.name();
     }
 }

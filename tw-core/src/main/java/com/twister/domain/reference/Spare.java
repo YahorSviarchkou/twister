@@ -22,4 +22,27 @@ public class Spare extends CompositeReference<SpareType, SpareBrand> {
     private String material;
     private Integer warehouseQuantity;
     private BigDecimal price;
+
+    // Written out: Lombok in this module may only shrink (ArchitectureTest).
+    private boolean retired;
+
+    /** No longer offered: kept for past orders, left out of what staff pick from. */
+    public boolean isRetired() {
+        return retired;
+    }
+
+    public void setRetired(boolean retired) {
+        this.retired = retired;
+    }
+
+    public abstract static class SpareBuilder<C extends Spare, B extends SpareBuilder<C, B>>
+            extends CompositeReferenceBuilder<SpareType, SpareBrand, C, B> {
+
+        private boolean retired;
+
+        public B retired(boolean retired) {
+            this.retired = retired;
+            return self();
+        }
+    }
 }

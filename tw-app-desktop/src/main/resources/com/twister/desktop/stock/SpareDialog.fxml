@@ -7,6 +7,7 @@
 <?import javafx.scene.control.TextField?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
+<?import com.twister.desktop.shared.ui.NumberField?>
 
 <VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml" fx:id="root"
       fx:controller="com.twister.desktop.stock.SpareDialog" spacing="8" prefWidth="440" styleClass="tw-dialog">
@@ -25,11 +26,11 @@
     <HBox spacing="12">
         <VBox spacing="8" HBox.hgrow="ALWAYS">
             <Label fx:id="priceLabel" text="%spareDialog.price" styleClass="tw-field-label"/>
-            <TextField fx:id="price" prefColumnCount="10" styleClass="tw-num"/>
+            <NumberField fx:id="price" prefColumnCount="10" styleClass="tw-num"/>
         </VBox>
         <VBox spacing="8" HBox.hgrow="ALWAYS">
             <Label fx:id="quantityLabel" text="%spareDialog.quantity" styleClass="tw-field-label"/>
-            <TextField fx:id="quantity" prefColumnCount="6" styleClass="tw-num"/>
+            <NumberField fx:id="quantity" prefColumnCount="6" styleClass="tw-num"/>
         </VBox>
     </HBox>
     <Label fx:id="error" styleClass="tw-error" wrapText="true" minHeight="-Infinity"/>

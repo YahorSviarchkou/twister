@@ -3,6 +3,7 @@ package com.twister.desktop.order.card;
 import com.twister.desktop.shared.MessageLabels;
 import com.twister.desktop.shared.ui.BusyWindow;
 import com.twister.desktop.shared.ui.MoneyFormat;
+import com.twister.desktop.shared.ui.NumberField;
 import com.twister.domain.order.Balance;
 import com.twister.domain.order.PaymentMethod;
 import com.twister.domain.shared.Money;
@@ -53,7 +54,7 @@ public class PaymentDialog {
     private VBox payment;
 
     @FXML
-    private TextField amount;
+    private NumberField amount;
 
     @FXML
     private FlowPane methods;
@@ -91,6 +92,7 @@ public class PaymentDialog {
     void initialize() {
         model.cardProperty().addListener((observable, before, card) -> show(card));
         amount.textProperty().bindBidirectional(model.amountProperty());
+        amount.reportTo(model.errorKeyProperty(), "money.severalValues");
         receiptNumber.textProperty().bindBidirectional(model.receiptNumberProperty());
         note.textProperty().bindBidirectional(model.noteProperty());
         bindMethods();

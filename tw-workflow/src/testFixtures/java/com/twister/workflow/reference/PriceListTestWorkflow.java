@@ -13,6 +13,7 @@ public class PriceListTestWorkflow {
     public final ListServiceTypesHandler list;
     public final AddServiceTypeHandler add;
     public final ChangeServiceTypeHandler change;
+    public final RetireServiceTypeHandler retire;
 
     public PriceListTestWorkflow(CurrentActor session) {
         var access = new RolePermissions();
@@ -20,5 +21,6 @@ public class PriceListTestWorkflow {
         list = new ListServiceTypesHandler(serviceTypes, session, access);
         add = new AddServiceTypeHandler(serviceTypes, changes);
         change = new ChangeServiceTypeHandler(serviceTypes, changes);
+        retire = new RetireServiceTypeHandler(serviceTypes, changes);
     }
 }

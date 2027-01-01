@@ -55,7 +55,7 @@ class ServiceTypeDialogViewModelTest {
 
         assertThat(model.savedProperty().get()).isTrue();
         assertThat(model.stored()).isOne();
-        assertThat(services()).containsExactly(new ServiceTypeRow(1, "Замена цепи", null, new Money(130_050)));
+        assertThat(services()).containsExactly(new ServiceTypeRow(1, "Замена цепи", null, new Money(130_050), false));
     }
 
     @Test
@@ -75,7 +75,8 @@ class ServiceTypeDialogViewModelTest {
 
         assertThat(model.savedProperty().get()).isTrue();
         assertThat(model.stored()).isEqualTo(chain.id());
-        assertThat(services()).containsExactly(new ServiceTypeRow(chain.id(), "Chain", null, new Money(1_250_000)));
+        assertThat(services())
+                .containsExactly(new ServiceTypeRow(chain.id(), "Chain", null, new Money(1_250_000), false));
     }
 
     @Test
@@ -108,7 +109,7 @@ class ServiceTypeDialogViewModelTest {
 
     @Test
     void serviceWithoutAPriceOpensWithAnEmptyPrice() {
-        model.edit(new ServiceTypeRow(3, "Imported", null, null));
+        model.edit(new ServiceTypeRow(3, "Imported", null, null, false));
 
         assertThat(model.priceProperty().get()).isEmpty();
         assertThat(model.descriptionProperty().get()).isEmpty();

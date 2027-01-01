@@ -18,6 +18,7 @@ public class StockTestWorkflow {
     public final ListSpareChoicesHandler choices;
     public final AddSpareHandler add;
     public final ChangeSpareHandler change;
+    public final RetireSpareHandler retire;
     public final AddSpareTypeHandler addType;
     public final AddSpareBrandHandler addBrand;
 
@@ -28,6 +29,7 @@ public class StockTestWorkflow {
         choices = new ListSpareChoicesHandler(types, brands, session, access);
         add = new AddSpareHandler(spares, changes);
         change = new ChangeSpareHandler(spares, changes);
+        retire = new RetireSpareHandler(spares, changes);
         addType = new AddSpareTypeHandler(types, changes);
         addBrand = new AddSpareBrandHandler(brands, changes);
     }

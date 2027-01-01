@@ -16,6 +16,7 @@ import com.twister.workflow.stock.AddSpareType;
 import com.twister.workflow.stock.ChangeSpare;
 import com.twister.workflow.stock.ListSpareChoices;
 import com.twister.workflow.stock.ListSpares;
+import com.twister.workflow.stock.RetireSpare;
 import com.twister.workflow.stock.StockTestWorkflow;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -49,6 +50,8 @@ class ReferencePermissionMatrixTest {
         CHANGE_SERVICE_TYPE(
                 true,
                 test -> test.priceList.change.handle(new ChangeServiceType(test.service, "Chain", null, new Money(1)))),
+        RETIRE_SERVICE_TYPE(true, test -> test.priceList.retire.handle(new RetireServiceType(test.service, true))),
+        RETIRE_SPARE(true, test -> test.stock.retire.handle(new RetireSpare(test.spare, true))),
         LIST_SPARES(false, test -> test.stock.list.handle(new ListSpares(null))),
         LIST_SPARE_CHOICES(false, test -> test.stock.choices.handle(new ListSpareChoices())),
         ADD_SPARE(true, test -> test.stock.add.handle(new AddSpare("Pads", null, null, null, Money.ZERO, 1))),
@@ -98,6 +101,9 @@ class ReferencePermissionMatrixTest {
                     .isEqualByComparingTo(BigDecimal.ZERO);
             assertThat(stock.spares.findById(spare).orElseThrow().getWarehouseQuantity())
                     .isOne();
+            assertThat(priceList.serviceTypes.findById(service).orElseThrow().isRetired())
+                    .isFalse();
+            assertThat(stock.spares.findById(spare).orElseThrow().isRetired()).isFalse();
             assertThat(priceList.serviceTypes.count() + stock.spares.count()).isEqualTo(2);
             assertThat(stock.types.count() + stock.brands.count()).isZero();
         }

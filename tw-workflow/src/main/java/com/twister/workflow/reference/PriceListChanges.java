@@ -9,6 +9,7 @@ import com.twister.workflow.dao.reference.ReferenceDao;
 import com.twister.workflow.shared.CurrentActor;
 import com.twister.workflow.shared.Names;
 import com.twister.workflow.shared.Prices;
+import java.util.List;
 import org.springframework.stereotype.Component;
 
 /**
@@ -47,8 +48,15 @@ class PriceListChanges {
         if (price == null) {
             throw new DomainException("serviceType.price.missing");
         }
-        if (Names.taken(serviceTypes.findAll(), ServiceType::getId, ServiceType::getName, cleanName, base.getId())) {
-            throw new DomainException("serviceType.name.taken", cleanName);
+        List<ServiceType> all = serviceTypes.findAll();
+        if (Names.taken(all, ServiceType::getId, ServiceType::getName, cleanName, base.getId())) {
+            List<ServiceType> retired =
+                    all.stream().filter(ServiceType::isRetired).toList();
+            throw new DomainException(
+                    Names.taken(retired, ServiceType::getId, ServiceType::getName, cleanName, base.getId())
+                            ? "serviceType.name.retired"
+                            : "serviceType.name.taken",
+                    cleanName);
         }
         return base.toBuilder()
                 .name(cleanName)

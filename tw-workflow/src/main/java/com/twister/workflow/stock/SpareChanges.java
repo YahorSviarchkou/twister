@@ -14,6 +14,7 @@ import com.twister.workflow.shared.CurrentActor;
 import com.twister.workflow.shared.Names;
 import com.twister.workflow.shared.NotFoundException;
 import com.twister.workflow.shared.Prices;
+import java.util.List;
 import org.springframework.stereotype.Component;
 
 /**
@@ -65,8 +66,14 @@ class SpareChanges {
         if (details.stockQuantity() < 0) {
             throw new DomainException("spare.quantity.negative", details.stockQuantity());
         }
-        if (Names.taken(spares.find(SpareFilter.builder().build()), Spare::getId, Spare::getName, name, base.getId())) {
-            throw new DomainException("spare.name.taken", name);
+        List<Spare> all = spares.find(SpareFilter.builder().build());
+        if (Names.taken(all, Spare::getId, Spare::getName, name, base.getId())) {
+            List<Spare> retired = all.stream().filter(Spare::isRetired).toList();
+            throw new DomainException(
+                    Names.taken(retired, Spare::getId, Spare::getName, name, base.getId())
+                            ? "spare.name.retired"
+                            : "spare.name.taken",
+                    name);
         }
         return base.toBuilder()
                 .name(name)
