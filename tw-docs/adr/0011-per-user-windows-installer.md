@@ -18,14 +18,14 @@ We will build an app image with `jlink` and `jpackage` and put it into one setup
 
 - **Runtime.** All of Java SE, the locale data and the JavaFX modules are linked into the runtime, the libraries of JavaFX lie in its `bin`, that of SQLite in `app\native`. Nothing is unpacked at a start. Our jars and the other libraries stay on the class path.
 - **Code page.** The manifest of `Twister.exe` asks for UTF-8 (`src/windows/use-utf8-code-page.ps1`), so any user name works. This needs Windows 10 1903, the oldest Windows the installer accepts.
-- **Installer.** For the current user only, in `%LOCALAPPDATA%\Programs\Twister Desktop`. An upgrade closes the running app, which makes its copy of the database, and replaces the program folder. The data in `%LOCALAPPDATA%\Twister` is never touched, also not by uninstalling.
+- **Installer.** For the current user only, in `%LOCALAPPDATA%\Programs\Twister Desktop`. An upgrade closes the running app as its own close button does, waits for its copy of the database and replaces the program folder. An app that does not close, as with an open dialog, stops the setup: it is never ended by force. The data in `%LOCALAPPDATA%\Twister` is never touched, also not by uninstalling.
 - **Versions.** A tag `vX.Y.Z` is the version. Its workflow builds, installs, starts, upgrades and uninstalls the app and leaves a draft release with the installer and its SHA-256, which the owner publishes. Earlier installers stay in their releases. The numbers go on from 2.0.0, as 1.0.0 was the legacy app. Going back to an earlier version needs the copy of the database made before the upgrade (ADR 0009).
 - **Notices.** `licenses` has the licences of the bundled libraries, generated from their jars and POMs, and of the fonts. Those of Java and JavaFX are in `runtime\legal`.
 - **No signature.** Windows warns about an unknown publisher, and Smart App Control blocks the app where it is on. We will buy a certificate if it is on at the workshop's PC or when a second workshop appears.
 
 ## Options considered
 
-- **Inno Setup** (chosen): per-user installs, closes the running app, Russian texts, already known from the legacy app. Needs a tool outside Gradle, which the GitHub runners have.
+- **Inno Setup** (chosen): per-user installs, a script that can close the running app, Russian texts, already known from the legacy app. Needs a tool outside Gradle, which the GitHub runners have.
 - **MSI from `jpackage`**: no second script. Rejected: needs WiX, and it cannot remove the jars of the earlier version or ask in Russian without replacing its templates.
 - **MSIX**: clean updates. Rejected: it must be signed, and it redirects the writes to the profile that the data folder depends on.
 - **The Boot jar with an installed Java**: smallest. Rejected: the workshop would have to keep a Java runtime.
