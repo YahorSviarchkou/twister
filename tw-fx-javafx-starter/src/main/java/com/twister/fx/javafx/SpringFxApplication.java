@@ -97,6 +97,8 @@ public abstract class SpringFxApplication extends Application {
         } catch (Throwable e) {
             log.error("The application failed to start", e);
             splash.close();
+            // One message is enough, whatever else fails from here on.
+            context.getBeanProvider(FxErrorHandler.class).ifAvailable(FxErrorHandler::onlyLog);
             throw explained(e);
         } finally {
             splash.close();
