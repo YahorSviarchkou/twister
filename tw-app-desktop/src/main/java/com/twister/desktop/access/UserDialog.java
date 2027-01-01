@@ -1,5 +1,6 @@
 package com.twister.desktop.access;
 
+import com.twister.desktop.shared.ui.BusyWindow;
 import com.twister.desktop.shared.ui.FormFields;
 import com.twister.domain.access.Role;
 import com.twister.fx.javafx.i18n.FxMessages;
@@ -7,6 +8,7 @@ import com.twister.fx.javafx.view.FxView;
 import com.twister.workflow.access.UserSummary;
 import java.util.Arrays;
 import javafx.application.Platform;
+import javafx.beans.binding.Bindings;
 import javafx.beans.value.ObservableValue;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
@@ -117,7 +119,14 @@ public class UserDialog {
         fields.required(pinRepeatLabel, model.pinRequired());
         fields.required(rolesLabel);
         fields.required(ownerPinLabel, model.ownerPinRequired());
-        fields.submit(submit, stillNeeded, model.missingFieldsProperty());
+        fields.stillNeeded(submit, stillNeeded, model.missingFieldsProperty());
+        submit.disableProperty()
+                .bind(Bindings.createBooleanBinding(
+                        () -> model.busyProperty().get()
+                                || !model.missingFieldsProperty().getValue().isEmpty(),
+                        model.busyProperty(),
+                        model.missingFieldsProperty()));
+        BusyWindow.holdOpenWhile(root, model.busyProperty());
         model.savedProperty().addListener((observable, before, saved) -> {
             if (saved) {
                 close();
@@ -145,6 +154,9 @@ public class UserDialog {
 
     @FXML
     void close() {
+        if (model.busyProperty().get()) {
+            return;
+        }
         root.getScene().getWindow().hide();
     }
 
@@ -155,10 +167,9 @@ public class UserDialog {
             case "access.user.roles.empty" -> roles;
             case String value
             when value.startsWith("access.ownerPin.") || value.equals("access.pin.locked") -> ownerPin;
-            case String value
-            when value.startsWith("access.pin.")
-                    || value.equals("pin.mismatch")
-                    || value.equals("access.owner.pinRequired") -> pin;
+            case String value when value.startsWith("access.pin.") || value.equals("pin.mismatch") -> pin;
+            // The first PIN is only on view for a new person; for others the general error tells to set one first.
+            case "access.owner.pinRequired" -> model.isNew() ? pin : null;
             default -> null;
         };
     }

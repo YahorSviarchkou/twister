@@ -36,6 +36,7 @@ public class ChangePinViewModel {
     private final DesktopSession session;
 
     private final StringProperty current = new SimpleStringProperty("");
+    private final ReadOnlyBooleanWrapper busy = new ReadOnlyBooleanWrapper();
     private final StringProperty next = new SimpleStringProperty("");
     private final StringProperty repeat = new SimpleStringProperty("");
     private final StringProperty errorKey = new SimpleStringProperty();
@@ -97,6 +98,9 @@ public class ChangePinViewModel {
     }
 
     public void save() {
+        if (busy.get() || saved.get()) {
+            return;
+        }
         boolean forOpener = mode == Mode.SET_MISSING;
         long opened = generation;
         if (forOpener && !session.isCurrent(opened)) {
@@ -128,6 +132,7 @@ public class ChangePinViewModel {
             errorKey.set(e.messageKey());
             return;
         }
+        busy.set(true);
         background.run(
                 () -> {
                     // Checked again when the worker starts: a queued save must not run for the next person.
@@ -138,6 +143,7 @@ public class ChangePinViewModel {
                     return true;
                 },
                 ran -> {
+                    busy.set(false);
                     if (ran) {
                         errorKey.set(null);
                         accountHasPin = forOpener;
@@ -145,6 +151,8 @@ public class ChangePinViewModel {
                     }
                 },
                 refused -> {
+                    busy.set(false);
+                    current.set("");
                     if (forOpener && refused.messageKey().equals(ALREADY_SET)) {
                         // Set meanwhile, by an earlier save or elsewhere: the menu must offer the change from now on.
                         accountHasPin = true;
@@ -152,7 +160,8 @@ public class ChangePinViewModel {
                     } else {
                         errorKey.set(refused.messageKey());
                     }
-                });
+                },
+                () -> busy.set(false));
     }
 
     /**
@@ -161,6 +170,11 @@ public class ChangePinViewModel {
      */
     public boolean accountHasPin() {
         return accountHasPin;
+    }
+
+    /** Whether a change is being stored: a second click must not store it, or count a wrong PIN, twice. */
+    public ReadOnlyBooleanProperty busyProperty() {
+        return busy.getReadOnlyProperty();
     }
 
     public StringProperty currentProperty() {

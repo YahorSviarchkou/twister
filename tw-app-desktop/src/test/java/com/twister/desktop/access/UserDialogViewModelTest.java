@@ -3,6 +3,7 @@ package com.twister.desktop.access;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.twister.desktop.shared.DirectBackground;
+import com.twister.desktop.shared.HeldBackground;
 import com.twister.domain.access.AccessSettings;
 import com.twister.domain.access.Pin;
 import com.twister.domain.access.Role;
@@ -139,6 +140,24 @@ class UserDialogViewModelTest {
         model.save();
         assertThat(model.savedProperty().get()).isTrue();
         assertThat(workflow.users.get(anna.id()).isActiveOwner()).isTrue();
+    }
+
+    @Test
+    void aSecondClickAddsThePersonOnce() {
+        var held = new HeldBackground();
+        var slow = new UserDialogViewModel(workflow.createUser, workflow.updateUser, modes, held);
+        slow.nameProperty().set("Anna");
+        slow.roleProperty(Role.FRONT_DESK).set(true);
+        slow.pinProperty().set("2468");
+        slow.pinRepeatProperty().set("2468");
+
+        slow.save();
+        slow.save();
+        held.finishAll();
+
+        assertThat(slow.errorKeyProperty().get()).isNull();
+        assertThat(slow.savedProperty().get()).isTrue();
+        assertThat(workflow.users.all()).hasSize(2);
     }
 
     @Test

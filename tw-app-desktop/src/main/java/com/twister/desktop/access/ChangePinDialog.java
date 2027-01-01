@@ -1,11 +1,13 @@
 package com.twister.desktop.access;
 
 import com.twister.desktop.shared.MessageLabels;
+import com.twister.desktop.shared.ui.BusyWindow;
 import com.twister.fx.javafx.dialog.Notifier;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
 import com.twister.workflow.access.UserSummary;
 import javafx.fxml.FXML;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.layout.VBox;
@@ -48,11 +50,20 @@ public class ChangePinDialog {
     private Label error;
 
     @FXML
+    private Button saveButton;
+
+    @FXML
+    private Button cancelButton;
+
+    @FXML
     void initialize() {
         current.textProperty().bindBidirectional(model.currentProperty());
         next.textProperty().bindBidirectional(model.nextProperty());
         repeat.textProperty().bindBidirectional(model.repeatProperty());
         MessageLabels.bind(error, model.errorKeyProperty(), messages);
+        saveButton.disableProperty().bind(model.busyProperty());
+        cancelButton.disableProperty().bind(model.busyProperty());
+        BusyWindow.holdOpenWhile(root, model.busyProperty());
         model.savedProperty().addListener((observable, before, saved) -> {
             if (saved) {
                 String note = model.savedNoteKey();
@@ -105,6 +116,9 @@ public class ChangePinDialog {
 
     @FXML
     void close() {
+        if (model.busyProperty().get()) {
+            return;
+        }
         root.getScene().getWindow().hide();
     }
 }

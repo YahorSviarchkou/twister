@@ -103,6 +103,26 @@ class ChangePinViewModelTest {
     }
 
     @Test
+    void aSecondClickCountsOneWrongPinAndTheWrongPinIsCleared() {
+        var held = new HeldBackground();
+        ChangePinViewModel slow = model(held);
+        slow.currentProperty().set("0000");
+        slow.nextProperty().set("1111");
+        slow.repeatProperty().set("1111");
+
+        for (int click = 0; click < 5; click++) {
+            slow.save();
+        }
+        assertThat(slow.busyProperty().get()).isTrue();
+        held.finishAll();
+
+        assertThat(slow.busyProperty().get()).isFalse();
+        assertThat(slow.errorKeyProperty().get()).isEqualTo("access.pin.current.wrong");
+        assertThat(slow.currentProperty().get()).isEmpty();
+        assertThat(workflow.attempts.lockedUntil(owner.id())).isEmpty();
+    }
+
+    @Test
     void someoneWithoutAPinSetsTheFirstOneWithoutACurrentOne() {
         UserAccount oleg = signedInWithoutPin();
         model.setMissing();

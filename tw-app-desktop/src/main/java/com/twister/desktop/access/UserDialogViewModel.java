@@ -50,6 +50,7 @@ public class UserDialogViewModel {
     private final StringProperty pin = new SimpleStringProperty("");
     private final StringProperty pinRepeat = new SimpleStringProperty("");
     private final StringProperty ownerPin = new SimpleStringProperty("");
+    private final ReadOnlyBooleanWrapper busy = new ReadOnlyBooleanWrapper();
     private final StringProperty errorKey = new SimpleStringProperty();
     private final ReadOnlyBooleanWrapper saved = new ReadOnlyBooleanWrapper();
     private final BooleanBinding pinOptional;
@@ -112,6 +113,9 @@ public class UserDialogViewModel {
     }
 
     public void save() {
+        if (busy.get() || saved.get()) {
+            return;
+        }
         Set<Role> chosen = EnumSet.noneOf(Role.class);
         roles.forEach((role, on) -> {
             if (on.get()) {
@@ -146,19 +150,32 @@ public class UserDialogViewModel {
             var command = new UpdateUser(editing.get().userId(), name.get(), chosen, confirmation);
             action = () -> update.handle(command);
         }
+        busy.set(true);
         background.run(
                 () -> {
                     action.run();
                     return null;
                 },
                 done -> {
+                    busy.set(false);
                     errorKey.set(null);
                     saved.set(true);
                 },
                 refused -> {
+                    busy.set(false);
                     ownerPin.set("");
-                    errorKey.set(refused.messageKey());
-                });
+                    // The first PIN is only on view for a new person; for others the Staff screen sets one.
+                    errorKey.set(
+                            !isNew() && refused.messageKey().equals("access.owner.pinRequired")
+                                    ? "userDialog.ownerNeedsPin"
+                                    : refused.messageKey());
+                },
+                () -> busy.set(false));
+    }
+
+    /** Whether a change is being stored: a second click must not store it, or count a wrong PIN, twice. */
+    public ReadOnlyBooleanProperty busyProperty() {
+        return busy.getReadOnlyProperty();
     }
 
     public StringProperty nameProperty() {
