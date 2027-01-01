@@ -1,4 +1,4 @@
-%% Main SQLite tables through V15 (ADR 0009). STRICT tables, UUIDs as text, money as integer minor units,
+%% Main SQLite tables through V16 (ADR 0009). STRICT tables, UUIDs as text, money as integer minor units,
 %% timestamps as UTC text. Audit columns (created_at, created_by, updated_at, updated_by) left out.
 %% repair_orders.subject_id is the vehicle id without a foreign key: order tables know nothing of vehicles (ADR 0005).
 erDiagram
@@ -76,6 +76,7 @@ erDiagram
     text order_id FK
     integer position
     integer service_type_id FK
+    text service_name
     integer labour
     text approval_channel
     text approved_by
@@ -87,6 +88,7 @@ erDiagram
     text work_item_id PK, FK
     integer position PK
     integer spare_id FK
+    text spare_name
     integer quantity
     integer unit_price
   }
