@@ -54,7 +54,7 @@ class ArchitectureTest {
         importedClasses = new ClassFileImporter()
                 .withImportOption(new ImportOption.DoNotIncludeTests())
                 // The shared fixtures of tw-workflow wire whole scenarios across features.
-                .withImportOption(location -> !location.contains("test-fixtures") && !location.contains("testFixtures"))
+                .withImportOption(new ImportOption.DoNotIncludeGradleTestFixtures())
                 .importPackages("com.twister");
     }
 
@@ -176,6 +176,14 @@ class ArchitectureTest {
                 .matching("com.twister.workflow.(*)..")
                 .should()
                 .beFreeOfCycles()
+                .check(importedClasses);
+        // The slices leave out the root package, which only wires the features together.
+        noClasses()
+                .that()
+                .resideInAPackage("com.twister.workflow.*..")
+                .should()
+                .dependOnClassesThat()
+                .resideInAPackage("com.twister.workflow")
                 .check(importedClasses);
     }
 
