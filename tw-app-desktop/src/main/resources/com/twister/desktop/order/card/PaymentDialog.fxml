@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.FlowPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+<?import com.twister.desktop.shared.ui.GrowingTextArea?>
+
+<VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml" fx:id="root"
+      fx:controller="com.twister.desktop.order.card.PaymentDialog" spacing="8" styleClass="tw-dialog">
+    <padding>
+        <Insets topRightBottomLeft="20"/>
+    </padding>
+    <Label fx:id="customer" styleClass="tw-strong" wrapText="true" minHeight="-Infinity"/>
+    <Label fx:id="vehicle" wrapText="true" minHeight="-Infinity"/>
+    <HBox spacing="8" alignment="CENTER_LEFT">
+        <Label fx:id="balanceLabel" styleClass="tw-field-label" wrapText="true" minHeight="-Infinity"
+               maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+        <Label fx:id="balance" styleClass="tw-num, tw-title" minWidth="-Infinity"/>
+    </HBox>
+    <Label fx:id="breakdown" styleClass="tw-muted" wrapText="true" minHeight="-Infinity"/>
+    <VBox fx:id="payment" spacing="8" minHeight="-Infinity">
+        <Label text="%paymentDialog.amount" styleClass="tw-field-label"/>
+        <TextField fx:id="amount" prefColumnCount="28" styleClass="tw-num"/>
+        <Label fx:id="after" styleClass="tw-muted" wrapText="true" minHeight="-Infinity"/>
+        <Label text="%paymentDialog.method" styleClass="tw-field-label"/>
+        <FlowPane fx:id="methods" hgap="8" vgap="8"/>
+        <Label text="%paymentDialog.receiptNumber" styleClass="tw-field-label" wrapText="true" minHeight="-Infinity"/>
+        <TextField fx:id="receiptNumber" prefColumnCount="28"/>
+    </VBox>
+    <VBox fx:id="noteBox" spacing="8" minHeight="-Infinity">
+        <Label fx:id="noteLabel" styleClass="tw-field-label" wrapText="true" minHeight="-Infinity"/>
+        <GrowingTextArea fx:id="note" prefColumnCount="28" minRowCount="2" maxRowCount="2" wrapText="true"/>
+    </VBox>
+    <Label fx:id="error" styleClass="tw-error" wrapText="true" minHeight="-Infinity"/>
+    <HBox spacing="8" alignment="CENTER_RIGHT">
+        <Button fx:id="saveButton" onAction="#save" defaultButton="true" styleClass="accent" minWidth="-Infinity"/>
+        <Button fx:id="cancelButton" text="%javafx.dialog.cancel" onAction="#close" cancelButton="true"
+                minWidth="-Infinity"/>
+    </HBox>
+</VBox>

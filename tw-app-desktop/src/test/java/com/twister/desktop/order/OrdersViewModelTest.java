@@ -11,6 +11,7 @@ import com.twister.desktop.shared.HeldBackground;
 import com.twister.desktop.shared.RecordingIntakeStarter;
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.order.ApprovalChannel;
+import com.twister.domain.order.Balance;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderNumber;
 import com.twister.domain.order.OrderStatus;
@@ -23,7 +24,6 @@ import com.twister.workflow.order.BoardRow;
 import com.twister.workflow.order.ChangeDueDate;
 import com.twister.workflow.order.CloseWithoutRepair;
 import com.twister.workflow.order.DueFilter;
-import com.twister.workflow.order.HandOverOrder;
 import com.twister.workflow.order.OrdersChanged;
 import com.twister.workflow.order.ShowBoard;
 import com.twister.workflow.order.ShowBoardHandler;
@@ -52,7 +52,7 @@ class OrdersViewModelTest {
         OrderId accepted = workflow.newOrder();
         OrderId ready = readyOrder();
         OrderId handedOver = readyOrder();
-        workflow.handOver.handle(new HandOverOrder(handedOver));
+        workflow.handOver(handedOver);
         OrderId cancelled = workflow.newOrder();
         workflow.cancel(cancelled, "Changed their mind");
 
@@ -244,7 +244,8 @@ class OrdersViewModelTest {
         assertThat(reads).as("before the table is shown").isEmpty();
         opened.shown();
 
-        assertThat(reads).containsExactly(new ShowBoard(Set.of(), "", OrdersViewModel.PAGE, 0, DueFilter.OVERDUE));
+        assertThat(reads)
+                .containsExactly(new ShowBoard(Set.of(), "", OrdersViewModel.PAGE, 0, DueFilter.OVERDUE, false));
         assertThat(opened.presetProperty().get()).isEqualTo(OVERDUE);
         assertThat(opened.rows()).extracting(BoardRow::customerSurname).containsExactly("Petrov");
         assertThat(opened.totalProperty().get()).isEqualTo(1);
@@ -264,7 +265,7 @@ class OrdersViewModelTest {
         used.show(OrdersPreset.of(OrderStatus.ACCEPTED));
 
         assertThat(reads)
-                .containsExactly(new ShowBoard(Set.of(OrderStatus.ACCEPTED), "", OrdersViewModel.PAGE, 0, null));
+                .containsExactly(new ShowBoard(Set.of(OrderStatus.ACCEPTED), "", OrdersViewModel.PAGE, 0, null, false));
         // The cleared search field reports its empty text a moment later.
         used.search("");
         assertThat(reads).hasSize(1);
@@ -656,6 +657,32 @@ class OrdersViewModelTest {
     }
 
     @Test
+    void theDebtFilterShowsHandedOverOrdersStillOwedFor() {
+        OrderId inDebt = handedOverWithAFee();
+        OrderId paid = handedOverWithAFee();
+        workflow.pay(paid, 500);
+        OrdersViewModel model = model(new DirectBackground());
+        model.shown();
+
+        model.show(OrdersPreset.OWED);
+
+        assertThat(model.rows()).extracting(BoardRow::id).containsExactly(inDebt);
+
+        workflow.pay(inDebt, 500);
+        model.refresh();
+
+        assertThat(model.rows()).isEmpty();
+        assertThat(model.emptyProperty().get()).isEqualTo(EmptyList.FILTERED_OUT);
+    }
+
+    private OrderId handedOverWithAFee() {
+        OrderId id = workflow.diagnosedOrder();
+        workflow.closeWithoutRepair.handle(new CloseWithoutRepair(id));
+        workflow.handOver(id);
+        return id;
+    }
+
+    @Test
     void namesTheCustomerSurnameFirstWithoutMissingParts() {
         BoardRow row = new BoardRow(
                 OrderId.newId(),
@@ -670,6 +697,7 @@ class OrdersViewModelTest {
                 null,
                 "Noise",
                 new Money(0),
+                new Balance(Money.ZERO, Money.ZERO),
                 TestWorkflow.NOW,
                 TestWorkflow.DUE,
                 false,

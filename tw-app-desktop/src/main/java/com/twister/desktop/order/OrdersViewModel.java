@@ -307,7 +307,8 @@ public class OrdersViewModel {
     private Loaded read(Filter filter, String searched, int limit, int offset, boolean append) {
         Board board = filter.nothing()
                 ? new Board(List.of(), 0)
-                : showBoard.handle(new ShowBoard(filter.statuses(), searched, limit, offset, filter.due()));
+                : showBoard.handle(
+                        new ShowBoard(filter.statuses(), searched, limit, offset, filter.due(), filter.owed()));
         boolean mayAccept = access.allows(actor.current(), Permission.ORDER_ACCEPT);
         if (append || board.total() > 0) {
             return new Loaded(board, null, mayAccept);
@@ -349,12 +350,12 @@ public class OrdersViewModel {
     private Filter filter() {
         OrdersPreset active = preset.get();
         if (active != null) {
-            return new Filter(active.statuses(), active.due(), false);
+            return new Filter(active.statuses(), active.due(), active.owed(), false);
         }
         Set<OrderStatus> statuses = EnumSet.noneOf(OrderStatus.class);
         chosenGroups().forEach(group -> statuses.addAll(group.statuses()));
         // ShowBoard reads no statuses as every status; no group chosen here means no rows.
-        return new Filter(statuses, null, statuses.isEmpty());
+        return new Filter(statuses, null, false, statuses.isEmpty());
     }
 
     private Set<StatusGroup> chosenGroups() {
@@ -423,10 +424,13 @@ public class OrdersViewModel {
     }
 
     /** @param nothing no group is chosen, so there is nothing to read */
-    private record Filter(Set<OrderStatus> statuses, DueFilter due, boolean nothing) {
+    private record Filter(Set<OrderStatus> statuses, DueFilter due, boolean owed, boolean nothing) {
 
         boolean everything() {
-            return due == null && !nothing && (statuses.isEmpty() || statuses.size() == OrderStatus.values().length);
+            return due == null
+                    && !owed
+                    && !nothing
+                    && (statuses.isEmpty() || statuses.size() == OrderStatus.values().length);
         }
     }
 

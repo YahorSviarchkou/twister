@@ -9,6 +9,8 @@ import com.twister.desktop.access.UserDialog;
 import com.twister.desktop.intake.IntakeView;
 import com.twister.desktop.order.CancelOrderDialog;
 import com.twister.desktop.order.card.DeclineExtraWorkDialog;
+import com.twister.desktop.order.card.PaymentDialog;
+import com.twister.desktop.order.card.PaymentDialogViewModel;
 import com.twister.desktop.order.card.WorkItemDialog;
 import com.twister.desktop.order.card.WorkItemDialogViewModel;
 import com.twister.desktop.print.PrintPreviewDialog;
@@ -20,7 +22,12 @@ import com.twister.domain.access.Role;
 import com.twister.domain.access.SignInMode;
 import com.twister.domain.access.UserAccount;
 import com.twister.domain.access.UserId;
+import com.twister.domain.customer.CustomerId;
+import com.twister.domain.order.Balance;
 import com.twister.domain.order.OrderId;
+import com.twister.domain.order.OrderNumber;
+import com.twister.domain.order.OrderStatus;
+import com.twister.domain.order.SubjectId;
 import com.twister.domain.shared.Money;
 import com.twister.fx.javafx.dialog.Dialogs;
 import com.twister.fx.javafx.i18n.FxMessages;
@@ -31,6 +38,9 @@ import com.twister.workflow.access.CreateUserHandler;
 import com.twister.workflow.access.SetUpFirstOwner;
 import com.twister.workflow.access.SetUpFirstOwnerHandler;
 import com.twister.workflow.access.UserAccounts;
+import com.twister.workflow.order.BoardRow;
+import com.twister.workflow.order.OrderCard;
+import com.twister.workflow.order.StatusEntry;
 import com.twister.workflow.reference.AddServiceType;
 import com.twister.workflow.reference.AddServiceTypeHandler;
 import com.twister.workflow.reference.ServiceTypeRow;
@@ -40,6 +50,8 @@ import com.twister.workflow.stock.SpareRow;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -47,6 +59,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
@@ -342,6 +355,68 @@ abstract class ModalDialogTextsTest {
             assertThat(root.lookup("#totalHint").isManaged()).isFalse();
             return null;
         });
+    }
+
+    // The reason appears once the amount no longer covers what is due, after the window took its size.
+    @Test
+    void theHandoverWithADebtIsShownWhole() throws Exception {
+        var dialogs = context.getBean(Dialogs.class);
+        call(() -> {
+            applyThemeAndSignInOwner();
+            return null;
+        });
+        Platform.runLater(() -> dialogs.showModal(
+                PaymentDialog.class,
+                "paymentDialog.title.HAND_OVER",
+                dialog -> dialog.prepare(PaymentDialogViewModel.Mode.HAND_OVER, readyOrder())));
+        Stage shown = await(() -> dialogWindow("#receiptNumber"));
+
+        call(() -> {
+            Scene scene = shown.getScene();
+            assertThat(cutOff(scene)).isEmpty();
+            assertThat(outside(scene)).isEmpty();
+            assertThat(scene.lookup("#noteBox").isVisible()).isFalse();
+            ((TextField) scene.lookup("#amount")).setText("1");
+            return null;
+        });
+
+        await(() -> Optional.of(shown.getScene())
+                .filter(scene -> scene.lookup("#noteBox").isVisible())
+                .filter(scene -> cutOff(scene).isEmpty() && outside(scene).isEmpty()));
+    }
+
+
+    private static OrderCard readyOrder() {
+        var now = Instant.parse("2026-12-05T10:00:00Z");
+        var mechanic = UserId.newId();
+        var row = new BoardRow(
+                OrderId.newId(),
+                new OrderNumber(2026, 1234),
+                OrderStatus.READY,
+                CustomerId.newId(),
+                "Konstantinopolskaya",
+                "Aleksandra",
+                "Vladimirovna",
+                "+375291234567",
+                new SubjectId(UUID.randomUUID()),
+                "The black city bike with a child seat and two baskets",
+                "Brakes squeal",
+                new Money(1_250_000),
+                new Balance(new Money(1_255_000), new Money(100_000)),
+                now,
+                LocalDate.of(2026, 12, 8),
+                false,
+                0,
+                5);
+        return new OrderCard(
+                row,
+                new OrderCard.Diagnosis("Worn pads", new Money(5_000), mechanic, "Oleg", now),
+                null,
+                List.of(),
+                List.of(new StatusEntry<>(null, OrderStatus.READY, mechanic, "Oleg", now, null)),
+                List.of(),
+                List.of(),
+                Set.of());
     }
 
     private void checkFormFits(Class<?> dialogType, String titleKey, Consumer<Scene> checkContent) throws Exception {

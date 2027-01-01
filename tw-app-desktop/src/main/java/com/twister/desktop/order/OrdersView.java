@@ -82,6 +82,9 @@ public class OrdersView {
     private ToggleButton cancelledGroup;
 
     @FXML
+    private ToggleButton owedFilter;
+
+    @FXML
     private Button presetChip;
 
     @FXML
@@ -156,10 +159,19 @@ public class OrdersView {
                         handedOverGroup, StatusGroup.HANDED_OVER,
                         cancelledGroup, StatusGroup.CANCELLED)
                 .forEach((toggle, group) -> toggle.selectedProperty().bindBidirectional(model.groupProperty(group)));
-        presetChip.visibleProperty().bind(model.presetProperty().isNotNull());
+        // The debts have a filter of their own, which shows that it is on and turns off by itself.
+        presetChip
+                .visibleProperty()
+                .bind(model.presetProperty()
+                        .isNotNull()
+                        .and(model.presetProperty().isNotEqualTo(OrdersPreset.OWED)));
         presetChip.managedProperty().bind(presetChip.visibleProperty());
         model.presetProperty().addListener((observable, before, preset) -> {
             showPreset(preset);
+            boolean owed = OrdersPreset.OWED.equals(preset);
+            owedFilter.setSelected(owed);
+            // The debt matters there, not what the work cost.
+            estimateColumn.setText(messages.get(owed ? "orders.column.due.amount" : "orders.column.estimate"));
             showEmpty(model.emptyProperty().get());
         });
         searchAsYouType();
@@ -208,6 +220,15 @@ public class OrdersView {
     public void show(OrdersPreset preset) {
         search.clear();
         model.show(preset);
+    }
+
+    @FXML
+    void toggleOwed() {
+        if (owedFilter.isSelected()) {
+            show(OrdersPreset.OWED);
+        } else {
+            model.clearPreset();
+        }
     }
 
     @FXML
@@ -322,7 +343,15 @@ public class OrdersView {
         text(subjectColumn, BoardRow::subjectName);
         dueColumn.setCellValueFactory(row -> new ReadOnlyObjectWrapper<>(row.getValue()));
         dueColumn.setCellFactory(column -> dueCell());
-        text(estimateColumn, row -> MoneyFormat.format(row.estimateTotal(), messages.locale()), "tw-num", "tw-money");
+        text(
+                estimateColumn,
+                row -> MoneyFormat.format(
+                        OrdersPreset.OWED.equals(model.presetProperty().get())
+                                ? row.balance().due()
+                                : row.estimateTotal(),
+                        messages.locale()),
+                "tw-num",
+                "tw-money");
         text(acceptedColumn, row -> dates.format(row.acceptedAt()), "tw-num");
     }
 

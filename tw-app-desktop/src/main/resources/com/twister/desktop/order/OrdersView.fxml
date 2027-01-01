@@ -34,6 +34,8 @@
                     <ToggleButton fx:id="readyGroup" text="%orders.group.ready" styleClass="tw-filter-chip"/>
                     <ToggleButton fx:id="handedOverGroup" text="%orders.group.handedOver" styleClass="tw-filter-chip"/>
                     <ToggleButton fx:id="cancelledGroup" text="%orders.group.cancelled" styleClass="tw-filter-chip"/>
+                    <ToggleButton fx:id="owedFilter" text="%orders.owed" onAction="#toggleOwed"
+                                  styleClass="tw-filter-chip"/>
                 </HBox>
                 <Button fx:id="presetChip" onAction="#clearPreset" contentDisplay="RIGHT" styleClass="tw-preset-chip">
                     <graphic>

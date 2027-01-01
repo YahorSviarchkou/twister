@@ -376,7 +376,7 @@ abstract class CustomersLayoutTest {
 
     // An order in approval offers two steps beside its number, with the longest names.
     @Test
-    void theCardOfAnOrderInApprovalKeepsItsButtonsWhole() throws Exception {
+    void theCardOfAnOrderInApprovalKeepsItsButtonsAndAmountsWhole() throws Exception {
         var scene = show(
                 OrderCardView.class,
                 card -> card.show(context.getBean(ShowBoardHandler.class)
@@ -401,6 +401,7 @@ abstract class CustomersLayoutTest {
                             messages.get("order.action.DECLINE_ESTIMATE"),
                             messages.get("order.action.APPROVE_ESTIMATE"));
             visibleTexts((Parent) buttons.getParent()).forEach(CustomersLayoutTest::assertWholeText);
+            visibleTexts((Parent) root.lookup("#summary")).forEach(CustomersLayoutTest::assertWholeText);
             assertThat(buttons.localToScene(buttons.getLayoutBounds()).getMaxX())
                     .isLessThanOrEqualTo(scene.getWidth());
             return null;

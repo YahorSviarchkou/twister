@@ -21,7 +21,6 @@ import com.twister.domain.order.WorkItemAction;
 import com.twister.workflow.order.ApproveEstimate;
 import com.twister.workflow.order.CloseWithoutRepair;
 import com.twister.workflow.order.DeclineEstimate;
-import com.twister.workflow.order.HandOverOrder;
 import com.twister.workflow.order.OpenOrder;
 import com.twister.workflow.order.SubmitEstimate;
 import com.twister.workflow.order.support.SwitchableActor;
@@ -135,7 +134,7 @@ class OrderStepsTest {
                         new OrderStep(IN_PROGRESS, SKIPPED, null, null, false),
                         new OrderStep(READY, CURRENT, workflow.clock.instant(), "Owner", false));
 
-        workflow.handOver.handle(new HandOverOrder(id));
+        workflow.handOver(id);
         assertThat(steps(id)).extracting(OrderStep::state).containsExactly(DONE, DONE, SKIPPED, SKIPPED, DONE, DONE);
     }
 
@@ -192,7 +191,7 @@ class OrderStepsTest {
         advance();
         workflow.move(id, item, WorkItemAction.FINISH);
         advance();
-        workflow.handOver.handle(new HandOverOrder(id));
+        workflow.handOver(id);
 
         var steps = steps(id);
         assertThat(steps).extracting(OrderStep::state).containsExactly(DONE, DONE, DONE, DONE, DONE, DONE);
