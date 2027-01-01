@@ -38,6 +38,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.IntStream;
+import javafx.collections.ListChangeListener;
 import org.junit.jupiter.api.Test;
 
 class OrdersViewModelTest {
@@ -665,9 +666,16 @@ class OrdersViewModelTest {
         OrdersViewModel model = model(new DirectBackground());
         model.shown();
 
+        // The heading over the amounts changes together with the rows, never above the old ones.
+        List<Boolean> dueWithRows = new ArrayList<>();
+        model.rows().addListener((ListChangeListener<BoardRow>)
+                change -> dueWithRows.add(model.amountsDueProperty().get()));
+        assertThat(model.amountsDueProperty().get()).isFalse();
+
         model.show(OrdersPreset.OWED);
 
         assertThat(model.rows()).extracting(BoardRow::id).containsExactly(inDebt);
+        assertThat(dueWithRows).isNotEmpty().containsOnly(true);
 
         workflow.pay(inDebt, 500);
         model.refresh();

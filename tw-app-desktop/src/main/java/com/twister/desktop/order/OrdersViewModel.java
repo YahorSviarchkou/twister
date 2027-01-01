@@ -67,6 +67,7 @@ public class OrdersViewModel {
     private final StringProperty errorKey = new SimpleStringProperty();
     private final StringProperty doneKey = new SimpleStringProperty();
     private final ReadOnlyBooleanWrapper mayStartOrder = new ReadOnlyBooleanWrapper();
+    private final ReadOnlyBooleanWrapper amountsDue = new ReadOnlyBooleanWrapper();
     private final ReadOnlyObjectWrapper<EmptyList> empty = new ReadOnlyObjectWrapper<>();
     // A strong reference of its own: the relay is told to forget exactly this object.
     private final Consumer<Set<OrderId>> onChanged = changed -> refresh();
@@ -311,14 +312,16 @@ public class OrdersViewModel {
                         new ShowBoard(filter.statuses(), searched, limit, offset, filter.due(), filter.owed()));
         boolean mayAccept = access.allows(actor.current(), Permission.ORDER_ACCEPT);
         if (append || board.total() > 0) {
-            return new Loaded(board, null, mayAccept);
+            return new Loaded(board, null, mayAccept, filter.owed());
         }
         if (!searched.isEmpty()) {
             boolean hiddenMatch = !filter.everything() && anyOrder(searched);
-            return new Loaded(board, hiddenMatch ? EmptyList.FILTERED_OUT : EmptyList.notFound(searched), mayAccept);
+            EmptyList empty = hiddenMatch ? EmptyList.FILTERED_OUT : EmptyList.notFound(searched);
+            return new Loaded(board, empty, mayAccept, filter.owed());
         }
         // The filter hid every order, or there is none to hide.
-        return new Loaded(board, anyOrder("") ? EmptyList.FILTERED_OUT : EmptyList.NOTHING_YET, mayAccept);
+        EmptyList empty = anyOrder("") ? EmptyList.FILTERED_OUT : EmptyList.NOTHING_YET;
+        return new Loaded(board, empty, mayAccept, filter.owed());
     }
 
     // One row of any status and due date tells whether there is an order that matches the search.
@@ -330,6 +333,7 @@ public class OrdersViewModel {
         loading = false;
         mayStartOrder.set(intake != null && loaded.mayAccept());
         Board board = loaded.board();
+        amountsDue.set(loaded.owed());
         if (append) {
             rows.addAll(board.rows());
         } else {
@@ -390,6 +394,14 @@ public class OrdersViewModel {
         return Bindings.createBooleanBinding(() -> rows.size() < total.get(), rows, total);
     }
 
+    /**
+     * Whether the rows in the table are debts, shown with what is due instead of the estimate. It changes with the
+     * rows, not with the filter, so that no old estimate stands under the heading of a debt while the rows are read.
+     */
+    public ReadOnlyBooleanProperty amountsDueProperty() {
+        return amountsDue.getReadOnlyProperty();
+    }
+
     /** The preset the table shows instead of the groups, {@code null} without one. */
     public ReadOnlyObjectProperty<OrdersPreset> presetProperty() {
         return preset.getReadOnlyProperty();
@@ -434,5 +446,5 @@ public class OrdersViewModel {
         }
     }
 
-    private record Loaded(Board board, EmptyList empty, boolean mayAccept) {}
+    private record Loaded(Board board, EmptyList empty, boolean mayAccept, boolean owed) {}
 }
