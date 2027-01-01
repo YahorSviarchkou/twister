@@ -11,7 +11,10 @@ import javafx.scene.control.Label;
 import javafx.scene.control.TextArea;
 import javafx.scene.layout.VBox;
 
-/** Asks why an order is cancelled; the reason is required and goes into the order's history. */
+/**
+ * Asks why an order is cancelled or why the customer declined its estimate; the reason is required and goes into the
+ * order's history.
+ */
 @FxView
 public class CancelOrderDialog {
 
@@ -42,6 +45,11 @@ public class CancelOrderDialog {
 
     public void forOrder(OrderNumber number) {
         prompt.setText(messages.get("cancelDialog.prompt", number.toString()));
+    }
+
+    public void forDeclinedEstimate(OrderNumber number) {
+        prompt.setText(messages.get("declineEstimateDialog.prompt", number.toString()));
+        ok.setText(messages.get("declineEstimateDialog.confirm"));
     }
 
     /** The reason the user confirmed, empty if they closed the window instead. */

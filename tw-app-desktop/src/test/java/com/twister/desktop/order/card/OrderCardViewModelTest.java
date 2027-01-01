@@ -359,7 +359,8 @@ class OrderCardViewModelTest {
 
         workflow.session.switchTo(SwitchableActor.FRONT_DESK);
         model.reload();
-        assertThat(model.actions()).containsExactly(OrderAction.APPROVE_ESTIMATE, OrderAction.CANCEL);
+        assertThat(model.actions())
+                .containsExactly(OrderAction.DECLINE_ESTIMATE, OrderAction.APPROVE_ESTIMATE, OrderAction.CANCEL);
 
         var dialog = approveDialog();
         dialog.prepare(card());
@@ -522,6 +523,37 @@ class OrderCardViewModelTest {
                 .first()
                 .extracting(HistoryLine::toKey, HistoryLine::note, HistoryLine::byName)
                 .containsExactly("order.status.CANCELLED", "The customer will repair it himself", "Front desk");
+    }
+
+    @Test
+    void aDeclinedEstimateLeavesTheVehicleToBeHandedOver() {
+        OrderId id = workflow.diagnosedOrder();
+        workflow.addItem(id, 50_00);
+        workflow.submitEstimate.handle(new SubmitEstimate(id));
+        workflow.session.switchTo(SwitchableActor.FRONT_DESK);
+        model.open(id);
+        assertThat(model.actions())
+                .containsExactly(OrderAction.DECLINE_ESTIMATE, OrderAction.APPROVE_ESTIMATE, OrderAction.CANCEL);
+
+        later();
+        model.declineEstimate(card().order().version(), "Too expensive");
+
+        assertThat(card().order().status()).isEqualTo(OrderStatus.READY);
+        assertThat(onlyItem().status()).isEqualTo(WorkItemStatus.CANCELLED);
+        assertThat(model.doneKeyProperty().get()).isEqualTo("orderCard.closed");
+        assertThat(model.actions()).containsExactly(OrderAction.HAND_OVER);
+    }
+
+    @Test
+    void aMechanicDoesNotDeclineTheEstimateForTheCustomer() {
+        OrderId id = workflow.diagnosedOrder();
+        workflow.addItem(id, 50_00);
+        workflow.submitEstimate.handle(new SubmitEstimate(id));
+        workflow.session.switchTo(SwitchableActor.MECHANIC);
+
+        model.open(id);
+
+        assertThat(model.actions()).isEmpty();
     }
 
     @Test
@@ -1346,6 +1378,7 @@ class OrderCardViewModelTest {
                 workflow.recordDiagnosis,
                 workflow.submitEstimate,
                 workflow.closeWithoutRepair,
+                workflow.declineEstimate,
                 workflow.cancel,
                 workflow.handOver,
                 workflow.changeWorkItem,

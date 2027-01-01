@@ -22,19 +22,22 @@
     <padding>
         <Insets topRightBottomLeft="24"/>
     </padding>
-    <HBox alignment="CENTER_LEFT">
+    <HBox spacing="8" alignment="CENTER_LEFT">
         <Button text="%orderCard.back" onAction="#back" styleClass="flat"/>
+        <Region HBox.hgrow="ALWAYS"/>
+        <!-- Up here, as the steps of the work need the line of the order's number. -->
+        <Button fx:id="cancelOrder" text="%order.action.CANCEL" onAction="#cancelOrder" styleClass="danger"/>
+        <Button fx:id="print" text="%print.button" onAction="#print">
+            <graphic>
+                <FontIcon iconLiteral="fth-printer"/>
+            </graphic>
+        </Button>
     </HBox>
     <VBox spacing="16" styleClass="tw-card-header">
         <HBox spacing="12" alignment="CENTER_LEFT">
             <Label fx:id="title" styleClass="tw-title, tw-num"/>
             <HBox fx:id="statusBox" alignment="CENTER_LEFT"/>
             <Region HBox.hgrow="ALWAYS"/>
-            <Button fx:id="print" text="%print.button" onAction="#print">
-                <graphic>
-                    <FontIcon iconLiteral="fth-printer"/>
-                </graphic>
-            </Button>
             <HBox fx:id="actionsBox" spacing="8" alignment="CENTER_RIGHT"/>
         </HBox>
         <HBox spacing="32">

@@ -21,6 +21,8 @@ import com.twister.workflow.order.ChangeWorkItemStatus;
 import com.twister.workflow.order.ChangeWorkItemStatusHandler;
 import com.twister.workflow.order.CloseWithoutRepair;
 import com.twister.workflow.order.CloseWithoutRepairHandler;
+import com.twister.workflow.order.DeclineEstimate;
+import com.twister.workflow.order.DeclineEstimateHandler;
 import com.twister.workflow.order.HandOverOrder;
 import com.twister.workflow.order.HandOverOrderHandler;
 import com.twister.workflow.order.OpenOrder;
@@ -79,6 +81,7 @@ public class OrderCardViewModel {
             OrderAction.SUBMIT_ESTIMATE, Permission.ORDER_DIAGNOSE,
             OrderAction.CLOSE_WITHOUT_REPAIR, Permission.ORDER_DIAGNOSE,
             OrderAction.APPROVE_ESTIMATE, Permission.ORDER_APPROVE_ESTIMATE,
+            OrderAction.DECLINE_ESTIMATE, Permission.ORDER_APPROVE_ESTIMATE,
             OrderAction.CANCEL, Permission.ORDER_CANCEL,
             OrderAction.HAND_OVER, Permission.ORDER_HAND_OVER));
 
@@ -99,6 +102,7 @@ public class OrderCardViewModel {
     private final RecordDiagnosisHandler recordDiagnosis;
     private final SubmitEstimateHandler submitEstimate;
     private final CloseWithoutRepairHandler closeWithoutRepair;
+    private final DeclineEstimateHandler declineEstimate;
     private final CancelOrderHandler cancel;
     private final HandOverOrderHandler handOver;
     private final ChangeWorkItemStatusHandler changeWorkItem;
@@ -133,6 +137,7 @@ public class OrderCardViewModel {
             RecordDiagnosisHandler recordDiagnosis,
             SubmitEstimateHandler submitEstimate,
             CloseWithoutRepairHandler closeWithoutRepair,
+            DeclineEstimateHandler declineEstimate,
             CancelOrderHandler cancel,
             HandOverOrderHandler handOver,
             ChangeWorkItemStatusHandler changeWorkItem,
@@ -145,6 +150,7 @@ public class OrderCardViewModel {
         this.recordDiagnosis = recordDiagnosis;
         this.submitEstimate = submitEstimate;
         this.closeWithoutRepair = closeWithoutRepair;
+        this.declineEstimate = declineEstimate;
         this.cancel = cancel;
         this.handOver = handOver;
         this.changeWorkItem = changeWorkItem;
@@ -281,6 +287,17 @@ public class OrderCardViewModel {
         endDiagnosis(() -> actOnDiagnosis(
                 id -> closeWithoutRepair.handle(new CloseWithoutRepair(id)),
                 loaded -> doneKey.set("orderCard.closed")));
+    }
+
+    /**
+     * Records that the customer declined the estimate; the vehicle then waits to be handed back.
+     *
+     * @param expectedVersion the version of the card the user confirmed on
+     */
+    public void declineEstimate(long expectedVersion, String reason) {
+        act(
+                id -> declineEstimate.handle(new DeclineEstimate(id, expectedVersion, reason)),
+                loaded -> doneKey.set("orderCard.closed"));
     }
 
     /**
