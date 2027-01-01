@@ -13,11 +13,14 @@ public final class SpringFxLauncher {
             Application.launch(application, args);
         } catch (Throwable e) {
             e.printStackTrace();
-            if (!SpringFxApplication.startSettled()) {
-                new StartFailure(e, null, false).showWithoutJavaFx();
+            try {
+                if (!SpringFxApplication.startSettled()) {
+                    new StartFailure(e, null, false).showWithoutJavaFx();
+                }
+            } finally {
+                // Not thrown further: the launcher of a packaged application would add a message of its own.
+                System.exit(1);
             }
-            // Not thrown further: the launcher of a packaged application would add a message of its own.
-            System.exit(1);
         }
     }
 }

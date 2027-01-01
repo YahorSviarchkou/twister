@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.OffsetDateTime;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import javafx.scene.control.Alert;
@@ -57,8 +58,10 @@ final class StartFailure {
         // The default of JavaFxProperties, and the language of the computer if the settings were not read.
         Locale locale = locale(environment, binder);
         var bundles = MessageBundles.find(StartFailure.class.getClassLoader());
-        List<String> basenames = binder.bind("spring.messages.basename", Bindable.listOf(String.class))
-                .orElse(bundles.basenames());
+        // The configured ones may be what failed the start, so those of the class path are always among them.
+        var basenames = new LinkedHashSet<String>();
+        binder.bind("spring.messages.basename", Bindable.listOf(String.class)).ifBound(basenames::addAll);
+        basenames.addAll(bundles.basenames());
         MessageSource messages = bundles.messageSource(basenames);
         header = messages.getMessage("javafx.start.failed", null, locale);
         String where = location.file() == null
@@ -146,6 +149,10 @@ final class StartFailure {
                 try (var out = new PrintWriter(Files.newBufferedWriter(file, StandardCharsets.UTF_8))) {
                     out.println(OffsetDateTime.now());
                     failure.printStackTrace(out);
+                    // The writer does not throw, and a full disk would leave the file empty.
+                    if (out.checkError()) {
+                        throw new IOException("Could not write " + file);
+                    }
                 }
                 return new LogLocation(file.toAbsolutePath());
             } catch (IOException | RuntimeException e) {

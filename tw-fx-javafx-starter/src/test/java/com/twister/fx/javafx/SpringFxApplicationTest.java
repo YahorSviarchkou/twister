@@ -158,6 +158,7 @@ class SpringFxApplicationTest {
         Run run = launch(
                 "--consumer.close-alerts",
                 "--spring.application.name=Consumer",
+                "--spring.messages.basename=missing",
                 "--logging.config=missing-logback.xml");
 
         Path own = profile.resolve("Consumer").resolve("start-error.log");
