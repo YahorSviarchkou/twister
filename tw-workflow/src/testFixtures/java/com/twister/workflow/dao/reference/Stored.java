@@ -4,12 +4,12 @@ import com.twister.domain.reference.Reference;
 import java.lang.reflect.Modifier;
 
 /** Copies of the mutable reference classes, so that a fake keeps a row and not the caller's object. */
-final class Stored {
+public final class Stored {
 
     private Stored() {}
 
     @SuppressWarnings("unchecked")
-    static <T extends Reference> T copy(T reference) {
+    public static <T extends Reference> T copy(T reference) {
         try {
             var constructor = reference.getClass().getDeclaredConstructor();
             constructor.setAccessible(true);
