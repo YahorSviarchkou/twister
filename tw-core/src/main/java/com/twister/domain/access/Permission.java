@@ -8,7 +8,10 @@ public enum Permission {
     ORDER_DIAGNOSE,
     ORDER_APPROVE_ESTIMATE,
     ORDER_CANCEL,
+    /** Give the vehicle back, and record what the customer pays then. */
     ORDER_HAND_OVER,
+    /** Record payments and their corrections. */
+    ORDER_TAKE_PAYMENT,
     WORK_ITEM_CHANGE,
     /** Find customers with their vehicles. Every role has it today; a role added later might not. */
     CUSTOMER_VIEW,

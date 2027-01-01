@@ -30,7 +30,7 @@ import java.util.EnumSet;
  */
 final class OrderTransitions {
 
-    // TODO(tw-33): HAND_OVER has no payment guard yet; "no handover until paid" comes with the payment issue.
+    // HAND_OVER has no guard on the payment: a debt needs a reason, which RepairOrder asks for, and does not block.
     static final StateMachine<OrderStatus, OrderAction, RepairOrder> MACHINE =
             StateMachine.<OrderStatus, OrderAction, RepairOrder>builder(OrderStatus.class)
                     .on(ACCEPTED, START_DIAGNOSIS)

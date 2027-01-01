@@ -9,6 +9,8 @@ import com.twister.domain.access.Role;
 import com.twister.domain.order.ApprovalChannel;
 import com.twister.domain.order.OrderAction;
 import com.twister.domain.order.OrderStatus;
+import com.twister.domain.order.PaymentKind;
+import com.twister.domain.order.PaymentMethod;
 import com.twister.domain.order.WorkItemAction;
 import com.twister.domain.order.WorkItemStatus;
 import java.io.IOException;
@@ -65,6 +67,8 @@ class MessageBundlesTest {
         displayKeys(keys, "order.status.", OrderStatus.values());
         displayKeys(keys, "order.action.", OrderAction.values());
         displayKeys(keys, "order.approvalChannel.", ApprovalChannel.values());
+        displayKeys(keys, "payment.kind.", PaymentKind.values());
+        displayKeys(keys, "payment.method.", PaymentMethod.values());
         displayKeys(keys, "workItem.status.", WorkItemStatus.values());
         displayKeys(keys, "workItem.action.", WorkItemAction.values());
         displayKeys(keys, "access.role.", Role.values());

@@ -48,6 +48,7 @@ public final class RepairOrder {
     private final List<WorkItem> items;
     private final List<StatusChange<OrderStatus>> history;
     private final List<OrderActivity> activities;
+    private final List<Payment> payments;
     private final long version;
     private final List<DomainEvent> pendingEvents = new ArrayList<>();
     private DiagnosticReport diagnosis;
@@ -66,6 +67,7 @@ public final class RepairOrder {
             List<WorkItem> items,
             List<StatusChange<OrderStatus>> history,
             List<OrderActivity> activities,
+            List<Payment> payments,
             long version) {
         this.id = Objects.requireNonNull(id, "id");
         this.number = Objects.requireNonNull(number, "number");
@@ -81,6 +83,7 @@ public final class RepairOrder {
         this.items = items;
         this.history = history;
         this.activities = activities;
+        this.payments = payments;
         this.version = version;
     }
 
@@ -115,6 +118,7 @@ public final class RepairOrder {
                 new ArrayList<>(),
                 history,
                 new ArrayList<>(),
+                new ArrayList<>(),
                 0);
         order.pendingEvents.add(new OrderAccepted(order.id, number, customerId, subjectId, dueDate, at));
         return order;
@@ -140,6 +144,7 @@ public final class RepairOrder {
                 new ArrayList<>(StatusChange.requireChain(
                         snapshot.history(), OrderStatus.ACCEPTED, OrderTransitions.MACHINE::leadsTo)),
                 new ArrayList<>(snapshot.activities()),
+                new ArrayList<>(snapshot.payments()),
                 snapshot.version());
         order.requireConsistent();
         return order;
@@ -159,6 +164,7 @@ public final class RepairOrder {
                 items.stream().map(WorkItem::snapshot).toList(),
                 history,
                 activities,
+                payments,
                 version);
     }
 
@@ -308,9 +314,37 @@ public final class RepairOrder {
         cancelUnfinishedItems(reason, by, at);
     }
 
-    /** The vehicle goes back to the customer. Payment is not checked yet. */
-    public void handOver(UserId by, Instant at) {
-        transition(OrderAction.HAND_OVER, by, at, null);
+    /**
+     * Adds an entry to the payments, whatever the status: a deposit comes before the work, and a debt may be paid or
+     * money returned after the handover or a cancellation. An entry cannot be changed later, so it needs the order
+     * unchanged since the user saw the balance; that also keeps one payment from being entered twice.
+     *
+     * @param expectedVersion the order's {@link #version()} the user saw, else {@code order.stale}
+     */
+    public void recordPayment(long expectedVersion, Payment payment) {
+        requireVersion(expectedVersion);
+        addPayment(payment);
+    }
+
+    /**
+     * The vehicle goes back to the customer. A debt does not stop it, but it needs a reason, which the history keeps.
+     * It cannot be undone, so it needs the order unchanged since the user saw the balance.
+     *
+     * @param expectedVersion the order's {@link #version()} the user saw, else {@code order.stale}
+     * @param payment what the customer pays now, {@code null} if nothing
+     * @param debtReason why the vehicle goes without full payment; ignored if nothing is owed
+     */
+    public void handOver(long expectedVersion, Payment payment, String debtReason, UserId by, Instant at) {
+        requireVersion(expectedVersion);
+        OrderTransitions.MACHINE.fire(this, status(), OrderAction.HAND_OVER);
+        boolean owed = (payment == null ? balance() : balanceAfter(payment)).isOwed();
+        if (owed && (debtReason == null || debtReason.isBlank())) {
+            throw new DomainException("order.handOver.debtReason");
+        }
+        if (payment != null) {
+            addPayment(payment);
+        }
+        transition(OrderAction.HAND_OVER, by, at, owed ? debtReason.strip() : null);
     }
 
     /**
@@ -416,6 +450,16 @@ public final class RepairOrder {
         return activeItems().map(WorkItem::total).reduce(Money.ZERO, Money::plus);
     }
 
+    public List<Payment> payments() {
+        return List.copyOf(payments);
+    }
+
+    /** The active work and the diagnosis fee against the payments. */
+    public Balance balance() {
+        Money fee = diagnosis == null ? Money.ZERO : diagnosis.fee();
+        return new Balance(estimateTotal().plus(fee), paid(payments));
+    }
+
     /** The actions a user may take now; drives the enabled buttons. */
     public Set<OrderAction> availableActions() {
         return OrderTransitions.MACHINE.available(this, status()).stream()
@@ -491,6 +535,13 @@ public final class RepairOrder {
             throw inconsistent("due date before the intake day");
         }
         requireConsistentActivities();
+        Money paid = Money.ZERO;
+        for (Payment payment : payments) {
+            if (payment.kind() == PaymentKind.CORRECTION && paid.isLessThan(payment.amount())) {
+                throw inconsistent("more money taken back than paid");
+            }
+            paid = plus(paid, payment);
+        }
     }
 
     private void requireConsistentActivities() {
@@ -648,6 +699,34 @@ public final class RepairOrder {
         }
     }
 
+    private void addPayment(Payment payment) {
+        balanceAfter(payment);
+        payments.add(payment);
+        pendingEvents.add(new PaymentRecorded(id, payment, payment.at()));
+    }
+
+    private Balance balanceAfter(Payment payment) {
+        Balance now = balance();
+        if (payment.kind() == PaymentKind.CORRECTION && now.paid().isLessThan(payment.amount())) {
+            throw new DomainException("payment.correction.tooMuch");
+        }
+        return new Balance(now.charged(), plus(now.paid(), payment));
+    }
+
+    private static Money paid(List<Payment> payments) {
+        Money paid = Money.ZERO;
+        for (Payment payment : payments) {
+            paid = plus(paid, payment);
+        }
+        return paid;
+    }
+
+    private static Money plus(Money paid, Payment payment) {
+        return payment.kind() == PaymentKind.PAYMENT
+                ? paid.plus(payment.amount())
+                : new Money(paid.minor() - payment.amount().minor());
+    }
+
     private void cancelUnfinishedItems(String reason, UserId by, Instant at) {
         items.stream()
                 .filter(item -> item.isOpen() || item.status() == WorkItemStatus.PROPOSED)
@@ -690,12 +769,14 @@ public final class RepairOrder {
             List<WorkItem.Snapshot> items,
             List<StatusChange<OrderStatus>> history,
             List<OrderActivity> activities,
+            List<Payment> payments,
             long version) {
 
         public Snapshot {
             items = List.copyOf(items);
             history = List.copyOf(history);
             activities = List.copyOf(activities);
+            payments = List.copyOf(payments);
         }
     }
 }

@@ -48,6 +48,7 @@ class RepairOrderTest {
                 s.items(),
                 s.history(),
                 s.activities(),
+                s.payments(),
                 saves));
     }
 
@@ -211,7 +212,7 @@ class RepairOrderTest {
             assertEquals(Set.of(OrderAction.CLOSE_WITHOUT_REPAIR, OrderAction.CANCEL), order.availableActions());
 
             order.closeWithoutRepair(FRONT_DESK, NOW);
-            order.handOver(FRONT_DESK, NOW);
+            order.handOver(order.version(), null, "Pays on Friday", FRONT_DESK, NOW);
 
             assertEquals(
                     List.of(OrderStatus.ACCEPTED, OrderStatus.DIAGNOSIS, OrderStatus.READY, OrderStatus.HANDED_OVER),
@@ -899,7 +900,7 @@ class RepairOrderTest {
         @Test
         void lockedOnceTheOrderIsClosed() {
             RepairOrder handedOver = TestOrders.ready();
-            handedOver.handOver(FRONT_DESK, NOW);
+            handedOver.handOver(handedOver.version(), null, "Pays on Friday", FRONT_DESK, NOW);
             RepairOrder cancelled = TestOrders.accepted();
             cancelled.cancel(cancelled.version(), "Customer took the bike back", FRONT_DESK, NOW);
 
@@ -925,7 +926,7 @@ class RepairOrderTest {
         void finishedWorkIsNeverOverdue() {
             RepairOrder ready = TestOrders.ready();
             RepairOrder handedOver = TestOrders.ready();
-            handedOver.handOver(FRONT_DESK, NOW);
+            handedOver.handOver(handedOver.version(), null, "Pays on Friday", FRONT_DESK, NOW);
             RepairOrder cancelled = TestOrders.accepted();
             cancelled.cancel(cancelled.version(), "Customer took the bike back", FRONT_DESK, NOW);
 
@@ -943,7 +944,7 @@ class RepairOrderTest {
         void readyOrderIsHandedOver() {
             RepairOrder order = TestOrders.ready();
 
-            order.handOver(FRONT_DESK, NOW);
+            order.handOver(order.version(), null, "Pays on Friday", FRONT_DESK, NOW);
 
             assertEquals(OrderStatus.HANDED_OVER, order.status());
             assertEquals(Set.of(), order.availableActions());
@@ -954,7 +955,9 @@ class RepairOrderTest {
         void orderInWorkCannotBeHandedOver() {
             RepairOrder order = TestOrders.inProgress();
 
-            assertThrows(IllegalTransitionException.class, () -> order.handOver(FRONT_DESK, NOW));
+            assertThrows(
+                    IllegalTransitionException.class,
+                    () -> order.handOver(order.version(), null, "Pays on Friday", FRONT_DESK, NOW));
             assertFalse(order.availableActions().contains(OrderAction.HAND_OVER));
         }
     }
