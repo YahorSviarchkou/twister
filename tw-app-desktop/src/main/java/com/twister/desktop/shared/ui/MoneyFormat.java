@@ -11,10 +11,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** Amounts as text in the selected language: its digit grouping and decimal separator, always two decimals. */
-// TODO(tw-35): no currency symbol and a fixed two decimals until the currency of an installation is decided.
 public final class MoneyFormat {
 
-    private static final int DECIMALS = 2;
+    private static final int DECIMALS = Money.DECIMALS;
     // Typed spaces and the no-break spaces some languages group digits with.
     private static final Pattern SPACES = Pattern.compile("[\\s\\u00A0\\u202F]");
     // The whole part takes as little as it can, so that the last point or comma is the decimal one if it may be.
