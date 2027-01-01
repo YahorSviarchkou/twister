@@ -2,6 +2,7 @@ package com.twister.desktop.order;
 
 import com.twister.domain.order.OrderNumber;
 import com.twister.domain.order.OrderStatus;
+import com.twister.fx.javafx.dialog.SuspendableDialog;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
 import java.util.Optional;
@@ -17,7 +18,7 @@ import javafx.scene.layout.VBox;
  * order's history.
  */
 @FxView
-public class CancelOrderDialog {
+public class CancelOrderDialog implements SuspendableDialog {
 
     private final FxMessages messages;
     private String confirmed;

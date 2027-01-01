@@ -5,6 +5,7 @@ import com.twister.desktop.shared.ui.FormFields;
 import com.twister.desktop.shared.ui.MoneyFormat;
 import com.twister.desktop.shared.ui.NumberField;
 import com.twister.domain.shared.Money;
+import com.twister.fx.javafx.dialog.SuspendableDialog;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
 import com.twister.workflow.reference.ServiceTypeRow;
@@ -19,7 +20,7 @@ import lombok.RequiredArgsConstructor;
 /** The window to add or change a service; see {@link ServiceTypeDialogViewModel}. */
 @FxView
 @RequiredArgsConstructor
-public class ServiceTypeDialog {
+public class ServiceTypeDialog implements SuspendableDialog {
 
     private final ServiceTypeDialogViewModel model;
     private final FxMessages messages;

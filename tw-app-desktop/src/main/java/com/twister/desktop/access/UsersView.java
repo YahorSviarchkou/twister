@@ -100,7 +100,7 @@ public class UsersView {
 
     @FXML
     void openSettings() {
-        navigator.switchTo(WorkshopView.class, WorkshopView::showSignIn);
+        navigator.leaveFor(WorkshopView.class, WorkshopView::showSignIn);
     }
 
     @FXML
@@ -114,12 +114,12 @@ public class UsersView {
     @FXML
     void edit() {
         UserSummary user = model.selectedProperty().get();
-        var dialog = dialogs.showModal(UserDialog.class, "userDialog.title.edit", controller -> controller.edit(user));
+        var dialog = dialogs.showModal(UserDialog.class, "userDialog.title.edit", controller -> {
+            controller.edit(user);
+            controller.whenOutdated(model::load);
+        });
         if (dialog.saved()) {
             model.saved();
-        } else {
-            // It may have been refused because the list is old.
-            model.load();
         }
     }
 

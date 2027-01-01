@@ -12,6 +12,7 @@ import com.twister.domain.order.OrderId;
 import com.twister.domain.vehicle.VehicleId;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.navigation.Navigator;
+import com.twister.fx.javafx.navigation.UnsavedInput;
 import com.twister.fx.javafx.view.FxView;
 import com.twister.workflow.customer.CustomerMatch;
 import com.twister.workflow.customer.CustomerMatch.OwnedVehicle;
@@ -55,7 +56,7 @@ import org.kordamp.ikonli.javafx.FontIcon;
 
 /** The intake screen of the front desk; see {@link IntakeViewModel}. */
 @FxView
-public class IntakeView {
+public class IntakeView implements UnsavedInput {
 
     // Long enough to skip the searches of a number typed digit by digit, short enough to feel immediate.
     private static final Duration SEARCH_PAUSE = Duration.millis(250);
@@ -306,6 +307,11 @@ public class IntakeView {
         if (model.startAnother()) {
             query.requestFocus();
         }
+    }
+
+    @Override
+    public boolean hasUnsavedInput() {
+        return model.hasUnsavedInput();
     }
 
     // Nothing to go back to cannot happen today: the intake is only opened over another screen.

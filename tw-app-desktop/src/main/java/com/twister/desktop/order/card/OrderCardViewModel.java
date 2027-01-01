@@ -281,7 +281,8 @@ public class OrderCardViewModel {
                 () -> diagnosisBusy.set(false));
     }
 
-    private boolean diagnosisUnsaved() {
+    /** Whether findings or a fee are typed that are not stored. */
+    public boolean diagnosisUnsaved() {
         if (!mayDiagnose.get()) {
             return false;
         }

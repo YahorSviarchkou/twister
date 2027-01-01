@@ -5,6 +5,7 @@ import com.twister.desktop.shared.ui.BusyWindow;
 import com.twister.desktop.shared.ui.DateFields;
 import com.twister.desktop.shared.ui.LocalizedDates;
 import com.twister.domain.order.OrderId;
+import com.twister.fx.javafx.dialog.SuspendableDialog;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
 import java.time.Clock;
@@ -18,7 +19,7 @@ import javafx.scene.layout.VBox;
 
 /** The window to move the due date; see {@link DueDateDialogViewModel}. */
 @FxView
-public class DueDateDialog {
+public class DueDateDialog implements SuspendableDialog {
 
     private final DueDateDialogViewModel model;
     private final FxMessages messages;

@@ -170,6 +170,12 @@ public class UserDialogViewModel {
                 });
     }
 
+    public void clearPins() {
+        pin.set("");
+        pinRepeat.set("");
+        ownerPin.set("");
+    }
+
     /** Whether a change is being stored: a second click must not store it, or count a wrong PIN, twice. */
     public ReadOnlyBooleanProperty busyProperty() {
         return saving.runningProperty();

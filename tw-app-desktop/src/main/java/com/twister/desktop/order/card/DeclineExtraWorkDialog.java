@@ -4,6 +4,7 @@ import com.twister.desktop.shared.MessageLabels;
 import com.twister.desktop.shared.ui.BusyWindow;
 import com.twister.desktop.shared.ui.MoneyFormat;
 import com.twister.domain.order.OrderId;
+import com.twister.fx.javafx.dialog.SuspendableDialog;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
 import com.twister.workflow.order.OrderCard;
@@ -15,7 +16,7 @@ import javafx.scene.layout.VBox;
 
 /** The window to record that the customer declined extra work; see {@link DeclineExtraWorkDialogViewModel}. */
 @FxView
-public class DeclineExtraWorkDialog {
+public class DeclineExtraWorkDialog implements SuspendableDialog {
 
     private final DeclineExtraWorkDialogViewModel model;
     private final FxMessages messages;

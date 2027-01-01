@@ -121,6 +121,11 @@ class OrderByNumberTest {
         }
 
         @Override
+        public boolean confirmLeaving() {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public boolean back() {
             throw new UnsupportedOperationException();
         }

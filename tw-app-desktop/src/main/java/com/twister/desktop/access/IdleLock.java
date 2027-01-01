@@ -1,6 +1,7 @@
 package com.twister.desktop.access;
 
 import com.twister.fx.javafx.StageReadyEvent;
+import com.twister.fx.javafx.dialog.Dialogs;
 import java.util.List;
 import javafx.animation.PauseTransition;
 import javafx.collections.ListChangeListener;
@@ -22,12 +23,14 @@ class IdleLock {
 
     private final DesktopSession session;
     private final SignInModeState modes;
+    private final Dialogs dialogs;
     private final java.time.Duration idle;
     private PauseTransition timer;
 
-    IdleLock(DesktopSession session, SignInModeState modes, AccessProperties properties) {
+    IdleLock(DesktopSession session, SignInModeState modes, Dialogs dialogs, AccessProperties properties) {
         this.session = session;
         this.modes = modes;
+        this.dialogs = dialogs;
         this.idle = properties.idleLock();
     }
 
@@ -66,7 +69,9 @@ class IdleLock {
         if (!due()) {
             return;
         }
-        // Dialogs left open would show the last person's data over the sign-in screen.
+        // Dialogs left open would show the last person's data over the sign-in screen. Those with input come back for
+        // the same person; the shell decides.
+        dialogs.suspend();
         List<Window> owned = Window.getWindows().stream()
                 .filter(window -> window instanceof Stage stage && stage.getOwner() != null)
                 .toList();

@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
@@ -125,6 +126,13 @@ public class NewCustomerForm {
                         errorKey.set(refused.messageKey());
                     }
                 });
+    }
+
+    /** Whether something is typed that is not stored yet. */
+    boolean hasInput() {
+        return registered == null
+                && Stream.of(surname, name, patronymic, phone, email)
+                        .anyMatch(text -> text.get() != null && !text.get().isBlank());
     }
 
     private void clear() {

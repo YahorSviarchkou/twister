@@ -20,6 +20,7 @@ import com.twister.fx.javafx.dialog.Dialogs;
 import com.twister.fx.javafx.dialog.Notifier;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.navigation.Navigator;
+import com.twister.fx.javafx.navigation.UnsavedInput;
 import com.twister.fx.javafx.view.FxView;
 import com.twister.workflow.order.BoardRow;
 import com.twister.workflow.order.OrderCard;
@@ -76,7 +77,7 @@ import org.kordamp.ikonli.javafx.FontIcon;
  * the order again whenever {@link OrdersChangedRelay} reports a change of it.
  */
 @FxView
-public class OrderCardView {
+public class OrderCardView implements UnsavedInput {
 
     // The order's own steps open on the estimate; once the work runs, the items matter most.
     private static final EnumSet<OrderStatus> ESTIMATE_FIRST =
@@ -376,6 +377,11 @@ public class OrderCardView {
     @FXML
     void back() {
         navigator.back();
+    }
+
+    @Override
+    public boolean hasUnsavedInput() {
+        return model.diagnosisUnsaved();
     }
 
     /** Whether this card is about the order. */

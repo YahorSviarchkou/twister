@@ -54,6 +54,6 @@ public class BackupNoticeView {
 
     @FXML
     void openSettings() {
-        navigator.switchTo(WorkshopView.class, WorkshopView::showBackups);
+        navigator.leaveFor(WorkshopView.class, WorkshopView::showBackups);
     }
 }

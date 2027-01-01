@@ -5,6 +5,7 @@ import com.twister.desktop.shared.ui.FormFields;
 import com.twister.desktop.vehicle.TypeAndBrandFields;
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.vehicle.VehicleId;
+import com.twister.fx.javafx.dialog.SuspendableDialog;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
 import com.twister.workflow.vehicle.VehicleTypeChoice;
@@ -19,7 +20,7 @@ import javafx.scene.layout.VBox;
 
 /** The window to add a vehicle to a customer; see {@link VehicleDialogViewModel}. */
 @FxView
-public class VehicleDialog {
+public class VehicleDialog implements SuspendableDialog {
 
     private final VehicleDialogViewModel model;
     private final FxMessages messages;
