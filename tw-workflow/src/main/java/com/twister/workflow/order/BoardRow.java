@@ -18,6 +18,7 @@ import java.time.LocalDate;
  *     {@link OrderQueries} and for a subject the vertical does not know
  * @param estimateTotal the sum of the active work items (not proposed, declined or cancelled), without the diagnosis
  *     fee
+ * @param hasWork whether there is an active work item: work for nothing has an estimate of zero too
  * @param balance the estimate total and the diagnosis fee against the payments
  * @param acceptedAt when the order was accepted
  * @param overdue whether the due date has passed and the work is not done, see {@code RepairOrder.isOverdue}
@@ -39,6 +40,7 @@ public record BoardRow(
         String subjectName,
         String complaint,
         Money estimateTotal,
+        boolean hasWork,
         Balance balance,
         Instant acceptedAt,
         LocalDate dueDate,
@@ -60,6 +62,7 @@ public record BoardRow(
                 name,
                 complaint,
                 estimateTotal,
+                hasWork,
                 balance,
                 acceptedAt,
                 dueDate,
