@@ -1,6 +1,7 @@
 package com.twister.desktop.workshop;
 
 import com.twister.desktop.shared.Background;
+import com.twister.desktop.shared.Operation;
 import com.twister.domain.access.Permission;
 import com.twister.domain.workshop.PaperFormat;
 import com.twister.domain.workshop.Workshop;
@@ -46,6 +47,7 @@ public class WorkshopViewModel {
     private final AccessPolicy access;
     private final CurrentActor actor;
     private final Background background;
+    private final Operation saving;
 
     private final StringProperty name = new SimpleStringProperty("");
     private final StringProperty address = new SimpleStringProperty("");
@@ -73,6 +75,7 @@ public class WorkshopViewModel {
         this.access = access;
         this.actor = actor;
         this.background = background;
+        saving = new Operation(background);
     }
 
     /**
@@ -86,6 +89,9 @@ public class WorkshopViewModel {
     }
 
     public void save() {
+        if (saving.isRunning()) {
+            return;
+        }
         var command = new ChangeWorkshop(
                 name.get(),
                 address.get(),
@@ -96,7 +102,7 @@ public class WorkshopViewModel {
                 intakeTerms.get(),
                 paperFormat.get(),
                 version);
-        background.run(
+        saving.run(
                 () -> change.handle(command),
                 stored -> {
                     fill(stored);
@@ -178,6 +184,11 @@ public class WorkshopViewModel {
     /** Whether the workshop sections and their save are shown: the person may change the workshop. */
     public ReadOnlyBooleanProperty mayManageProperty() {
         return mayManage.getReadOnlyProperty();
+    }
+
+    /** Whether the workshop is being stored now; the button waits. */
+    public ReadOnlyBooleanProperty savingProperty() {
+        return saving.runningProperty();
     }
 
     /** Whether the stored workshop is shown, so saving cannot overwrite it with an empty form. */

@@ -6,6 +6,7 @@ import com.twister.desktop.shared.Background;
 import com.twister.desktop.shared.DeferredBackground;
 import com.twister.desktop.shared.DirectBackground;
 import com.twister.desktop.shared.FailingBackground;
+import com.twister.desktop.shared.HeldBackground;
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.order.IntakeNotes;
 import com.twister.domain.order.OrderNumber;
@@ -621,5 +622,33 @@ class IntakeViewModelTest {
                 people.addVehicleBrand,
                 orders.clock,
                 background);
+    }
+
+    @Test
+    void aDoubleClickRegistersTheNewCustomerOnceAndACancelledOneIsNotChosen() {
+        var held = new HeldBackground();
+        IntakeViewModel slow = modelOn(held);
+        typeNewCustomer(slow, "Sidorova");
+        slow.saveNewCustomer();
+        slow.saveNewCustomer();
+        assertThat(held.waiting()).isOne();
+        assertThat(slow.newCustomer().busyProperty().get()).isTrue();
+
+        slow.newCustomer().cancel();
+        typeNewCustomer(slow, "Orlova");
+        held.finishAll();
+        assertThat(slow.customerProperty().get()).as("cancelled meanwhile").isNull();
+        assertThat(slow.newCustomer().surnameProperty().get()).isEqualTo("Orlova");
+
+        slow.saveNewCustomer();
+        held.finishAll();
+        assertThat(slow.customerProperty().get().surname()).isEqualTo("Orlova");
+    }
+
+    private static void typeNewCustomer(IntakeViewModel intake, String surname) {
+        intake.openNewCustomer();
+        intake.newCustomer().surnameProperty().set(surname);
+        intake.newCustomer().nameProperty().set("Vera");
+        intake.newCustomer().phoneProperty().set("+375 33 111-22-3" + surname.length());
     }
 }

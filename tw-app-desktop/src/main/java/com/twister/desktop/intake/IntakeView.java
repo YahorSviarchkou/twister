@@ -344,7 +344,7 @@ public class IntakeView {
         fields.required(surnameLabel);
         fields.required(nameLabel);
         fields.required(phoneLabel);
-        fields.submit(saveCustomer, customerNeeded, customerForm.missingFieldsProperty());
+        fields.submit(saveCustomer, customerNeeded, customerForm.missingFieldsProperty(), customerForm.busyProperty());
 
         chosen.addListener((observable, before, customer) -> showCustomer(customer));
     }
@@ -399,7 +399,7 @@ public class IntakeView {
         fields.field(vehicleBrandLabel, vehicleBrand, vehicleForm.typeAndBrand().brandNameProperty());
         fields.field(vehicleYearLabel, vehicleYear);
         fields.required(vehicleNameLabel);
-        fields.submit(saveVehicle, vehicleNeeded, vehicleForm.missingFieldsProperty());
+        fields.submit(saveVehicle, vehicleNeeded, vehicleForm.missingFieldsProperty(), vehicleForm.busyProperty());
 
         model.vehicles().addListener((ListChangeListener<OwnedVehicle>) change -> showVehicles());
         model.vehicleProperty().addListener((observable, before, now) -> markVehicle(now));

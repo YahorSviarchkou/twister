@@ -1,6 +1,7 @@
 package com.twister.desktop.intake;
 
 import com.twister.desktop.shared.Background;
+import com.twister.desktop.shared.Operation;
 import com.twister.desktop.shared.ui.FormFields;
 import com.twister.desktop.shared.ui.FormFields.RequiredField;
 import com.twister.desktop.vehicle.TypeAndBrand;
@@ -17,6 +18,7 @@ import java.time.Year;
 import java.util.List;
 import java.util.function.Consumer;
 import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
@@ -29,7 +31,7 @@ public class NewVehicleForm {
     private static final int FIRST_YEAR = 1900;
 
     private final RegisterVehicleHandler register;
-    private final Background background;
+    private final Operation saving;
     private final Clock clock;
     private final TypeAndBrand typeAndBrand;
 
@@ -50,7 +52,7 @@ public class NewVehicleForm {
             Background background,
             Clock clock) {
         this.register = register;
-        this.background = background;
+        saving = new Operation(background);
         this.clock = clock;
         typeAndBrand = new TypeAndBrand(choices, addBrand, background);
     }
@@ -81,6 +83,9 @@ public class NewVehicleForm {
      * @param onFinished receives it as well, only if the form is still the one that was saved
      */
     public void save(CustomerId owner, Consumer<OwnedVehicle> onRegistered, Consumer<OwnedVehicle> onFinished) {
+        if (saving.isRunning()) {
+            return;
+        }
         String typedYear = year.get().strip();
         Integer issueYear = typedYear.isEmpty() ? null : yearOf(typedYear);
         if (!typedYear.isEmpty() && issueYear == null) {
@@ -91,7 +96,7 @@ public class NewVehicleForm {
         String typedModel = blankAsNull(model.get());
         TypeAndBrand.Picked picked = typeAndBrand.picked();
         int saved = entry;
-        background.run(
+        saving.run(
                 () -> {
                     VehicleBrandChoice brand = typeAndBrand.brand(picked);
                     VehicleId id = register.handle(new RegisterVehicle(
@@ -146,12 +151,18 @@ public class NewVehicleForm {
 
     private void clear() {
         entry++;
+        saving.abandon();
         open.set(false);
         name.set("");
         typeAndBrand.clear();
         model.set("");
         year.set("");
         errorKey.set(null);
+    }
+
+    /** Whether the form is being stored now; its button waits. */
+    public ReadOnlyBooleanProperty busyProperty() {
+        return saving.runningProperty();
     }
 
     public BooleanProperty openProperty() {
