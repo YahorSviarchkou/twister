@@ -95,6 +95,14 @@
                         </padding>
                         <Label text="%orderCard.complaint" styleClass="tw-field-label"/>
                         <Label fx:id="complaint" wrapText="true" minHeight="-Infinity"/>
+                        <VBox fx:id="conditionBox" spacing="8">
+                            <Label text="%orderCard.condition" styleClass="tw-field-label"/>
+                            <Label fx:id="condition" wrapText="true" minHeight="-Infinity"/>
+                        </VBox>
+                        <VBox fx:id="itemsLeftBox" spacing="8">
+                            <Label text="%orderCard.itemsLeft" styleClass="tw-field-label"/>
+                            <Label fx:id="itemsLeft" wrapText="true" minHeight="-Infinity"/>
+                        </VBox>
                         <Label text="%orderCard.findings" styleClass="tw-field-label"/>
                         <GrowingTextArea fx:id="findings" minRowCount="3" maxRowCount="10" wrapText="true"/>
                         <HBox spacing="8" alignment="CENTER_LEFT">

@@ -41,6 +41,7 @@ import com.twister.desktop.workshop.WorkshopView;
 import com.twister.domain.access.Actor;
 import com.twister.domain.access.Role;
 import com.twister.domain.access.UserId;
+import com.twister.domain.order.IntakeNotes;
 import com.twister.domain.order.OrderNumber;
 import com.twister.domain.order.OrderStatus;
 import com.twister.domain.order.WorkItemStatus;
@@ -605,6 +606,7 @@ class DesktopContextTest {
             null,
             null,
             "Brakes squeal",
+            IntakeNotes.NONE,
             LocalDate.of(2026, 12, 10));
 
     private record StyledSample(

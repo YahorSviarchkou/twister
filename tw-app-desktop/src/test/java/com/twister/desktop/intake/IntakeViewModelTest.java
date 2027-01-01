@@ -6,6 +6,7 @@ import com.twister.desktop.shared.Background;
 import com.twister.desktop.shared.DeferredBackground;
 import com.twister.desktop.shared.DirectBackground;
 import com.twister.domain.customer.CustomerId;
+import com.twister.domain.order.IntakeNotes;
 import com.twister.domain.order.OrderNumber;
 import com.twister.domain.order.RepairOrder;
 import com.twister.domain.vehicle.VehicleId;
@@ -375,6 +376,7 @@ class IntakeViewModelTest {
         chooseIvanova();
         assertThat(model.canAccept().get()).isFalse();
         model.complaintProperty().set("  Brakes squeal  ");
+        model.conditionProperty().set("Scratched frame ");
         assertThat(model.canAccept().get()).isFalse();
         model.dueInDays(4);
         assertThat(model.canAccept().get()).isTrue();
@@ -387,6 +389,7 @@ class IntakeViewModelTest {
         assertThat(stored.customerId()).isEqualTo(ivanova);
         assertThat(stored.subjectId()).isEqualTo(blueCube.asSubject());
         assertThat(stored.complaint()).isEqualTo("Brakes squeal");
+        assertThat(stored.intake()).isEqualTo(new IntakeNotes("Scratched frame", null));
         assertThat(stored.dueDate()).isEqualTo(TestWorkflow.TODAY.plusDays(4));
         assertThat(model.canAccept().get()).isFalse();
         assertThat(model.errorKeyProperty().get()).isNull();
@@ -449,6 +452,8 @@ class IntakeViewModelTest {
     void nextIntakeStartsEmpty() {
         chooseIvanova();
         model.complaintProperty().set("Brakes squeal");
+        model.conditionProperty().set("Scratched frame");
+        model.itemsLeftProperty().set("Charger");
         model.dueInDays(4);
         model.accept();
 
@@ -460,6 +465,8 @@ class IntakeViewModelTest {
         assertThat(model.customerProperty().get()).isNull();
         assertThat(model.vehicleProperty().get()).isNull();
         assertThat(model.complaintProperty().get()).isEmpty();
+        assertThat(model.conditionProperty().get()).isEmpty();
+        assertThat(model.itemsLeftProperty().get()).isEmpty();
         assertThat(model.dueDateProperty().get()).isNull();
     }
 
@@ -507,6 +514,26 @@ class IntakeViewModelTest {
         assertThat(IntakeViewModel.fieldOf(model.errorKeyProperty().get())).isEqualTo("dueDate");
         assertThat(model.acceptedProperty().get()).isNull();
         assertThat(model.canAccept().get()).isTrue();
+    }
+
+    @Test
+    void notesThatDoNotFitOnTheReceiptAreRefusedBesideTheirField() {
+        chooseIvanova();
+        model.complaintProperty().set("Brakes squeal");
+        model.dueInDays(4);
+        model.itemsLeftProperty().set("x".repeat(IntakeNotes.MAX_LENGTH + 1));
+
+        model.accept();
+
+        assertThat(model.errorKeyProperty().get()).isEqualTo("order.intake.itemsLeft.tooLong");
+        assertThat(IntakeViewModel.fieldOf("order.intake.itemsLeft.tooLong")).isEqualTo("itemsLeft");
+        assertThat(IntakeViewModel.fieldOf("order.intake.condition.tooLong")).isEqualTo("condition");
+        assertThat(orders.orders.all()).isEmpty();
+
+        model.itemsLeftProperty().set("Charger");
+        model.accept();
+
+        assertThat(model.acceptedProperty().get()).isNotNull();
     }
 
     @Test

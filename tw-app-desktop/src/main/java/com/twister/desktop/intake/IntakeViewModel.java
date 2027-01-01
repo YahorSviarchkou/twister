@@ -5,6 +5,8 @@ import com.twister.desktop.shared.ui.DateFields;
 import com.twister.desktop.shared.ui.FormFields;
 import com.twister.desktop.shared.ui.FormFields.RequiredField;
 import com.twister.domain.customer.CustomerId;
+import com.twister.domain.order.IntakeNotes;
+import com.twister.domain.shared.DomainException;
 import com.twister.domain.vehicle.VehicleId;
 import com.twister.workflow.customer.CustomerMatch;
 import com.twister.workflow.customer.CustomerMatch.OwnedVehicle;
@@ -65,6 +67,8 @@ public class IntakeViewModel {
     private final ObservableList<OwnedVehicle> vehicles = FXCollections.observableArrayList();
     private final ObjectProperty<OwnedVehicle> vehicle = new SimpleObjectProperty<>();
     private final StringProperty complaint = new SimpleStringProperty("");
+    private final StringProperty condition = new SimpleStringProperty("");
+    private final StringProperty itemsLeft = new SimpleStringProperty("");
     private final ObjectProperty<LocalDate> dueDate = new SimpleObjectProperty<>();
     private final BooleanProperty dueDateTyped = new SimpleBooleanProperty();
     private final BooleanProperty busy = new SimpleBooleanProperty();
@@ -219,10 +223,18 @@ public class IntakeViewModel {
         if (!canAccept.get() || dueDate.get() == null) {
             return;
         }
+        IntakeNotes notes;
+        try {
+            notes = new IntakeNotes(condition.get(), itemsLeft.get());
+        } catch (DomainException tooLong) {
+            errorKey.set(tooLong.messageKey());
+            return;
+        }
         var command = new AcceptOrder(
                 customer.get().id(),
                 vehicle.get().id().asSubject(),
                 complaint.get().strip(),
+                notes,
                 dueDate.get());
         busy.set(true);
         errorKey.set(null);
@@ -261,6 +273,8 @@ public class IntakeViewModel {
         changeCustomer();
         newCustomer.cancel();
         complaint.set("");
+        condition.set("");
+        itemsLeft.set("");
         dueDate.set(null);
         errorKey.set(null);
     }
@@ -293,6 +307,16 @@ public class IntakeViewModel {
 
     public StringProperty complaintProperty() {
         return complaint;
+    }
+
+    /** Scratches and missing parts of the vehicle, optional; the customer signs for them. */
+    public StringProperty conditionProperty() {
+        return condition;
+    }
+
+    /** What stays with the vehicle, such as a charger or a key, optional. */
+    public StringProperty itemsLeftProperty() {
+        return itemsLeft;
     }
 
     public ObjectProperty<LocalDate> dueDateProperty() {
@@ -335,10 +359,12 @@ public class IntakeViewModel {
         return missingFields;
     }
 
-    /** The field a problem of accepting is about: {@code complaint} or {@code dueDate}; {@code null} if none. */
+    /** The field a problem of accepting is about: {@code null} if none. */
     static String fieldOf(String key) {
         return switch (key) {
             case String value when value.startsWith("order.complaint.") -> "complaint";
+            case String value when value.startsWith("order.intake.condition.") -> "condition";
+            case String value when value.startsWith("order.intake.itemsLeft.") -> "itemsLeft";
             case String value
             when value.startsWith("order.dueDate.") || value.equals(DateFields.UNREADABLE) -> "dueDate";
             case null, default -> null;

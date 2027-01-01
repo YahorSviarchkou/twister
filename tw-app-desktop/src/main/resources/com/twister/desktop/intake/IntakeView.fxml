@@ -170,6 +170,12 @@
                             <Label text="%intake.complaint.title" styleClass="tw-intake-step-title"/>
                             <Label fx:id="complaintLabel" text="%intake.complaint" styleClass="tw-field-label"/>
                             <GrowingTextArea fx:id="complaint" minRowCount="3" maxRowCount="10" wrapText="true"/>
+                            <Label fx:id="conditionLabel" text="%intake.condition" styleClass="tw-field-label"/>
+                            <GrowingTextArea fx:id="condition" minRowCount="1" maxRowCount="6" wrapText="true"
+                                             promptText="%intake.condition.prompt"/>
+                            <Label fx:id="itemsLeftLabel" text="%intake.itemsLeft" styleClass="tw-field-label"/>
+                            <GrowingTextArea fx:id="itemsLeft" minRowCount="1" maxRowCount="6" wrapText="true"
+                                             promptText="%intake.itemsLeft.prompt"/>
                             <Label fx:id="dueLabel" text="%intake.due" styleClass="tw-field-label"/>
                             <HBox fx:id="dueRow" spacing="8" alignment="CENTER_LEFT">
                                 <DatePicker fx:id="dueDate" styleClass="tw-num"/>

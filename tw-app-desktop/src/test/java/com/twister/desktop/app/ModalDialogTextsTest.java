@@ -24,6 +24,7 @@ import com.twister.domain.access.UserAccount;
 import com.twister.domain.access.UserId;
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.order.Balance;
+import com.twister.domain.order.IntakeNotes;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderNumber;
 import com.twister.domain.order.OrderStatus;
@@ -385,7 +386,6 @@ abstract class ModalDialogTextsTest {
                 .filter(scene -> cutOff(scene).isEmpty() && outside(scene).isEmpty()));
     }
 
-
     private static OrderCard readyOrder() {
         var now = Instant.parse("2026-12-05T10:00:00Z");
         var mechanic = UserId.newId();
@@ -410,6 +410,7 @@ abstract class ModalDialogTextsTest {
                 5);
         return new OrderCard(
                 row,
+                IntakeNotes.NONE,
                 new OrderCard.Diagnosis("Worn pads", new Money(5_000), mechanic, "Oleg", now),
                 null,
                 List.of(),

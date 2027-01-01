@@ -9,6 +9,7 @@ import com.twister.desktop.shared.Background;
 import com.twister.desktop.shared.DirectBackground;
 import com.twister.desktop.shared.HeldBackground;
 import com.twister.domain.order.ApprovalChannel;
+import com.twister.domain.order.IntakeNotes;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderStatus;
 import com.twister.domain.order.WorkItemAction;
@@ -348,7 +349,11 @@ class SummaryViewModelTest {
     private OrderId accept(LocalDate due) {
         return workflow.accept
                 .handle(new AcceptOrder(
-                        workflow.customers.register("Ivanova"), workflow.subjects.register(), "Noise", due))
+                        workflow.customers.register("Ivanova"),
+                        workflow.subjects.register(),
+                        "Noise",
+                        IntakeNotes.NONE,
+                        due))
                 .id();
     }
 
