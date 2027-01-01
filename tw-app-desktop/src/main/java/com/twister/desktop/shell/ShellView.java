@@ -260,6 +260,8 @@ public class ShellView {
     }
 
     private void enter(Actor actor) {
+        // What failed on the sign-in screen is over.
+        notifier.dismissErrors();
         overlay.getChildren().clear();
         overlay.setVisible(false);
         shell.setVisible(true);
@@ -324,7 +326,7 @@ public class ShellView {
     private void lock() {
         actions = List.of();
         userMenu.hide();
-        // What went wrong for this person is not for the next one.
+        // What went wrong for this person is not for the next one; see also FxBackground.
         notifier.dismissErrors();
         // Hidden, not only covered: keys must not reach the screen of the last person.
         shell.setVisible(false);
