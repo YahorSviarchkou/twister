@@ -366,7 +366,7 @@ public class OrderCardView {
 
     @FXML
     void print() {
-        printPreview.open(model.orderId());
+        printPreview.openAgain(model.orderId());
     }
 
     @FXML

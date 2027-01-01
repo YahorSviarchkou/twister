@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javafx.geometry.Pos;
@@ -33,7 +34,8 @@ import javafx.scene.transform.Scale;
  * slips. Texts come from the bundles, dates follow the selected language, and the fonts are the IBM Plex files the
  * theme loads at start ({@code IntakePages.css}), so the paper looks the same on every PC.
  *
- * <p>Call it on the FX thread: each page is laid out in a scene of its own until something shows it elsewhere.
+ * <p>Call it on the FX thread. A page is styled and measured where the caller puts it and must stay there: a node
+ * styled in one scene and moved to another may keep colours the other scene does not know.
  */
 public class IntakePages {
 
@@ -61,26 +63,35 @@ public class IntakePages {
                 .withLocale(messages.locale());
     }
 
+    /** Pages for the printer, each in a scene of its own. */
+    public List<Region> build(IntakeDocuments documents, PaperFormat format, double width, double height) {
+        return build(documents, format, width, height, page -> new Scene(new Group(page)));
+    }
+
     /**
      * @param width the printable width; slips on a roll take at most {@link #ROLL_WIDTH} of it
      * @param height the printable height of an A4 page, which a receipt with long terms is scaled down to; slips are
      *     as long as their content
+     * @param place puts each new page into a scene, before it is styled and laid out
      * @return the pages in printing order
      */
-    public List<Region> build(IntakeDocuments documents, PaperFormat format, double width, double height) {
+    public List<Region> build(
+            IntakeDocuments documents, PaperFormat format, double width, double height, Consumer<Region> place) {
         return switch (format) {
-            case A4 -> List.of(sheet(documents, width, height));
+            case A4 -> List.of(sheet(documents, width, height, place));
             case ROLL_80 -> {
                 double slip = Math.min(width, ROLL_WIDTH);
-                yield List.of(laidOut(rollReceipt(documents), slip), laidOut(rollTag(documents), slip));
+                yield List.of(
+                        laidOut(placed(rollReceipt(documents), place), slip),
+                        laidOut(placed(rollTag(documents), place), slip));
             }
         };
     }
 
     // The spacer pushes the tag to the bottom of the page. When the receipt is too long for the page, it is laid out
     // wider and scaled down by as much: wider lines wrap less, so the scaled page fits both ways.
-    private Region sheet(IntakeDocuments documents, double width, double height) {
-        VBox page = sheetContent(documents);
+    private Region sheet(IntakeDocuments documents, double width, double height, Consumer<Region> place) {
+        Region page = placed(sheetContent(documents), place);
         double natural = laidOut(page, width).prefHeight(width);
         if (natural <= height) {
             return fixedHeight(page, width, height);
@@ -98,12 +109,14 @@ public class IntakePages {
         return laidOut(page, width);
     }
 
+    private static Region placed(Region page, Consumer<Region> place) {
+        page.getStylesheets().add(STYLESHEET);
+        page.getStyleClass().add("tw-print-page");
+        place.accept(page);
+        return page;
+    }
+
     private static Region laidOut(Region page, double width) {
-        if (page.getScene() == null) {
-            page.getStylesheets().add(STYLESHEET);
-            page.getStyleClass().add("tw-print-page");
-            new Scene(new Group(page));
-        }
         page.setPrefWidth(width);
         page.setMinWidth(width);
         page.setMaxWidth(width);
@@ -135,7 +148,9 @@ public class IntakePages {
         HBox.setHgrow(workshop, Priority.ALWAYS);
         var title = new VBox(
                 text(messages.get("print.receipt.title"), "tw-print-title"),
-                text(documents.number().toString(), "tw-print-number"));
+                text(documents.number().toString(), "tw-print-number"),
+                text(messages.get("print.notFiscal"), "tw-print-muted"));
+        reprint(documents).ifPresent(title.getChildren()::add);
         title.getChildren().forEach(line -> ((Label) line).setAlignment(Pos.CENTER_RIGHT));
         title.setMinWidth(Region.USE_PREF_SIZE);
         var header = new HBox(workshop, title);
@@ -169,6 +184,9 @@ public class IntakePages {
         grid.getColumnConstraints().setAll(names, values);
         int row = 0;
         grid.addRow(row++, fieldName("print.acceptedAt"), text(times.format(documents.acceptedAt())));
+        if (documents.acceptedBy() != null) {
+            grid.addRow(row++, fieldName("print.acceptedBy"), text(documents.acceptedBy()));
+        }
         grid.addRow(row++, fieldName("print.customer"), text(documents.customerName(), "tw-print-strong"));
         if (documents.customerPhone() != null) {
             grid.addRow(row++, fieldName("print.phone"), text(documents.customerPhone()));
@@ -266,8 +284,13 @@ public class IntakePages {
         }
         parts.add(centered(text(messages.get("print.receipt.title"), "tw-print-title")));
         parts.add(centered(text(documents.number().toString(), "tw-print-number")));
+        parts.add(centered(text(messages.get("print.notFiscal"))));
+        reprint(documents).map(IntakePages::centered).ifPresent(parts::add);
         parts.add(rule("tw-print-dashed"));
         parts.add(slipField("print.acceptedAt", times.format(documents.acceptedAt())));
+        if (documents.acceptedBy() != null) {
+            parts.add(slipField("print.acceptedBy", documents.acceptedBy()));
+        }
         parts.add(slipField("print.customer", documents.customerName()));
         if (documents.customerPhone() != null) {
             parts.add(slipField("print.phone", documents.customerPhone()));
@@ -293,6 +316,12 @@ public class IntakePages {
                 .toArray(Node[]::new));
         slip.getStyleClass().addAll("tw-print-slip", "tw-print-slip-tag");
         return slip;
+    }
+
+    // The terms and the due date may have changed since the customer signed the first receipt.
+    private Optional<Node> reprint(IntakeDocuments documents) {
+        return Optional.ofNullable(documents.reprintedAt())
+                .map(at -> text(messages.get("print.reprint", times.format(at)), "tw-print-strong"));
     }
 
     private Node slipField(String key, String value) {

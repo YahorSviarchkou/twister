@@ -70,11 +70,15 @@ public class PrintPreviewViewModel {
         paperFormat.addListener((observable, before, now) -> checkRoll());
     }
 
-    /** Reads the order's documents and the printers of this PC. */
-    public void prepare(OrderId orderId) {
+    /**
+     * Reads the order's documents and the printers of this PC.
+     *
+     * @param reprint whether the receipt is marked as printed again
+     */
+    public void prepare(OrderId orderId, boolean reprint) {
         background.run(
                 () -> new Loaded(
-                        show.handle(new ShowIntakeDocuments(orderId)),
+                        show.handle(new ShowIntakeDocuments(orderId, reprint)),
                         access.allows(actor.current(), Permission.WORKSHOP_MANAGE),
                         printers.names(),
                         printers.defaultName()),
@@ -88,10 +92,10 @@ public class PrintPreviewViewModel {
             return;
         }
         errorKey.set(null);
-        if (printers.print(printer.get(), paperFormat.get(), documents.get())) {
-            printed.set(true);
-        } else {
-            errorKey.set("print.failed");
+        switch (printers.print(printer.get(), paperFormat.get(), documents.get())) {
+            case PRINTED -> printed.set(true);
+            case FAILED -> errorKey.set("print.failed");
+            case TOO_LONG -> errorKey.set("print.tooLong");
         }
     }
 

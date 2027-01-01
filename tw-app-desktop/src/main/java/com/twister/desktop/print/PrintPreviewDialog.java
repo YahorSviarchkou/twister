@@ -6,6 +6,7 @@ import com.twister.domain.workshop.PaperFormat;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
 import com.twister.workflow.print.IntakeDocuments;
+import java.util.List;
 import javafx.beans.binding.Bindings;
 import javafx.beans.value.ObservableValue;
 import javafx.fxml.FXML;
@@ -17,7 +18,9 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.RadioButton;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Toggle;
+import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCodeCombination;
@@ -34,9 +37,6 @@ import javafx.scene.transform.Scale;
 public class PrintPreviewDialog {
 
     private static final KeyCombination PRINT = new KeyCodeCombination(KeyCode.P, KeyCombination.SHORTCUT_DOWN);
-    // A4 at one screen pixel per point fits the dialog; the roll is shown at its real size on a 96 dpi screen.
-    private static final double A4_SCALE = 1;
-    private static final double ROLL_SCALE = 96.0 / 72;
     private static final double ROLL_MARGIN = 8;
 
     private final PrintPreviewViewModel model;
@@ -44,6 +44,18 @@ public class PrintPreviewDialog {
 
     @FXML
     private BorderPane root;
+
+    @FXML
+    private ToggleButton fitWidth;
+
+    @FXML
+    private ToggleButton wholePage;
+
+    @FXML
+    private Label percent;
+
+    @FXML
+    private ScrollPane preview;
 
     @FXML
     private ComboBox<String> printer;
@@ -76,6 +88,7 @@ public class PrintPreviewDialog {
     private Button print;
 
     private final ToggleGroup paper = new ToggleGroup();
+    private final PreviewZoom zoom = new PreviewZoom();
     private boolean workshopWanted;
 
     public PrintPreviewDialog(PrintPreviewViewModel model, FxMessages messages) {
@@ -89,12 +102,16 @@ public class PrintPreviewDialog {
         printer.valueProperty().bindBidirectional(model.printerProperty());
         showWhen(noPrinters, model.documentsProperty().isNotNull().and(Bindings.isEmpty(model.printerNames())));
         bindPaper();
+        bindZoom();
         showWhen(rollMissing, model.rollMissingProperty());
         showWhen(workshopMissing, model.workshopMissingProperty());
         showWhen(openWorkshop, model.mayOpenWorkshopProperty());
         MessageLabels.bind(error, model.errorKeyProperty(), messages);
+        showWhen(error, model.errorKeyProperty().isNotNull());
         print.disableProperty().bind(model.canPrintProperty().not());
         model.documentsProperty().addListener((observable, before, now) -> showPages());
+        // The pages are styled in this window, so they wait for it.
+        root.sceneProperty().addListener((observable, before, now) -> showPages());
         model.paperFormatProperty().addListener((observable, before, now) -> showPages());
         model.printedProperty().addListener((observable, before, printed) -> {
             if (printed) {
@@ -109,8 +126,9 @@ public class PrintPreviewDialog {
         });
     }
 
-    public void prepare(OrderId orderId) {
-        model.prepare(orderId);
+    /** @param reprint whether the receipt is marked as printed again */
+    public void prepare(OrderId orderId, boolean reprint) {
+        model.prepare(orderId, reprint);
     }
 
     /** Whether the printer took the documents before the window closed. */
@@ -126,6 +144,16 @@ public class PrintPreviewDialog {
     @FXML
     void print() {
         model.print();
+    }
+
+    @FXML
+    void zoomIn() {
+        zoom.in();
+    }
+
+    @FXML
+    void zoomOut() {
+        zoom.out();
     }
 
     @FXML
@@ -160,43 +188,75 @@ public class PrintPreviewDialog {
         }
     }
 
+    private void bindZoom() {
+        // A plain flag for each button: a second click on the chosen one keeps it, and a step leaves both off.
+        bindFit(fitWidth, PreviewZoom.Fit.WIDTH);
+        bindFit(wholePage, PreviewZoom.Fit.WHOLE_PAGE);
+        percent.textProperty()
+                .bind(Bindings.createStringBinding(
+                        () -> messages.get(
+                                "print.zoom.percent",
+                                Math.round(zoom.percentProperty().get())),
+                        zoom.percentProperty()));
+        // A fitted page needs no bar for its width; one that comes for a rounded pixel would change what it is fitted
+        // to.
+        preview.hbarPolicyProperty()
+                .bind(Bindings.when(zoom.fitProperty().isNull())
+                        .then(ScrollPane.ScrollBarPolicy.AS_NEEDED)
+                        .otherwise(ScrollPane.ScrollBarPolicy.NEVER));
+        preview.viewportBoundsProperty().addListener((observable, before, now) -> {
+            Insets desk = pages.getPadding();
+            zoom.setSpace(
+                    now.getWidth() - desk.getLeft() - desk.getRight(),
+                    now.getHeight() - desk.getTop() - desk.getBottom());
+        });
+    }
+
+    private void bindFit(ToggleButton button, PreviewZoom.Fit fit) {
+        button.setSelected(zoom.fitProperty().get() == fit);
+        zoom.fitProperty().addListener((observable, before, now) -> button.setSelected(now == fit));
+        button.setOnAction(event -> {
+            zoom.fitProperty().set(fit);
+            button.setSelected(true);
+        });
+    }
+
     private void showPages() {
+        pages.getChildren().clear();
         IntakeDocuments documents = model.documentsProperty().get();
-        if (documents == null) {
-            pages.getChildren().clear();
+        if (documents == null || root.getScene() == null) {
             return;
         }
         PaperFormat format = model.paperFormatProperty().get();
-        var builder = new IntakePages(messages);
-        var shown = switch (format) {
-            case A4 ->
-                builder
-                        .build(
-                                documents,
-                                format,
-                                IntakePages.A4_WIDTH - 2 * IntakePages.A4_MARGIN,
-                                IntakePages.A4_HEIGHT - 2 * IntakePages.A4_MARGIN)
-                        .stream()
-                        .map(page -> sheet(page, A4_SCALE, IntakePages.A4_MARGIN))
-                        .toList();
-            case ROLL_80 ->
-                builder.build(documents, format, IntakePages.ROLL_WIDTH, Double.MAX_VALUE).stream()
-                        .map(page -> sheet(page, ROLL_SCALE, ROLL_MARGIN))
-                        .toList();
-        };
-        pages.getChildren().setAll(shown);
+        boolean a4Paper = format == PaperFormat.A4;
+        double margin = a4Paper ? IntakePages.A4_MARGIN : ROLL_MARGIN;
+        double width = a4Paper ? IntakePages.A4_WIDTH - 2 * margin : IntakePages.ROLL_WIDTH;
+        double height = a4Paper ? IntakePages.A4_HEIGHT - 2 * margin : Double.MAX_VALUE;
+        List<Region> shown = new IntakePages(messages)
+                .build(
+                        documents,
+                        format,
+                        width,
+                        height,
+                        page -> pages.getChildren().add(sheet(page, margin)));
+        double tallest = shown.stream()
+                .mapToDouble(page -> page.getBoundsInParent().getHeight())
+                .max()
+                .orElse(0);
+        zoom.setPaper(width + 2 * margin, tallest + 2 * margin);
     }
 
-    // The page keeps its own transform when it was scaled to fit; the preview's scale goes on a group around it, and
-    // the outer group measures the scaled result.
-    // TODO(discuss): the page was styled in the scene IntakePages lays it out in and moves into this dialog's scene;
-    // in tests such a move made JavaFX report CSS lookup errors about once in twenty. Lay the pages out in the
-    // dialog's scene, or show snapshots of them?
-    private static Node sheet(Region page, double scale, double margin) {
+    // The page keeps its own transform when it was scaled to fit; the zoom goes on a group around it, and the outer
+    // group measures the scaled result.
+    private Node sheet(Region page, double margin) {
+        var scale = new Scale();
+        scale.xProperty().bind(Bindings.createDoubleBinding(zoom::scale, zoom.percentProperty()));
+        scale.yProperty().bind(scale.xProperty());
         var scaled = new Group(page);
-        scaled.getTransforms().add(new Scale(scale, scale));
+        scaled.getTransforms().add(scale);
         var sheet = new StackPane(new Group(scaled));
-        sheet.setPadding(new Insets(margin * scale));
+        sheet.paddingProperty()
+                .bind(Bindings.createObjectBinding(() -> new Insets(margin * zoom.scale()), zoom.percentProperty()));
         sheet.getStyleClass().add("tw-print-paper");
         sheet.setMaxWidth(Region.USE_PREF_SIZE);
         return sheet;

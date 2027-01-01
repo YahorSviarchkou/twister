@@ -121,3 +121,16 @@
 .tw-print-slip .tw-print-signature {
     -fx-padding: 12px 0 0 0;
 }
+
+/* A thermal printer knows only black, and small or grey text comes out as dots. */
+.tw-print-slip .tw-print-muted {
+    -fx-text-fill: black;
+}
+
+.tw-print-slip .tw-print-small {
+    -fx-font-size: 9px;
+}
+
+.tw-print-slip .tw-print-dashed {
+    -fx-border-color: black;
+}

@@ -23,15 +23,20 @@ import java.util.Locale;
 import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 import javafx.application.Platform;
 import javafx.geometry.Bounds;
+import javafx.scene.Group;
 import javafx.scene.Node;
 import javafx.scene.Parent;
+import javafx.scene.Scene;
 import javafx.scene.SnapshotParameters;
 import javafx.scene.control.Labeled;
 import javafx.scene.image.PixelFormat;
 import javafx.scene.image.WritableImage;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
 import javafx.scene.transform.Scale;
 import org.assertj.core.data.Offset;
 import org.junit.jupiter.api.BeforeAll;
@@ -74,6 +79,9 @@ class IntakePagesTest {
                         "+7 495 120-44-80 · spica.example",
                         "ИНН 7701234567",
                         "Квитанция о приёме",
+                        "Не является кассовым чеком",
+                        "Принял сотрудник",
+                        "Ольга",
                         "2026-0012",
                         "Смирнов Андрей Викторович",
                         "+79162045517",
@@ -158,6 +166,8 @@ class IntakePagesTest {
                 PaperFormat.A4,
                 new OrderNumber(2026, 7),
                 LocalDateTime.of(2026, 12, 6, 9, 30),
+                null,
+                null,
                 "Petrova Anna",
                 "Petrova A.",
                 null,
@@ -177,12 +187,92 @@ class IntakePagesTest {
                 .doesNotContain("Terms", "Phone");
     }
 
+    @Test
+    void aReprintSaysSoWithItsDateOnBothPapers() throws Exception {
+        for (PaperFormat paper : PaperFormat.values()) {
+            List<String> first = onFx(() -> texts(pages(Locale.US)
+                    .build(documents(SPITSA), paper, A4_WIDTH, A4_HEIGHT)
+                    .getFirst()));
+            List<String> again = onFx(() -> texts(pages(Locale.US)
+                    .build(documents(SPITSA, LocalDateTime.of(2026, 12, 20, 9, 0)), paper, A4_WIDTH, A4_HEIGHT)
+                    .getFirst()));
+
+            assertThat(first).as(paper.name()).noneMatch(text -> text.startsWith("Printed again"));
+            assertThat(again).as(paper.name()).anyMatch(text -> text.startsWith("Printed again Dec 20, 2026"));
+        }
+    }
+
+    // The signatures are at the end: a roll paper of a fixed length must not cut them off unnoticed.
+    @Test
+    void aReceiptLongerThanTheRollPaperIsNoticedAndAnUsualOneFits() throws Exception {
+        double paper = 297 * IntakePages.POINTS_PER_MM;
+        var wordy = new WorkshopDetails(
+                "Spitsa", null, null, null, null, null, "Terms of storage and warranty. ".repeat(120));
+        var heights = onFx(() -> Stream.of(SPITSA, wordy)
+                .map(workshop -> pages(Locale.US)
+                        .build(documents(workshop), PaperFormat.ROLL_80, IntakePages.ROLL_WIDTH, paper)
+                        .getFirst()
+                        .getBoundsInParent()
+                        .getHeight())
+                .toList());
+
+        assertThat(heights)
+                .extracting(height -> FxPrinters.isCut(height, paper))
+                .containsExactly(false, true);
+    }
+
+    // A thermal printer has one colour and about eight dots a millimetre.
+    @Test
+    void theRollIsBlackAndNoTextIsSmallerThanNinePoints() throws Exception {
+        List<String> unreadable =
+                onFx(() -> pages(Locale.US).build(documents(SPITSA), PaperFormat.ROLL_80, A4_WIDTH, A4_HEIGHT).stream()
+                        .flatMap(page -> page.lookupAll(".label").stream())
+                        .map(Labeled.class::cast)
+                        .filter(label -> label.getFont().getSize() < 9 || !Color.BLACK.equals(label.getTextFill()))
+                        .map(Labeled::getText)
+                        .toList());
+
+        assertThat(unreadable).isEmpty();
+    }
+
+    // The preview lays the pages out in its own window, where the theme applies too: it must show what is printed.
+    @Test
+    void aPageStaysWhereItIsPutAndLooksAsOnPaper() throws Exception {
+        for (PaperFormat paper : PaperFormat.values()) {
+            onFx(() -> {
+                List<Region> printed =
+                        pages(Locale.US).build(documents(SPITSA), paper, IntakePages.ROLL_WIDTH * 2, A4_HEIGHT);
+                var desk = new VBox();
+                var window = new Scene(desk);
+                window.getStylesheets().add("data:text/css,.label{-fx-text-fill:red;-fx-padding:9px}");
+                List<Scene> scenes = new ArrayList<>();
+                List<Region> shown = pages(Locale.US)
+                        .build(documents(SPITSA), paper, IntakePages.ROLL_WIDTH * 2, A4_HEIGHT, page -> {
+                            page.sceneProperty().addListener((observable, before, now) -> scenes.add(now));
+                            desk.getChildren().add(new Group(page));
+                        });
+
+                assertThat(scenes).containsOnly(window).hasSameSizeAs(shown);
+                assertThat(shown)
+                        .extracting(Region::getHeight)
+                        .isEqualTo(printed.stream().map(Region::getHeight).toList());
+                return null;
+            });
+        }
+    }
+
     private static IntakeDocuments documents(WorkshopDetails workshop) {
+        return documents(workshop, null);
+    }
+
+    private static IntakeDocuments documents(WorkshopDetails workshop, LocalDateTime reprintedAt) {
         return new IntakeDocuments(
                 workshop,
                 PaperFormat.A4,
                 new OrderNumber(2026, 12),
                 LocalDateTime.of(2026, 12, 6, 10, 15),
+                "Ольга",
+                reprintedAt,
                 "Смирнов Андрей Викторович",
                 "Смирнов А. В.",
                 "+79162045517",

@@ -9,6 +9,7 @@ import com.twister.workflow.access.AccessPolicy;
 import com.twister.workflow.order.BoardRow;
 import com.twister.workflow.order.OrderCard;
 import com.twister.workflow.order.OrderQueries;
+import com.twister.workflow.order.StatusEntry;
 import com.twister.workflow.shared.CurrentActor;
 import com.twister.workflow.shared.NotFoundException;
 import com.twister.workflow.shared.UseCase;
@@ -71,6 +72,13 @@ public class ShowIntakeDocumentsHandler {
                 settings.paperFormat(),
                 order.number(),
                 LocalDateTime.ofInstant(order.acceptedAt(), clock.getZone()),
+                card.history().stream()
+                        .filter(entry -> entry.from() == null)
+                        .map(StatusEntry::byName)
+                        .filter(Objects::nonNull)
+                        .findFirst()
+                        .orElse(null),
+                query.reprint() ? LocalDateTime.now(clock) : null,
                 joined(order.customerSurname(), order.customerName(), order.customerPatronymic()),
                 joined(order.customerSurname(), initial(order.customerName()), initial(order.customerPatronymic())),
                 order.customerPhone(),

@@ -601,6 +601,8 @@ class DesktopContextTest {
             PaperFormat.A4,
             new OrderNumber(2026, 1),
             LocalDateTime.of(2026, 12, 6, 10, 0),
+            "Anna",
+            null,
             "Petrova Anna",
             "Petrova A.",
             null,

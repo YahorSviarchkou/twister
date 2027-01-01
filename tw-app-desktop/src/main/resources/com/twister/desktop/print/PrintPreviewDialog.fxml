@@ -6,57 +6,75 @@
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.RadioButton?>
 <?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.ToggleButton?>
 <?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
 
 <BorderPane xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml" fx:id="root"
             fx:controller="com.twister.desktop.print.PrintPreviewDialog" styleClass="tw-dialog, tw-print-dialog"
             stylesheets="@PrintPreviewDialog.css">
-    <left>
-        <!-- Only the options scroll: on a low screen the warnings must not run under the actions below. -->
-        <ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="tw-print-options-pane">
-            <VBox styleClass="tw-print-options">
-                <VBox styleClass="tw-print-option">
-                    <Label text="%print.printer" styleClass="tw-field-label"/>
-                    <ComboBox fx:id="printer" maxWidth="Infinity"/>
-                    <Label fx:id="noPrinters" text="%print.printer.none" styleClass="tw-print-warning" wrapText="true"
-                           minHeight="-Infinity"/>
-                </VBox>
-                <VBox styleClass="tw-print-option">
-                    <Label text="%print.paper" styleClass="tw-field-label"/>
-                    <RadioButton fx:id="a4" text="%workshop.paperFormat.A4"/>
-                    <RadioButton fx:id="roll" text="%workshop.paperFormat.ROLL_80"/>
-                    <Label text="%print.paper.hint" styleClass="tw-muted" wrapText="true" minHeight="-Infinity"/>
-                    <Label fx:id="rollMissing" text="%print.roll.missing" styleClass="tw-print-warning" wrapText="true"
-                           minHeight="-Infinity"/>
-                </VBox>
-                <VBox fx:id="workshopMissing" styleClass="tw-print-option">
-                    <Label text="%print.workshop.missing" styleClass="tw-print-warning" wrapText="true"
-                           minHeight="-Infinity"/>
-                    <Hyperlink fx:id="openWorkshop" text="%print.workshop.fillIn" onAction="#openWorkshop"/>
-                </VBox>
-            </VBox>
-        </ScrollPane>
-    </left>
+    <top>
+        <HBox styleClass="tw-print-zoom">
+            <ToggleButton fx:id="fitWidth" text="%print.zoom.fitWidth" styleClass="left-pill" minWidth="-Infinity"/>
+            <ToggleButton fx:id="wholePage" text="%print.zoom.wholePage" styleClass="right-pill" minWidth="-Infinity"/>
+            <Region styleClass="tw-print-zoom-gap"/>
+            <Button fx:id="zoomOut" text="−" onAction="#zoomOut" accessibleText="%print.zoom.out" minWidth="-Infinity">
+                <tooltip>
+                    <Tooltip text="%print.zoom.out"/>
+                </tooltip>
+            </Button>
+            <Label fx:id="percent" styleClass="tw-num, tw-print-percent" minWidth="-Infinity"/>
+            <Button fx:id="zoomIn" text="+" onAction="#zoomIn" accessibleText="%print.zoom.in" minWidth="-Infinity">
+                <tooltip>
+                    <Tooltip text="%print.zoom.in"/>
+                </tooltip>
+            </Button>
+        </HBox>
+    </top>
     <center>
-        <ScrollPane fitToWidth="true" styleClass="tw-print-preview">
+        <!-- The bar is always there: one that comes and goes changes the width the page is fitted to. -->
+        <ScrollPane fx:id="preview" fitToWidth="true" vbarPolicy="ALWAYS" minHeight="100"
+                    styleClass="tw-print-preview">
             <VBox fx:id="pages" styleClass="tw-print-pages"/>
         </ScrollPane>
     </center>
     <bottom>
-        <HBox styleClass="tw-print-actions">
-            <!-- Here, not under the options: a failed print must stay in sight next to the button that started it. -->
-            <Label fx:id="error" styleClass="tw-error" wrapText="true" minHeight="-Infinity" maxWidth="Infinity"
-                   HBox.hgrow="ALWAYS"/>
-            <Button text="%javafx.dialog.close" onAction="#close" cancelButton="true" minWidth="-Infinity"/>
-            <Button fx:id="print" text="%print.print" onAction="#print" defaultButton="true" styleClass="accent"
-                    minWidth="-Infinity">
-                <tooltip>
-                    <Tooltip text="%print.print.shortcut"/>
-                </tooltip>
-            </Button>
-        </HBox>
+        <VBox styleClass="tw-print-bar">
+            <Label fx:id="noPrinters" text="%print.printer.none" styleClass="tw-print-warning" wrapText="true"
+                   minHeight="-Infinity"/>
+            <Label fx:id="rollMissing" text="%print.roll.missing" styleClass="tw-print-warning" wrapText="true"
+                   minHeight="-Infinity"/>
+            <VBox fx:id="workshopMissing">
+                <Label text="%print.workshop.missing" styleClass="tw-print-warning" wrapText="true"
+                       minHeight="-Infinity"/>
+                <Hyperlink fx:id="openWorkshop" text="%print.workshop.fillIn" onAction="#openWorkshop"/>
+            </VBox>
+            <Label fx:id="error" styleClass="tw-error" wrapText="true" minHeight="-Infinity" maxWidth="Infinity"/>
+            <Label text="%print.paper.hint" styleClass="tw-muted" wrapText="true" minHeight="-Infinity"/>
+            <HBox styleClass="tw-print-actions">
+                <VBox styleClass="tw-print-option">
+                    <Label text="%print.printer" styleClass="tw-field-label"/>
+                    <ComboBox fx:id="printer" prefWidth="260" minWidth="180"/>
+                </VBox>
+                <VBox styleClass="tw-print-option">
+                    <Label text="%print.paper" styleClass="tw-field-label" minWidth="-Infinity"/>
+                    <HBox styleClass="tw-print-papers">
+                        <RadioButton fx:id="a4" text="%workshop.paperFormat.A4" minWidth="-Infinity"/>
+                        <RadioButton fx:id="roll" text="%workshop.paperFormat.ROLL_80" minWidth="-Infinity"/>
+                    </HBox>
+                </VBox>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Button text="%javafx.dialog.close" onAction="#close" cancelButton="true" minWidth="-Infinity"/>
+                <Button fx:id="print" text="%print.print" onAction="#print" defaultButton="true" styleClass="accent"
+                        minWidth="-Infinity">
+                    <tooltip>
+                        <Tooltip text="%print.print.shortcut"/>
+                    </tooltip>
+                </Button>
+            </HBox>
+        </VBox>
     </bottom>
 </BorderPane>

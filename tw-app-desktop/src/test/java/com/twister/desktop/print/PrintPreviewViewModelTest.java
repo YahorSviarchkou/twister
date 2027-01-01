@@ -46,7 +46,7 @@ class PrintPreviewViewModelTest {
         setUpWorkshop(PaperFormat.ROLL_80);
         printers.roll.add("Xprinter XP-80C");
 
-        model.prepare(order);
+        model.prepare(order, false);
 
         assertThat(model.documentsProperty().get().number()).isEqualTo(new OrderNumber(2026, 1));
         assertThat(model.paperFormatProperty().get()).isEqualTo(PaperFormat.ROLL_80);
@@ -60,7 +60,7 @@ class PrintPreviewViewModelTest {
     @Test
     void aRollOnAnOfficePrinterIsWarnedAboutAndTheDeskMaySwitchToA4ForThisPrint() {
         setUpWorkshop(PaperFormat.ROLL_80);
-        model.prepare(order);
+        model.prepare(order, false);
 
         model.printerProperty().set("HP LaserJet");
         assertThat(model.rollMissingProperty().get()).isTrue();
@@ -78,7 +78,7 @@ class PrintPreviewViewModelTest {
 
     @Test
     void beforeTheWorkshopIsSetUpTheDeskIsWarnedAndOnlyTheOwnerIsSentToFillItIn() {
-        model.prepare(order);
+        model.prepare(order, false);
 
         assertThat(model.workshopMissingProperty().get()).isTrue();
         assertThat(model.mayOpenWorkshopProperty().get()).isFalse();
@@ -92,7 +92,7 @@ class PrintPreviewViewModelTest {
                 workflow.intake.orders.session,
                 workflow.intake.orders.access,
                 new DirectBackground());
-        ownersPreview.prepare(order);
+        ownersPreview.prepare(order, false);
 
         assertThat(ownersPreview.workshopMissingProperty().get()).isTrue();
         assertThat(ownersPreview.mayOpenWorkshopProperty().get()).isTrue();
@@ -103,7 +103,8 @@ class PrintPreviewViewModelTest {
         printers.defaultPrinter = null;
         workflow.intake.orders.session.switchTo(MECHANIC);
 
-        model.prepare(order);
+        model.prepare(order, true);
+        assertThat(model.documentsProperty().get().reprintedAt()).isNotNull();
         model.print();
 
         assertThat(printers.jobs).containsExactly(new Job("HP LaserJet", PaperFormat.A4, new OrderNumber(2026, 1)));
@@ -111,20 +112,25 @@ class PrintPreviewViewModelTest {
 
     @Test
     void aPrinterThatRefusesTheJobKeepsThePreviewOpenWithAMessage() {
-        printers.refuses = true;
-        model.prepare(order);
+        printers.refusal = Printers.Outcome.FAILED;
+        model.prepare(order, false);
 
         model.print();
 
         assertThat(model.printedProperty().get()).isFalse();
         assertThat(model.errorKeyProperty().get()).isEqualTo("print.failed");
+
+        printers.refusal = Printers.Outcome.TOO_LONG;
+        model.print();
+        assertThat(model.printedProperty().get()).isFalse();
+        assertThat(model.errorKeyProperty().get()).isEqualTo("print.tooLong");
     }
 
     @Test
     void withoutPrintersOrDocumentsNothingIsPrinted() {
         printers.names.clear();
         printers.defaultPrinter = null;
-        model.prepare(order);
+        model.prepare(order, false);
 
         assertThat(model.printerProperty().get()).isNull();
         assertThat(model.canPrintProperty().get()).isFalse();
@@ -137,7 +143,7 @@ class PrintPreviewViewModelTest {
                 workflow.intake.orders.session,
                 workflow.intake.orders.access,
                 new DirectBackground());
-        lost.prepare(new OrderId(UUID.randomUUID()));
+        lost.prepare(new OrderId(UUID.randomUUID()), false);
 
         assertThat(lost.documentsProperty().get()).isNull();
         assertThat(lost.errorKeyProperty().get()).isEqualTo("order.notFound");
@@ -158,7 +164,7 @@ class PrintPreviewViewModelTest {
         final Set<String> roll = new HashSet<>();
         final List<Job> jobs = new ArrayList<>();
         String defaultPrinter = "Xprinter XP-80C";
-        boolean refuses;
+        Outcome refusal;
 
         @Override
         public List<String> names() {
@@ -176,12 +182,12 @@ class PrintPreviewViewModelTest {
         }
 
         @Override
-        public boolean print(String printer, PaperFormat format, IntakeDocuments documents) {
-            if (refuses) {
-                return false;
+        public Outcome print(String printer, PaperFormat format, IntakeDocuments documents) {
+            if (refusal != null) {
+                return refusal;
             }
             jobs.add(new Job(printer, format, documents.number()));
-            return true;
+            return Outcome.PRINTED;
         }
     }
 }

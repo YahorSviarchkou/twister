@@ -632,29 +632,21 @@ abstract class ModalDialogTextsTest {
         context.getBean(DesktopSession.class).signIn(owner);
     }
 
-    // Review of issue 150: with every warning on, the options ran under the print button on a low window, and a print
-    // failure under the options could be scrolled out of sight while the print button stayed there.
+    // With every warning and a failure on, the printer, the paper and the buttons stay in sight on a low window; only
+    // the preview gives way.
     @Test
-    void thePrintOptionsStayAboveTheActionsOnALowWindow() throws Exception {
+    void thePrintBarStaysWholeOnALowWindow() throws Exception {
         var views = context.getBean(ViewLoader.class);
         var themes = context.getBean(ThemeManager.class);
         var messages = context.getBean(FxMessages.class);
 
-        record Fit(
-                double height,
-                double optionsBottom,
-                double actionsTop,
-                double actionsBottom,
-                boolean errorInActions,
-                List<String> cutOff) {}
-        List<Fit> fits = call(() -> {
+        call(() -> {
             themes.apply();
             var root = (Region) views.load(PrintPreviewDialog.class).root();
             var scene = new Scene(root, 1040, 760);
             themes.style(scene);
-            // The options are in a scroll pane: its skin puts them into the tree.
             root.applyCss();
-            for (String warning : List.of("#noPrinters", "#rollMissing", "#workshopMissing")) {
+            for (String warning : List.of("#noPrinters", "#rollMissing", "#workshopMissing", "#error")) {
                 Node node = root.lookup(warning);
                 node.visibleProperty().unbind();
                 node.setVisible(true);
@@ -664,35 +656,31 @@ abstract class ModalDialogTextsTest {
             error.setText(messages.get("print.failed") + " " + messages.get("print.failed"));
             root.applyCss();
             root.layout();
-            List<Fit> measured = new ArrayList<>();
-            // The minimum the window keeps (see ContentFit), a work area 720 high, and the size it opens at.
-            for (double height : List.of(root.minHeight(1040), 690.0, 760.0)) {
-                root.resize(1040, height);
-                root.layout();
-                root.layout();
-                Bounds options = scene(root.lookup(".tw-print-options-pane"));
-                Bounds actions = scene(root.lookup(".tw-print-actions"));
-                Bounds failure = scene(error);
-                measured.add(new Fit(
-                        height,
-                        options.getMaxY(),
-                        actions.getMinY(),
-                        actions.getMaxY(),
-                        error.isVisible() && actions.contains(failure),
-                        cutOff(scene)));
+            double narrowest = Math.ceil(root.minWidth(-1));
+            for (double width : List.of(narrowest, 1040.0)) {
+                // The minimum the window keeps (see ContentFit), a work area 720 high, and the size it opens at.
+                for (double height : List.of(root.minHeight(width), 690.0, 760.0)) {
+                    String size = width + " x " + height;
+                    root.resize(width, height);
+                    root.layout();
+                    root.layout();
+                    Bounds preview = scene(root.lookup("#preview"));
+                    Bounds bar = scene(root.lookup(".tw-print-bar"));
+                    Bounds print = scene(root.lookup("#print"));
+                    assertThat(preview.getHeight()).as("preview at %s", size).isGreaterThanOrEqualTo(100);
+                    assertThat(preview.getMaxY()).as("preview at %s", size).isLessThanOrEqualTo(bar.getMinY() + 0.5);
+                    assertThat(bar.getMaxY()).as("bar at %s", size).isLessThanOrEqualTo(height + 0.5);
+                    assertThat(print.getMaxX()).as("print at %s", size).isLessThanOrEqualTo(width);
+                    assertThat(error.isVisible() && bar.contains(scene(error)))
+                            .as("failure in the bar at %s", size)
+                            .isTrue();
+                    assertThat(cutOff(scene)).as("texts cut off at %s", size).isEmpty();
+                }
+                assertThat(root.minHeight(width)).as("lowest at %s", width).isLessThanOrEqualTo(600);
             }
             scene.setRoot(new Region());
-            return measured;
+            return null;
         });
-
-        for (Fit fit : fits) {
-            assertThat(fit.optionsBottom()).as("options at %s", fit.height()).isLessThanOrEqualTo(fit.actionsTop());
-            assertThat(fit.actionsBottom()).as("actions at %s", fit.height()).isLessThanOrEqualTo(fit.height() + 0.5);
-            assertThat(fit.errorInActions())
-                    .as("failure beside the actions at %s", fit.height())
-                    .isTrue();
-            assertThat(fit.cutOff()).as("texts cut off at %s", fit.height()).isEmpty();
-        }
     }
 
     private static Bounds scene(Node node) {
