@@ -45,6 +45,7 @@ import com.twister.domain.order.IntakeNotes;
 import com.twister.domain.order.OrderNumber;
 import com.twister.domain.order.OrderStatus;
 import com.twister.domain.order.WorkItemStatus;
+import com.twister.domain.reference.Country;
 import com.twister.domain.shared.Money;
 import com.twister.domain.vehicle.VehicleType;
 import com.twister.domain.workshop.PaperFormat;
@@ -63,7 +64,6 @@ import com.twister.workflow.order.HandOverOrderHandler;
 import com.twister.workflow.order.OrderRepository;
 import com.twister.workflow.order.RecordPaymentHandler;
 import com.twister.workflow.print.IntakeDocuments;
-import com.twister.workflow.service.reference.CountryService;
 import com.twister.workflow.shared.CurrentActor;
 import com.twister.workflow.vehicle.RegisterVehicleHandler;
 import java.io.IOException;
@@ -161,7 +161,10 @@ class DesktopContextTest {
         assertThat(vehicleTypes.findAll())
                 .extracting(VehicleType::getName)
                 .containsExactlyInAnyOrder("BIKE", "KICK_SCOOTER", "E_SCOOTER");
-        assertThat(context.getBean(CountryService.class).getAll()).isEmpty();
+        ReferenceDao<Country> countries = context.<ReferenceDao<Country>>getBeanProvider(
+                        ResolvableType.forClassWithGenerics(ReferenceDao.class, Country.class))
+                .getObject();
+        assertThat(countries.findAll()).isEmpty();
     }
 
     @Test
