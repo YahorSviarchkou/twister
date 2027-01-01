@@ -48,6 +48,18 @@
       ]
     },
     {
+      "id": "workshop-guide",
+      "title": "Set up and update Twister in a workshop",
+      "type": "md",
+      "section": "start",
+      "path": "workshop-guide.md",
+      "date": "2027-01-02",
+      "tags": [
+        "howto",
+        "backup"
+      ]
+    },
+    {
       "id": "note-codebase-analysis",
       "title": "Codebase analysis",
       "type": "md",
