@@ -37,8 +37,9 @@ class UserManagementScenarioTest {
 
         assertThat(workflow.listUsers.handle(new ListUsers()))
                 .containsExactly(
-                        new UserSummary(anna, "Anna", Set.of(Role.FRONT_DESK, Role.MECHANIC), true),
-                        new UserSummary(owner.id(), "Ivan", Set.of(Role.OWNER), true));
+                        new UserSummary(
+                                anna, "Anna", Set.of(Role.FRONT_DESK, Role.MECHANIC), true, workflow.versionOf(anna)),
+                        new UserSummary(owner.id(), "Ivan", Set.of(Role.OWNER), true, workflow.versionOf(owner.id())));
         assertThat(workflow.signIn.handle(new SignIn(anna, new Pin("2468")))).isInstanceOf(SignInResult.SignedIn.class);
     }
 
@@ -46,7 +47,7 @@ class UserManagementScenarioTest {
     void ownerRenamesAndReRolesAPerson() {
         UserId anna = workflow.createUser.handle(new CreateUser("Anna", Set.of(Role.FRONT_DESK), new Pin("2468")));
 
-        workflow.updateUser.handle(new UpdateUser(anna, "Anna K.", Set.of(Role.MECHANIC)));
+        workflow.updateUser.handle(new UpdateUser(anna, workflow.versionOf(anna), "Anna K.", Set.of(Role.MECHANIC)));
 
         UserAccount stored = workflow.users.get(anna);
         assertThat(stored.displayName()).isEqualTo("Anna K.");
@@ -88,7 +89,8 @@ class UserManagementScenarioTest {
                 () -> workflow.createUser.handle(new CreateUser(" ANNA ", Set.of(Role.MECHANIC), new Pin("2222"))));
         assertKey(
                 "access.user.nameTaken",
-                () -> workflow.updateUser.handle(new UpdateUser(oleg, "anna", Set.of(Role.MECHANIC))));
+                () -> workflow.updateUser.handle(
+                        new UpdateUser(oleg, workflow.versionOf(oleg), "anna", Set.of(Role.MECHANIC))));
         assertThat(workflow.users.all()).hasSize(3);
 
         // A name is free again once its holder has left, and the returning person must be told apart.
@@ -103,11 +105,13 @@ class UserManagementScenarioTest {
     void ownerCannotChangeTheirOwnRolesOrLeave() {
         assertKey(
                 "access.self",
-                () -> workflow.updateUser.handle(new UpdateUser(owner.id(), "Ivan", Set.of(Role.MECHANIC))));
+                () -> workflow.updateUser.handle(
+                        new UpdateUser(owner.id(), workflow.versionOf(owner.id()), "Ivan", Set.of(Role.MECHANIC))));
         assertKey("access.self", () -> workflow.deactivate.handle(new DeactivateUser(owner.id())));
 
         // A new name is fine.
-        workflow.updateUser.handle(new UpdateUser(owner.id(), "Ivan P.", Set.of(Role.OWNER)));
+        workflow.updateUser.handle(
+                new UpdateUser(owner.id(), workflow.versionOf(owner.id()), "Ivan P.", Set.of(Role.OWNER)));
         assertThat(workflow.users.get(owner.id()).displayName()).isEqualTo("Ivan P.");
         assertThat(workflow.users.get(owner.id()).isActiveOwner()).isTrue();
     }
@@ -128,7 +132,8 @@ class UserManagementScenarioTest {
                 workflow.createUser.handle(new CreateUser("Maria", Set.of(Role.OWNER), new Pin("2468"), OWNER_PIN));
         UserAccount mariaSignedIn = workflow.users.get(maria);
         // Ivan takes the owner role from Maria while she is still signed in with it.
-        workflow.updateUser.handle(new UpdateUser(maria, "Maria", Set.of(Role.FRONT_DESK), OWNER_PIN));
+        workflow.updateUser.handle(
+                new UpdateUser(maria, workflow.versionOf(maria), "Maria", Set.of(Role.FRONT_DESK), OWNER_PIN));
         workflow.session.actor = mariaSignedIn.toActor();
 
         assertKey(
@@ -145,7 +150,10 @@ class UserManagementScenarioTest {
         assertKey(
                 "access.denied",
                 () -> workflow.createUser.handle(new CreateUser("Oleg", Set.of(Role.MECHANIC), new Pin("1111"))));
-        assertKey("access.denied", () -> workflow.updateUser.handle(new UpdateUser(anna, "Anna", Set.of(Role.OWNER))));
+        assertKey(
+                "access.denied",
+                () -> workflow.updateUser.handle(
+                        new UpdateUser(anna, workflow.versionOf(anna), "Anna", Set.of(Role.OWNER))));
         assertKey("access.denied", () -> workflow.resetPin.handle(new ResetPin(owner.id(), new Pin("0000"))));
         assertKey("access.denied", () -> workflow.deactivate.handle(new DeactivateUser(owner.id())));
         assertKey("access.denied", () -> workflow.reactivate.handle(new ReactivateUser(owner.id())));
@@ -162,9 +170,11 @@ class UserManagementScenarioTest {
                 "hire",
                 pin -> workflow.createUser.handle(new CreateUser("Oleg", Set.of(Role.OWNER), new Pin("1111"), pin)),
                 "promote",
-                pin -> workflow.updateUser.handle(new UpdateUser(anna, "Anna", Set.of(Role.OWNER), pin)),
+                pin -> workflow.updateUser.handle(
+                        new UpdateUser(anna, workflow.versionOf(anna), "Anna", Set.of(Role.OWNER), pin)),
                 "demote",
-                pin -> workflow.updateUser.handle(new UpdateUser(maria, "Maria", Set.of(Role.MECHANIC), pin)),
+                pin -> workflow.updateUser.handle(
+                        new UpdateUser(maria, workflow.versionOf(maria), "Maria", Set.of(Role.MECHANIC), pin)),
                 "reset",
                 pin -> workflow.resetPin.handle(new ResetPin(maria, new Pin("1111"), pin)),
                 "let go",
@@ -193,7 +203,8 @@ class UserManagementScenarioTest {
         UserId maria =
                 workflow.createUser.handle(new CreateUser("Maria", Set.of(Role.OWNER), new Pin("2468"), OWNER_PIN));
 
-        workflow.updateUser.handle(new UpdateUser(maria, "Maria K.", Set.of(Role.OWNER, Role.MECHANIC)));
+        workflow.updateUser.handle(
+                new UpdateUser(maria, workflow.versionOf(maria), "Maria K.", Set.of(Role.OWNER, Role.MECHANIC)));
 
         assertThat(workflow.users.get(maria).roles()).containsExactlyInAnyOrder(Role.OWNER, Role.MECHANIC);
     }
@@ -251,8 +262,8 @@ class UserManagementScenarioTest {
     @Test
     void everyChangeOfAnAccountIsRecordedWithWhoDidIt() {
         UserId anna = workflow.createUser.handle(new CreateUser("Anna", Set.of(Role.FRONT_DESK), new Pin("2468")));
-        workflow.updateUser.handle(new UpdateUser(anna, "Anna K.", Set.of(Role.FRONT_DESK)));
-        workflow.updateUser.handle(new UpdateUser(anna, "Anna K.", Set.of(Role.MECHANIC)));
+        workflow.updateUser.handle(new UpdateUser(anna, workflow.versionOf(anna), "Anna K.", Set.of(Role.FRONT_DESK)));
+        workflow.updateUser.handle(new UpdateUser(anna, workflow.versionOf(anna), "Anna K.", Set.of(Role.MECHANIC)));
         workflow.resetPin.handle(new ResetPin(anna, new Pin("1111")));
         workflow.deactivate.handle(new DeactivateUser(anna));
         workflow.deactivate.handle(new DeactivateUser(anna));
@@ -285,5 +296,22 @@ class UserManagementScenarioTest {
         assertThatThrownBy(action)
                 .isInstanceOfSatisfying(
                         DomainException.class, e -> assertThat(e.messageKey()).isEqualTo(key));
+    }
+
+    // The command carries every role, so a list read before another change would quietly take that change back.
+    @Test
+    void anEditFromAnOutdatedListChangesNothing() {
+        UserId oleg = workflow.person("Oleg", "1111", Role.FRONT_DESK).id();
+        long shown = workflow.versionOf(oleg);
+        workflow.updateUser.handle(new UpdateUser(oleg, shown, "Oleg", Set.of(Role.MECHANIC)));
+        long events = workflow.accessEvents.lastSeq();
+
+        assertKey(
+                "user.stale",
+                () -> workflow.updateUser.handle(new UpdateUser(oleg, shown, "Oleg K.", Set.of(Role.FRONT_DESK))));
+
+        assertThat(workflow.users.get(oleg).roles()).containsExactly(Role.MECHANIC);
+        assertThat(workflow.users.get(oleg).displayName()).isEqualTo("Oleg");
+        assertThat(workflow.accessEvents.lastSeq()).isEqualTo(events);
     }
 }

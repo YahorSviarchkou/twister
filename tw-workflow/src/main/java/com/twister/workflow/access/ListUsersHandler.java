@@ -21,7 +21,8 @@ public class ListUsersHandler {
     public List<UserSummary> handle(ListUsers query) {
         changes.manager();
         return users.all().stream()
-                .map(account -> new UserSummary(account.id(), account.displayName(), account.roles(), account.active()))
+                .map(account -> new UserSummary(
+                        account.id(), account.displayName(), account.roles(), account.active(), account.version()))
                 .sorted(Comparator.comparing(UserSummary::active)
                         .reversed()
                         .thenComparing(UserSummary::displayName, String.CASE_INSENSITIVE_ORDER))

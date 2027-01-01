@@ -231,11 +231,14 @@ class SignInModeScenarioTest {
                 "access.owner.pinRequired",
                 () -> workflow.createUser.handle(new CreateUser("Boris", Set.of(Role.OWNER), null)));
         UserId staff = workflow.createUser.handle(new CreateUser("Boris", Set.of(Role.MECHANIC), null));
-        var promote = new UpdateUser(staff, "Boris", Set.of(Role.MECHANIC, Role.OWNER), OWNER_PIN);
+        var promote =
+                new UpdateUser(staff, workflow.versionOf(staff), "Boris", Set.of(Role.MECHANIC, Role.OWNER), OWNER_PIN);
         assertKey("access.owner.pinRequired", () -> workflow.updateUser.handle(promote));
 
         workflow.resetPin.handle(new ResetPin(staff, STAFF_PIN));
-        workflow.updateUser.handle(promote);
+        // The reset changed the account, so the list is read again.
+        workflow.updateUser.handle(
+                new UpdateUser(staff, workflow.versionOf(staff), "Boris", promote.roles(), OWNER_PIN));
         workflow.deactivate.handle(new DeactivateUser(staff, OWNER_PIN));
         workflow.reactivate.handle(new ReactivateUser(staff, OWNER_PIN));
 
@@ -288,8 +291,10 @@ class SignInModeScenarioTest {
         assertKey("access.user.pinFirst", () -> workflow.reactivate.handle(new ReactivateUser(boris)));
         assertKey(
                 "access.user.pinFirst",
-                () -> workflow.updateUser.handle(new UpdateUser(carl, "Carl", Set.of(Role.FRONT_DESK))));
-        workflow.updateUser.handle(new UpdateUser(carl, "Carl Ivanov", Set.of(Role.MECHANIC)));
+                () -> workflow.updateUser.handle(
+                        new UpdateUser(carl, workflow.versionOf(carl), "Carl", Set.of(Role.FRONT_DESK))));
+        workflow.updateUser.handle(
+                new UpdateUser(carl, workflow.versionOf(carl), "Carl Ivanov", Set.of(Role.MECHANIC)));
         assertThat(workflow.users.get(carl).displayName()).isEqualTo("Carl Ivanov");
 
         workflow.resetPin.handle(new ResetPin(boris, STAFF_PIN));
