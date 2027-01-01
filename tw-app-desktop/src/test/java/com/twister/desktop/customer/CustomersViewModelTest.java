@@ -482,6 +482,24 @@ class CustomersViewModelTest {
                 .orElseThrow();
     }
 
+    @Test
+    void aStoredCustomerDoesNotTakeOverFromTheOnePickedMeanwhile() {
+        var background = new HeldBackground();
+        var held = model(workflow, background);
+        held.shown();
+        background.finishAll();
+        held.selectedProperty().set(held.customers().getFirst());
+        background.finishAll();
+        CustomerId first = held.customers().getFirst().id();
+        CustomerMatch other = held.customers().getLast();
+
+        held.customerSaved(first);
+        held.selectedProperty().set(other);
+        background.finishAll();
+
+        assertThat(held.selectedProperty().get().id()).isEqualTo(other.id());
+    }
+
     // Issue 224: the orders, the total and the service book of the customer before stayed until the read ended.
     @Test
     void nothingOfThePreviousCustomerStaysWhileTheNextIsRead() {

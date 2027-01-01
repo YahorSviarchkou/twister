@@ -305,9 +305,12 @@ public class CustomersViewModel {
 
     private void readCustomer(CustomerId id, VehicleId pickVehicle) {
         errorKey.set(null);
+        CustomerMatch before = selected.get();
         background.run(
                 () -> show.handle(new ShowCustomer(id)),
                 customer -> {
+                    // Someone else picked meanwhile stays picked.
+                    boolean pick = sameCustomer(before, selected.get());
                     replace(() -> {
                         int index = indexOf(customer.id());
                         if (index < 0) {
@@ -315,14 +318,23 @@ public class CustomersViewModel {
                         } else {
                             customers.set(index, customer);
                         }
-                        selected.set(customer);
+                        if (pick) {
+                            selected.set(customer);
+                        }
                     });
+                    if (!pick) {
+                        return;
+                    }
                     cardOpen.set(true);
                     if (pickVehicle != null) {
                         selectedVehicle.set(vehicleById(pickVehicle));
                     }
                 },
-                refused -> errorKey.set(refused.messageKey()));
+                refused -> fail(sameCustomer(before, selected.get()), refused));
+    }
+
+    private static boolean sameCustomer(CustomerMatch before, CustomerMatch now) {
+        return before == null ? now == null : now != null && before.id().equals(now.id());
     }
 
     private void replace(Runnable change) {
@@ -395,6 +407,8 @@ public class CustomersViewModel {
     // An outdated read has nothing to tell.
     private void fail(boolean latest, DomainException refused) {
         if (latest) {
+            // Reads that run together may fail for the same reason; each is told.
+            errorKey.set(null);
             errorKey.set(refused.messageKey());
         }
     }
