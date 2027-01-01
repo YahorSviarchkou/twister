@@ -141,6 +141,9 @@ class DialogsTest {
                 .thenReturn(Fx.call(() -> new View<>(new Pane(), new Kept())));
         var opener = open(Kept.class);
         var openerOfInner = open(Kept.class);
+        Fx.run(() -> assertThat(((Stage) Window.getWindows().getLast()).getOwner())
+                .isNotNull()
+                .isNotEqualTo(owner));
         Fx.run(dialogs::suspend);
 
         Fx.run(owner::hide);

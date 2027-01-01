@@ -19,7 +19,8 @@ final class ActiveWindow {
                 .toList();
         return stages.stream()
                 .filter(Window::isFocused)
-                .findFirst()
+                // One window has the focus, but the headless platform leaves it with the earlier ones too.
+                .reduce((earlier, later) -> later)
                 .or(() -> stages.isEmpty() ? Optional.empty() : Optional.of(stages.getLast()));
     }
 
