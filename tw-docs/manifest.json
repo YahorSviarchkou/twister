@@ -239,6 +239,19 @@
       ]
     },
     {
+      "id": "adr-0012",
+      "title": "0012 One currency per installation",
+      "type": "md",
+      "section": "adr",
+      "path": "adr/0012-one-currency-per-installation.md",
+      "date": "2027-01-01",
+      "status": "Accepted",
+      "tags": [
+        "domain",
+        "money"
+      ]
+    },
+    {
       "id": "adr-template",
       "title": "ADR template",
       "type": "md",
