@@ -160,6 +160,20 @@ class RepairOrderSnapshotTest {
     }
 
     @Test
+    void tellingTheCustomerIsLoggedOnlyWhileTheVehicleWaits() {
+        RepairOrder order = TestOrders.ready();
+        order.recordCustomerTold(ContactChannel.PHONE, FRONT_DESK, NOW);
+
+        assertEquals(
+                List.of(new CustomerTold(ContactChannel.PHONE, FRONT_DESK, NOW)),
+                RepairOrder.restore(order.snapshot()).activities());
+        var error = assertThrows(
+                DomainException.class,
+                () -> TestOrders.inProgress().recordCustomerTold(ContactChannel.PHONE, FRONT_DESK, NOW));
+        assertEquals("order.contact.notReady", error.messageKey());
+    }
+
+    @Test
     void restoredOrderKeepsWorking() {
         RepairOrder restored = RepairOrder.restore(TestOrders.inProgress().snapshot());
 
@@ -290,6 +304,13 @@ class RepairOrderSnapshotTest {
             var earlier = new DiagnosticReport("Worn pads", Money.ZERO, MECHANIC, NOW);
 
             assertInconsistent(withActivities(base, List.of(new DiagnosisReplaced(earlier, MECHANIC, NOW))));
+        }
+
+        @Test
+        void rejectsACustomerToldOfAnOrderThatWasNeverReady() {
+            RepairOrder.Snapshot base = TestOrders.accepted().snapshot();
+
+            assertInconsistent(withActivities(base, List.of(new CustomerTold(ContactChannel.PHONE, FRONT_DESK, NOW))));
         }
 
         @Test
