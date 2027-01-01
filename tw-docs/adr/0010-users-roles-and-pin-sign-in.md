@@ -14,6 +14,7 @@
 - **Amended:** 2026-12-13 while implementing #143: a person without a PIN can set their first PIN from the shell, in either sign-in mode (see "Sign-in mode" below).
 - **Amended:** 2026-12-13 for #153: the sign-in mode is shown and switched in Settings, in its Sign-in section; the Staff screen shows only a short notice with a link to Settings while PIN sign-in is off (see "Sign-in mode" below).
 - **Amended:** 2026-12-24 while implementing #159: the summary of the orders (ShowSummary) joins the matrix with `ORDER_VIEW` (every role); it is the first allowed screen of every role.
+- **Amended:** 2027-01-01 while implementing #250: changes of who is an owner are confirmed with the PIN of the owner who makes them, and every change of a staff account is recorded (see "Changes of staff accounts" below).
 
 ## Context
 
@@ -57,13 +58,17 @@ We will have staff accounts with fixed roles, sign-in by PIN and a role-based pe
 - **Idle lock:** after 10 minutes without input the app locks and shows the sign-in screen (`twister.access.idle-lock`, `0` turns it off).
 - **First run:** with no accounts, the app asks for the owner's name and PIN. Setting up a first owner is refused once any account exists.
 - **Accounts** live in SQLite (`user_accounts`, `user_account_roles`). They are deactivated, never deleted, so that histories keep their authors. At least one active owner must remain, and an owner cannot change their own roles or deactivate themselves.
+- **Changes of staff accounts** (since #250):
+  - Creating an owner, giving or taking the owner role, and resetting the PIN of, deactivating or reactivating an owner ask for the PIN of the owner who does it. Other changes of staff ask for nothing more.
+  - A wrong PIN there, or a wrong current PIN when a person changes their own, counts together with wrong PINs at the sign-in against the one-minute lock.
+  - New accounts, changed roles (with the roles before and after), deactivation, reactivation and PIN resets are recorded in `access_events` in the same transaction; a changed name is not.
 - **No Spring Security** in the desktop: it is built for web requests and filters. Only `spring-security-crypto` is used, for the hashing.
 - **Recovery code** (since #41): every owner has one code of 8 symbols from `23456789ABCDEFGHJKMNPQRSTVWXYZ` (no look-alikes), shown as `XXXX-XXXX`, about 39 bits. It is shown once, when it is issued, and the owner confirms they saved it; the database keeps only a `{bcrypt}` hash. Input ignores case, spaces and hyphens and reads letters typed in the Russian or Ukrainian layout as the Latin letters on the same keys.
   - It is issued at first run, from the shell after re-entering the PIN (the old code dies at once), after each recovery, and offered at sign-in to an owner without a confirmed code.
   - The window lets the owner copy the code (since #154) and advises a password manager or paper, away from this PC's unprotected files.
   - "Forgot PIN?" under the PIN field, while an owner is picked, takes the code and a new PIN, signs the owner in and issues a new code: a code works once. It resets only that owner's PIN and changes no roles or accounts. Wrong codes count together with wrong PINs against the one-minute lock; a malformed code is not counted.
   - Deactivating an owner, removing the owner role, or another owner resetting their PIN deletes the code; changing one's own PIN keeps it. An owner cannot reset their own PIN in Staff.
-  - Recoveries and owner PIN resets are recorded in `access_events`, numbered in the order they are stored. Every other owner sees them once at their next sign-in, read by that number rather than by time, as the PC clock may go back; an owner's tile says for seven days that the PIN was changed with the recovery code.
+  - Recoveries and owner PIN resets are recorded in `access_events`, numbered in the order they are stored. Every owner except the one who did it sees them once at their next sign-in, so an owner whose PIN was reset by another learns of it (since #250); they are read by that number rather than by time, as the PC clock may go back; an owner's tile says for seven days that the PIN was changed with the recovery code.
   - Recovery is available only at the PC, never through the LAN server (ADR 0006) or a future web client. There is no vendor master code and no reset flag. SMS is never used for recovery; email recovery belongs to the cloud phase and its own ADR.
 
 ## Threat model
