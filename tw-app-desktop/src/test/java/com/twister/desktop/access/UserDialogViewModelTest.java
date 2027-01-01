@@ -10,7 +10,9 @@ import com.twister.domain.access.Role;
 import com.twister.domain.access.SignInMode;
 import com.twister.domain.access.UserAccount;
 import com.twister.workflow.access.AccessTestWorkflow;
+import com.twister.workflow.access.CreateUser;
 import com.twister.workflow.access.UserSummary;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -140,6 +142,20 @@ class UserDialogViewModelTest {
         model.save();
         assertThat(model.savedProperty().get()).isTrue();
         assertThat(workflow.users.get(anna.id()).isActiveOwner()).isTrue();
+    }
+
+    @Test
+    void someoneWithoutAPinIsSentToSetOneBeforeBecomingAnOwner() {
+        workflow.accessSettings.save(new AccessSettings(SignInMode.NAME_PICK, 0));
+        modes.refresh();
+        var anna = workflow.createUser.handle(new CreateUser("Anna", Set.of(Role.FRONT_DESK), null));
+        model.edit(new UserSummary(anna, "Anna", Set.of(Role.FRONT_DESK), true));
+        model.roleProperty(Role.OWNER).set(true);
+        model.ownerPinProperty().set("1357");
+
+        model.save();
+
+        assertThat(model.errorKeyProperty().get()).isEqualTo("userDialog.ownerNeedsPin");
     }
 
     @Test
