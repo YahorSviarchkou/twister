@@ -168,12 +168,13 @@ public class OrdersView {
         presetChip.managedProperty().bind(presetChip.visibleProperty());
         model.presetProperty().addListener((observable, before, preset) -> {
             showPreset(preset);
-            boolean owed = OrdersPreset.OWED.equals(preset);
-            owedFilter.setSelected(owed);
-            // The debt matters there, not what the work cost.
-            estimateColumn.setText(messages.get(owed ? "orders.column.due.amount" : "orders.column.estimate"));
+            owedFilter.setSelected(OrdersPreset.OWED.equals(preset));
             showEmpty(model.emptyProperty().get());
         });
+        // Among the debts the amount due matters, not what the work cost.
+        model.amountsDueProperty()
+                .addListener((observable, before, due) -> estimateColumn.setText(
+                        messages.get(due ? "orders.column.due.amount" : "orders.column.estimate")));
         searchAsYouType();
         columns();
         table.setItems(model.rows());
@@ -348,9 +349,7 @@ public class OrdersView {
         text(
                 estimateColumn,
                 row -> MoneyFormat.format(
-                        OrdersPreset.OWED.equals(model.presetProperty().get())
-                                ? row.balance().due()
-                                : row.estimateTotal(),
+                        model.amountsDueProperty().get() ? row.balance().due() : row.estimateTotal(),
                         messages.locale()),
                 "tw-num",
                 "tw-money");

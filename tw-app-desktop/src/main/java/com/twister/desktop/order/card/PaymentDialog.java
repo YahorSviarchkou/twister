@@ -96,19 +96,7 @@ public class PaymentDialog {
         bindMethods();
 
         var mode = model.modeProperty();
-        // Nothing is due at the handover: there is nothing to pay and nothing to explain.
-        showWhen(
-                payment,
-                Bindings.createBooleanBinding(
-                        () -> mode.get() != PaymentDialogViewModel.Mode.HAND_OVER
-                                || model.cardProperty().get() != null
-                                        && model.cardProperty()
-                                                .get()
-                                                .order()
-                                                .balance()
-                                                .isOwed(),
-                        mode,
-                        model.cardProperty()));
+        showWhen(payment, model.payableProperty());
         showWhen(
                 noteBox,
                 mode.isNotEqualTo(PaymentDialogViewModel.Mode.HAND_OVER).or(model.debtProperty()));

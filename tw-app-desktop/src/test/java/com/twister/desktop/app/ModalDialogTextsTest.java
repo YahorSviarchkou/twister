@@ -385,7 +385,6 @@ abstract class ModalDialogTextsTest {
                 .filter(scene -> cutOff(scene).isEmpty() && outside(scene).isEmpty()));
     }
 
-
     private static OrderCard readyOrder() {
         var now = Instant.parse("2026-12-05T10:00:00Z");
         var mechanic = UserId.newId();
