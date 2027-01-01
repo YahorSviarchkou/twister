@@ -22,7 +22,12 @@ public class ListUsersHandler {
         changes.manager();
         return users.all().stream()
                 .map(account -> new UserSummary(
-                        account.id(), account.displayName(), account.roles(), account.active(), account.version()))
+                        account.id(),
+                        account.displayName(),
+                        account.roles(),
+                        account.active(),
+                        account.hasPin(),
+                        account.version()))
                 .sorted(Comparator.comparing(UserSummary::active)
                         .reversed()
                         .thenComparing(UserSummary::displayName, String.CASE_INSENSITIVE_ORDER))

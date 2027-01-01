@@ -24,9 +24,12 @@ import com.twister.workflow.order.DueFilter;
 import com.twister.workflow.order.OrderCard;
 import com.twister.workflow.order.OrderCounts;
 import com.twister.workflow.order.OrderQueries;
+import com.twister.workflow.order.PersonAction;
 import com.twister.workflow.order.StatusEntry;
 import com.twister.workflow.shared.TextFolding;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.EnumMap;
@@ -125,6 +128,80 @@ public class InMemoryOrderQueries implements OrderQueries {
     @Override
     public Optional<OrderCard> details(OrderId id, LocalDate today) {
         return orders.find(id).map(order -> card(order, today));
+    }
+
+    // In the order the contract gives to entries of the same moment.
+    @Override
+    public List<PersonAction> recentBy(UserId person, int limit) {
+        return orders.all().stream()
+                .sorted(Comparator.comparing(
+                                (RepairOrder order) -> order.number().year())
+                        .thenComparing(order -> order.number().sequence())
+                        .reversed())
+                .flatMap(order -> actions(order, person))
+                .sorted(Comparator.comparing(PersonAction::at).reversed())
+                .limit(limit)
+                .toList();
+    }
+
+    private Stream<PersonAction> actions(RepairOrder order, UserId person) {
+        List<PersonAction> actions = new ArrayList<>();
+        var by = new Object() {
+            void add(UserId who, Instant at, PersonAction.What what) {
+                if (who.equals(person)) {
+                    actions.add(new PersonAction(order.id(), order.number(), at, what));
+                }
+            }
+        };
+        List<WorkItem> items = order.items().reversed();
+        order.history()
+                .reversed()
+                .forEach(change -> by.add(
+                        change.by(),
+                        change.at(),
+                        new PersonAction.OrderMoved(change.from(), change.to(), change.note())));
+        for (WorkItem item : items) {
+            String service = namesThen.get(item.id()).service();
+            item.history()
+                    .reversed()
+                    .forEach(change -> by.add(
+                            change.by(),
+                            change.at(),
+                            new PersonAction.ItemMoved(service, change.from(), change.to(), change.note())));
+        }
+        order.diagnosis()
+                .ifPresent(report ->
+                        by.add(report.diagnosedBy(), report.at(), new PersonAction.Diagnosed(report.findings())));
+        activities(order, DiagnosisReplaced.class).toList().reversed().stream()
+                .map(DiagnosisReplaced::previous)
+                .forEach(report ->
+                        by.add(report.diagnosedBy(), report.at(), new PersonAction.Diagnosed(report.findings())));
+        order.approval()
+                .ifPresent(approval -> by.add(
+                        approval.recordedBy(), approval.at(), new PersonAction.EstimateApproved(approval.channel())));
+        for (WorkItem item : items) {
+            item.approval()
+                    .ifPresent(approval -> by.add(
+                            approval.recordedBy(),
+                            approval.at(),
+                            new PersonAction.ExtraWorkApproved(
+                                    namesThen.get(item.id()).service(), approval.channel())));
+        }
+        order.activities().reversed().forEach(activity -> {
+            switch (activity) {
+                case DueDateMoved move ->
+                    by.add(move.by(), move.at(), new PersonAction.DueDateMoved(move.from(), move.to()));
+                case CustomerTold told -> by.add(told.by(), told.at(), new PersonAction.CustomerTold(told.channel()));
+                case DiagnosisReplaced replaced -> {} // the diagnosis itself is above
+            }
+        });
+        order.payments()
+                .reversed()
+                .forEach(payment -> by.add(
+                        payment.recordedBy(),
+                        payment.at(),
+                        new PersonAction.PaymentRecorded(payment.kind(), payment.amount(), payment.note())));
+        return actions.stream();
     }
 
     private static boolean matchesDue(RepairOrder order, LocalDate today, DueFilter due) {

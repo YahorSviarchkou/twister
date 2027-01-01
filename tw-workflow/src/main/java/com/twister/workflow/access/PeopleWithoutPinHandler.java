@@ -24,7 +24,12 @@ public class PeopleWithoutPinHandler {
                 .filter(account -> account.active() && !account.hasPin())
                 .sorted(Comparator.comparing(UserAccount::displayName, String.CASE_INSENSITIVE_ORDER))
                 .map(account -> new UserSummary(
-                        account.id(), account.displayName(), account.roles(), account.active(), account.version()))
+                        account.id(),
+                        account.displayName(),
+                        account.roles(),
+                        account.active(),
+                        account.hasPin(),
+                        account.version()))
                 .toList();
     }
 }

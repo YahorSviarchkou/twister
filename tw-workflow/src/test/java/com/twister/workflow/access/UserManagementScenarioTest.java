@@ -38,8 +38,14 @@ class UserManagementScenarioTest {
         assertThat(workflow.listUsers.handle(new ListUsers()))
                 .containsExactly(
                         new UserSummary(
-                                anna, "Anna", Set.of(Role.FRONT_DESK, Role.MECHANIC), true, workflow.versionOf(anna)),
-                        new UserSummary(owner.id(), "Ivan", Set.of(Role.OWNER), true, workflow.versionOf(owner.id())));
+                                anna,
+                                "Anna",
+                                Set.of(Role.FRONT_DESK, Role.MECHANIC),
+                                true,
+                                true,
+                                workflow.versionOf(anna)),
+                        new UserSummary(
+                                owner.id(), "Ivan", Set.of(Role.OWNER), true, true, workflow.versionOf(owner.id())));
         assertThat(workflow.signIn.handle(new SignIn(anna, new Pin("2468")))).isInstanceOf(SignInResult.SignedIn.class);
     }
 
