@@ -5,6 +5,7 @@ import com.twister.desktop.order.card.OrderCardView;
 import com.twister.desktop.shared.IntakeStarter;
 import com.twister.desktop.shared.ui.MoneyFormat;
 import com.twister.desktop.shared.ui.MoneyLabel;
+import com.twister.desktop.shared.ui.PageNumbers;
 import com.twister.desktop.shared.ui.SectionHeader;
 import com.twister.desktop.shared.ui.StatusChip;
 import com.twister.desktop.vehicle.VehicleTypeNames;
@@ -57,9 +58,11 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
+import javafx.scene.control.ToggleButton;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -125,7 +128,10 @@ public class CustomersView {
     private Label customersEmpty;
 
     @FXML
-    private HBox pager;
+    private FlowPane pager;
+
+    @FXML
+    private HBox pageButtons;
 
     @FXML
     private Label pageRange;
@@ -366,6 +372,27 @@ public class CustomersView {
         pageRange.setText(messages.get("customers.page", page.from(), page.to(), page.total()));
         previousPage.setDisable(!page.hasPrevious());
         nextPage.setDisable(!page.hasNext());
+        pageButtons
+                .getChildren()
+                .setAll(PageNumbers.around(page.page(), page.pages()).stream()
+                        .map(number -> number == PageNumbers.GAP ? new Label("…") : pageButton(number, page.page()))
+                        .toList());
+        pageButtons.setVisible(page.pages() > 1);
+        pageButtons.setManaged(page.pages() > 1);
+    }
+
+    private Node pageButton(int number, int current) {
+        var button = new ToggleButton(counts.format(number));
+        button.setSelected(number == current);
+        button.getStyleClass().add("tw-page-number");
+        button.setMinWidth(Region.USE_PREF_SIZE);
+        button.setAccessibleText(messages.get("customers.page.number", number));
+        button.setOnAction(event -> {
+            // The button of the page shown stays pressed.
+            button.setSelected(number == current);
+            model.openPage(number);
+        });
+        return button;
     }
 
     // Watches orders only while on screen: the navigator keeps the screens behind the order card.

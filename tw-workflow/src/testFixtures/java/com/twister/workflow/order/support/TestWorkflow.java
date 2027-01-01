@@ -30,6 +30,7 @@ import com.twister.workflow.order.ChangeWorkItemStatusHandler;
 import com.twister.workflow.order.CloseWithoutRepairHandler;
 import com.twister.workflow.order.DeclineEstimateHandler;
 import com.twister.workflow.order.DeclineExtraWorkHandler;
+import com.twister.workflow.order.FindOrderHandler;
 import com.twister.workflow.order.HandOverOrder;
 import com.twister.workflow.order.HandOverOrderHandler;
 import com.twister.workflow.order.OfferedWork;
@@ -100,6 +101,7 @@ public class TestWorkflow {
 
     public final InMemorySpareDao spares = new InMemorySpareDao();
     public final ShowBoardHandler showBoard;
+    public final FindOrderHandler find;
     public final ShowSummaryHandler showSummary;
     public final OpenOrderHandler openOrder;
     public final ShowCustomerOrdersHandler customerOrders;
@@ -130,6 +132,7 @@ public class TestWorkflow {
         recordPayment = new RecordPaymentHandler(changes);
         changeDueDate = new ChangeDueDateHandler(changes, clock);
         showBoard = new ShowBoardHandler(queries, subjects, session, access, clock);
+        find = new FindOrderHandler(queries, session, access, clock);
         showSummary = new ShowSummaryHandler(queries, subjects, session, access, clock);
         openOrder = new OpenOrderHandler(queries, store, subjects, session, access, clock);
         customerOrders = new ShowCustomerOrdersHandler(queries, subjects, session, access, clock);

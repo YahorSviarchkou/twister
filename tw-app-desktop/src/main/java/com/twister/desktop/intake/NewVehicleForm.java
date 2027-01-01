@@ -42,8 +42,7 @@ public class NewVehicleForm {
     private final StringProperty errorKey = new SimpleStringProperty();
     // Grows whenever the form is opened or closed, so a late answer can tell that its input is gone.
     private int entry;
-    private final ObservableValue<List<String>> missingFields = FormFields.missingFields(new RequiredField(
-            "intake.required.vehicleName", name.map(String::isBlank).orElse(true)));
+    private final ObservableValue<List<String>> missingFields;
 
     NewVehicleForm(
             RegisterVehicleHandler register,
@@ -55,6 +54,11 @@ public class NewVehicleForm {
         saving = new Operation(background);
         this.clock = clock;
         typeAndBrand = new TypeAndBrand(choices, addBrand, background);
+        missingFields = FormFields.missingFields(
+                new RequiredField(
+                        "intake.vehicle.type", typeAndBrand.typeProperty().isNull()),
+                new RequiredField(
+                        "intake.required.vehicleName", name.map(String::isBlank).orElse(true)));
     }
 
     /**

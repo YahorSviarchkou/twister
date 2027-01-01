@@ -30,15 +30,6 @@ class VehicleDialogViewModelTest {
     }
 
     @Test
-    void tracksMissingFieldsInFormOrder() {
-        assertThat(model.missingFieldsProperty().getValue()).containsExactly("vehicleDialog.name");
-
-        model.nameProperty().set("Blue Merida");
-
-        assertThat(model.missingFieldsProperty().getValue()).isEmpty();
-    }
-
-    @Test
     void picksASeededTypeAndAKnownBrandTypedInAnotherCase() {
         var fields = model.typeAndBrand();
         assertThat(fields.types())
@@ -152,5 +143,17 @@ class VehicleDialogViewModelTest {
         assertThat(held.waiting()).isOne();
         held.finishAll();
         assertThat(slow.savedProperty().get()).isNotNull();
+    }
+
+    @Test
+    void tracksMissingFieldsInFormOrder() {
+        model.load();
+        assertThat(model.missingFieldsProperty().getValue())
+                .containsExactly("vehicleDialog.name", "vehicleDialog.type");
+
+        model.nameProperty().set("Blue Merida");
+        model.typeAndBrand().typeProperty().set(model.typeAndBrand().types().getFirst());
+
+        assertThat(model.missingFieldsProperty().getValue()).isEmpty();
     }
 }

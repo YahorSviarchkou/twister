@@ -55,10 +55,6 @@
     -fx-font-family: "IBM Plex Sans SmBld";
 }
 
-.tw-intake-matches {
-    -fx-pref-height: 200px;
-}
-
 .tw-intake-card,
 .tw-intake-vehicle {
     -fx-spacing: 14px;

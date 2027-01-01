@@ -58,6 +58,8 @@ public class IntakeView {
 
     // Long enough to skip the searches of a number typed digit by digit, short enough to feel immediate.
     private static final Duration SEARCH_PAUSE = Duration.millis(250);
+    private static final double MATCH_HEIGHT = 52;
+    private static final int MATCHES_SHOWN = 5;
     private static final KeyCombination ACCEPT = new KeyCodeCombination(KeyCode.S, KeyCombination.SHORTCUT_DOWN);
 
     private final IntakeViewModel model;
@@ -86,6 +88,9 @@ public class IntakeView {
 
     @FXML
     private ListView<CustomerMatch> matches;
+
+    @FXML
+    private Label matchesHint;
 
     @FXML
     private VBox newCustomer;
@@ -158,6 +163,9 @@ public class IntakeView {
 
     @FXML
     private Label vehicleNameLabel;
+
+    @FXML
+    private Label vehicleTypeLabel;
 
     @FXML
     private Label vehicleBrandLabel;
@@ -310,6 +318,12 @@ public class IntakeView {
         query.textProperty().addListener((observable, before, now) -> pause.playFromStart());
         matches.setItems(model.matches());
         matches.setCellFactory(list -> new MatchCell());
+        // As high as its rows, so that one match does not push the vehicle step down; more than a few scroll.
+        matches.setFixedCellSize(MATCH_HEIGHT);
+        matches.prefHeightProperty()
+                .bind(Bindings.createDoubleBinding(
+                        () -> Math.min(model.matches().size(), MATCHES_SHOWN) * MATCH_HEIGHT + 2, model.matches()));
+        matches.minHeightProperty().bind(matches.prefHeightProperty());
         matches.setOnMouseClicked(event -> chooseSelectedMatch());
         matches.setOnKeyPressed(event -> {
             if (event.getCode() == KeyCode.ENTER) {
@@ -317,7 +331,7 @@ public class IntakeView {
             }
         });
         query.setOnKeyPressed(event -> {
-            if (event.getCode() == KeyCode.DOWN && !model.matches().isEmpty()) {
+            if (event.getCode() == KeyCode.DOWN && model.matchesAreCurrent()) {
                 matches.requestFocus();
                 matches.getSelectionModel().selectFirst();
             }
@@ -328,6 +342,7 @@ public class IntakeView {
         showWhen(customerSearch, chosen.isNull().and(customerForm.openProperty().not()));
         showWhen(nobodyFound, model.nobodyFoundProperty());
         showWhen(matches, Bindings.isNotEmpty(model.matches()));
+        showWhen(matchesHint, Bindings.isNotEmpty(model.matches()));
         showWhen(newCustomer, customerForm.openProperty());
         showWhen(customerCard, chosen.isNotNull());
         surname.textProperty().bindBidirectional(customerForm.surnameProperty());
@@ -396,8 +411,10 @@ public class IntakeView {
         vehicleYear.textProperty().bindBidirectional(vehicleForm.yearProperty());
         var fields = new FormFields(messages, vehicleError, vehicleForm.errorKeyProperty(), this::vehicleField);
         fields.field(vehicleNameLabel, vehicleName);
+        fields.field(vehicleTypeLabel, vehicleType, vehicleType.valueProperty());
         fields.field(vehicleBrandLabel, vehicleBrand, vehicleForm.typeAndBrand().brandNameProperty());
         fields.field(vehicleYearLabel, vehicleYear);
+        fields.required(vehicleTypeLabel);
         fields.required(vehicleNameLabel);
         fields.submit(saveVehicle, vehicleNeeded, vehicleForm.missingFieldsProperty(), vehicleForm.busyProperty());
 
@@ -495,10 +512,7 @@ public class IntakeView {
     }
 
     private void chooseSelectedMatch() {
-        CustomerMatch match = matches.getSelectionModel().getSelectedItem();
-        if (match != null) {
-            model.choose(match);
-        }
+        model.chooseMatch(matches.getSelectionModel().getSelectedItem());
     }
 
     @FXML

@@ -16,6 +16,7 @@
 <?import javafx.scene.layout.Pane?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
+<?import com.twister.desktop.shared.ui.ColumnsPane?>
 <?import com.twister.desktop.shared.ui.GrowingTextArea?>
 <?import com.twister.desktop.shared.ui.SectionHeader?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
@@ -52,7 +53,9 @@
                                 </HBox>
                                 <Label fx:id="nobodyFound" text="%intake.search.nobody" styleClass="tw-intake-hint"
                                        wrapText="true"/>
-                                <ListView fx:id="matches" styleClass="tw-intake-matches"/>
+                                <ListView fx:id="matches"/>
+                                <Label fx:id="matchesHint" text="%intake.search.hint" styleClass="tw-intake-hint"
+                                       wrapText="true"/>
                             </VBox>
                             <VBox fx:id="newCustomer" spacing="8">
                                 <GridPane hgap="12" vgap="4">
@@ -119,38 +122,38 @@
                                    styleClass="tw-intake-hint" wrapText="true"/>
                             <FlowPane fx:id="vehicles" hgap="8" vgap="8"/>
                             <VBox fx:id="newVehicle" spacing="8">
-                                <GridPane hgap="12" vgap="4">
-                                    <columnConstraints>
-                                        <ColumnConstraints percentWidth="25"/>
-                                        <ColumnConstraints percentWidth="20"/>
-                                        <ColumnConstraints percentWidth="20"/>
-                                        <ColumnConstraints percentWidth="23"/>
-                                        <ColumnConstraints percentWidth="12"/>
-                                    </columnConstraints>
-                                    <Label fx:id="vehicleNameLabel" text="%intake.vehicle.name" styleClass="tw-field-label"
-                                           GridPane.columnIndex="0" GridPane.rowIndex="0"/>
-                                    <VBox GridPane.columnIndex="0" GridPane.rowIndex="1">
-                                        <TextField fx:id="vehicleName"/>
+                                <!-- Two columns, one on a narrow window; the width keeps a third from forming. -->
+                                <ColumnsPane maxWidth="880">
+                                    <VBox spacing="4" minWidth="300">
+                                        <Label fx:id="vehicleTypeLabel" text="%intake.vehicle.type"
+                                               styleClass="tw-field-label"/>
+                                        <ComboBox fx:id="vehicleType" maxWidth="Infinity"/>
                                     </VBox>
-                                    <Label text="%intake.vehicle.type" styleClass="tw-field-label"
-                                           GridPane.columnIndex="1" GridPane.rowIndex="0"/>
-                                    <ComboBox fx:id="vehicleType" maxWidth="Infinity"
-                                              GridPane.columnIndex="1" GridPane.rowIndex="1"/>
-                                    <Label fx:id="vehicleBrandLabel" text="%intake.vehicle.brand" styleClass="tw-field-label"
-                                           GridPane.columnIndex="2" GridPane.rowIndex="0"/>
-                                    <VBox GridPane.columnIndex="2" GridPane.rowIndex="1">
+                                    <VBox spacing="4" minWidth="300">
+                                        <Label fx:id="vehicleNameLabel" text="%vehicleDialog.name"
+                                               styleClass="tw-field-label"/>
+                                        <TextField fx:id="vehicleName" promptText="%vehicleDialog.name.prompt"/>
+                                        <Label text="%vehicleDialog.name.hint" styleClass="tw-intake-hint"
+                                               wrapText="true" minHeight="-Infinity"/>
+                                    </VBox>
+                                    <VBox spacing="4" minWidth="300">
+                                        <Label fx:id="vehicleBrandLabel" text="%intake.vehicle.brand"
+                                               styleClass="tw-field-label"/>
                                         <ComboBox fx:id="vehicleBrand" editable="true" maxWidth="Infinity"
                                                   promptText="%vehicle.brand.pickOrType"/>
                                     </VBox>
-                                    <Label text="%intake.vehicle.model" styleClass="tw-field-label"
-                                           GridPane.columnIndex="3" GridPane.rowIndex="0"/>
-                                    <TextField fx:id="vehicleModel" GridPane.columnIndex="3" GridPane.rowIndex="1"/>
-                                    <Label fx:id="vehicleYearLabel" text="%intake.vehicle.year" styleClass="tw-field-label"
-                                           GridPane.columnIndex="4" GridPane.rowIndex="0"/>
-                                    <VBox GridPane.columnIndex="4" GridPane.rowIndex="1">
-                                        <TextField fx:id="vehicleYear" styleClass="tw-num"/>
-                                    </VBox>
-                                </GridPane>
+                                    <HBox spacing="12" minWidth="300">
+                                        <VBox spacing="4" HBox.hgrow="ALWAYS">
+                                            <Label text="%intake.vehicle.model" styleClass="tw-field-label"/>
+                                            <TextField fx:id="vehicleModel"/>
+                                        </VBox>
+                                        <VBox spacing="4">
+                                            <Label fx:id="vehicleYearLabel" text="%intake.vehicle.year"
+                                                   styleClass="tw-field-label"/>
+                                            <TextField fx:id="vehicleYear" prefColumnCount="6" styleClass="tw-num"/>
+                                        </VBox>
+                                    </HBox>
+                                </ColumnsPane>
                                 <Label fx:id="vehicleError" styleClass="tw-error" wrapText="true"
                                        minHeight="-Infinity"/>
                                 <HBox spacing="8" alignment="CENTER_LEFT">

@@ -3,6 +3,7 @@ package com.twister.desktop.shell;
 import com.twister.desktop.access.DesktopSession;
 import com.twister.desktop.shared.Background;
 import com.twister.desktop.shared.IntakeStarter;
+import com.twister.desktop.shared.OrderOpener;
 import com.twister.domain.access.Actor;
 import com.twister.domain.access.Permission;
 import com.twister.domain.access.Role;
@@ -50,6 +51,7 @@ public class ShellViewModel {
     private BooleanSupplier setPinDialog = () -> false;
     private Runnable recoveryCodeDialog = () -> {};
     private IntakeStarter intake;
+    private OrderOpener orders;
     private UserId lastSignedIn;
 
     public ShellViewModel(
@@ -79,6 +81,37 @@ public class ShellViewModel {
     public List<MenuSection> menuFor(Actor actor) {
         return menu.filter(item -> item.requires().isEmpty()
                 || item.requires().stream().anyMatch(permission -> access.allows(actor, permission)));
+    }
+
+    /** What finds an order by its number; {@code null} while the app has no orders, which hides the field. */
+    public void setOrderOpener(OrderOpener orders) {
+        this.orders = orders;
+    }
+
+    public boolean mayFindOrder(Actor actor) {
+        return orders != null && access.allows(actor, Permission.ORDER_VIEW);
+    }
+
+    /**
+     * Opens the card of the order with this number, scanned from a tag or typed.
+     *
+     * @param onOpened the field is done with
+     * @param onFailed receives the message key that says why no card opened
+     */
+    public void findOrder(String number, Runnable onOpened, Consumer<String> onFailed) {
+        if (orders == null || number == null || number.isBlank()) {
+            return;
+        }
+        orders.open(
+                number,
+                opened -> {
+                    if (opened) {
+                        onOpened.run();
+                    } else {
+                        onFailed.accept("shell.findOrder.none");
+                    }
+                },
+                onFailed);
     }
 
     /** The keys this person may use from any screen. */

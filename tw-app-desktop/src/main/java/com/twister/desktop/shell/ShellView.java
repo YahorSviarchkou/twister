@@ -10,6 +10,7 @@ import com.twister.desktop.access.RecoveryCodeOfferDialog;
 import com.twister.desktop.access.SignInPrompts;
 import com.twister.desktop.access.SignInView;
 import com.twister.desktop.shared.IntakeStarter;
+import com.twister.desktop.shared.OrderOpener;
 import com.twister.desktop.shell.NavigationSection.Placement;
 import com.twister.domain.access.Actor;
 import com.twister.domain.access.RecoveryCode;
@@ -42,7 +43,11 @@ import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
+import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCodeCombination;
+import javafx.scene.input.KeyCombination;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.Region;
@@ -64,6 +69,7 @@ import org.springframework.beans.factory.ObjectProvider;
 @FxView
 public class ShellView {
 
+    private static final KeyCombination FIND_ORDER = new KeyCodeCombination(KeyCode.F, KeyCombination.SHORTCUT_DOWN);
     private static final PseudoClass CURRENT = PseudoClass.getPseudoClass("current");
     private static final PseudoClass COLLAPSED = PseudoClass.getPseudoClass("collapsed");
     private static final Insets DIVIDER_MARGIN = new Insets(10, 14, 10, 14);
@@ -138,6 +144,9 @@ public class ShellView {
     private Button newOrder;
 
     @FXML
+    private TextField findOrder;
+
+    @FXML
     private StackPane overlay;
 
     private final Map<NavigationItem, Button> menuButtons = new LinkedHashMap<>();
@@ -158,10 +167,12 @@ public class ShellView {
             ViewLoader views,
             Dialogs dialogs,
             FxMessages messages,
-            ObjectProvider<IntakeStarter> intake) {
+            ObjectProvider<IntakeStarter> intake,
+            ObjectProvider<OrderOpener> orders) {
         this.notifier = notifier;
         this.model = model;
         model.setIntakeStarter(intake.getIfAvailable());
+        model.setOrderOpener(orders.getIfAvailable());
         this.session = session;
         this.prompts = prompts;
         this.navigator = navigator;
@@ -217,6 +228,20 @@ public class ShellView {
     }
 
     @FXML
+    void findOrder() {
+        String number = findOrder.getText();
+        model.findOrder(
+                number,
+                () -> {
+                    // The next number may be half typed already.
+                    if (number.equals(findOrder.getText())) {
+                        findOrder.clear();
+                    }
+                },
+                notifier::error);
+    }
+
+    @FXML
     void toggleMenu() {
         model.sideMenu().toggle();
     }
@@ -267,6 +292,8 @@ public class ShellView {
         shell.setVisible(true);
         showPerson(actor);
         display(newOrder, model.mayStartOrder(actor));
+        findOrder.clear();
+        display(findOrder, model.mayFindOrder(actor));
         renewRecoveryCode.setVisible(model.mayRenewRecoveryCode(actor));
         model.loadWorkshopName();
         List<MenuSection> sections = model.menuFor(actor);
@@ -374,6 +401,12 @@ public class ShellView {
 
     // Only the actions of the signed-in person, so the keys do nothing their roles do not allow.
     private void shortcut(KeyEvent event) {
+        if (FIND_ORDER.match(event) && findOrder.isVisible()) {
+            event.consume();
+            findOrder.requestFocus();
+            findOrder.selectAll();
+            return;
+        }
         actions.stream()
                 .filter(action -> action.shortcut().match(event))
                 .findFirst()

@@ -153,4 +153,24 @@ class OrderBoardScenarioTest {
                 .map(BoardRow::id)
                 .toList();
     }
+
+    @Test
+    void theWholeNumberFindsTheOrderInAnyStatus() {
+        OrderId id = workflow.newOrder();
+        String number = workflow.stored(id).number().toString();
+        workflow.newOrder();
+
+        assertThat(workflow.find.handle(new FindOrder(" " + number + "\n"))).contains(id);
+        workflow.cancel(id, "Changed mind");
+        assertThat(workflow.find.handle(new FindOrder(number))).contains(id);
+
+        String sequence = number.substring(number.indexOf('-') + 1);
+        for (String other : List.of(sequence, "1999-" + sequence, "Petrova", "", "-")) {
+            assertThat(workflow.find.handle(new FindOrder(other))).as(other).isEmpty();
+        }
+        assertThat(workflow.find.handle(new FindOrder(null))).isEmpty();
+        var nobody =
+                new FindOrderHandler(workflow.queries, workflow.session, (actor, permission) -> false, workflow.clock);
+        assertThatThrownBy(() -> nobody.handle(new FindOrder(number))).isInstanceOf(AccessDeniedException.class);
+    }
 }

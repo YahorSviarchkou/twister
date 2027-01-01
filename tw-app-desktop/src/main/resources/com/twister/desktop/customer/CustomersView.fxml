@@ -40,20 +40,21 @@
                     <TableColumn fx:id="ordersColumn" text="%customers.column.orders" sortable="false"/>
                 </columns>
             </TableView>
-            <HBox fx:id="pager" spacing="8" alignment="CENTER_RIGHT">
+            <FlowPane fx:id="pager" hgap="8" vgap="8" alignment="CENTER_RIGHT">
                 <Label fx:id="pageRange" styleClass="tw-num, tw-muted"/>
                 <Button fx:id="previousPage" text="%customers.page.previous" onAction="#previousPage">
                     <graphic>
                         <FontIcon iconLiteral="fth-chevron-left"/>
                     </graphic>
                 </Button>
+                <HBox fx:id="pageButtons" spacing="4" alignment="CENTER"/>
                 <Button fx:id="nextPage" text="%customers.page.next" onAction="#nextPage"
                         contentDisplay="RIGHT">
                     <graphic>
                         <FontIcon iconLiteral="fth-chevron-right"/>
                     </graphic>
                 </Button>
-            </HBox>
+            </FlowPane>
         </VBox>
         <ScrollPane fx:id="card" minWidth="420" fitToWidth="true">
             <VBox spacing="12">

@@ -467,6 +467,7 @@ abstract class ModalDialogTextsTest {
                 "The black city bike with a child seat and two baskets",
                 "Brakes squeal",
                 new Money(1_250_000),
+                true,
                 new Balance(new Money(1_255_000), new Money(100_000)),
                 now,
                 LocalDate.of(2026, 12, 8),

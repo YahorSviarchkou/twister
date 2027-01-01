@@ -92,6 +92,13 @@ class CustomersViewModelTest {
         model.nextPage();
 
         assertThat(model.pagerProperty().get()).isEqualTo(new Pager(101, 101, 101));
+        assertThat(model.pagerProperty().get().page()).isEqualTo(3);
+        assertThat(model.pagerProperty().get().pages()).isEqualTo(3);
+        model.openPage(1);
+        assertThat(model.pagerProperty().get()).isEqualTo(new Pager(1, 50, 101));
+        model.openPage(4);
+        assertThat(model.pagerProperty().get()).isEqualTo(new Pager(1, 50, 101));
+        model.openPage(3);
         assertThat(model.pagerProperty().get().hasNext()).isFalse();
         assertThat(ids()).containsExactly(anna);
 
@@ -527,5 +534,24 @@ class CustomersViewModelTest {
         assertThat(held.orders()).isEmpty();
         assertThat(held.ordersTotalProperty().get()).isNull();
         assertThat(held.serviceBook()).isEmpty();
+    }
+
+    @Test
+    void aNewCustomerIsCountedByThePages() {
+        for (int i = 0; i < 48; i++) {
+            workflow.customer("Surname" + i, "Name", null);
+        }
+        model.shown();
+        assertThat(model.pagerProperty().get()).isEqualTo(new Pager(1, 50, 50));
+
+        model.customerSaved(workflow.customer("Ivanov", "Ivan", null));
+        assertThat(model.pagerProperty().get()).isEqualTo(new Pager(1, 50, 51));
+        assertThat(model.pagerProperty().get().pages()).isEqualTo(2);
+
+        // A change of a customer in the list adds nobody.
+        model.customerSaved(anna);
+        assertThat(model.pagerProperty().get()).isEqualTo(new Pager(1, 50, 51));
+        model.openPage(2);
+        assertThat(model.pagerProperty().get()).isEqualTo(new Pager(51, 51, 51));
     }
 }

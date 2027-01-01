@@ -52,6 +52,7 @@ import org.springframework.beans.factory.ObjectProvider;
 public class OrdersView {
 
     private static final Duration SEARCH_DELAY = Duration.millis(250);
+    private static final double ALL_COLUMNS_WIDTH = 940;
     private static final PseudoClass OVERDUE = PseudoClass.getPseudoClass("overdue");
 
     private final OrdersViewModel model;
@@ -101,9 +102,6 @@ public class OrdersView {
 
     @FXML
     private TableColumn<BoardRow, BoardRow> customerColumn;
-
-    @FXML
-    private TableColumn<BoardRow, BoardRow> phoneColumn;
 
     @FXML
     private TableColumn<BoardRow, BoardRow> subjectColumn;
@@ -331,7 +329,7 @@ public class OrdersView {
         search.textProperty().addListener((observable, before, now) -> pause.playFromStart());
         search.setOnAction(event -> {
             pause.stop();
-            model.search(search.getText());
+            model.submit(search.getText());
         });
     }
 
@@ -339,21 +337,25 @@ public class OrdersView {
         text(numberColumn, row -> row.number().toString(), "tw-num");
         statusColumn.setCellValueFactory(row -> new ReadOnlyObjectWrapper<>(row.getValue()));
         statusColumn.setCellFactory(column -> statusCell());
-        text(customerColumn, OrdersViewModel::customerName);
+        customerColumn.setCellValueFactory(row -> new ReadOnlyObjectWrapper<>(row.getValue()));
         // TODO(tw-66): phones are shown as stored (+375291234567); format them by the selected locale's
         // conventions, for example with libphonenumber.
-        text(phoneColumn, BoardRow::customerPhone, "tw-num");
+        customerColumn.setCellFactory(column -> customerCell());
         text(subjectColumn, BoardRow::subjectName);
         dueColumn.setCellValueFactory(row -> new ReadOnlyObjectWrapper<>(row.getValue()));
         dueColumn.setCellFactory(column -> dueCell());
         text(
                 estimateColumn,
-                row -> MoneyFormat.format(
-                        model.amountsDueProperty().get() ? row.balance().due() : row.estimateTotal(),
-                        messages.locale()),
+                row -> OrdersViewModel.awaitsEstimate(row)
+                        ? messages.get("orders.estimate.none")
+                        : MoneyFormat.format(
+                                model.amountsDueProperty().get() ? row.balance().due() : row.estimateTotal(),
+                                messages.locale()),
                 "tw-num",
                 "tw-money");
         text(acceptedColumn, row -> dates.format(row.acceptedAt()), "tw-num");
+        // The least important one gives way, so that the others fit beside the open side panel at 1100 px.
+        acceptedColumn.visibleProperty().bind(table.widthProperty().greaterThanOrEqualTo(ALL_COLUMNS_WIDTH));
     }
 
     // The chip, and next to it a marker while extra work awaits the customer's approval.
@@ -391,8 +393,13 @@ public class OrdersView {
 
     private TableCell<BoardRow, BoardRow> dueCell() {
         var cell = new TableCell<BoardRow, BoardRow>() {
-            private final FontIcon warning = new FontIcon(Feather.ALERT_TRIANGLE);
+            private final Label warning =
+                    new Label(messages.get("orders.due.OVERDUE"), new FontIcon(Feather.ALERT_TRIANGLE));
             private final Tooltip overdue = new Tooltip(messages.get("orders.overdue"));
+
+            {
+                warning.getStyleClass().add("tw-due-late");
+            }
 
             @Override
             protected void updateItem(BoardRow row, boolean empty) {
@@ -404,8 +411,33 @@ public class OrdersView {
             }
         };
         cell.getStyleClass().addAll("tw-num", "tw-due-cell");
-        cell.setContentDisplay(ContentDisplay.RIGHT);
+        cell.setContentDisplay(ContentDisplay.BOTTOM);
         return cell;
+    }
+
+    // The phone under the name: the desk calls from this table, and a column of its own would push the sums out.
+    private static TableCell<BoardRow, BoardRow> customerCell() {
+        return new TableCell<>() {
+            private final Label name = new Label();
+            private final Label phone = new Label();
+            private final VBox lines = new VBox(name, phone);
+
+            {
+                phone.getStyleClass().addAll("tw-num", "tw-muted");
+                lines.setAlignment(Pos.CENTER_LEFT);
+            }
+
+            @Override
+            protected void updateItem(BoardRow row, boolean empty) {
+                super.updateItem(row, empty);
+                boolean shown = !empty && row != null;
+                name.setText(shown ? OrdersViewModel.customerName(row) : null);
+                phone.setText(shown ? row.customerPhone() : null);
+                phone.setVisible(shown && row.customerPhone() != null);
+                phone.setManaged(phone.isVisible());
+                setGraphic(shown ? lines : null);
+            }
+        };
     }
 
     private static void text(
