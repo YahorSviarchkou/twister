@@ -26,10 +26,10 @@ public class ReactivateUserHandler {
             if (account.active()) {
                 return Optional.empty();
             }
-            if (account.roles().contains(Role.OWNER)) {
-                changes.confirmAsOwner(manager, command.ownerPin());
-            }
             account.reactivate();
+            if (account.roles().contains(Role.OWNER)) {
+                changes.confirmAsOwner(manager, command.ownerPin(), account);
+            }
             return Optional.of(changes.event(AccessEventKind.USER_REACTIVATED, account, manager));
         });
     }

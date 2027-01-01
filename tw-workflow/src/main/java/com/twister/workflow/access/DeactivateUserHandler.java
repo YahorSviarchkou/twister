@@ -19,10 +19,10 @@ public class DeactivateUserHandler {
             if (!account.active()) {
                 return Optional.empty();
             }
-            if (account.roles().contains(Role.OWNER)) {
-                changes.confirmAsOwner(manager, command.ownerPin());
-            }
             account.deactivate();
+            if (account.roles().contains(Role.OWNER)) {
+                changes.confirmAsOwner(manager, command.ownerPin(), account);
+            }
             return Optional.of(changes.event(AccessEventKind.USER_DEACTIVATED, account, manager));
         });
     }

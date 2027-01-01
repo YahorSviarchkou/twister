@@ -26,7 +26,7 @@ public class ResetPinHandler {
         UserChanges.requireNotSelf(manager, account);
         boolean owner = account.roles().contains(Role.OWNER);
         if (owner) {
-            changes.confirmAsOwner(manager, command.ownerPin());
+            changes.confirmAsOwner(manager, command.ownerPin(), account);
         }
         account.changePin(hasher.hash(command.pin()));
         if (owner) {

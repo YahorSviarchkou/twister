@@ -128,6 +128,29 @@ class AccessNoticesScenarioTest {
         assertThat(workflow.accessEvents.seenUpTo(legacy.id())).isEmpty();
     }
 
+    @Test
+    void anOwnerWhoReturnsLearnsThatTheirPinWasResetMeanwhile() {
+        FirstOwner first = setup();
+        UserId anna = create("Anna", Role.OWNER);
+        workflow.deactivate.handle(new DeactivateUser(anna, PIN));
+        workflow.resetPin.handle(new ResetPin(anna, NEW_PIN, PIN));
+        var reset = workflow.accessEvents.latest(anna, OWNER_PIN_RESET).orElseThrow();
+        workflow.reactivate.handle(new ReactivateUser(anna, PIN));
+
+        signInAs(anna);
+        assertThat(workflow.pendingNotices.handle(new PendingAccessNotices()))
+                .containsExactly(new AccessNotice(reset.seq(), OWNER_PIN_RESET, "Anna", "Ivan", reset.at(), true));
+        workflow.acknowledgeNotices.handle(new AcknowledgeAccessNotices(anna, reset.seq()));
+
+        workflow.session.actor = first.actor();
+        workflow.deactivate.handle(new DeactivateUser(anna, PIN));
+        workflow.reactivate.handle(new ReactivateUser(anna, PIN));
+        signInAs(anna);
+        assertThat(workflow.pendingNotices.handle(new PendingAccessNotices()))
+                .as("read before")
+                .isEmpty();
+    }
+
     private void assertReadsFromNow(UserId owner) {
         assertThat(workflow.accessEvents.seenUpTo(owner)).contains(workflow.accessEvents.lastSeq());
     }

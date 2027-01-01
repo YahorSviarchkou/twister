@@ -132,8 +132,7 @@ class UserManagementScenarioTest {
         workflow.session.actor = mariaSignedIn.toActor();
 
         assertKey(
-                "access.recovery.notOwner",
-                () -> workflow.deactivate.handle(new DeactivateUser(owner.id(), new Pin("2468"))));
+                "access.lastOwner", () -> workflow.deactivate.handle(new DeactivateUser(owner.id(), new Pin("2468"))));
         assertThat(workflow.users.get(owner.id()).isActiveOwner()).isTrue();
     }
 
@@ -216,6 +215,18 @@ class UserManagementScenarioTest {
         workflow.clock.advance(SignInAttempts.LOCK);
         workflow.deactivate.handle(new DeactivateUser(maria, OWNER_PIN));
         assertThat(workflow.users.get(maria).active()).isFalse();
+    }
+
+    @Test
+    void aChangeTheStaffRulesRefuseCountsNoWrongPin() {
+        workflow.createUser.handle(new CreateUser("Maria", Set.of(Role.OWNER), new Pin("2468"), OWNER_PIN));
+        var taken = new CreateUser("maria", Set.of(Role.OWNER), new Pin("2468"), new Pin("0000"));
+
+        for (int attempt = 0; attempt < SignInAttempts.MAX_FAILURES; attempt++) {
+            assertKey("access.user.nameTaken", () -> workflow.createUser.handle(taken));
+        }
+
+        assertThat(workflow.attempts.lockedUntil(owner.id())).isEmpty();
     }
 
     @Test

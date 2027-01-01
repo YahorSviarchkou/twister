@@ -31,7 +31,7 @@ public class CreateUserHandler {
                 : UserAccount.create(
                         UserId.newId(), command.displayName(), command.roles(), hasher.hash(command.pin()));
         if (account.roles().contains(Role.OWNER)) {
-            changes.confirmAsOwner(manager, command.ownerPin());
+            changes.confirmAsOwner(manager, command.ownerPin(), account);
         }
         changes.save(
                 account,

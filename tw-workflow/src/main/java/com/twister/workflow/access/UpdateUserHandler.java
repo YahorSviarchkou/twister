@@ -30,7 +30,7 @@ public class UpdateUserHandler {
                     throw new DomainException("access.user.pinFirst");
                 }
                 if (before.contains(Role.OWNER) != account.roles().contains(Role.OWNER)) {
-                    changes.confirmAsOwner(manager, command.ownerPin());
+                    changes.confirmAsOwner(manager, command.ownerPin(), account);
                 }
                 return Optional.of(changes.rolesEvent(AccessEventKind.USER_ROLES_CHANGED, account, before, manager));
             }

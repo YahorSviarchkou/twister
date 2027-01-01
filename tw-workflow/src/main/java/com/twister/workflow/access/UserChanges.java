@@ -56,13 +56,15 @@ class UserChanges {
 
     /**
      * Checks the PIN of the owner who changes another owner or makes somebody one. Wrong PINs count against the same
-     * lock as at the sign-in.
+     * lock as at the sign-in, so a change the staff rules refuse anyway is refused before the PIN is looked at.
      *
-     * @throws DomainException {@code access.ownerPin.required}, {@code access.ownerPin.wrong} or
+     * @param account the account as it will be saved
+     * @throws DomainException {@code access.user.nameTaken}, {@code access.lastOwner}, {@code access.ownerPin.required}, {@code access.ownerPin.wrong} or
      *     {@code access.pin.locked}
      * @throws NotActiveOwnerException if the session is older than a change that took the owner role away
      */
-    void confirmAsOwner(Actor manager, Pin pin) {
+    void confirmAsOwner(Actor manager, Pin pin, UserAccount account) {
+        requireStaffRules(account);
         if (pin == null) {
             throw new DomainException("access.ownerPin.required");
         }
@@ -90,6 +92,27 @@ class UserChanges {
      * @throws DomainException {@code access.user.nameTaken} or {@code access.lastOwner}
      */
     void save(UserAccount account, boolean wasActiveOwner, Optional<AccessEvent> event) {
+        requireStaffRules(account);
+        users.save(account);
+        event.ifPresent(events::record);
+        if (!wasActiveOwner && account.isActiveOwner()) {
+            events.markSeen(account.id(), newsStartsAfter(account.id()));
+        }
+    }
+
+    /**
+     * A new or returning owner does not read what happened among the others before, except that somebody reset their own
+     * PIN while they were away.
+     */
+    private long newsStartsAfter(UserId owner) {
+        long seen = events.seenUpTo(owner).orElse(0L);
+        return events.latest(owner, AccessEventKind.OWNER_PIN_RESET)
+                .filter(reset -> reset.seq() > seen)
+                .map(reset -> reset.seq() - 1)
+                .orElseGet(events::lastSeq);
+    }
+
+    private void requireStaffRules(UserAccount account) {
         List<UserAccount> others = new ArrayList<>(users.all());
         others.removeIf(other -> other.id().equals(account.id()));
         // Only active people need names to tell them apart at the sign-in screen.
@@ -103,11 +126,6 @@ class UserChanges {
         // another owner, so the rule is checked against the stored accounts.
         if (!account.isActiveOwner() && others.stream().noneMatch(UserAccount::isActiveOwner)) {
             throw new DomainException("access.lastOwner");
-        }
-        users.save(account);
-        event.ifPresent(events::record);
-        if (!wasActiveOwner && account.isActiveOwner()) {
-            events.markSeen(account.id(), events.lastSeq());
         }
     }
 
