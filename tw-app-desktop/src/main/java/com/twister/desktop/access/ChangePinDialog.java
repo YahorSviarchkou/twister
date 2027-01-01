@@ -1,10 +1,10 @@
 package com.twister.desktop.access;
 
 import com.twister.desktop.shared.MessageLabels;
-import com.twister.domain.access.UserId;
 import com.twister.fx.javafx.dialog.Notifier;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
+import com.twister.workflow.access.UserSummary;
 import javafx.fxml.FXML;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
@@ -25,6 +25,9 @@ public class ChangePinDialog {
 
     @FXML
     private VBox currentFields;
+
+    @FXML
+    private Label currentLabel;
 
     @FXML
     private PasswordField current;
@@ -61,10 +64,14 @@ public class ChangePinDialog {
         });
     }
 
-    /** Sets a new PIN for this person without the current one. */
-    public void resetFor(UserId user) {
+    /** Sets a new PIN for this person; for an owner only with the PIN of the owner who is signed in. */
+    public void resetFor(UserSummary user) {
         model.resetFor(user);
-        hideCurrent();
+        if (model.asksAsOwner()) {
+            currentLabel.setText(messages.get("pinDialog.ownerPin"));
+        } else {
+            hideCurrent();
+        }
     }
 
     /** Sets the first PIN of the signed-in person, who has none yet. */

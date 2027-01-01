@@ -2,7 +2,7 @@ package com.twister.desktop.access;
 
 import com.twister.desktop.shared.Background;
 import com.twister.domain.access.Pin;
-import com.twister.domain.access.UserId;
+import com.twister.domain.access.Role;
 import com.twister.domain.shared.DomainException;
 import com.twister.workflow.access.ChangeOwnPin;
 import com.twister.workflow.access.ChangeOwnPinHandler;
@@ -10,6 +10,7 @@ import com.twister.workflow.access.ResetPin;
 import com.twister.workflow.access.ResetPinHandler;
 import com.twister.workflow.access.SetMissingOwnPin;
 import com.twister.workflow.access.SetMissingOwnPinHandler;
+import com.twister.workflow.access.UserSummary;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
 import javafx.beans.property.SimpleStringProperty;
@@ -41,7 +42,7 @@ public class ChangePinViewModel {
     private final ReadOnlyBooleanWrapper saved = new ReadOnlyBooleanWrapper();
     private boolean accountHasPin;
     private Mode mode = Mode.CHANGE_OWN;
-    private UserId resetting;
+    private UserSummary resetting;
     private long generation;
 
     public ChangePinViewModel(
@@ -57,8 +58,8 @@ public class ChangePinViewModel {
         this.session = session;
     }
 
-    /** Sets a new PIN for this person without asking for the current one. */
-    public void resetFor(UserId user) {
+    /** Sets a new PIN for this person. For an owner the one who resets it types their own PIN. */
+    public void resetFor(UserSummary user) {
         mode = Mode.RESET;
         resetting = user;
     }
@@ -73,9 +74,14 @@ public class ChangePinViewModel {
         generation = session.generation();
     }
 
-    /** Whether the current PIN is asked for. */
+    /** Whether the PIN of the signed-in person is asked for. */
     public boolean asksCurrent() {
-        return mode == Mode.CHANGE_OWN;
+        return mode == Mode.CHANGE_OWN || asksAsOwner();
+    }
+
+    /** Whether the signed-in owner confirms the new PIN of another owner with their own. */
+    public boolean asksAsOwner() {
+        return mode == Mode.RESET && resetting.roles().contains(Role.OWNER);
     }
 
     /**
@@ -113,7 +119,8 @@ public class ChangePinViewModel {
                     yield () -> setMissing.handle(command);
                 }
                 case RESET -> {
-                    var command = new ResetPin(resetting, newPin);
+                    var command =
+                            new ResetPin(resetting.userId(), newPin, asksAsOwner() ? new Pin(current.get()) : null);
                     yield () -> reset.handle(command);
                 }
             };

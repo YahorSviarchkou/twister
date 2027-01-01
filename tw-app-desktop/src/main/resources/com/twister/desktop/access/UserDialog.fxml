@@ -24,6 +24,11 @@
         <Label fx:id="pinRepeatLabel" text="%userDialog.pinRepeat" styleClass="tw-field-label"/>
         <PasswordField fx:id="pinRepeat" prefColumnCount="8"/>
     </VBox>
+    <VBox fx:id="ownerPinFields" spacing="8">
+        <Label fx:id="ownerPinLabel" text="%userDialog.ownerPin" styleClass="tw-field-label" wrapText="true"
+               minHeight="-Infinity"/>
+        <PasswordField fx:id="ownerPin" prefColumnCount="8"/>
+    </VBox>
     <Label fx:id="error" styleClass="tw-error" wrapText="true" minHeight="-Infinity"/>
     <HBox spacing="8" alignment="CENTER_RIGHT">
         <Label fx:id="stillNeeded" styleClass="tw-muted" wrapText="true" minHeight="-Infinity"

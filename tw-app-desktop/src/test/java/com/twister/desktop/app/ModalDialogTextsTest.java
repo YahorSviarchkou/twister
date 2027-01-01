@@ -3,7 +3,9 @@ package com.twister.desktop.app;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.twister.desktop.TwisterDesktopApplication;
+import com.twister.desktop.access.ChangePinDialog;
 import com.twister.desktop.access.DesktopSession;
+import com.twister.desktop.access.OwnerChangeDialog;
 import com.twister.desktop.access.SignInModeDialog;
 import com.twister.desktop.access.UserDialog;
 import com.twister.desktop.intake.IntakeView;
@@ -39,6 +41,7 @@ import com.twister.workflow.access.CreateUserHandler;
 import com.twister.workflow.access.SetUpFirstOwner;
 import com.twister.workflow.access.SetUpFirstOwnerHandler;
 import com.twister.workflow.access.UserAccounts;
+import com.twister.workflow.access.UserSummary;
 import com.twister.workflow.order.BoardRow;
 import com.twister.workflow.order.OrderCard;
 import com.twister.workflow.order.StatusEntry;
@@ -73,6 +76,7 @@ import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.Labeled;
@@ -204,6 +208,67 @@ abstract class ModalDialogTextsTest {
                             messages.get("userDialog.role.FRONT_DESK.hint"),
                             messages.get("userDialog.role.MECHANIC.hint"));
         });
+    }
+
+    @Test
+    void theNewPersonDialogGrowsWhenAnOwnerNeedsTheConfirmingPin() throws Exception {
+        showForm(UserDialog.class, "userDialog.title.new", dialog -> {});
+        Stage shown = await(() -> dialogWindow("#ownerPin"));
+        call(() -> {
+            assertThat(shown.getScene().lookup("#ownerPinFields").isVisible()).isFalse();
+            shown.getScene().getRoot().lookupAll(".check-box").stream()
+                    .map(CheckBox.class::cast)
+                    .filter(box -> box.getText()
+                            .equals(context.getBean(FxMessages.class).get("access.role.OWNER")))
+                    .forEach(CheckBox::fire);
+            return null;
+        });
+
+        await(() -> Optional.of(shown.getScene())
+                .filter(scene -> scene.lookup("#ownerPinFields").isVisible())
+                .filter(scene -> cutOff(scene).isEmpty() && outside(scene).isEmpty()));
+    }
+
+    @Test
+    void theChangesOfAnotherOwnerAskForThePinAndFit() throws Exception {
+        var messages = context.getBean(FxMessages.class);
+        var owner = new UserSummary(UserId.newId(), "Konstantin Konstantinopolsky", Set.of(Role.OWNER), true);
+
+        showForm(OwnerChangeDialog.class, "ownerChange.title", dialog -> dialog.prepare(owner));
+        Stage leaves = await(() -> dialogWindow("#intro"));
+        call(() -> {
+            assertThat(visibleWrapped(leaves.getScene().getRoot()))
+                    .extracting(Labeled::getText)
+                    .contains(messages.get("ownerChange.leaves", owner.displayName()));
+            assertThat(cutOff(leaves.getScene())).isEmpty();
+            assertThat(outside(leaves.getScene())).isEmpty();
+            return null;
+        });
+        call(() -> {
+            leaves.hide();
+            return null;
+        });
+
+        showForm(ChangePinDialog.class, "users.resetPin", dialog -> dialog.resetFor(owner));
+        Stage reset = await(() -> dialogWindow("#currentLabel"));
+        call(() -> {
+            assertThat(((Label) reset.getScene().lookup("#currentLabel")).getText())
+                    .startsWith(messages.get("pinDialog.ownerPin"));
+            assertThat(reset.getScene().lookup("#current").isVisible()).isTrue();
+            assertThat(cutOff(reset.getScene())).isEmpty();
+            assertThat(outside(reset.getScene())).isEmpty();
+            return null;
+        });
+    }
+
+    private <T> void showForm(Class<T> dialogType, String titleKey, Consumer<T> prepare) throws Exception {
+        var dialogs = context.getBean(Dialogs.class);
+        call(() -> {
+            applyThemeAndSignInOwner();
+            return null;
+        });
+        // Waits in showAndWait until the test closes the window.
+        Platform.runLater(() -> dialogs.showModal(dialogType, titleKey, prepare));
     }
 
     @Test

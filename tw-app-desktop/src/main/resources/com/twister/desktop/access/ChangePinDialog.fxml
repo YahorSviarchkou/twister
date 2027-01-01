@@ -13,7 +13,8 @@
         <Insets topRightBottomLeft="20"/>
     </padding>
     <VBox fx:id="currentFields" spacing="8">
-        <Label text="%pinDialog.current" styleClass="tw-field-label"/>
+        <Label fx:id="currentLabel" text="%pinDialog.current" styleClass="tw-field-label" wrapText="true"
+               minHeight="-Infinity"/>
         <PasswordField fx:id="current" prefColumnCount="8"/>
     </VBox>
     <Label fx:id="nextLabel" text="%pinDialog.new" styleClass="tw-field-label"/>
