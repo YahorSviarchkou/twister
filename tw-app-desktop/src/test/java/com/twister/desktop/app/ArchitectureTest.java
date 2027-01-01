@@ -14,6 +14,7 @@ import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
+import com.tngtech.archunit.library.dependencies.SlicesRuleDefinition;
 import com.tngtech.archunit.library.freeze.FreezingArchRule;
 import java.util.ArrayList;
 import java.util.List;
@@ -52,6 +53,8 @@ class ArchitectureTest {
     static void importClasses() {
         importedClasses = new ClassFileImporter()
                 .withImportOption(new ImportOption.DoNotIncludeTests())
+                // The shared fixtures of tw-workflow wire whole scenarios across features.
+                .withImportOption(new ImportOption.DoNotIncludeGradleTestFixtures())
                 .importPackages("com.twister");
     }
 
@@ -156,7 +159,6 @@ class ArchitectureTest {
                 .check(importedClasses);
     }
 
-    // No view models exist yet, so this is the only rule allowed to match nothing.
     @Test
     void viewModelsAreScoped() {
         classes()
@@ -164,7 +166,24 @@ class ArchitectureTest {
                 .haveSimpleNameEndingWith("ViewModel")
                 .should()
                 .beMetaAnnotatedWith(Scope.class)
-                .allowEmptyShould(true)
+                .check(importedClasses);
+    }
+
+    // Packages are by feature: two that need each other are one, or share something that belongs in workflow.shared.
+    @Test
+    void workflowFeaturesFormNoCycles() {
+        SlicesRuleDefinition.slices()
+                .matching("com.twister.workflow.(*)..")
+                .should()
+                .beFreeOfCycles()
+                .check(importedClasses);
+        // The slices leave out the root package, which only wires the features together.
+        noClasses()
+                .that()
+                .resideInAPackage("com.twister.workflow.*..")
+                .should()
+                .dependOnClassesThat()
+                .resideInAPackage("com.twister.workflow")
                 .check(importedClasses);
     }
 

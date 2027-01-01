@@ -58,7 +58,9 @@ public class InMemoryCustomerDao implements CustomerDao {
         return stored.values().stream()
                 .filter(customer -> matchesName(customer, filter.name()))
                 .filter(customer -> matchesPhone(customer, filter.phoneDigits()))
-                .sorted(Comparator.comparing(Customer::surname).thenComparing(Customer::name))
+                .sorted(Comparator.comparing(Customer::surname)
+                        .thenComparing(Customer::name)
+                        .thenComparing(Customer::patronymic, Comparator.nullsFirst(Comparator.naturalOrder())))
                 .limit(limit)
                 .toList();
     }
@@ -89,7 +91,7 @@ public class InMemoryCustomerDao implements CustomerDao {
         return customer;
     }
 
-    @Override
+    /** For a test whose customer is gone; the app deletes nobody. */
     public void deleteById(CustomerId customerId) {
         stored.remove(customerId);
         registrations.remove(customerId);

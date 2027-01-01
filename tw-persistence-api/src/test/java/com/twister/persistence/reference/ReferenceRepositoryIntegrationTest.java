@@ -7,8 +7,6 @@ import com.twister.persistence.entity.reference.ServiceTypeEntity;
 import com.twister.persistence.repository.reference.ServiceTypeRepository;
 import com.twister.persistence.repository.specification.ReferenceSpecification;
 import java.util.List;
-import java.util.Set;
-import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,17 +36,5 @@ class ReferenceRepositoryIntegrationTest {
         List<ServiceTypeEntity> found = serviceTypeRepository.findAll(ReferenceSpecification.nameContains("oil"));
 
         assertThat(found).extracting(ServiceTypeEntity::getName).containsExactly("OIL CHANGE");
-    }
-
-    @Test
-    void shouldFindByIdIn() {
-        Set<Long> idsToFind = Set.of(service1.getId(), service2.getId());
-
-        List<ServiceTypeEntity> foundServices = serviceTypeRepository.findByIdIn(idsToFind);
-
-        assertThat(foundServices).hasSize(2);
-        List<String> foundNames =
-                foundServices.stream().map(ServiceTypeEntity::getName).collect(Collectors.toList());
-        assertThat(foundNames).containsExactlyInAnyOrder("OIL CHANGE", "TIRE REPLACEMENT");
     }
 }

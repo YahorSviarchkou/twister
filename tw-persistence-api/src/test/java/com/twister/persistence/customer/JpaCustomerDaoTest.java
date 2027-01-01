@@ -7,6 +7,7 @@ import com.twister.domain.customer.CustomerFilter;
 import com.twister.domain.customer.CustomerId;
 import com.twister.persistence.SqliteJpaTest;
 import com.twister.persistence.SqliteTables;
+import com.twister.workflow.customer.CustomerDaoContract;
 import com.twister.workflow.dao.CustomerDao;
 import java.util.Map;
 import javax.sql.DataSource;
@@ -20,7 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 /** Without a test transaction, so every read goes to the file. */
 @SqliteJpaTest
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-class JpaCustomerDaoTest {
+class JpaCustomerDaoTest extends CustomerDaoContract {
 
     @Autowired
     private CustomerDao customers;
@@ -31,6 +32,11 @@ class JpaCustomerDaoTest {
     @BeforeEach
     void emptyTables() {
         SqliteTables.clear(dataSource);
+    }
+
+    @Override
+    protected CustomerDao customers() {
+        return customers;
     }
 
     @Test
@@ -77,15 +83,6 @@ class JpaCustomerDaoTest {
 
         assertThat(customers.findById(anna.id())).contains(anna);
         assertThat(customers.find(new CustomerFilter(null, "29123"), 10)).containsExactly(anna);
-    }
-
-    @Test
-    void deletedCustomerIsGone() {
-        var anna = customers.save(customer("Petrova", "Anna"));
-
-        customers.deleteById(anna.id());
-
-        assertThat(customers.findById(anna.id())).isEmpty();
     }
 
     private Map<String, Object> row(CustomerId id) {

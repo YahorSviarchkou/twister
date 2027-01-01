@@ -24,6 +24,4 @@ public interface CustomerDao {
     int count();
 
     Customer save(Customer customer);
-
-    void deleteById(CustomerId customerId);
 }

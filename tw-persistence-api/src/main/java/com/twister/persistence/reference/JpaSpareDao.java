@@ -8,7 +8,6 @@ import com.twister.persistence.repository.specification.SpareSpecification;
 import com.twister.workflow.dao.reference.SpareDao;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import org.springframework.data.domain.Sort;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,18 +28,6 @@ public class JpaSpareDao implements SpareDao {
     @Transactional(readOnly = true)
     public Optional<Spare> findById(Long id) {
         return repository.findById(id).map(mapper::toDomain);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public Optional<Spare> findByName(String name) {
-        return repository.findByName(name).map(mapper::toDomain);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public List<Spare> findByIdIn(Set<Long> ids) {
-        return mapper.toDomains(repository.findByIdIn(ids));
     }
 
     @Override

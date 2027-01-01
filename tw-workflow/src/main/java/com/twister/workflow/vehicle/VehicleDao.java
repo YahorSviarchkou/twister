@@ -15,7 +15,7 @@ public interface VehicleDao {
     /** The vehicle with exactly this name, if it exists. */
     Optional<Vehicle> findByName(String name);
 
-    /** Vehicles matching every field of the filter that is set; an empty filter matches all. */
+    /** Vehicles matching every field of the filter that is set, sorted by name; an empty filter matches all. */
     List<Vehicle> find(VehicleFilter filter);
 
     /** Creates or updates the vehicle with its id and returns it as stored. */

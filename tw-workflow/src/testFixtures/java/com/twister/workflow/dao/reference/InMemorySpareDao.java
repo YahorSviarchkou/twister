@@ -8,7 +8,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.TreeMap;
 
 /** Spares by id, numbered from 1 and filtered and sorted by name like the SQLite adapter does. */
@@ -19,21 +18,7 @@ public class InMemorySpareDao implements SpareDao {
 
     @Override
     public Optional<Spare> findById(Long id) {
-        return Optional.ofNullable(stored.get(id));
-    }
-
-    @Override
-    public Optional<Spare> findByName(String name) {
-        return stored.values().stream()
-                .filter(spare -> name.equals(spare.getName()))
-                .findFirst();
-    }
-
-    @Override
-    public List<Spare> findByIdIn(Set<Long> ids) {
-        return find(SpareFilter.builder().build()).stream()
-                .filter(spare -> ids.contains(spare.getId()))
-                .toList();
+        return Optional.ofNullable(stored.get(id)).map(Stored::copy);
     }
 
     @Override
@@ -48,17 +33,24 @@ public class InMemorySpareDao implements SpareDao {
                 .filter(spare ->
                         filter.issueYear() == null || filter.issueYear().equals(spare.getIssueYear()))
                 .sorted(Comparator.comparing(Spare::getName))
+                .map(Stored::copy)
                 .toList();
     }
 
-    /** Numbers a new spare, as the database would, and keeps it. */
+    /** Numbers a new spare, as the database would; the one given stays as it is. */
     @Override
     public Spare save(Spare spare) {
-        if (spare.getId() == null) {
-            spare.setId(++lastId);
+        Stored.requireUnique(
+                stored.values().stream()
+                        .anyMatch(other -> other.getName().equals(spare.getName())
+                                && !other.getId().equals(spare.getId())),
+                spare.getName());
+        Spare row = Stored.copy(spare);
+        if (row.getId() == null) {
+            row.setId(++lastId);
         }
-        stored.put(spare.getId(), spare);
-        return spare;
+        stored.put(row.getId(), row);
+        return Stored.copy(row);
     }
 
     public int count() {
