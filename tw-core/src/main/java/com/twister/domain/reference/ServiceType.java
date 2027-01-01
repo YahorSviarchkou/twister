@@ -17,4 +17,7 @@ import lombok.experimental.SuperBuilder;
 public class ServiceType extends Reference {
 
     private BigDecimal price;
+
+    /** No longer offered: kept for past orders, left out of what staff pick from. */
+    private boolean retired;
 }

@@ -22,4 +22,7 @@ public class Spare extends CompositeReference<SpareType, SpareBrand> {
     private String material;
     private Integer warehouseQuantity;
     private BigDecimal price;
+
+    /** No longer offered: kept for past orders, left out of what staff pick from. */
+    private boolean retired;
 }
