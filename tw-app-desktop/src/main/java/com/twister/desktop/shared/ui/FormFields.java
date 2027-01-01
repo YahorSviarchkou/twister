@@ -10,6 +10,7 @@ import javafx.beans.Observable;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.ObjectBinding;
 import javafx.beans.property.StringProperty;
+import javafx.beans.value.ObservableBooleanValue;
 import javafx.beans.value.ObservableValue;
 import javafx.css.PseudoClass;
 import javafx.scene.Node;
@@ -106,8 +107,15 @@ public final class FormFields {
         return marker;
     }
 
-    public void submit(Button button, Label stillNeeded, ObservableValue<List<String>> missingFields) {
-        button.disableProperty().bind(missingFields.map(keys -> !keys.isEmpty()));
+    /** The button waits for the missing fields and while the form is being stored. */
+    public void submit(
+            Button button,
+            Label stillNeeded,
+            ObservableValue<List<String>> missingFields,
+            ObservableBooleanValue busy) {
+        button.disableProperty()
+                .bind(Bindings.createBooleanBinding(
+                        () -> busy.get() || !missingFields.getValue().isEmpty(), busy, missingFields));
         stillNeeded(button, stillNeeded, missingFields);
     }
 

@@ -1,6 +1,7 @@
 package com.twister.desktop.reference;
 
 import com.twister.desktop.shared.Background;
+import com.twister.desktop.shared.Operation;
 import com.twister.desktop.shared.ui.FormFields;
 import com.twister.desktop.shared.ui.FormFields.RequiredField;
 import com.twister.desktop.shared.ui.MoneyFormat;
@@ -31,7 +32,7 @@ public class ServiceTypeDialogViewModel {
 
     private final AddServiceTypeHandler add;
     private final ChangeServiceTypeHandler change;
-    private final Background background;
+    private final Operation saving;
     private final Locale locale;
 
     private final StringProperty name = new SimpleStringProperty("");
@@ -51,7 +52,7 @@ public class ServiceTypeDialogViewModel {
             AddServiceTypeHandler add, ChangeServiceTypeHandler change, Background background, FxMessages messages) {
         this.add = add;
         this.change = change;
-        this.background = background;
+        saving = new Operation(background);
         this.locale = messages.locale();
     }
 
@@ -64,6 +65,9 @@ public class ServiceTypeDialogViewModel {
     }
 
     public void save() {
+        if (saving.isRunning() || saved.get()) {
+            return;
+        }
         Money amount = null;
         if (!price.get().isBlank()) {
             Optional<Money> parsed = MoneyFormat.parse(price.get(), locale);
@@ -75,7 +79,7 @@ public class ServiceTypeDialogViewModel {
         }
         // A blank price goes on as missing, so the use case names the problem.
         Supplier<Long> action = editing == null ? addWith(amount) : changeWith(editing.id(), amount);
-        background.run(
+        saving.run(
                 action,
                 id -> {
                     stored = id;
@@ -101,6 +105,11 @@ public class ServiceTypeDialogViewModel {
     /** The id of the service added or changed by {@link #save()}, {@code null} until it is stored. */
     public Long stored() {
         return stored;
+    }
+
+    /** Whether the form is being stored now; the window keeps open and its buttons wait. */
+    public ReadOnlyBooleanProperty busyProperty() {
+        return saving.runningProperty();
     }
 
     public StringProperty nameProperty() {

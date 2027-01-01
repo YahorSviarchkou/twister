@@ -1,6 +1,7 @@
 package com.twister.desktop.access;
 
 import com.twister.desktop.shared.Background;
+import com.twister.desktop.shared.Operation;
 import com.twister.domain.access.Pin;
 import com.twister.domain.access.Role;
 import com.twister.domain.shared.DomainException;
@@ -32,11 +33,10 @@ public class ChangePinViewModel {
     private final ChangeOwnPinHandler changeOwn;
     private final SetMissingOwnPinHandler setMissing;
     private final ResetPinHandler reset;
-    private final Background background;
     private final DesktopSession session;
 
     private final StringProperty current = new SimpleStringProperty("");
-    private final ReadOnlyBooleanWrapper busy = new ReadOnlyBooleanWrapper();
+    private final Operation saving;
     private final StringProperty next = new SimpleStringProperty("");
     private final StringProperty repeat = new SimpleStringProperty("");
     private final StringProperty errorKey = new SimpleStringProperty();
@@ -55,7 +55,7 @@ public class ChangePinViewModel {
         this.changeOwn = changeOwn;
         this.setMissing = setMissing;
         this.reset = reset;
-        this.background = background;
+        saving = new Operation(background);
         this.session = session;
     }
 
@@ -98,7 +98,7 @@ public class ChangePinViewModel {
     }
 
     public void save() {
-        if (busy.get() || saved.get()) {
+        if (saving.isRunning() || saved.get()) {
             return;
         }
         boolean forOpener = mode == Mode.SET_MISSING;
@@ -132,8 +132,7 @@ public class ChangePinViewModel {
             errorKey.set(e.messageKey());
             return;
         }
-        busy.set(true);
-        background.run(
+        saving.run(
                 () -> {
                     // Checked again when the worker starts: a queued save must not run for the next person.
                     if (forOpener && !session.isCurrent(opened)) {
@@ -143,7 +142,6 @@ public class ChangePinViewModel {
                     return true;
                 },
                 ran -> {
-                    busy.set(false);
                     if (ran) {
                         errorKey.set(null);
                         accountHasPin = forOpener;
@@ -151,7 +149,6 @@ public class ChangePinViewModel {
                     }
                 },
                 refused -> {
-                    busy.set(false);
                     current.set("");
                     if (forOpener && refused.messageKey().equals(ALREADY_SET)) {
                         // Set meanwhile, by an earlier save or elsewhere: the menu must offer the change from now on.
@@ -160,8 +157,7 @@ public class ChangePinViewModel {
                     } else {
                         errorKey.set(refused.messageKey());
                     }
-                },
-                () -> busy.set(false));
+                });
     }
 
     /**
@@ -174,7 +170,7 @@ public class ChangePinViewModel {
 
     /** Whether a change is being stored: a second click must not store it, or count a wrong PIN, twice. */
     public ReadOnlyBooleanProperty busyProperty() {
-        return busy.getReadOnlyProperty();
+        return saving.runningProperty();
     }
 
     public StringProperty currentProperty() {

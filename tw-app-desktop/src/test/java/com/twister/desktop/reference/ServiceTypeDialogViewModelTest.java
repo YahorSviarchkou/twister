@@ -3,6 +3,7 @@ package com.twister.desktop.reference;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.twister.desktop.shared.DirectBackground;
+import com.twister.desktop.shared.HeldBackground;
 import com.twister.domain.access.Actor;
 import com.twister.domain.access.Role;
 import com.twister.domain.access.UserId;
@@ -115,5 +116,21 @@ class ServiceTypeDialogViewModelTest {
 
     private List<ServiceTypeRow> services() {
         return workflow.list.handle(new ListServiceTypes(null));
+    }
+
+    @Test
+    void aDoubleClickAddsTheServiceOnce() {
+        var held = new HeldBackground();
+        var slow = new ServiceTypeDialogViewModel(
+                workflow.add, workflow.change, held, new FxMessages(new StaticMessageSource(), RUSSIAN));
+        slow.nameProperty().set("Hub service");
+        slow.priceProperty().set("30");
+
+        slow.save();
+        slow.save();
+
+        assertThat(held.waiting()).isOne();
+        held.finishAll();
+        assertThat(slow.savedProperty().get()).isTrue();
     }
 }

@@ -1,6 +1,7 @@
 package com.twister.desktop.order.card;
 
 import com.twister.desktop.shared.Background;
+import com.twister.desktop.shared.Operation;
 import com.twister.desktop.shared.ui.MoneyFormat;
 import com.twister.domain.access.Permission;
 import com.twister.domain.order.OrderId;
@@ -88,8 +89,8 @@ public class WorkItemDialogViewModel {
     private final ReadOnlyStringWrapper totalHintKey = new ReadOnlyStringWrapper();
     private final StringProperty errorKey = new SimpleStringProperty();
     private final ReadOnlyBooleanWrapper saved = new ReadOnlyBooleanWrapper();
-    private final ReadOnlyBooleanWrapper busy = new ReadOnlyBooleanWrapper();
-    private final BooleanBinding saveBlocked = busy.or(servicesEmpty);
+    private final Operation saving;
+    private final BooleanBinding saveBlocked;
     private Consumer<WorkItemId> onSaved = item -> {};
     private Runnable onChangedMeanwhile = () -> {};
     private OrderId orderId;
@@ -112,6 +113,8 @@ public class WorkItemDialogViewModel {
         this.actor = actor;
         this.access = access;
         this.background = background;
+        saving = new Operation(background);
+        saveBlocked = saving.runningProperty().or(servicesEmpty);
         this.locale = messages.locale();
         service.addListener((observable, before, picked) -> {
             // A service without a price leaves the labour to be typed, not the one of the service picked before.
@@ -193,7 +196,7 @@ public class WorkItemDialogViewModel {
      * makes one item.
      */
     public void save() {
-        if (busy.get() || saved.get()) {
+        if (saving.isRunning() || saved.get()) {
             return;
         }
         if (service.get() == null) {
@@ -213,11 +216,9 @@ public class WorkItemDialogViewModel {
             errorKey.set("money.invalid");
             return;
         }
-        // TODO(discuss): only this dialog refuses an item whose total is too large for Money; tw-core accepts one
-        //  (WorkItem.create does not check that its total fits), and items that each fit are still stored when the
-        //  order's estimate total overflows, which then fails later as an unexpected error, not as a refusal.
+        // Each amount is fine here, so only their sum does not fit; the order checks it with its other work.
         if (total.get() == null) {
-            errorKey.set("money.invalid");
+            errorKey.set("money.tooLarge");
             return;
         }
         List<PartLine> lines = parts.stream().map(PartDraft::line).toList();
@@ -226,20 +227,17 @@ public class WorkItemDialogViewModel {
         OrderId id = orderId;
         // No fallback from one to the other: if the order left the repair meanwhile, the refusal says so.
         Mode chosen = mode;
-        busy.set(true);
-        background.run(
+        saving.run(
                 () -> chosen == Mode.EXTRA_WORK
                         ? propose.handle(new ProposeExtraWork(id, serviceTypeId, labourAmount, lines))
                         : add.handle(new AddWorkItem(id, serviceTypeId, labourAmount, lines)),
                 item -> {
                     added = item;
-                    busy.set(false);
                     errorKey.set(null);
                     saved.set(true);
                     onSaved.accept(item);
                 },
                 refused -> {
-                    busy.set(false);
                     errorKey.set(refused.messageKey());
                     // The typed item stays for another try; the card behind shows the order as it is now.
                     if ("order.stale".equals(refused.messageKey())) {
@@ -263,7 +261,7 @@ public class WorkItemDialogViewModel {
 
     /** Whether the item is being stored now; the window keeps open and its buttons wait. */
     public ReadOnlyBooleanProperty busyProperty() {
-        return busy.getReadOnlyProperty();
+        return saving.runningProperty();
     }
 
     /** Whether saving is out of reach: while the item is being stored, or while the price list has nothing to pick. */

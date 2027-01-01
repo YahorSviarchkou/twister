@@ -1,6 +1,7 @@
 package com.twister.desktop.access;
 
 import com.twister.desktop.shared.Background;
+import com.twister.desktop.shared.Operation;
 import com.twister.desktop.shared.ui.FormFields;
 import com.twister.desktop.shared.ui.FormFields.RequiredField;
 import com.twister.domain.access.Pin;
@@ -43,14 +44,13 @@ public class UserDialogViewModel {
     private final CreateUserHandler create;
     private final UpdateUserHandler update;
     private final SignInModeState modes;
-    private final Background background;
 
     private final StringProperty name = new SimpleStringProperty("");
     private final Map<Role, BooleanProperty> roles = new EnumMap<>(Role.class);
     private final StringProperty pin = new SimpleStringProperty("");
     private final StringProperty pinRepeat = new SimpleStringProperty("");
     private final StringProperty ownerPin = new SimpleStringProperty("");
-    private final ReadOnlyBooleanWrapper busy = new ReadOnlyBooleanWrapper();
+    private final Operation saving;
     private final StringProperty errorKey = new SimpleStringProperty();
     private final ReadOnlyBooleanWrapper saved = new ReadOnlyBooleanWrapper();
     private final BooleanBinding pinOptional;
@@ -65,7 +65,7 @@ public class UserDialogViewModel {
         this.create = create;
         this.update = update;
         this.modes = modes;
-        this.background = background;
+        saving = new Operation(background);
         for (Role role : Role.values()) {
             roles.put(role, new SimpleBooleanProperty());
         }
@@ -113,7 +113,7 @@ public class UserDialogViewModel {
     }
 
     public void save() {
-        if (busy.get() || saved.get()) {
+        if (saving.isRunning() || saved.get()) {
             return;
         }
         Set<Role> chosen = EnumSet.noneOf(Role.class);
@@ -150,32 +150,28 @@ public class UserDialogViewModel {
             var command = new UpdateUser(editing.get().userId(), name.get(), chosen, confirmation);
             action = () -> update.handle(command);
         }
-        busy.set(true);
-        background.run(
+        saving.run(
                 () -> {
                     action.run();
                     return null;
                 },
                 done -> {
-                    busy.set(false);
                     errorKey.set(null);
                     saved.set(true);
                 },
                 refused -> {
-                    busy.set(false);
                     ownerPin.set("");
                     // The first PIN is only on view for a new person; for others the Staff screen sets one.
                     errorKey.set(
                             !isNew() && refused.messageKey().equals("access.owner.pinRequired")
                                     ? "userDialog.ownerNeedsPin"
                                     : refused.messageKey());
-                },
-                () -> busy.set(false));
+                });
     }
 
     /** Whether a change is being stored: a second click must not store it, or count a wrong PIN, twice. */
     public ReadOnlyBooleanProperty busyProperty() {
-        return busy.getReadOnlyProperty();
+        return saving.runningProperty();
     }
 
     public StringProperty nameProperty() {

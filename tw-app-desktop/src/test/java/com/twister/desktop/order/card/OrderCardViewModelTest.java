@@ -116,7 +116,7 @@ class OrderCardViewModelTest {
         model.feeProperty().set("twelve");
         model.recordDiagnosis();
 
-        assertThat(model.errorKeyProperty().get()).isEqualTo("money.invalid");
+        assertThat(model.diagnosisErrorKeyProperty().get()).isEqualTo("money.invalid");
         assertThat(card().diagnosis()).isNull();
     }
 
@@ -199,7 +199,7 @@ class OrderCardViewModelTest {
 
         model.submitEstimate();
 
-        assertThat(model.errorKeyProperty().get()).isEqualTo("money.invalid");
+        assertThat(model.diagnosisErrorKeyProperty().get()).isEqualTo("money.invalid");
         assertThat(card().order().status()).isEqualTo(OrderStatus.DIAGNOSIS);
         assertThat(model.feeProperty().get()).isEqualTo("thirty");
     }
@@ -234,6 +234,25 @@ class OrderCardViewModelTest {
         assertThat(slow.diagnosisBusyProperty().get()).isFalse();
         assertThat(workflow.stored(id).status()).isEqualTo(OrderStatus.APPROVAL);
         assertThat(slow.cardProperty().get().diagnosis().fee()).isEqualTo(new Money(40_00));
+    }
+
+    @Test
+    void whatIsTypedAfterASaveSurvivesTheRefreshItCaused() {
+        OrderId id = workflow.diagnosedOrder();
+        var held = new HeldBackground();
+        var slow = modelOn(held);
+        slow.open(id);
+        held.finishAll();
+        slow.feeProperty().set("30");
+        slow.recordDiagnosis();
+        // The change the save announces reads the card again before the save has answered.
+        slow.reload();
+        held.finishNext();
+
+        slow.feeProperty().set("45");
+        held.finishAll();
+
+        assertThat(slow.feeProperty().get()).isEqualTo("45");
     }
 
     @Test

@@ -140,7 +140,10 @@ public class WorkshopView {
             }
         });
         save.disableProperty()
-                .bind(model.loadedProperty().not().or(model.mayManageProperty().not()));
+                .bind(model.loadedProperty()
+                        .not()
+                        .or(model.mayManageProperty().not())
+                        .or(model.savingProperty()));
         root.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
             if (SAVE.match(event)) {
                 event.consume();

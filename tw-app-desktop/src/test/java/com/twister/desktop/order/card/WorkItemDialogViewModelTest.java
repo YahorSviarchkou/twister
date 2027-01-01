@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.twister.desktop.reference.ServiceTypeDialogViewModel;
 import com.twister.desktop.shared.Background;
 import com.twister.desktop.shared.DirectBackground;
+import com.twister.desktop.shared.FailingBackground;
 import com.twister.desktop.shared.HeldBackground;
 import com.twister.desktop.shared.ui.MoneyFormat;
 import com.twister.desktop.stock.SpareDialogViewModel;
@@ -139,7 +140,7 @@ class WorkItemDialogViewModelTest {
 
         model.save();
 
-        assertThat(model.errorKeyProperty().get()).isEqualTo("money.invalid");
+        assertThat(model.errorKeyProperty().get()).isEqualTo("money.tooLarge");
         assertThat(workflow.stored(order).items()).isEmpty();
 
         model.parts().getFirst().quantityProperty().set("2");
@@ -571,5 +572,28 @@ class WorkItemDialogViewModelTest {
     private SpareRow spare(long id) {
         List<SpareRow> choices = model.spareChoices();
         return choices.stream().filter(row -> row.id() == id).findFirst().orElseThrow();
+    }
+
+    // Issue 221: the window stayed busy and could not be closed.
+    @Test
+    void anUnexpectedFailureLetsThePersonTryAgainOrLeave() {
+        var failing = new WorkItemDialogViewModel(
+                priceList.list,
+                stock.list,
+                workflow.addWorkItem,
+                workflow.proposeExtraWork,
+                workflow.session,
+                workflow.access,
+                new FailingBackground(),
+                new FxMessages(new StaticMessageSource(), Locale.US));
+        failing.prepare(order, WorkItemDialogViewModel.Mode.ESTIMATE);
+        failing.serviceProperty().set(model.serviceChoices().getFirst());
+        failing.labourProperty().set("15");
+
+        failing.save();
+
+        assertThat(failing.errorKeyProperty().get()).isNull();
+        assertThat(failing.busyProperty().get()).isFalse();
+        assertThat(failing.savedProperty().get()).isFalse();
     }
 }

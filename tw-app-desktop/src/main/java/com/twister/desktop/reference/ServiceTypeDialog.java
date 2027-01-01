@@ -1,5 +1,6 @@
 package com.twister.desktop.reference;
 
+import com.twister.desktop.shared.ui.BusyWindow;
 import com.twister.desktop.shared.ui.FormFields;
 import com.twister.desktop.shared.ui.MoneyFormat;
 import com.twister.domain.shared.Money;
@@ -53,6 +54,9 @@ public class ServiceTypeDialog {
     private Button submit;
 
     @FXML
+    private Button cancel;
+
+    @FXML
     void initialize() {
         name.textProperty().bindBidirectional(model.nameProperty());
         description.textProperty().bindBidirectional(model.descriptionProperty());
@@ -63,7 +67,9 @@ public class ServiceTypeDialog {
         fields.field(priceLabel, price);
         fields.required(nameLabel);
         fields.required(priceLabel);
-        fields.submit(submit, stillNeeded, model.missingFieldsProperty());
+        fields.submit(submit, stillNeeded, model.missingFieldsProperty(), model.busyProperty());
+        cancel.disableProperty().bind(model.busyProperty());
+        BusyWindow.holdOpenWhile(root, model.busyProperty());
         price.setPromptText(messages.get("form.example", MoneyFormat.format(new Money(125_000), messages.locale())));
         model.savedProperty().addListener((observable, before, saved) -> {
             if (saved) {
@@ -94,13 +100,16 @@ public class ServiceTypeDialog {
 
     @FXML
     void close() {
+        if (model.busyProperty().get()) {
+            return;
+        }
         root.getScene().getWindow().hide();
     }
 
     private Node errorField(String key) {
         return switch (key) {
             case String value when value.startsWith("serviceType.name.") -> name;
-            case String value when value.startsWith("serviceType.price.") || value.equals("money.invalid") -> price;
+            case String value when value.startsWith("serviceType.price.") || value.startsWith("money.") -> price;
             default -> null;
         };
     }

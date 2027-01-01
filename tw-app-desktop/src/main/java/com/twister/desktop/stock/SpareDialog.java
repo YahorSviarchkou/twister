@@ -1,5 +1,6 @@
 package com.twister.desktop.stock;
 
+import com.twister.desktop.shared.ui.BusyWindow;
 import com.twister.desktop.shared.ui.FormFields;
 import com.twister.desktop.shared.ui.MoneyFormat;
 import com.twister.domain.shared.Money;
@@ -74,6 +75,9 @@ public class SpareDialog {
     private Button submit;
 
     @FXML
+    private Button cancel;
+
+    @FXML
     void initialize() {
         name.textProperty().bindBidirectional(model.nameProperty());
         pickOrType(type, model.typeNames(), model.typeNameProperty());
@@ -91,7 +95,9 @@ public class SpareDialog {
         fields.required(nameLabel);
         fields.required(priceLabel);
         fields.required(quantityLabel);
-        fields.submit(submit, stillNeeded, model.missingFieldsProperty());
+        fields.submit(submit, stillNeeded, model.missingFieldsProperty(), model.busyProperty());
+        cancel.disableProperty().bind(model.busyProperty());
+        BusyWindow.holdOpenWhile(root, model.busyProperty());
         price.setPromptText(messages.get("form.example", MoneyFormat.format(new Money(125_000), messages.locale())));
         quantity.setPromptText(messages.get("form.example", 3));
         model.savedProperty().addListener((observable, before, saved) -> {
@@ -124,6 +130,9 @@ public class SpareDialog {
 
     @FXML
     void close() {
+        if (model.busyProperty().get()) {
+            return;
+        }
         root.getScene().getWindow().hide();
     }
 
@@ -140,7 +149,7 @@ public class SpareDialog {
             case String value when value.startsWith("spare.name.") -> name;
             case String value when value.startsWith("spareType.name.") -> type;
             case String value when value.startsWith("spareBrand.name.") -> brand;
-            case String value when value.startsWith("spare.price.") || value.equals("money.invalid") -> price;
+            case String value when value.startsWith("spare.price.") || value.startsWith("money.") -> price;
             case String value
             when value.startsWith("spare.quantity.") || value.equals("spareDialog.quantity.invalid") -> quantity;
             default -> null;

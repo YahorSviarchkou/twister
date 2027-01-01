@@ -39,6 +39,8 @@ public class UsersViewModel {
     private final ObjectProperty<UserSummary> selected = new SimpleObjectProperty<>();
     private final StringProperty errorKey = new SimpleStringProperty();
     private final StringProperty doneKey = new SimpleStringProperty();
+    // Only the last read is shown.
+    private long reads;
     // Kept here: a binding nobody holds stops telling its listeners once it is collected.
     private final BooleanBinding pinSignInOff;
 
@@ -60,7 +62,20 @@ public class UsersViewModel {
 
     public void load() {
         modes.refresh();
-        background.run(() -> list.handle(new ListUsers()), this::show, refused -> errorKey.set(refused.messageKey()));
+        errorKey.set(null);
+        long read = ++reads;
+        background.run(
+                () -> list.handle(new ListUsers()),
+                loaded -> {
+                    if (read == reads) {
+                        show(loaded);
+                    }
+                },
+                refused -> {
+                    if (read == reads) {
+                        errorKey.set(refused.messageKey());
+                    }
+                });
     }
 
     public void deactivateSelected() {

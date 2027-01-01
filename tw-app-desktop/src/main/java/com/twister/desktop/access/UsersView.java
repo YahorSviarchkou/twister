@@ -134,7 +134,8 @@ public class UsersView {
     void deactivate() {
         if (model.selectedIsOwner()) {
             changeOwner();
-        } else if (dialogs.confirm("users.deactivate.confirm")) {
+        } else if (dialogs.confirm(
+                "users.deactivate.confirm", "users.deactivate.confirm.do", "users.deactivate.confirm.leave")) {
             model.deactivateSelected();
         }
     }

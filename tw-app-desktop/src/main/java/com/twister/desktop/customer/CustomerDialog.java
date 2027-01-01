@@ -1,5 +1,6 @@
 package com.twister.desktop.customer;
 
+import com.twister.desktop.shared.ui.BusyWindow;
 import com.twister.desktop.shared.ui.FormFields;
 import com.twister.domain.customer.CustomerId;
 import com.twister.fx.javafx.i18n.FxMessages;
@@ -62,6 +63,9 @@ public class CustomerDialog {
     @FXML
     private Button submit;
 
+    @FXML
+    private Button cancel;
+
     public CustomerDialog(CustomerDialogViewModel model, FxMessages messages) {
         this.model = model;
         this.messages = messages;
@@ -82,7 +86,9 @@ public class CustomerDialog {
         fields.field(emailLabel, email);
         fields.required(surnameLabel);
         fields.required(nameLabel);
-        fields.submit(submit, stillNeeded, model.missingFieldsProperty());
+        fields.submit(submit, stillNeeded, model.missingFieldsProperty(), model.busyProperty());
+        cancel.disableProperty().bind(model.busyProperty());
+        BusyWindow.holdOpenWhile(root, model.busyProperty());
         model.savedProperty().addListener((observable, before, saved) -> {
             if (saved != null) {
                 close();
@@ -107,6 +113,9 @@ public class CustomerDialog {
 
     @FXML
     void close() {
+        if (model.busyProperty().get()) {
+            return;
+        }
         root.getScene().getWindow().hide();
     }
 

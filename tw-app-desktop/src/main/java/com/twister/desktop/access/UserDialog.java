@@ -8,7 +8,6 @@ import com.twister.fx.javafx.view.FxView;
 import com.twister.workflow.access.UserSummary;
 import java.util.Arrays;
 import javafx.application.Platform;
-import javafx.beans.binding.Bindings;
 import javafx.beans.value.ObservableValue;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
@@ -119,13 +118,7 @@ public class UserDialog {
         fields.required(pinRepeatLabel, model.pinRequired());
         fields.required(rolesLabel);
         fields.required(ownerPinLabel, model.ownerPinRequired());
-        fields.stillNeeded(submit, stillNeeded, model.missingFieldsProperty());
-        submit.disableProperty()
-                .bind(Bindings.createBooleanBinding(
-                        () -> model.busyProperty().get()
-                                || !model.missingFieldsProperty().getValue().isEmpty(),
-                        model.busyProperty(),
-                        model.missingFieldsProperty()));
+        fields.submit(submit, stillNeeded, model.missingFieldsProperty(), model.busyProperty());
         BusyWindow.holdOpenWhile(root, model.busyProperty());
         model.savedProperty().addListener((observable, before, saved) -> {
             if (saved) {
