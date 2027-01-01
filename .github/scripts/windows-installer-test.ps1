@@ -25,6 +25,11 @@ function Invoke-Setup([string] $file, [string] $log) {
     }
 }
 
+function Get-ExitCopy {
+    Get-ChildItem -LiteralPath (Join-Path $data 'Twister\backups') -Filter '*-exit.db' |
+        Sort-Object Name | Select-Object -Last 1 -ExpandProperty Name
+}
+
 New-Item -ItemType Directory -Force $Work | Out-Null
 
 Write-Host '== Install and start on an empty data folder'
@@ -36,9 +41,12 @@ Write-Host '== Install over the running app'
 $stale = Join-Path $app 'app\old-version.jar'
 Set-Content -LiteralPath $stale 'a jar of an earlier version'
 $created = (Get-Item -LiteralPath $database).CreationTimeUtc
+$copyBefore = Get-ExitCopy
 $running = & $smokeTest -App $app -Data $data -KeepRunning
 Invoke-Setup $Setup (Join-Path $Work 'upgrade.log')
 if (Get-Process -Id $running -ErrorAction SilentlyContinue) { throw 'The running app was not closed' }
+# One copy a day is kept, the newest, so their number says nothing.
+if ((Get-ExitCopy) -eq $copyBefore) { throw 'The closed app made no copy of its database' }
 if (Test-Path -LiteralPath $stale) { throw 'A file of the earlier version stayed' }
 & $smokeTest -App $app -Data $data
 if ((Get-Item -LiteralPath $database).CreationTimeUtc -ne $created) { throw 'The database was created anew' }
