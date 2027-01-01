@@ -535,6 +535,10 @@ class MigrationTest {
                 .containsExactly(brakes + " 0 1 3000 -", chain + " 1 2 2000 -");
         assertThat(query("SELECT work_item_id || ' ' || quantity || ' ' || unit_price FROM work_item_parts"))
                 .containsExactly(brakes + " 2 1250");
+        // Since V16 the order keeps the names; what was stored before takes the ones of today.
+        assertThat(query("SELECT service_name FROM work_items ORDER BY position"))
+                .containsExactlyElementsOf(query("SELECT name FROM service_types ORDER BY id"));
+        assertThat(query("SELECT spare_name FROM work_item_parts")).containsExactly("BRAKE PADS");
         assertThat(query("SELECT work_item_id || ' ' || position || ' ' || to_status || ' ' || changed_by"
                         + " || ' ' || coalesce(note, '-') FROM work_item_status_changes"
                         + " ORDER BY work_item_id, position"))
