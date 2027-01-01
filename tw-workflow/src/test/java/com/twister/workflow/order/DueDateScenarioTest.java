@@ -9,6 +9,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.twister.domain.order.ApprovalChannel;
 import com.twister.domain.order.DueDateChanged;
+import com.twister.domain.order.IntakeNotes;
 import com.twister.domain.order.OrderAccepted;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.WorkItemAction;
@@ -131,10 +132,18 @@ class DueDateScenarioTest {
 
         // Still 31 December in UTC, but the workshop already lives on 1 January.
         assertThatThrownBy(() -> accept.handle(new AcceptOrder(
-                        customers.register("Smirnov"), subjects.register(), "Flat tyre", NEW_YEARS_DAY.minusDays(1))))
+                        customers.register("Smirnov"),
+                        subjects.register(),
+                        "Flat tyre",
+                        IntakeNotes.NONE,
+                        NEW_YEARS_DAY.minusDays(1))))
                 .isInstanceOf(DomainException.class);
-        OrderId id = accept.handle(
-                        new AcceptOrder(customers.register("Smirnov"), subjects.register(), "Flat tyre", NEW_YEARS_DAY))
+        OrderId id = accept.handle(new AcceptOrder(
+                        customers.register("Smirnov"),
+                        subjects.register(),
+                        "Flat tyre",
+                        IntakeNotes.NONE,
+                        NEW_YEARS_DAY))
                 .id();
         assertThatThrownBy(() -> changeDueDate.handle(new ChangeDueDate(id, NEW_YEARS_DAY, NEW_YEARS_DAY.minusDays(1))))
                 .isInstanceOf(DomainException.class);

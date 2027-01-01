@@ -199,6 +199,18 @@ public class IntakeView {
     private TextArea complaint;
 
     @FXML
+    private Label conditionLabel;
+
+    @FXML
+    private TextArea condition;
+
+    @FXML
+    private Label itemsLeftLabel;
+
+    @FXML
+    private TextArea itemsLeft;
+
+    @FXML
     private HBox dueRow;
 
     @FXML
@@ -241,9 +253,12 @@ public class IntakeView {
         bindCustomer();
         bindVehicle();
         bindComplaintAndDueDate();
-        // Problems of the complaint or the due date show beside the field; the rest concern the order as a whole.
+        // Problems of the complaint, the notes or the due date show beside the field; the rest concern the order as a
+        // whole.
         var fields = new FormFields(messages, error, model.errorKeyProperty(), this::acceptField);
         fields.field(complaintLabel, complaint);
+        fields.field(conditionLabel, condition);
+        fields.field(itemsLeftLabel, itemsLeft);
         fields.field(dueLabel, dueDate, dueRow, dueDate.valueProperty());
         fields.required(customerTitle);
         fields.required(vehicleTitle);
@@ -337,6 +352,8 @@ public class IntakeView {
     private Node acceptField(String key) {
         return switch (IntakeViewModel.fieldOf(key)) {
             case "complaint" -> complaint;
+            case "condition" -> condition;
+            case "itemsLeft" -> itemsLeft;
             case "dueDate" -> dueDate;
             case null, default -> null;
         };
@@ -443,6 +460,8 @@ public class IntakeView {
 
     private void bindComplaintAndDueDate() {
         complaint.textProperty().bindBidirectional(model.complaintProperty());
+        condition.textProperty().bindBidirectional(model.conditionProperty());
+        itemsLeft.textProperty().bindBidirectional(model.itemsLeftProperty());
         dueDate.valueProperty().bindBidirectional(model.dueDateProperty());
         DateFields.bind(dueDate, dates, model.errorKeyProperty());
         model.dueDateTypedProperty()

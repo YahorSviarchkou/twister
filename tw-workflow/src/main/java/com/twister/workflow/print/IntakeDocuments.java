@@ -1,5 +1,6 @@
 package com.twister.workflow.print;
 
+import com.twister.domain.order.IntakeNotes;
 import com.twister.domain.order.OrderNumber;
 import com.twister.domain.workshop.PaperFormat;
 import com.twister.domain.workshop.WorkshopDetails;
@@ -19,6 +20,7 @@ import java.time.LocalDateTime;
  * @param vehicleName {@code null} when the vehicle is not registered; the same for its other details
  * @param vehicleType the code of the vehicle type, such as {@code BIKE}, shown through {@code vehicle.type.<code>};
  *     {@code null} if not given, the same for the brand and the model
+ * @param intake the condition of the vehicle and what was left with it, as the customer signs for it
  */
 public record IntakeDocuments(
         WorkshopDetails workshop,
@@ -33,6 +35,7 @@ public record IntakeDocuments(
         String vehicleBrand,
         String vehicleModel,
         String complaint,
+        IntakeNotes intake,
         LocalDate dueDate) {
 
     /** Whether the owner has filled in the details, so the documents can name the workshop. */

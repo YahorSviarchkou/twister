@@ -15,6 +15,7 @@ import com.twister.domain.access.Pin;
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.order.ApprovalChannel;
 import com.twister.domain.order.Balance;
+import com.twister.domain.order.IntakeNotes;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.PartLine;
 import com.twister.domain.order.PaymentKind;
@@ -124,7 +125,7 @@ class OrderLifecycleTest {
 
         LocalDate today = LocalDate.now(bean(Clock.class));
         OrderId id = bean(AcceptOrderHandler.class)
-                .handle(new AcceptOrder(anna, bike.asSubject(), "Brakes squeal", today.plusDays(2)))
+                .handle(new AcceptOrder(anna, bike.asSubject(), "Brakes squeal", IntakeNotes.NONE, today.plusDays(2)))
                 .id();
         bean(StartDiagnosisHandler.class).handle(new StartDiagnosis(id));
         bean(RecordDiagnosisHandler.class)

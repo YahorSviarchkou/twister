@@ -173,6 +173,18 @@ public class OrderCardView {
     private Label complaint;
 
     @FXML
+    private VBox conditionBox;
+
+    @FXML
+    private Label condition;
+
+    @FXML
+    private VBox itemsLeftBox;
+
+    @FXML
+    private Label itemsLeft;
+
+    @FXML
     private TextArea findings;
 
     @FXML
@@ -426,6 +438,10 @@ public class OrderCardView {
         approval.setText(card.approval() == null ? "" : approvalText(card.approval()));
         showWhen(approval, card.approval() != null);
         complaint.setText(order.complaint());
+        condition.setText(card.intake().condition());
+        showWhen(conditionBox, card.intake().condition() != null);
+        itemsLeft.setText(card.intake().itemsLeft());
+        showWhen(itemsLeftBox, card.intake().itemsLeft() != null);
         diagnosedBy.setText(
                 card.diagnosis() == null
                         ? ""

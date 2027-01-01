@@ -9,6 +9,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.twister.domain.access.Actor;
 import com.twister.domain.access.Permission;
 import com.twister.domain.customer.CustomerId;
+import com.twister.domain.order.IntakeNotes;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderNumber;
 import com.twister.domain.order.SubjectId;
@@ -92,6 +93,19 @@ class IntakeDocumentsScenarioTest {
     }
 
     @Test
+    void theReceiptHasWhatWasNotedAtTheIntake() {
+        var notes = new IntakeNotes("Scratched frame", "Charger, key");
+        OrderId order = workflow.intake
+                .orders
+                .accept
+                .handle(new AcceptOrder(andrei, bike.asSubject(), "Gears skip", notes, TestWorkflow.DUE))
+                .id();
+
+        assertThat(workflow.documents.handle(new ShowIntakeDocuments(order)).intake())
+                .isEqualTo(notes);
+    }
+
+    @Test
     void aReprintShowsTheOrderAsItIsNow() {
         OrderId order = workflow.intake.order(andrei, bike, "Gears skip");
         workflow.intake.orders.changeDueDate.handle(
@@ -127,7 +141,7 @@ class IntakeDocumentsScenarioTest {
         OrderId order = workflow.intake
                 .orders
                 .accept
-                .handle(new AcceptOrder(andrei, unknown, "Noise", TestWorkflow.DUE))
+                .handle(new AcceptOrder(andrei, unknown, "Noise", IntakeNotes.NONE, TestWorkflow.DUE))
                 .id();
 
         IntakeDocuments documents = workflow.documents.handle(new ShowIntakeDocuments(order));

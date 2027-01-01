@@ -7,6 +7,7 @@ import com.twister.domain.customer.CustomerId;
 import com.twister.domain.order.Approval;
 import com.twister.domain.order.ApprovalChannel;
 import com.twister.domain.order.ApprovalPolicy;
+import com.twister.domain.order.IntakeNotes;
 import com.twister.domain.order.PartLine;
 import com.twister.domain.order.RepairOrder;
 import com.twister.domain.order.SubjectId;
@@ -87,6 +88,7 @@ class JdbcOrderRepositoryTest extends OrderRepositoryContract {
                 CustomerId.newId(),
                 new SubjectId(CUSTOMER.value()),
                 "Flat tyre",
+                IntakeNotes.NONE,
                 TODAY,
                 TODAY,
                 BY,
@@ -221,6 +223,7 @@ class JdbcOrderRepositoryTest extends OrderRepositoryContract {
                 CUSTOMER,
                 new SubjectId(CUSTOMER.value()),
                 "Flat tyre",
+                IntakeNotes.NONE,
                 TODAY.plusDays(4),
                 TODAY,
                 BY,

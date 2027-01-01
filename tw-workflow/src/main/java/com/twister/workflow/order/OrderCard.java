@@ -2,6 +2,7 @@ package com.twister.workflow.order;
 
 import com.twister.domain.access.UserId;
 import com.twister.domain.order.ApprovalChannel;
+import com.twister.domain.order.IntakeNotes;
 import com.twister.domain.order.OrderAction;
 import com.twister.domain.order.OrderStatus;
 import com.twister.domain.order.PaymentKind;
@@ -20,6 +21,7 @@ import java.util.function.Function;
  * Everything the order card shows about one order, flat and with names resolved.
  *
  * @param order the header, as the board shows the order
+ * @param intake what was noted about the vehicle when it came in
  * @param diagnosis {@code null} until recorded
  * @param approval {@code null} until the estimate is approved
  * @param items all work items in the order they were added, cancelled and declined ones included
@@ -30,6 +32,7 @@ import java.util.function.Function;
  */
 public record OrderCard(
         BoardRow order,
+        IntakeNotes intake,
         Diagnosis diagnosis,
         EstimateApproval approval,
         List<Item> items,
@@ -48,13 +51,22 @@ public record OrderCard(
 
     public OrderCard withSubjectName(String name) {
         return new OrderCard(
-                order.withSubjectName(name), diagnosis, approval, items, history, dueDateMoves, payments, actions);
+                order.withSubjectName(name),
+                intake,
+                diagnosis,
+                approval,
+                items,
+                history,
+                dueDateMoves,
+                payments,
+                actions);
     }
 
     /** The card with the actions available on the order and on each of its items. */
     public OrderCard withActions(Set<OrderAction> orderActions, Function<WorkItemId, Set<WorkItemAction>> itemActions) {
         return new OrderCard(
                 order,
+                intake,
                 diagnosis,
                 approval,
                 items.stream()

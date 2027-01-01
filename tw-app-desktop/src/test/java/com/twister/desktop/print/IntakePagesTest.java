@@ -7,6 +7,7 @@ import com.google.zxing.RGBLuminanceSource;
 import com.google.zxing.common.HybridBinarizer;
 import com.google.zxing.qrcode.QRCodeReader;
 import com.twister.desktop.app.FxPlatform;
+import com.twister.domain.order.IntakeNotes;
 import com.twister.domain.order.OrderNumber;
 import com.twister.domain.workshop.PaperFormat;
 import com.twister.domain.workshop.WorkshopDetails;
@@ -78,6 +79,10 @@ class IntakePagesTest {
                         "+79162045517",
                         "Big.Nine 300 · Велосипед · Merida Big.Nine",
                         "Переключатели проскакивают",
+                        "Состояние при приёме",
+                        "Царапина на раме",
+                        "Оставлено с транспортом",
+                        "Зарядное устройство",
                         russianDate(DUE),
                         "Хранение — 30 дней.\nГарантия на работы — 30 дней.",
                         "Принял",
@@ -134,7 +139,13 @@ class IntakePagesTest {
 
         assertThat(slips.width()).isCloseTo(IntakePages.ROLL_WIDTH, within());
         assertThat(slips.receipt())
-                .contains("Intake receipt", "2026-0012", "Смирнов Андрей Викторович", "Customer", "Accepted by")
+                .contains(
+                        "Intake receipt",
+                        "2026-0012",
+                        "Смирнов Андрей Викторович",
+                        "Customer",
+                        "Accepted by",
+                        "Царапина на раме")
                 .doesNotContain("Order tag");
         assertThat(slips.tag()).contains("Order tag", "2026-0012", "Смирнов А. В.", "Big.Nine 300", "Due Dec 10, 2026");
         assertThat(slips.decoded()).isEqualTo("2026-0012");
@@ -155,13 +166,14 @@ class IntakePagesTest {
                 null,
                 null,
                 "Noise",
+                IntakeNotes.NONE,
                 LocalDate.of(2026, 12, 8));
         List<String> texts = onFx(() -> texts(pages(Locale.US)
                 .build(unknown, PaperFormat.A4, A4_WIDTH, A4_HEIGHT)
                 .getFirst()));
 
         assertThat(texts)
-                .contains("2026-0007", "Petrova Anna", "Not registered")
+                .contains("2026-0007", "Petrova Anna", "Not registered", "Condition at intake", "Not noted")
                 .doesNotContain("Terms", "Phone");
     }
 
@@ -179,6 +191,7 @@ class IntakePagesTest {
                 "Merida",
                 "Big.Nine",
                 "Переключатели проскакивают",
+                new IntakeNotes("Царапина на раме", "Зарядное устройство"),
                 DUE);
     }
 

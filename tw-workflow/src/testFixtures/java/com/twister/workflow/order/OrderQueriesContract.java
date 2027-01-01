@@ -11,6 +11,7 @@ import com.twister.domain.customer.CustomerId;
 import com.twister.domain.order.ApprovalChannel;
 import com.twister.domain.order.ApprovalPolicy;
 import com.twister.domain.order.Balance;
+import com.twister.domain.order.IntakeNotes;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderNumber;
 import com.twister.domain.order.OrderStatus;
@@ -411,6 +412,7 @@ public abstract class OrderQueriesContract {
         orders().save(loaded);
 
         OrderCard card = queries().details(order.id(), TODAY).orElseThrow();
+        assertThat(card.intake()).isEqualTo(new IntakeNotes("Scratched frame", "Charger"));
 
         assertThat(card.order().id()).isEqualTo(order.id());
         assertThat(card.order().status()).isEqualTo(OrderStatus.IN_PROGRESS);
@@ -738,6 +740,7 @@ public abstract class OrderQueriesContract {
                 customer.id(),
                 subject,
                 "Squeaky brakes",
+                new IntakeNotes("Scratched frame", "Charger"),
                 dueDate,
                 LocalDate.ofInstant(at, ZoneOffset.UTC),
                 FRONT_DESK,

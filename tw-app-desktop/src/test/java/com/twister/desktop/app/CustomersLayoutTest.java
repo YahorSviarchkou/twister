@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.within;
 import com.twister.desktop.TwisterDesktopApplication;
 import com.twister.desktop.access.DesktopSession;
 import com.twister.desktop.customer.CustomersView;
+import com.twister.desktop.intake.IntakeView;
 import com.twister.desktop.order.OrdersPreset;
 import com.twister.desktop.order.OrdersView;
 import com.twister.desktop.order.card.OrderCardView;
@@ -13,6 +14,7 @@ import com.twister.desktop.shared.ui.MoneyFormat;
 import com.twister.desktop.shared.ui.StatusChip;
 import com.twister.desktop.summary.SummaryView;
 import com.twister.domain.access.Pin;
+import com.twister.domain.order.IntakeNotes;
 import com.twister.domain.order.OrderStatus;
 import com.twister.domain.shared.Money;
 import com.twister.fx.javafx.i18n.FxMessages;
@@ -385,6 +387,21 @@ abstract class CustomersLayoutTest {
         });
     }
 
+    @Test
+    void theIntakeAsksForTheConditionAndWhatWasLeft() throws Exception {
+        var scene = show(IntakeView.class, view -> {}, SCREEN_WIDTH, SCREEN_HEIGHT);
+        Parent root = scene.getRoot();
+
+        onFx(() -> {
+            root.applyCss();
+            root.layout();
+            for (String field : List.of("#conditionLabel", "#itemsLeftLabel")) {
+                assertWholeText((Labeled) root.lookup(field));
+            }
+            return null;
+        });
+    }
+
     // An order in approval offers two steps beside its number, with the longest names.
     @Test
     void theCardOfAnOrderInApprovalKeepsItsButtonsAndAmountsWhole() throws Exception {
@@ -415,6 +432,8 @@ abstract class CustomersLayoutTest {
             visibleTexts((Parent) root.lookup("#summary")).forEach(CustomersLayoutTest::assertWholeText);
             assertThat(buttons.localToScene(buttons.getLayoutBounds()).getMaxX())
                     .isLessThanOrEqualTo(scene.getWidth());
+            assertThat(((Labeled) root.lookup("#condition")).getText()).isEqualTo("Scratched frame, bell missing");
+            assertThat(((Labeled) root.lookup("#itemsLeft")).getText()).isEqualTo("Charger, key");
             return null;
         });
     }
@@ -464,7 +483,11 @@ abstract class CustomersLayoutTest {
                 .handle(new RegisterVehicle(customer, "City bike", null, null, null, null, null, null, null, null));
         var order = context.getBean(AcceptOrderHandler.class)
                 .handle(new AcceptOrder(
-                        customer, bike.asSubject(), "Brakes squeal", LocalDate.now(context.getBean(Clock.class))))
+                        customer,
+                        bike.asSubject(),
+                        "Brakes squeal",
+                        new IntakeNotes("Scratched frame, bell missing", "Charger, key"),
+                        LocalDate.now(context.getBean(Clock.class))))
                 .id();
         context.getBean(StartDiagnosisHandler.class).handle(new StartDiagnosis(order));
         context.getBean(RecordDiagnosisHandler.class).handle(new RecordDiagnosis(order, "Worn pads", Money.ZERO));

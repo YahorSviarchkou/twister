@@ -12,6 +12,7 @@ import com.twister.desktop.shared.RecordingIntakeStarter;
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.order.ApprovalChannel;
 import com.twister.domain.order.Balance;
+import com.twister.domain.order.IntakeNotes;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderNumber;
 import com.twister.domain.order.OrderStatus;
@@ -743,8 +744,8 @@ class OrdersViewModelTest {
     }
 
     private AcceptedOrder accept(String surname, LocalDate due) {
-        return workflow.accept.handle(
-                new AcceptOrder(workflow.customers.register(surname), workflow.subjects.register(), "Noise", due));
+        return workflow.accept.handle(new AcceptOrder(
+                workflow.customers.register(surname), workflow.subjects.register(), "Noise", IntakeNotes.NONE, due));
     }
 
     private OrderId readyOrder() {

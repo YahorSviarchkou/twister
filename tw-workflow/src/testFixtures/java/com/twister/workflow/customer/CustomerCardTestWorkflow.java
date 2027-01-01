@@ -1,6 +1,7 @@
 package com.twister.workflow.customer;
 
 import com.twister.domain.customer.CustomerId;
+import com.twister.domain.order.IntakeNotes;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderStatus;
 import com.twister.domain.order.RepairOrder;
@@ -91,7 +92,7 @@ public class CustomerCardTestWorkflow {
     public OrderId order(CustomerId customer, VehicleId vehicle, String complaint) {
         LocalDate due = LocalDate.now(orders.clock).plusDays(4);
         return orders.accept
-                .handle(new AcceptOrder(customer, vehicle.asSubject(), complaint, due))
+                .handle(new AcceptOrder(customer, vehicle.asSubject(), complaint, IntakeNotes.NONE, due))
                 .id();
     }
 

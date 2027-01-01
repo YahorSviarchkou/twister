@@ -7,6 +7,7 @@ import com.twister.domain.vehicle.VehicleId;
 import com.twister.domain.workshop.Workshop;
 import com.twister.workflow.access.AccessPolicy;
 import com.twister.workflow.order.BoardRow;
+import com.twister.workflow.order.OrderCard;
 import com.twister.workflow.order.OrderQueries;
 import com.twister.workflow.shared.CurrentActor;
 import com.twister.workflow.shared.NotFoundException;
@@ -60,9 +61,9 @@ public class ShowIntakeDocumentsHandler {
     @Transactional(readOnly = true)
     public IntakeDocuments handle(ShowIntakeDocuments query) {
         access.require(actor.current(), Permission.ORDER_VIEW);
-        BoardRow order = orders.details(query.orderId(), LocalDate.now(clock))
-                .orElseThrow(() -> new NotFoundException("order", query.orderId()))
-                .order();
+        OrderCard card = orders.details(query.orderId(), LocalDate.now(clock))
+                .orElseThrow(() -> new NotFoundException("order", query.orderId()));
+        BoardRow order = card.order();
         Optional<Vehicle> vehicle = vehicles.findById(VehicleId.of(order.subjectId()));
         Workshop settings = workshop.load();
         return new IntakeDocuments(
@@ -78,6 +79,7 @@ public class ShowIntakeDocumentsHandler {
                 vehicle.map(Vehicle::brand).map(Reference::getName).orElse(null),
                 vehicle.map(Vehicle::model).orElse(null),
                 order.complaint(),
+                card.intake(),
                 order.dueDate());
     }
 

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.order.ApprovalChannel;
+import com.twister.domain.order.IntakeNotes;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderNumber;
 import com.twister.domain.order.OrderStatus;
@@ -44,7 +45,11 @@ class OrderUseCaseTest {
     @Test
     void orderForAnUnknownCustomerIsRejected() {
         var command = new AcceptOrder(
-                new CustomerId(UUID.randomUUID()), workflow.subjects.register(), "Makes a noise", TestWorkflow.DUE);
+                new CustomerId(UUID.randomUUID()),
+                workflow.subjects.register(),
+                "Makes a noise",
+                IntakeNotes.NONE,
+                TestWorkflow.DUE);
 
         assertThatThrownBy(() -> workflow.accept.handle(command))
                 .isInstanceOf(NotFoundException.class)
@@ -58,6 +63,7 @@ class OrderUseCaseTest {
                 workflow.customers.register("Ivanova"),
                 new SubjectId(UUID.randomUUID()),
                 "Makes a noise",
+                IntakeNotes.NONE,
                 TestWorkflow.DUE);
 
         assertThatThrownBy(() -> workflow.accept.handle(command))
@@ -137,7 +143,11 @@ class OrderUseCaseTest {
                 new RolePermissions());
 
         AcceptedOrder accepted = handler.handle(new AcceptOrder(
-                customers.register("Smirnov"), subjects.register(), "Flat tyre", LocalDate.of(2027, 1, 4)));
+                customers.register("Smirnov"),
+                subjects.register(),
+                "Flat tyre",
+                IntakeNotes.NONE,
+                LocalDate.of(2027, 1, 4)));
 
         assertThat(accepted.number()).isEqualTo(new OrderNumber(2027, 1));
     }

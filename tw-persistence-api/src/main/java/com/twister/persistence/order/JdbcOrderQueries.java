@@ -4,6 +4,7 @@ import com.twister.domain.access.UserId;
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.order.ApprovalChannel;
 import com.twister.domain.order.Balance;
+import com.twister.domain.order.IntakeNotes;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderNumber;
 import com.twister.domain.order.OrderStatus;
@@ -135,7 +136,8 @@ public class JdbcOrderQueries implements OrderQueries {
     @Transactional(readOnly = true)
     public Optional<OrderCard> details(OrderId id, LocalDate today) {
         String key = id.value().toString();
-        return jdbc.sql("SELECT " + ROW_COLUMNS + ", o.diagnosis_findings, o.diagnosis_fee, o.diagnosed_by,"
+        return jdbc.sql("SELECT " + ROW_COLUMNS
+                        + ", o.intake_condition, o.intake_items_left, o.diagnosis_findings, o.diagnosis_fee, o.diagnosed_by,"
                         + " o.diagnosed_at, d.display_name AS diagnosed_by_name, o.approval_channel, o.approved_by,"
                         + " o.approval_total, o.approval_recorded_by, o.approved_at,"
                         + " r.display_name AS recorded_by_name" + FROM
@@ -143,10 +145,15 @@ public class JdbcOrderQueries implements OrderQueries {
                         + " LEFT JOIN user_accounts r ON r.id = o.approval_recorded_by WHERE o.id = :id")
                 .param("id", key)
                 .param("today", today.toString())
-                .query((rows, number) -> new Header(row(rows, number), diagnosis(rows), approval(rows)))
+                .query((rows, number) -> new Header(
+                        row(rows, number),
+                        new IntakeNotes(rows.getString("intake_condition"), rows.getString("intake_items_left")),
+                        diagnosis(rows),
+                        approval(rows)))
                 .optional()
                 .map(header -> new OrderCard(
                         header.row(),
+                        header.intake(),
                         header.diagnosis(),
                         header.approval(),
                         items(key),
@@ -372,7 +379,8 @@ public class JdbcOrderQueries implements OrderQueries {
         return new UserId(UUID.fromString(text));
     }
 
-    private record Header(BoardRow row, OrderCard.Diagnosis diagnosis, OrderCard.EstimateApproval approval) {}
+    private record Header(
+            BoardRow row, IntakeNotes intake, OrderCard.Diagnosis diagnosis, OrderCard.EstimateApproval approval) {}
 
     private record ItemRows(
             long serviceTypeId,

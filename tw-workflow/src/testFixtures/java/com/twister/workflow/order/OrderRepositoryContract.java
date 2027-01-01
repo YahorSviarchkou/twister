@@ -9,6 +9,7 @@ import com.twister.domain.order.Approval;
 import com.twister.domain.order.ApprovalChannel;
 import com.twister.domain.order.ApprovalPolicy;
 import com.twister.domain.order.DueDateMoved;
+import com.twister.domain.order.IntakeNotes;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderNumber;
 import com.twister.domain.order.OrderStatus;
@@ -292,6 +293,7 @@ public abstract class OrderRepositoryContract {
                 CUSTOMER,
                 new SubjectId(UUID.randomUUID()),
                 "Squeaky brakes",
+                new IntakeNotes("Scratched frame", "Charger, key"),
                 TODAY.plusDays(2),
                 TODAY,
                 BY,
@@ -307,6 +309,7 @@ public abstract class OrderRepositoryContract {
                 saved.customerId(),
                 saved.subjectId(),
                 saved.complaint(),
+                saved.intake(),
                 saved.dueDate(),
                 saved.diagnosis(),
                 saved.approval(),

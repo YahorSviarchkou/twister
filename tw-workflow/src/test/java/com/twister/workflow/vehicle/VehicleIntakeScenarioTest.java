@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.twister.domain.customer.CustomerId;
+import com.twister.domain.order.IntakeNotes;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.RepairOrder;
 import com.twister.domain.order.SubjectId;
@@ -44,7 +45,8 @@ class VehicleIntakeScenarioTest {
         CustomerId owner = workflow.customers.register("Ivanova");
         VehicleId id = register.handle(new RegisterVehicle(
                 owner, "Blue Cube", "Scratched frame", "Aim", 2022, InMemoryVehicleTypes.BIKE, null, null, null, null));
-        OrderId order = accept.handle(new AcceptOrder(owner, id.asSubject(), "Brakes squeal", TestWorkflow.DUE))
+        OrderId order = accept.handle(
+                        new AcceptOrder(owner, id.asSubject(), "Brakes squeal", IntakeNotes.NONE, TestWorkflow.DUE))
                 .id();
 
         Vehicle vehicle = vehicles.findById(id).orElseThrow();
@@ -111,8 +113,8 @@ class VehicleIntakeScenarioTest {
     void unregisteredVehicleIsNotTakenIn() {
         CustomerId owner = workflow.customers.register("Ivanova");
 
-        assertThatThrownBy(() -> accept.handle(
-                        new AcceptOrder(owner, VehicleId.newId().asSubject(), "Flat tyre", TestWorkflow.DUE)))
+        assertThatThrownBy(() -> accept.handle(new AcceptOrder(
+                        owner, VehicleId.newId().asSubject(), "Flat tyre", IntakeNotes.NONE, TestWorkflow.DUE)))
                 .isInstanceOf(NotFoundException.class)
                 .satisfies(e -> assertThat(((NotFoundException) e).messageKey()).isEqualTo("subject.notFound"));
         assertThat(workflow.events.published()).isEmpty();
@@ -124,13 +126,14 @@ class VehicleIntakeScenarioTest {
         CustomerId smirnov = workflow.customers.register("Smirnov");
         SubjectId cube = register.handle(registration(ivanova, "Blue Cube")).asSubject();
 
-        assertThatThrownBy(() -> accept.handle(new AcceptOrder(smirnov, cube, "Flat tyre", TestWorkflow.DUE)))
+        assertThatThrownBy(() ->
+                        accept.handle(new AcceptOrder(smirnov, cube, "Flat tyre", IntakeNotes.NONE, TestWorkflow.DUE)))
                 .isInstanceOf(DomainException.class)
                 .satisfies(
                         e -> assertThat(((DomainException) e).messageKey()).isEqualTo("order.subject.otherCustomer"));
         assertThat(workflow.events.published()).isEmpty();
 
-        var accepted = accept.handle(new AcceptOrder(ivanova, cube, "Flat tyre", TestWorkflow.DUE));
+        var accepted = accept.handle(new AcceptOrder(ivanova, cube, "Flat tyre", IntakeNotes.NONE, TestWorkflow.DUE));
         assertThat(accepted.number().sequence()).isOne();
     }
 
@@ -138,8 +141,8 @@ class VehicleIntakeScenarioTest {
     void vehicleOfAnUnknownCustomerIsNotTakenIn() {
         VehicleId id = register.handle(registration(workflow.customers.register("Ivanova"), "Blue Cube"));
 
-        assertThatThrownBy(() -> accept.handle(
-                        new AcceptOrder(CustomerId.newId(), id.asSubject(), "Flat tyre", TestWorkflow.DUE)))
+        assertThatThrownBy(() -> accept.handle(new AcceptOrder(
+                        CustomerId.newId(), id.asSubject(), "Flat tyre", IntakeNotes.NONE, TestWorkflow.DUE)))
                 .isInstanceOf(NotFoundException.class)
                 .satisfies(e -> assertThat(((NotFoundException) e).messageKey()).isEqualTo("customer.notFound"));
         assertThat(workflow.events.published()).isEmpty();

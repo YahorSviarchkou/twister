@@ -175,6 +175,14 @@ public class IntakePages {
         }
         grid.addRow(row++, fieldName("print.vehicle"), text(vehicle(documents), "tw-print-strong"));
         grid.addRow(row++, fieldName("print.complaint"), text(documents.complaint()));
+        grid.addRow(
+                row++,
+                fieldName("print.condition"),
+                text(noted(documents.intake().condition())));
+        grid.addRow(
+                row++,
+                fieldName("print.itemsLeft"),
+                text(noted(documents.intake().itemsLeft())));
         grid.addRow(row, fieldName("print.dueDate"), text(dates.format(documents.dueDate()), "tw-print-strong"));
         return grid;
     }
@@ -266,6 +274,8 @@ public class IntakePages {
         }
         parts.add(slipField("print.vehicle", vehicle(documents)));
         parts.add(slipField("print.complaint", documents.complaint()));
+        parts.add(slipField("print.condition", noted(documents.intake().condition())));
+        parts.add(slipField("print.itemsLeft", noted(documents.intake().itemsLeft())));
         parts.add(slipField("print.dueDate", dates.format(documents.dueDate())));
         parts.add(rule("tw-print-dashed"));
         terms(documents).ifPresent(parts::add);
@@ -295,6 +305,11 @@ public class IntakePages {
         var name = text(messages.get(key), "tw-print-muted");
         name.setMinWidth(Region.USE_PREF_SIZE);
         return name;
+    }
+
+    // The customer signs for it, so the receipt says too that nothing was noted.
+    private String noted(String note) {
+        return note == null ? messages.get("print.notNoted") : note;
     }
 
     private String vehicle(IntakeDocuments documents) {
