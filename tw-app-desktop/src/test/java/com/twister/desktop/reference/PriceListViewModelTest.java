@@ -30,8 +30,8 @@ class PriceListViewModelTest {
 
     private final AccessTestWorkflow.Session session = new AccessTestWorkflow.Session();
     private final PriceListTestWorkflow workflow = new PriceListTestWorkflow(session);
-    private final PriceListViewModel model =
-            new PriceListViewModel(workflow.list, session, new RolePermissions(), new DirectBackground());
+    private final PriceListViewModel model = new PriceListViewModel(
+            workflow.list, workflow.retire, session, new RolePermissions(), new DirectBackground());
 
     @BeforeEach
     void priceListHasServices() {
@@ -137,15 +137,16 @@ class PriceListViewModelTest {
     }
 
     private PriceListViewModel emptyPriceList() {
+        var nothing = new PriceListTestWorkflow(session);
         return new PriceListViewModel(
-                new PriceListTestWorkflow(session).list, session, new RolePermissions(), new DirectBackground());
+                nothing.list, nothing.retire, session, new RolePermissions(), new DirectBackground());
     }
 
     // Searches finish in any order; an older answer must not replace a newer one.
     @Test
     void onlyTheLatestSearchIsShown() {
         var later = new HeldBackground();
-        var held = new PriceListViewModel(workflow.list, session, new RolePermissions(), later);
+        var held = new PriceListViewModel(workflow.list, workflow.retire, session, new RolePermissions(), later);
 
         held.queryProperty().set("цеп");
         held.queryProperty().set("тормоз");
@@ -187,5 +188,30 @@ class PriceListViewModelTest {
         model.load();
 
         assertThat(reported).hasSize(2);
+    }
+
+    @Test
+    void whatIsNoLongerOfferedIsShownOnRequestAndOfferedAgain() {
+        model.load();
+        var name = model.services().getFirst().name();
+        int all = model.services().size();
+        model.selectedProperty().set(model.services().getFirst());
+
+        model.retireOrRestore();
+
+        assertThat(model.doneKeyProperty().get()).isEqualTo("priceList.retired");
+        assertThat(model.services()).extracting(ServiceTypeRow::name).doesNotContain(name);
+        assertThat(model.nothingSelected().get()).isTrue();
+
+        model.withRetiredProperty().set(true);
+        assertThat(model.services()).hasSize(all);
+        model.selectedProperty().set(model.services().getFirst());
+        assertThat(model.selectedProperty().get().retired()).isTrue();
+
+        model.retireOrRestore();
+        model.withRetiredProperty().set(false);
+
+        assertThat(model.doneKeyProperty().get()).isEqualTo("priceList.restored");
+        assertThat(model.services()).hasSize(all);
     }
 }

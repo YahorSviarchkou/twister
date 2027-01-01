@@ -100,7 +100,7 @@ class WorkItemDialogViewModelTest {
     void partsTotalSumsEachLineAndRecoversAfterAnInvalidPrice() {
         model.serviceProperty().set(service(chainReplacement));
         model.addPart(spare(chain));
-        model.addPart(new SpareRow(99, "Connecting link", null, null, null, new Money(3_25), 5));
+        model.addPart(new SpareRow(99, "Connecting link", null, null, null, new Money(3_25), 5, false));
         assertThat(model.partsTotalProperty().get()).isEqualTo(new Money(20_75));
         assertThat(model.totalProperty().get()).isEqualTo(new Money(35_75));
 
@@ -122,7 +122,7 @@ class WorkItemDialogViewModelTest {
         model.serviceProperty().set(service(chainReplacement));
         assertThat(model.labourProperty().get()).isEqualTo("15.00");
 
-        model.serviceProperty().set(new ServiceTypeRow(98, "Custom work", null, null));
+        model.serviceProperty().set(new ServiceTypeRow(98, "Custom work", null, null, false));
 
         assertThat(model.labourProperty().get()).isEmpty();
         assertThat(model.totalProperty().get()).isNull();
@@ -154,7 +154,7 @@ class WorkItemDialogViewModelTest {
         model.serviceProperty().set(service(chainReplacement));
         model.labourProperty().set("0");
         model.addPart(spare(chain));
-        model.addPart(new SpareRow(99, "Connecting link", null, null, null, new Money(3_25), 5));
+        model.addPart(new SpareRow(99, "Connecting link", null, null, null, new Money(3_25), 5, false));
         model.parts().getFirst().unitPriceProperty().set(MoneyFormat.format(new Money(Long.MAX_VALUE), Locale.US));
 
         assertThat(model.partsTotalProperty().get()).isNull();

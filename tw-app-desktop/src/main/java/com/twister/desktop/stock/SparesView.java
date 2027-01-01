@@ -1,18 +1,19 @@
 package com.twister.desktop.stock;
 
 import com.twister.desktop.shared.EmptyList;
-import com.twister.desktop.shared.ui.MoneyFormat;
+import com.twister.desktop.shared.ui.NumberColumns;
+import com.twister.domain.shared.Money;
 import com.twister.fx.javafx.dialog.Dialogs;
 import com.twister.fx.javafx.dialog.Notifier;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
 import com.twister.workflow.stock.SpareChoice;
 import com.twister.workflow.stock.SpareRow;
-import java.text.NumberFormat;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableRow;
@@ -40,6 +41,12 @@ public class SparesView {
     private Button edit;
 
     @FXML
+    private Button retire;
+
+    @FXML
+    private CheckBox showRetired;
+
+    @FXML
     private TableView<SpareRow> table;
 
     @FXML
@@ -64,29 +71,21 @@ public class SparesView {
     private TableColumn<SpareRow, String> brandColumn;
 
     @FXML
-    private TableColumn<SpareRow, String> priceColumn;
+    private TableColumn<SpareRow, Money> priceColumn;
 
     @FXML
-    private TableColumn<SpareRow, String> stockColumn;
+    private TableColumn<SpareRow, Integer> stockColumn;
 
     @FXML
     void initialize() {
-        var counts = NumberFormat.getIntegerInstance(messages.locale());
-        nameColumn.setCellValueFactory(
-                row -> new ReadOnlyStringWrapper(row.getValue().name()));
+        nameColumn.setCellValueFactory(row -> new ReadOnlyStringWrapper(nameOf(row.getValue())));
         typeColumn.setCellValueFactory(
                 row -> new ReadOnlyStringWrapper(nameOf(row.getValue().type())));
         brandColumn.setCellValueFactory(
                 row -> new ReadOnlyStringWrapper(nameOf(row.getValue().brand())));
-        priceColumn.setCellValueFactory(row -> new ReadOnlyStringWrapper(
-                row.getValue().price() == null
-                        ? ""
-                        : MoneyFormat.format(row.getValue().price(), messages.locale())));
-        priceColumn.getStyleClass().addAll("tw-num", "tw-money");
-        stockColumn.setCellValueFactory(
-                row -> new ReadOnlyStringWrapper(counts.format(row.getValue().stockQuantity())));
-        stockColumn.getStyleClass().addAll("tw-num", "tw-count");
-        table.setItems(model.spares());
+        NumberColumns.money(priceColumn, SpareRow::price, messages.locale());
+        NumberColumns.count(stockColumn, SpareRow::stockQuantity, messages.locale());
+        NumberColumns.sortable(table, model.spares());
         table.setRowFactory(view -> {
             var row = new TableRow<SpareRow>();
             row.setOnMouseClicked(event -> {
@@ -117,6 +116,17 @@ public class SparesView {
         edit.visibleProperty().bind(model.mayManageProperty());
         edit.managedProperty().bind(edit.visibleProperty());
         edit.disableProperty().bind(model.nothingSelected());
+        retire.visibleProperty().bind(model.mayManageProperty());
+        retire.managedProperty().bind(retire.visibleProperty());
+        retire.disableProperty().bind(model.nothingSelected().or(model.busyProperty()));
+        retire.textProperty()
+                .bind(model.selectedProperty()
+                        .map(SpareRow::retired)
+                        .orElse(false)
+                        .map(retired -> messages.get(retired ? "spares.restore" : "spares.retire")));
+        showRetired.selectedProperty().bindBidirectional(model.withRetiredProperty());
+        showRetired.visibleProperty().bind(model.mayManageProperty());
+        showRetired.managedProperty().bind(showRetired.visibleProperty());
         model.emptyProperty().addListener((observable, before, now) -> showEmpty(now));
         model.mayManageProperty()
                 .addListener((observable, before, now) ->
@@ -141,6 +151,11 @@ public class SparesView {
         if (dialog.saved()) {
             model.saved();
         }
+    }
+
+    @FXML
+    void retire() {
+        model.retireOrRestore();
     }
 
     @FXML
@@ -179,5 +194,9 @@ public class SparesView {
 
     private static String nameOf(SpareChoice choice) {
         return choice == null ? "" : choice.name();
+    }
+
+    private String nameOf(SpareRow spare) {
+        return spare.retired() ? messages.get("spares.retiredName", spare.name()) : spare.name();
     }
 }

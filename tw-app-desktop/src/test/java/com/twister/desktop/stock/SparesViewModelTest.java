@@ -26,7 +26,7 @@ class SparesViewModelTest {
     private final AccessTestWorkflow.Session session = new AccessTestWorkflow.Session();
     private final StockTestWorkflow workflow = new StockTestWorkflow(session);
     private final SparesViewModel model =
-            new SparesViewModel(workflow.list, session, new RolePermissions(), new DirectBackground());
+            new SparesViewModel(workflow.list, workflow.retire, session, new RolePermissions(), new DirectBackground());
 
     @BeforeEach
     void stockHasSpares() {
@@ -112,8 +112,9 @@ class SparesViewModelTest {
     }
 
     private SparesViewModel emptyCatalogue() {
+        var nothing = new StockTestWorkflow(session);
         return new SparesViewModel(
-                new StockTestWorkflow(session).list, session, new RolePermissions(), new DirectBackground());
+                nothing.list, nothing.retire, session, new RolePermissions(), new DirectBackground());
     }
 
     @Test
@@ -141,5 +142,30 @@ class SparesViewModelTest {
         model.load();
 
         assertThat(reported).hasSize(2);
+    }
+
+    @Test
+    void whatIsNoLongerOfferedIsShownOnRequestAndOfferedAgain() {
+        model.load();
+        var name = model.spares().getFirst().name();
+        int all = model.spares().size();
+        model.selectedProperty().set(model.spares().getFirst());
+
+        model.retireOrRestore();
+
+        assertThat(model.doneKeyProperty().get()).isEqualTo("spares.retired");
+        assertThat(model.spares()).extracting(SpareRow::name).doesNotContain(name);
+        assertThat(model.nothingSelected().get()).isTrue();
+
+        model.withRetiredProperty().set(true);
+        assertThat(model.spares()).hasSize(all);
+        model.selectedProperty().set(model.spares().getFirst());
+        assertThat(model.selectedProperty().get().retired()).isTrue();
+
+        model.retireOrRestore();
+        model.withRetiredProperty().set(false);
+
+        assertThat(model.doneKeyProperty().get()).isEqualTo("spares.restored");
+        assertThat(model.spares()).hasSize(all);
     }
 }

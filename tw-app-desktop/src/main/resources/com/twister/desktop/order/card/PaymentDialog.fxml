@@ -8,6 +8,7 @@
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
 <?import com.twister.desktop.shared.ui.GrowingTextArea?>
+<?import com.twister.desktop.shared.ui.NumberField?>
 
 <VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml" fx:id="root"
       fx:controller="com.twister.desktop.order.card.PaymentDialog" spacing="8" styleClass="tw-dialog">
@@ -24,7 +25,7 @@
     <Label fx:id="breakdown" styleClass="tw-muted" wrapText="true" minHeight="-Infinity"/>
     <VBox fx:id="payment" spacing="8" minHeight="-Infinity">
         <Label text="%paymentDialog.amount" styleClass="tw-field-label"/>
-        <TextField fx:id="amount" prefColumnCount="28" styleClass="tw-num"/>
+        <NumberField fx:id="amount" prefColumnCount="28" styleClass="tw-num"/>
         <Label fx:id="after" styleClass="tw-muted" wrapText="true" minHeight="-Infinity"/>
         <Label text="%paymentDialog.method" styleClass="tw-field-label"/>
         <FlowPane fx:id="methods" hgap="8" vgap="8"/>

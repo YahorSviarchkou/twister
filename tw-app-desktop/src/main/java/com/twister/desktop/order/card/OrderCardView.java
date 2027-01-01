@@ -5,6 +5,7 @@ import com.twister.desktop.order.OrdersChangedRelay;
 import com.twister.desktop.print.PrintPreview;
 import com.twister.desktop.shared.ui.FormFields;
 import com.twister.desktop.shared.ui.MoneyFormat;
+import com.twister.desktop.shared.ui.NumberField;
 import com.twister.desktop.shared.ui.StatusChip;
 import com.twister.domain.order.ApprovalChannel;
 import com.twister.domain.order.OrderAction;
@@ -56,7 +57,6 @@ import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
-import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
@@ -189,7 +189,7 @@ public class OrderCardView {
     private TextArea findings;
 
     @FXML
-    private TextField fee;
+    private NumberField fee;
 
     @FXML
     private Label findingsLabel;
@@ -295,6 +295,7 @@ public class OrderCardView {
         model.whenDiagnosisUnsaved(this::askAboutUnsavedDiagnosis);
         findings.textProperty().bindBidirectional(model.findingsProperty());
         fee.textProperty().bindBidirectional(model.feeProperty());
+        fee.setOnSeveralValues(() -> model.diagnosisErrorKeyProperty().set("money.severalValues"));
         var editable =
                 model.mayDiagnoseProperty().and(model.diagnosisBusyProperty().not());
         findings.editableProperty().bind(editable);

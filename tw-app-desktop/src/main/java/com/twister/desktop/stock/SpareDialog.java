@@ -3,6 +3,7 @@ package com.twister.desktop.stock;
 import com.twister.desktop.shared.ui.BusyWindow;
 import com.twister.desktop.shared.ui.FormFields;
 import com.twister.desktop.shared.ui.MoneyFormat;
+import com.twister.desktop.shared.ui.NumberField;
 import com.twister.domain.shared.Money;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
@@ -42,10 +43,10 @@ public class SpareDialog {
     private TextField description;
 
     @FXML
-    private TextField price;
+    private NumberField price;
 
     @FXML
-    private TextField quantity;
+    private NumberField quantity;
 
     @FXML
     private Label error;
@@ -85,6 +86,8 @@ public class SpareDialog {
         description.textProperty().bindBidirectional(model.descriptionProperty());
         price.textProperty().bindBidirectional(model.priceProperty());
         quantity.textProperty().bindBidirectional(model.quantityProperty());
+        price.setOnSeveralValues(() -> model.errorKeyProperty().set("money.severalValues"));
+        quantity.setOnSeveralValues(() -> model.errorKeyProperty().set("quantity.severalValues"));
         var fields = new FormFields(messages, error, model.errorKeyProperty(), this::errorField);
         fields.field(nameLabel, name);
         fields.field(typeLabel, type, model.typeNameProperty());
@@ -151,7 +154,9 @@ public class SpareDialog {
             case String value when value.startsWith("spareBrand.name.") -> brand;
             case String value when value.startsWith("spare.price.") || value.startsWith("money.") -> price;
             case String value
-            when value.startsWith("spare.quantity.") || value.equals("spareDialog.quantity.invalid") -> quantity;
+            when value.startsWith("spare.quantity.")
+                    || value.startsWith("quantity.")
+                    || value.equals("spareDialog.quantity.invalid") -> quantity;
             default -> null;
         };
     }

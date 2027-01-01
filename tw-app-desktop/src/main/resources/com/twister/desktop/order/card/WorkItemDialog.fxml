@@ -5,10 +5,10 @@
 <?import javafx.scene.control.ComboBox?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ScrollPane?>
-<?import javafx.scene.control.TextField?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
+<?import com.twister.desktop.shared.ui.NumberField?>
 
 <VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml" fx:id="root"
       fx:controller="com.twister.desktop.order.card.WorkItemDialog" spacing="8" styleClass="tw-dialog">
@@ -25,7 +25,7 @@
                wrapText="true" minHeight="-Infinity"/>
     </VBox>
     <Label text="%workItemDialog.labour" styleClass="tw-field-label"/>
-    <TextField fx:id="labour" prefColumnCount="10" maxWidth="-Infinity" styleClass="tw-num"/>
+    <NumberField fx:id="labour" prefColumnCount="10" maxWidth="-Infinity" styleClass="tw-num"/>
     <Label text="%workItemDialog.parts" styleClass="tw-field-label"/>
     <!-- Only the parts scroll: many of them must not push the picker, the totals and the buttons out of the window. -->
     <ScrollPane fx:id="partsScroll" fitToWidth="true" hbarPolicy="NEVER" styleClass="edge-to-edge">

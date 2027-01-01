@@ -78,7 +78,8 @@ class SpareDialogViewModelTest {
         assertThat(model.savedProperty().get()).isTrue();
         assertThat(model.stored()).isOne();
         SpareChoice kmc = new SpareChoice(2, "KMC");
-        assertThat(spares()).containsExactly(new SpareRow(1, "Chain X9", chains, kmc, null, new Money(175_050), 12));
+        assertThat(spares())
+                .containsExactly(new SpareRow(1, "Chain X9", chains, kmc, null, new Money(175_050), 12, false));
         assertThat(workflow.types.count()).isOne();
     }
 
@@ -100,7 +101,8 @@ class SpareDialogViewModelTest {
         model.save();
 
         assertThat(model.stored()).isEqualTo(chain);
-        assertThat(spares()).containsExactly(new SpareRow(chain, "Chain", null, null, null, new Money(2_000), 0));
+        assertThat(spares())
+                .containsExactly(new SpareRow(chain, "Chain", null, null, null, new Money(2_000), 0, false));
     }
 
     @Test
@@ -142,7 +144,7 @@ class SpareDialogViewModelTest {
 
     @Test
     void spareWithoutAPriceOpensWithAnEmptyPrice() {
-        model.edit(new SpareRow(4, "Imported", null, null, null, null, 0));
+        model.edit(new SpareRow(4, "Imported", null, null, null, null, 0, false));
 
         assertThat(model.priceProperty().get()).isEmpty();
         assertThat(model.typeNameProperty().get()).isEmpty();

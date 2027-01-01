@@ -4,6 +4,7 @@ import com.twister.desktop.reference.ServiceTypeDialog;
 import com.twister.desktop.shared.MessageLabels;
 import com.twister.desktop.shared.ui.BusyWindow;
 import com.twister.desktop.shared.ui.MoneyFormat;
+import com.twister.desktop.shared.ui.NumberField;
 import com.twister.desktop.stock.SpareDialog;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.WorkItemId;
@@ -29,7 +30,6 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ScrollPane;
-import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -68,7 +68,7 @@ public class WorkItemDialog {
     private Label servicesOwnerAdds;
 
     @FXML
-    private TextField labour;
+    private NumberField labour;
 
     @FXML
     private ScrollPane partsScroll;
@@ -129,6 +129,7 @@ public class WorkItemDialog {
                 : messages.get("workItemDialog.service.choice", row.name(), money(row.price()))));
         service.valueProperty().bindBidirectional(model.serviceProperty());
         labour.textProperty().bindBidirectional(model.labourProperty());
+        labour.setOnSeveralValues(() -> model.errorKeyProperty().set("money.severalValues"));
         spare.setItems(model.spareChoices());
         spare.setConverter(picked(row -> messages.get(
                 "workItemDialog.spare.choice",
@@ -253,13 +254,15 @@ public class WorkItemDialog {
         name.setMinHeight(Region.USE_PREF_SIZE);
         name.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(name, Priority.ALWAYS);
-        var quantity = new TextField();
+        var quantity = new NumberField();
+        quantity.setOnSeveralValues(() -> model.errorKeyProperty().set("quantity.severalValues"));
         quantity.setPrefColumnCount(4);
         quantity.getStyleClass().add("tw-num");
         quantity.setPromptText(messages.get("workItemDialog.quantity"));
         quantity.setTooltip(new Tooltip(messages.get("workItemDialog.quantity")));
         quantity.textProperty().bindBidirectional(part.quantityProperty());
-        var price = new TextField();
+        var price = new NumberField();
+        price.setOnSeveralValues(() -> model.errorKeyProperty().set("money.severalValues"));
         price.setPrefColumnCount(8);
         price.getStyleClass().add("tw-num");
         price.setPromptText(messages.get("workItemDialog.unitPrice"));

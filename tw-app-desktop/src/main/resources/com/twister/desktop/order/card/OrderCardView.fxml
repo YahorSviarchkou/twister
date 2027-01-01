@@ -8,7 +8,6 @@
 <?import javafx.scene.control.TabPane?>
 <?import javafx.scene.control.TableView?>
 <?import javafx.scene.control.ScrollPane?>
-<?import javafx.scene.control.TextField?>
 <?import javafx.scene.layout.FlowPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
@@ -17,6 +16,7 @@
 <?import com.twister.desktop.shared.ui.GrowingTextArea?>
 <?import com.twister.desktop.shared.ui.SectionHeader?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
+<?import com.twister.desktop.shared.ui.NumberField?>
 
 <VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml" fx:id="root"
       fx:controller="com.twister.desktop.order.card.OrderCardView" spacing="12" styleClass="tw-page">
@@ -107,7 +107,7 @@
                         <GrowingTextArea fx:id="findings" minRowCount="3" maxRowCount="10" wrapText="true"/>
                         <HBox fx:id="feeRow" spacing="8" alignment="CENTER_LEFT">
                             <Label fx:id="feeLabel" text="%orderCard.fee" styleClass="tw-field-label"/>
-                            <TextField fx:id="fee" prefColumnCount="10" styleClass="tw-num"/>
+                            <NumberField fx:id="fee" prefColumnCount="10" styleClass="tw-num"/>
                             <Button fx:id="saveDiagnosis" text="%orderCard.diagnosis.save" onAction="#recordDiagnosis"/>
                             <Region HBox.hgrow="ALWAYS"/>
                             <Label fx:id="diagnosedBy" styleClass="tw-muted"/>
