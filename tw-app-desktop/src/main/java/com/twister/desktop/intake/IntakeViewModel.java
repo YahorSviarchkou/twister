@@ -94,6 +94,12 @@ public class IntakeViewModel {
         this.background = background;
         newCustomer = new NewCustomerForm(registerCustomer, show, background);
         newVehicle = new NewVehicleForm(registerVehicle, vehicleChoices, addVehicleBrand, background, clock);
+        // The customer signs for the notes, so those about one vehicle must not stay for another.
+        vehicle.addListener((observable, before, now) -> {
+            if (before != null && (now == null || !now.id().equals(before.id()))) {
+                clearNotes();
+            }
+        });
         ObjectBinding<List<String>> lacking = FormFields.missingFields(
                 new RequiredField("intake.required.customer", customer.isNull()),
                 // The form for a new vehicle hides the vehicles to choose from, so the one chosen before does not
@@ -275,10 +281,14 @@ public class IntakeViewModel {
         changeCustomer();
         newCustomer.cancel();
         complaint.set("");
-        condition.set("");
-        itemsLeft.set("");
+        clearNotes();
         dueDate.set(null);
         errorKey.set(null);
+    }
+
+    private void clearNotes() {
+        condition.set("");
+        itemsLeft.set("");
     }
 
     public StringProperty queryProperty() {

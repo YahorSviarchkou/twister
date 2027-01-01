@@ -538,6 +538,28 @@ class IntakeViewModelTest {
     }
 
     @Test
+    void theNotesAboutOneVehicleDoNotStayForAnother() {
+        chooseIvanova();
+        CustomerMatch.OwnedVehicle first = model.vehicleProperty().get();
+        model.conditionProperty().set("Scratched frame");
+        model.itemsLeftProperty().set("Charger");
+        model.vehicleProperty()
+                .set(new CustomerMatch.OwnedVehicle(first.id(), "Renamed", first.type(), first.brand(), first.model()));
+        assertThat(model.conditionProperty().get()).as("the same vehicle").isEqualTo("Scratched frame");
+
+        model.openNewVehicle();
+        model.newVehicle().nameProperty().set("Red Merida");
+        model.saveNewVehicle();
+        assertThat(model.vehicleProperty().get().id()).isNotEqualTo(first.id());
+        assertThat(model.conditionProperty().get()).isEmpty();
+        assertThat(model.itemsLeftProperty().get()).isEmpty();
+
+        model.conditionProperty().set("No bell");
+        model.changeCustomer();
+        assertThat(model.conditionProperty().get()).as("another customer").isEmpty();
+    }
+
+    @Test
     void anUnexpectedFailureKeepsTheInputForAnotherTry() {
         chooseIvanova();
         IntakeViewModel failing = modelOn(new FailingBackground());
