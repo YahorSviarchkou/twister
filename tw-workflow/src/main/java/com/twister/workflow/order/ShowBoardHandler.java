@@ -15,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class ShowBoardHandler {
 
     // The number as printed on the receipt; a sequence of up to nine digits still fits an int.
-    private static final Pattern NUMBER = Pattern.compile("(\\d{4})-(\\d{1,9})");
+    static final Pattern NUMBER = Pattern.compile("(\\d{4})-(\\d{1,9})");
     private static final Pattern PLAIN_DIGITS = Pattern.compile("\\d{1,9}");
     private static final Pattern LETTER = Pattern.compile("\\p{L}");
 
