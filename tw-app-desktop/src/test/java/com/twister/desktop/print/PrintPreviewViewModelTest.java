@@ -112,13 +112,18 @@ class PrintPreviewViewModelTest {
 
     @Test
     void aPrinterThatRefusesTheJobKeepsThePreviewOpenWithAMessage() {
-        printers.refuses = true;
+        printers.refusal = Printers.Outcome.FAILED;
         model.prepare(order, false);
 
         model.print();
 
         assertThat(model.printedProperty().get()).isFalse();
         assertThat(model.errorKeyProperty().get()).isEqualTo("print.failed");
+
+        printers.refusal = Printers.Outcome.TOO_LONG;
+        model.print();
+        assertThat(model.printedProperty().get()).isFalse();
+        assertThat(model.errorKeyProperty().get()).isEqualTo("print.tooLong");
     }
 
     @Test
@@ -159,7 +164,7 @@ class PrintPreviewViewModelTest {
         final Set<String> roll = new HashSet<>();
         final List<Job> jobs = new ArrayList<>();
         String defaultPrinter = "Xprinter XP-80C";
-        boolean refuses;
+        Outcome refusal;
 
         @Override
         public List<String> names() {
@@ -177,12 +182,12 @@ class PrintPreviewViewModelTest {
         }
 
         @Override
-        public boolean print(String printer, PaperFormat format, IntakeDocuments documents) {
-            if (refuses) {
-                return false;
+        public Outcome print(String printer, PaperFormat format, IntakeDocuments documents) {
+            if (refusal != null) {
+                return refusal;
             }
             jobs.add(new Job(printer, format, documents.number()));
-            return true;
+            return Outcome.PRINTED;
         }
     }
 }

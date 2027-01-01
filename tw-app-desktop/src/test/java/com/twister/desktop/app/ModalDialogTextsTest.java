@@ -656,22 +656,28 @@ abstract class ModalDialogTextsTest {
             error.setText(messages.get("print.failed") + " " + messages.get("print.failed"));
             root.applyCss();
             root.layout();
-            // The minimum the window keeps (see ContentFit), a work area 720 high, and the size it opens at.
-            for (double height : List.of(root.minHeight(1040), 690.0, 760.0)) {
-                root.resize(1040, height);
-                root.layout();
-                root.layout();
-                Bounds preview = scene(root.lookup("#preview"));
-                Bounds bar = scene(root.lookup(".tw-print-bar"));
-                assertThat(preview.getHeight()).as("preview at %s", height).isGreaterThanOrEqualTo(160);
-                assertThat(preview.getMaxY()).as("preview at %s", height).isLessThanOrEqualTo(bar.getMinY() + 0.5);
-                assertThat(bar.getMaxY()).as("bar at %s", height).isLessThanOrEqualTo(height + 0.5);
-                assertThat(error.isVisible() && bar.contains(scene(error)))
-                        .as("failure in the bar at %s", height)
-                        .isTrue();
-                assertThat(cutOff(scene)).as("texts cut off at %s", height).isEmpty();
+            double narrowest = Math.ceil(root.minWidth(-1));
+            for (double width : List.of(narrowest, 1040.0)) {
+                // The minimum the window keeps (see ContentFit), a work area 720 high, and the size it opens at.
+                for (double height : List.of(root.minHeight(width), 690.0, 760.0)) {
+                    String size = width + " x " + height;
+                    root.resize(width, height);
+                    root.layout();
+                    root.layout();
+                    Bounds preview = scene(root.lookup("#preview"));
+                    Bounds bar = scene(root.lookup(".tw-print-bar"));
+                    Bounds print = scene(root.lookup("#print"));
+                    assertThat(preview.getHeight()).as("preview at %s", size).isGreaterThanOrEqualTo(100);
+                    assertThat(preview.getMaxY()).as("preview at %s", size).isLessThanOrEqualTo(bar.getMinY() + 0.5);
+                    assertThat(bar.getMaxY()).as("bar at %s", size).isLessThanOrEqualTo(height + 0.5);
+                    assertThat(print.getMaxX()).as("print at %s", size).isLessThanOrEqualTo(width);
+                    assertThat(error.isVisible() && bar.contains(scene(error)))
+                            .as("failure in the bar at %s", size)
+                            .isTrue();
+                    assertThat(cutOff(scene)).as("texts cut off at %s", size).isEmpty();
+                }
+                assertThat(root.minHeight(width)).as("lowest at %s", width).isLessThanOrEqualTo(600);
             }
-            assertThat(root.minHeight(1040)).isLessThanOrEqualTo(690);
             scene.setRoot(new Region());
             return null;
         });

@@ -198,6 +198,12 @@ public class PrintPreviewDialog {
                                 "print.zoom.percent",
                                 Math.round(zoom.percentProperty().get())),
                         zoom.percentProperty()));
+        // A fitted page needs no bar for its width; one that comes for a rounded pixel would change what it is fitted
+        // to.
+        preview.hbarPolicyProperty()
+                .bind(Bindings.when(zoom.fitProperty().isNull())
+                        .then(ScrollPane.ScrollBarPolicy.AS_NEEDED)
+                        .otherwise(ScrollPane.ScrollBarPolicy.NEVER));
         preview.viewportBoundsProperty().addListener((observable, before, now) -> {
             Insets desk = pages.getPadding();
             zoom.setSpace(

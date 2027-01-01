@@ -8,6 +8,7 @@ import com.twister.desktop.shared.ui.LocalizedDates;
 import com.twister.desktop.vehicle.TypeAndBrandFields;
 import com.twister.desktop.vehicle.VehicleTypeNames;
 import com.twister.domain.customer.CustomerId;
+import com.twister.domain.order.OrderId;
 import com.twister.domain.vehicle.VehicleId;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.navigation.Navigator;
@@ -246,6 +247,8 @@ public class IntakeView {
     private Button openOrder;
 
     private final ToggleGroup vehicleChoice = new ToggleGroup();
+    // The order whose receipt went to the printer from here.
+    private OrderId printed;
 
     public IntakeView(
             IntakeViewModel model, FxMessages messages, Navigator navigator, PrintPreview printPreview, Clock clock) {
@@ -582,7 +585,12 @@ public class IntakeView {
     void print() {
         var accepted = model.acceptedProperty().get();
         if (accepted != null) {
-            printPreview.open(accepted.id());
+            // The order may have changed since the first print, so the next one says that it is not the same paper.
+            if (accepted.id().equals(printed)) {
+                printPreview.openAgain(accepted.id());
+            } else if (printPreview.open(accepted.id())) {
+                printed = accepted.id();
+            }
         }
     }
 

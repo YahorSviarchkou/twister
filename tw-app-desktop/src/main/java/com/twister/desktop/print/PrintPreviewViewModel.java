@@ -92,10 +92,10 @@ public class PrintPreviewViewModel {
             return;
         }
         errorKey.set(null);
-        if (printers.print(printer.get(), paperFormat.get(), documents.get())) {
-            printed.set(true);
-        } else {
-            errorKey.set("print.failed");
+        switch (printers.print(printer.get(), paperFormat.get(), documents.get())) {
+            case PRINTED -> printed.set(true);
+            case FAILED -> errorKey.set("print.failed");
+            case TOO_LONG -> errorKey.set("print.tooLong");
         }
     }
 
