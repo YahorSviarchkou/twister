@@ -154,10 +154,11 @@ public class NewVehicleForm {
         return text.isBlank() ? null : text.strip();
     }
 
-    /** Whether something is typed that is not stored yet. */
+    /** Whether something is typed or picked that is not stored yet. */
     boolean hasInput() {
-        return Stream.of(name, model, year)
-                .anyMatch(text -> text.get() != null && !text.get().isBlank());
+        return typeAndBrand.typeProperty().get() != null
+                || Stream.of(name, model, year, typeAndBrand.brandNameProperty())
+                        .anyMatch(text -> text.get() != null && !text.get().isBlank());
     }
 
     private void clear() {
