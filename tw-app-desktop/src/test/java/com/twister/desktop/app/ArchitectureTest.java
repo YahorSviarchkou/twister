@@ -53,6 +53,8 @@ class ArchitectureTest {
     static void importClasses() {
         importedClasses = new ClassFileImporter()
                 .withImportOption(new ImportOption.DoNotIncludeTests())
+                // The shared fixtures of tw-workflow wire whole scenarios across features.
+                .withImportOption(location -> !location.contains("test-fixtures") && !location.contains("testFixtures"))
                 .importPackages("com.twister");
     }
 
