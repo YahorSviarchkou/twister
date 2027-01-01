@@ -14,7 +14,7 @@ English for everything in the repository: code, identifiers, comments, commit me
 | `tw-workflow` | Use cases, services, ports |
 | `tw-persistence-api` | JPA entities, repositories, specifications, mappers |
 | `tw-fx-javafx-starter` | Spring Boot starter for JavaFX screens |
-| `tw-app-desktop` | Desktop assembly: the shell window on an empty SQLite database |
+| `tw-app-desktop` | Desktop app: every screen of the MVP on a local SQLite database, and its Windows installer |
 | `tw-app-web`, `tw-fx-plugin-*` | Parked empty folders, not in the build |
 | `build-logic/` | Gradle convention plugins shared by the modules |
 | `legacy/` | Legacy monolith (own `settings.gradle.kts` and Gradle 8 wrapper, builds with `legacy/gradlew -p legacy build` on JDK 17 or 21), frozen: read for reference, do not extend |

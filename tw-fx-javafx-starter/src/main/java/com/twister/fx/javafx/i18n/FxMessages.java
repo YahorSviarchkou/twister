@@ -5,8 +5,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.context.MessageSource;
 
 /** Texts in the selected language, for code. FXML uses {@code %key}. */
-// TODO(discuss): i18n.md asks for ICU plurals, but Boot's MessageSource formats with java.text.MessageFormat,
-// which has none. Add ICU4J, and where: here or as our own MessageSource?
 @RequiredArgsConstructor
 public class FxMessages {
 

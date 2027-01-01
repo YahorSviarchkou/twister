@@ -33,6 +33,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -650,6 +651,73 @@ public abstract class OrderQueriesContract {
         BoardRow row = queries().board(BoardFilter.all(TODAY, 10)).rows().getFirst();
         assertThat(row.id()).isEqualTo(order.id());
         return row;
+    }
+
+    @Test
+    void whatAPersonDidIsListedAcrossOrdersNewestFirst() {
+        RepairOrder first = accepted(ANNA, MONDAY, TODAY);
+        first.startDiagnosis(MECHANIC, MONDAY.plusSeconds(10));
+        first.recordDiagnosis("Worn pads", Money.ZERO, MECHANIC, MONDAY.plusSeconds(20));
+        first.recordDiagnosis("Worn pads, bent rotor", new Money(700), FRONT_DESK, MONDAY.plusSeconds(30));
+        first.addWorkItem(BRAKES, new Money(3_000), List.of(), MECHANIC, MONDAY.plusSeconds(40));
+        first.submitEstimate(ApprovalPolicy.ALWAYS_ASK, MECHANIC, MONDAY.plusSeconds(50));
+        first.approveEstimate(first.version(), ApprovalChannel.PHONE, "Anna", FRONT_DESK, MONDAY.plusSeconds(60));
+        WorkItem extra = first.proposeExtraWork(
+                CHAIN, new Money(2_000), List.of(), ApprovalPolicy.ALWAYS_ASK, MECHANIC, MONDAY.plusSeconds(70));
+        first.approveExtraWork(extra.id(), ApprovalChannel.MESSENGER, "Anna", FRONT_DESK, MONDAY.plusSeconds(80));
+        orders().save(first);
+        RepairOrder second = ready(accepted(MARIA, MONDAY.plusSeconds(1), TODAY), MONDAY.plusSeconds(90));
+        second.recordCustomerTold(ContactChannel.PHONE, FRONT_DESK, MONDAY.plusSeconds(100));
+        second.changeDueDate(TODAY, TODAY.plusDays(1), TODAY, FRONT_DESK, MONDAY.plusSeconds(110));
+        second.recordPayment(
+                second.version(),
+                new Payment(
+                        PaymentKind.PAYMENT,
+                        new Money(50),
+                        PaymentMethod.CASH,
+                        null,
+                        "Tip",
+                        FRONT_DESK,
+                        MONDAY.plusSeconds(120)));
+        orders().save(second);
+
+        assertThat(queries().recentBy(FRONT_DESK, 50))
+                .extracting(PersonAction::number, PersonAction::at, PersonAction::what)
+                .containsExactly(
+                        did(second, 120, new PersonAction.PaymentRecorded(PaymentKind.PAYMENT, new Money(50), "Tip")),
+                        did(second, 110, new PersonAction.DueDateMoved(TODAY, TODAY.plusDays(1))),
+                        did(second, 100, new PersonAction.CustomerTold(ContactChannel.PHONE)),
+                        did(
+                                first,
+                                80,
+                                new PersonAction.ItemMoved(
+                                        "Chain replacement", WorkItemStatus.PROPOSED, WorkItemStatus.CREATED, null)),
+                        did(
+                                first,
+                                80,
+                                new PersonAction.ExtraWorkApproved("Chain replacement", ApprovalChannel.MESSENGER)),
+                        did(
+                                first,
+                                60,
+                                new PersonAction.OrderMoved(OrderStatus.APPROVAL, OrderStatus.IN_PROGRESS, null)),
+                        did(first, 60, new PersonAction.EstimateApproved(ApprovalChannel.PHONE)),
+                        did(first, 30, new PersonAction.Diagnosed("Worn pads, bent rotor")),
+                        did(second, 1, new PersonAction.OrderMoved(null, OrderStatus.ACCEPTED, null)),
+                        did(first, 0, new PersonAction.OrderMoved(null, OrderStatus.ACCEPTED, null)));
+        assertThat(queries().recentBy(MECHANIC, 50))
+                .extracting(PersonAction::what)
+                .contains(
+                        new PersonAction.Diagnosed("Worn pads"),
+                        new PersonAction.ItemMoved("Brake service", null, WorkItemStatus.CREATED, null))
+                .doesNotContain(new PersonAction.Diagnosed("Worn pads, bent rotor"));
+        assertThat(queries().recentBy(FRONT_DESK, 2))
+                .extracting(PersonAction::orderId)
+                .containsOnly(second.id());
+        assertThat(queries().recentBy(UserId.newId(), 50)).isEmpty();
+    }
+
+    private static Tuple did(RepairOrder order, long seconds, PersonAction.What what) {
+        return tuple(order.number(), MONDAY.plusSeconds(seconds), what);
     }
 
     // Issue 225: an order at the limit, paid in full and with as much cancelled work again, is still read.

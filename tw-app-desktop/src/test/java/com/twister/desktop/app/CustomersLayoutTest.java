@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.within;
 
 import com.twister.desktop.TwisterDesktopApplication;
 import com.twister.desktop.access.DesktopSession;
+import com.twister.desktop.access.UsersView;
 import com.twister.desktop.customer.CustomersView;
 import com.twister.desktop.intake.IntakeView;
 import com.twister.desktop.order.OrdersPreset;
@@ -42,6 +43,7 @@ import com.twister.workflow.order.AddWorkItemHandler;
 import com.twister.workflow.order.CloseWithoutRepair;
 import com.twister.workflow.order.CloseWithoutRepairHandler;
 import com.twister.workflow.order.DueFilter;
+import com.twister.workflow.order.PersonAction;
 import com.twister.workflow.order.RecordDiagnosis;
 import com.twister.workflow.order.RecordDiagnosisHandler;
 import com.twister.workflow.order.ShowBoard;
@@ -734,6 +736,44 @@ abstract class CustomersLayoutTest {
             });
         } finally {
             forgetOrder(id);
+        }
+    }
+
+    // Beside the list at the width of a small window; an entry leads to its order.
+    @Test
+    void theStaffScreenShowsWhatAPersonDid() throws Exception {
+        var scene = show(UsersView.class, view -> {}, SCREEN_WIDTH, SCREEN_HEIGHT);
+        Parent root = scene.getRoot();
+        await(() -> !((TableView<?>) root.lookup("#table")).getItems().isEmpty());
+        onFx(() -> {
+            assertThat(root.lookup("#details").isVisible()).isFalse();
+            ((TableView<?>) root.lookup("#table")).getSelectionModel().selectFirst();
+            return null;
+        });
+        await(() -> root.lookup("#activity .list-cell .tw-muted") != null);
+
+        onFx(() -> {
+            root.applyCss();
+            root.layout();
+            var messages = context.getBean(FxMessages.class);
+            var details = (Region) root.lookup("#details");
+            assertThat(details.localToScene(details.getLayoutBounds()).getMaxX())
+                    .isLessThanOrEqualTo(scene.getWidth());
+            visibleTexts(details).forEach(CustomersLayoutTest::assertWholeText);
+            assertThat(visibleTexts(details).map(Labeled::getText))
+                    .contains(messages.get("users.pin.set"), messages.get("users.activity.diagnosis"), "Worn pads");
+            return null;
+        });
+
+        // What is stored while the screen is shown, as after a quick way back from an order, appears by itself.
+        OrderId another = onFx(this::acceptAnotherOrder);
+        try {
+            await(() -> ((ListView<?>) root.lookup("#activity"))
+                    .getItems().stream()
+                            .map(PersonAction.class::cast)
+                            .anyMatch(action -> action.orderId().equals(another)));
+        } finally {
+            forgetOrder(another);
         }
     }
 

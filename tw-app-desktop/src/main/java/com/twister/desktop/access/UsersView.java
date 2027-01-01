@@ -1,20 +1,36 @@
 package com.twister.desktop.access;
 
+import com.twister.desktop.order.OrdersChangedRelay;
+import com.twister.desktop.shared.OrderOpener;
 import com.twister.desktop.workshop.WorkshopView;
 import com.twister.domain.access.Role;
+import com.twister.domain.order.OrderId;
 import com.twister.fx.javafx.dialog.Dialogs;
 import com.twister.fx.javafx.dialog.Notifier;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.navigation.Navigator;
 import com.twister.fx.javafx.view.FxView;
 import com.twister.workflow.access.UserSummary;
+import com.twister.workflow.order.PersonAction;
+import java.time.Clock;
+import java.time.format.DateTimeFormatter;
+import java.time.format.FormatStyle;
+import java.util.Set;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
+import javafx.scene.control.ContentDisplay;
+import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.ListView;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.MouseButton;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.VBox;
 import lombok.RequiredArgsConstructor;
 
 /**
@@ -30,6 +46,31 @@ public class UsersView {
     private final Navigator navigator;
     private final Notifier notifier;
     private final FxMessages messages;
+    private final OrderOpener orders;
+    private final OrdersChangedRelay relay;
+    private final Consumer<Set<OrderId>> ordersChanged = changed -> reloadActivity();
+    private final Clock clock;
+
+    @FXML
+    private VBox root;
+
+    @FXML
+    private VBox details;
+
+    @FXML
+    private Label personName;
+
+    @FXML
+    private Label personRoles;
+
+    @FXML
+    private Label personStatus;
+
+    @FXML
+    private Label personPin;
+
+    @FXML
+    private ListView<PersonAction> activity;
 
     @FXML
     private HBox pinOffNotice;
@@ -63,8 +104,7 @@ public class UsersView {
         nameColumn.setCellValueFactory(
                 row -> new ReadOnlyStringWrapper(row.getValue().displayName()));
         rolesColumn.setCellValueFactory(row -> new ReadOnlyStringWrapper(roles(row.getValue())));
-        statusColumn.setCellValueFactory(row -> new ReadOnlyStringWrapper(
-                messages.get(row.getValue().active() ? "users.status.active" : "users.status.inactive")));
+        statusColumn.setCellValueFactory(row -> new ReadOnlyStringWrapper(status(row.getValue())));
         table.setItems(model.users());
         var selection = table.getSelectionModel();
         selection
@@ -95,7 +135,100 @@ public class UsersView {
         });
         pinOffNotice.visibleProperty().bind(model.pinSignInOff());
         pinOffNotice.managedProperty().bind(pinOffNotice.visibleProperty());
+        details.visibleProperty().bind(model.nothingSelected().not());
+        details.managedProperty().bind(details.visibleProperty());
+        model.selectedProperty().addListener((observable, before, now) -> showDetails(now));
+        activity.setItems(model.activity());
+        activity.setCellFactory(list -> new ActionCell());
+        activity.setOnKeyPressed(key -> {
+            if (key.getCode() == KeyCode.ENTER) {
+                openOrder(activity.getSelectionModel().getSelectedItem());
+                key.consume();
+            }
+        });
+        root.sceneProperty().addListener((observable, before, scene) -> {
+            if (scene == null) {
+                relay.unsubscribe(ordersChanged);
+            } else if (before == null) {
+                // A change started on the order card may still be on its way when this screen is back.
+                relay.subscribe(ordersChanged);
+                model.loadActivity();
+            }
+        });
         model.load();
+    }
+
+    private void reloadActivity() {
+        model.loadActivity();
+    }
+
+    private void showDetails(UserSummary user) {
+        if (user == null) {
+            return;
+        }
+        personName.setText(user.displayName());
+        personRoles.setText(roles(user));
+        personStatus.setText(status(user));
+        personPin.setText(messages.get(user.hasPin() ? "users.pin.set" : "users.pin.none"));
+    }
+
+    private String status(UserSummary user) {
+        return messages.get(user.active() ? "users.status.active" : "users.status.inactive");
+    }
+
+    private void openOrder(PersonAction action) {
+        if (action != null) {
+            orders.open(action.number().toString(), opened -> {}, notifier::error);
+        }
+    }
+
+    /** One action: what was done, on which order and when, and the note, if any. */
+    private final class ActionCell extends ListCell<PersonAction> {
+
+        private final PersonActionText texts = new PersonActionText(messages);
+        private final DateTimeFormatter times = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT)
+                .withLocale(messages.locale())
+                .withZone(clock.getZone());
+        private final Label what = wrapped();
+        private final Label where = wrapped("tw-muted");
+        private final Label note = wrapped("tw-muted");
+        private final VBox content = new VBox(2, what, where, note);
+
+        ActionCell() {
+            // The list's width decides the cell's, so that long texts wrap.
+            setPrefWidth(0);
+            setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+            content.prefWidthProperty().bind(widthProperty().subtract(snappedLeftInset() + snappedRightInset()));
+            setOnMouseClicked(click -> {
+                if (click.getButton() == MouseButton.PRIMARY && !isEmpty()) {
+                    openOrder(getItem());
+                }
+            });
+        }
+
+        private static Label wrapped(String... styles) {
+            var label = new Label();
+            label.setWrapText(true);
+            label.getStyleClass().addAll(styles);
+            return label;
+        }
+
+        @Override
+        protected void updateItem(PersonAction action, boolean empty) {
+            super.updateItem(action, empty);
+            setText(null);
+            if (empty || action == null) {
+                setGraphic(null);
+                return;
+            }
+            what.setText(texts.line(action.what()));
+            where.setText(messages.get("users.activity.where", action.number().toString(), times.format(action.at())));
+            String said = texts.note(action.what());
+            note.setText(said);
+            note.setVisible(said != null);
+            note.setManaged(said != null);
+            setGraphic(content);
+        }
     }
 
     @FXML

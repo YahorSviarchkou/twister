@@ -7,8 +7,13 @@ import com.twister.domain.access.AccessSettings;
 import com.twister.domain.access.Role;
 import com.twister.domain.access.SignInMode;
 import com.twister.domain.access.UserAccount;
+import com.twister.domain.order.OrderStatus;
 import com.twister.workflow.access.AccessTestWorkflow;
 import com.twister.workflow.access.UserSummary;
+import com.twister.workflow.order.PersonAction;
+import com.twister.workflow.order.support.SwitchableActor;
+import com.twister.workflow.order.support.TestWorkflow;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -17,8 +22,15 @@ class UsersViewModelTest {
     private final DesktopSession session = new DesktopSession(Runnable::run);
     private final AccessTestWorkflow workflow = new AccessTestWorkflow(session);
     private final SignInModeState modes = new SignInModeState(workflow.showSignInMode, session, new DirectBackground());
+    private final TestWorkflow orders = new TestWorkflow();
     private final UsersViewModel model = new UsersViewModel(
-            workflow.listUsers, workflow.deactivate, workflow.reactivate, session, modes, new DirectBackground());
+            workflow.listUsers,
+            workflow.deactivate,
+            workflow.reactivate,
+            orders.personActivity,
+            session,
+            modes,
+            new DirectBackground());
     private UserAccount owner;
     private UserAccount anna;
 
@@ -38,6 +50,31 @@ class UsersViewModelTest {
         assertThat(model.mayResetSelectedPin().get()).as("Anna").isTrue();
         model.selectedProperty().set(model.users().getLast());
         assertThat(model.mayResetSelectedPin().get()).as("oneself").isFalse();
+    }
+
+    @Test
+    void showsWhatTheSelectedPersonDidAndNothingOfAnother() {
+        orders.session.switchTo(SwitchableActor.FRONT_DESK);
+        orders.newOrder();
+        orders.session.switchTo(SwitchableActor.OWNER);
+        var irina =
+                new UserSummary(SwitchableActor.FRONT_DESK.userId(), "Irina", Set.of(Role.FRONT_DESK), true, true, 1);
+
+        model.selectedProperty().set(irina);
+        assertThat(model.activity())
+                .extracting(PersonAction::what)
+                .containsExactly(new PersonAction.OrderMoved(null, OrderStatus.ACCEPTED, null));
+
+        orders.session.switchTo(SwitchableActor.FRONT_DESK);
+        orders.newOrder();
+        orders.session.switchTo(SwitchableActor.OWNER);
+        model.loadActivity();
+        assertThat(model.activity()).hasSize(2);
+
+        model.selectedProperty().set(new UserSummary(anna.id(), "Anna", Set.of(Role.FRONT_DESK), true, true, 1));
+        assertThat(model.activity()).isEmpty();
+        model.selectedProperty().set(null);
+        assertThat(model.activity()).isEmpty();
     }
 
     @Test

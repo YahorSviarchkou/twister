@@ -9,7 +9,8 @@ import java.util.Set;
  *
  * @param version the version of the account it was read from, which {@link UpdateUser} sends back
  */
-public record UserSummary(UserId userId, String displayName, Set<Role> roles, boolean active, long version) {
+public record UserSummary(
+        UserId userId, String displayName, Set<Role> roles, boolean active, boolean hasPin, long version) {
 
     public UserSummary {
         roles = Set.copyOf(roles);

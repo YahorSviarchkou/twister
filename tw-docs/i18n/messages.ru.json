@@ -86,6 +86,10 @@
       "title": "Текущее состояние Twister",
       "path": "i18n/ru/overview.md"
     },
+    "workshop-guide": {
+      "title": "Как установить и обновить Twister в мастерской",
+      "path": "i18n/ru/workshop-guide.md"
+    },
     "note-codebase-analysis": {
       "title": "Анализ кодовой базы от 15 ноября 2026",
       "path": "i18n/ru/notes/2026-11-15-codebase-analysis.md"

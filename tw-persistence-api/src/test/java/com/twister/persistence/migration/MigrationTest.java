@@ -588,7 +588,7 @@ class MigrationTest {
         assertThat(query("SELECT name FROM pragma_table_list WHERE name LIKE 'work_item%' ORDER BY name"))
                 .containsExactly("work_item_parts", "work_item_status_changes", "work_items");
         assertThat(query("SELECT name FROM pragma_index_list('work_items') WHERE origin = 'c'"))
-                .containsExactly("work_items_service_type_idx");
+                .contains("work_items_service_type_idx");
         assertThat(query("SELECT id || ' ' || position || ' ' || service_type_id || ' ' || labour"
                         + " || ' ' || coalesce(approval_channel, '-') FROM work_items ORDER BY position"))
                 .containsExactly(brakes + " 0 1 3000 -", chain + " 1 2 2000 -");

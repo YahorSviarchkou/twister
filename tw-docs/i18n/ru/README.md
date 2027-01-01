@@ -42,6 +42,7 @@ Twister помогает мастерским ремонтировать вел�
 ## С чего начать
 
 - [Текущее состояние Twister](overview.md)
+- [Как установить и обновить Twister в мастерской](workshop-guide.md)
 - [Этапы проекта](notes/2026-11-15-product-rethink.md#этапы)
 - [Текущая схема модулей](diagrams/modules-current.mmd)
 - [Указатель ADR](adr/README.md)

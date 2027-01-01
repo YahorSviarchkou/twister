@@ -3,6 +3,7 @@ package com.twister.desktop.access;
 import com.twister.desktop.shared.Background;
 import com.twister.domain.access.Role;
 import com.twister.domain.access.SignInMode;
+import com.twister.domain.access.UserId;
 import com.twister.workflow.access.DeactivateUser;
 import com.twister.workflow.access.DeactivateUserHandler;
 import com.twister.workflow.access.ListUsers;
@@ -10,7 +11,11 @@ import com.twister.workflow.access.ListUsersHandler;
 import com.twister.workflow.access.ReactivateUser;
 import com.twister.workflow.access.ReactivateUserHandler;
 import com.twister.workflow.access.UserSummary;
+import com.twister.workflow.order.PersonAction;
+import com.twister.workflow.order.ShowPersonActivity;
+import com.twister.workflow.order.ShowPersonActivityHandler;
 import java.util.List;
+import java.util.Objects;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.ObjectProperty;
@@ -31,6 +36,7 @@ public class UsersViewModel {
     private final ListUsersHandler list;
     private final DeactivateUserHandler deactivate;
     private final ReactivateUserHandler reactivate;
+    private final ShowPersonActivityHandler showActivity;
     private final DesktopSession session;
     private final SignInModeState modes;
     private final Background background;
@@ -41,6 +47,9 @@ public class UsersViewModel {
     private final StringProperty doneKey = new SimpleStringProperty();
     // Only the last read is shown.
     private long reads;
+    private final ObservableList<PersonAction> activity = FXCollections.observableArrayList();
+    private UserId activityOf;
+    private long activityReads;
     // Kept here: a binding nobody holds stops telling its listeners once it is collected.
     private final BooleanBinding pinSignInOff;
 
@@ -48,16 +57,53 @@ public class UsersViewModel {
             ListUsersHandler list,
             DeactivateUserHandler deactivate,
             ReactivateUserHandler reactivate,
+            ShowPersonActivityHandler showActivity,
             DesktopSession session,
             SignInModeState modes,
             Background background) {
         this.list = list;
         this.deactivate = deactivate;
         this.reactivate = reactivate;
+        this.showActivity = showActivity;
         this.session = session;
         this.modes = modes;
         this.background = background;
         pinSignInOff = modes.modeProperty().isEqualTo(SignInMode.NAME_PICK);
+        selected.addListener((observable, before, now) -> {
+            UserId person = now == null ? null : now.userId();
+            if (!Objects.equals(person, activityOf)) {
+                // Never the actions of one person under the name of another, not even while they are read.
+                activity.clear();
+                activityOf = person;
+                loadActivity();
+            }
+        });
+    }
+
+    /** Reads what the selected person did lately again, for example when the screen comes back from an order. */
+    public void loadActivity() {
+        long read = ++activityReads;
+        UserId person = activityOf;
+        if (person == null) {
+            return;
+        }
+        background.run(
+                () -> showActivity.handle(new ShowPersonActivity(person)),
+                loaded -> {
+                    if (read == activityReads) {
+                        activity.setAll(loaded);
+                    }
+                },
+                refused -> {
+                    if (read == activityReads) {
+                        errorKey.set(refused.messageKey());
+                    }
+                });
+    }
+
+    /** What was recorded under the name of the selected person, newest first. */
+    public ObservableList<PersonAction> activity() {
+        return activity;
     }
 
     public void load() {

@@ -71,7 +71,7 @@ class ChangePinViewModelTest {
     @Test
     void ownerResetsTheForgottenPinOfAnother() {
         UserAccount anna = workflow.person("Anna", "2468", Role.FRONT_DESK);
-        model.resetFor(new UserSummary(anna.id(), "Anna", anna.roles(), true, workflow.versionOf(anna.id())));
+        model.resetFor(new UserSummary(anna.id(), "Anna", anna.roles(), true, true, workflow.versionOf(anna.id())));
         assertThat(model.asksCurrent()).isFalse();
         model.nextProperty().set("1111");
         model.repeatProperty().set("1111");
@@ -86,7 +86,7 @@ class ChangePinViewModelTest {
     @Test
     void thePinOfAnotherOwnerIsResetWithOnesOwn() {
         UserAccount maria = workflow.person("Maria", "2468", Role.OWNER);
-        model.resetFor(new UserSummary(maria.id(), "Maria", maria.roles(), true, workflow.versionOf(maria.id())));
+        model.resetFor(new UserSummary(maria.id(), "Maria", maria.roles(), true, true, workflow.versionOf(maria.id())));
         assertThat(model.asksCurrent()).isTrue();
         assertThat(model.asksAsOwner()).isTrue();
         model.nextProperty().set("1111");

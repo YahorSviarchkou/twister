@@ -1,7 +1,9 @@
 package com.twister.workflow.order;
 
+import com.twister.domain.access.UserId;
 import com.twister.domain.order.OrderId;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -35,4 +37,11 @@ public interface OrderQueries {
      * @param today the workshop's calendar day, for the overdue flag
      */
     Optional<OrderCard> details(OrderId id, LocalDate today);
+
+    /**
+     * What was recorded on any order under this person's name: status changes of orders and work items, diagnoses,
+     * approvals, due date moves, calls to customers and payments. Newest first; of entries of the same moment, those
+     * of the higher order number come first, and then the change of the order before those of its items.
+     */
+    List<PersonAction> recentBy(UserId person, int limit);
 }

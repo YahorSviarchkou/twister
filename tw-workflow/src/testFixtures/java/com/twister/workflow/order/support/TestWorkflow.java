@@ -47,6 +47,7 @@ import com.twister.workflow.order.RecordPayment;
 import com.twister.workflow.order.RecordPaymentHandler;
 import com.twister.workflow.order.ShowBoardHandler;
 import com.twister.workflow.order.ShowCustomerOrdersHandler;
+import com.twister.workflow.order.ShowPersonActivityHandler;
 import com.twister.workflow.order.ShowSummaryHandler;
 import com.twister.workflow.order.StartDiagnosis;
 import com.twister.workflow.order.StartDiagnosisHandler;
@@ -107,6 +108,7 @@ public class TestWorkflow {
     public final ShowSummaryHandler showSummary;
     public final OpenOrderHandler openOrder;
     public final ShowCustomerOrdersHandler customerOrders;
+    public final ShowPersonActivityHandler personActivity;
 
     public TestWorkflow() {
         this(null);
@@ -138,6 +140,7 @@ public class TestWorkflow {
         find = new FindOrderHandler(queries, session, access, clock);
         showSummary = new ShowSummaryHandler(queries, subjects, session, access, clock);
         openOrder = new OpenOrderHandler(queries, store, subjects, session, access, clock);
+        personActivity = new ShowPersonActivityHandler(queries, session, access);
         customerOrders = new ShowCustomerOrdersHandler(queries, subjects, session, access, clock);
         for (var actor : List.of(SwitchableActor.OWNER, SwitchableActor.FRONT_DESK, SwitchableActor.MECHANIC)) {
             queries.nameUser(actor.userId(), actor.displayName());

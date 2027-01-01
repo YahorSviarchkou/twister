@@ -56,6 +56,7 @@ Then open <http://127.0.0.1:8765/>. Everything works offline: Mermaid and marked
 ## Start here
 
 - [Twister today](overview.md)
+- [Set up and update Twister in a workshop](workshop-guide.md)
 - [Product phases](notes/2026-11-15-product-rethink.md#phases)
 - [Current module graph](diagrams/modules-current.mmd)
 - [ADR index](adr/README.md)
