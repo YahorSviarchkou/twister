@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.within;
 
 import com.twister.desktop.TwisterDesktopApplication;
 import com.twister.desktop.access.DesktopSession;
+import com.twister.desktop.access.UsersView;
 import com.twister.desktop.customer.CustomersView;
 import com.twister.desktop.intake.IntakeView;
 import com.twister.desktop.order.OrdersPreset;
@@ -716,6 +717,33 @@ abstract class CustomersLayoutTest {
             jdbc.update("DELETE FROM order_status_changes WHERE order_id = ?", order);
             jdbc.update("DELETE FROM repair_orders WHERE id = ?", order);
         }
+    }
+
+    // Beside the list at the width of a small window; an entry leads to its order.
+    @Test
+    void theStaffScreenShowsWhatAPersonDid() throws Exception {
+        var scene = show(UsersView.class, view -> {}, SCREEN_WIDTH, SCREEN_HEIGHT);
+        Parent root = scene.getRoot();
+        await(() -> !((TableView<?>) root.lookup("#table")).getItems().isEmpty());
+        onFx(() -> {
+            assertThat(root.lookup("#details").isVisible()).isFalse();
+            ((TableView<?>) root.lookup("#table")).getSelectionModel().selectFirst();
+            return null;
+        });
+        await(() -> root.lookup("#activity .list-cell .tw-num") != null);
+
+        onFx(() -> {
+            root.applyCss();
+            root.layout();
+            var messages = context.getBean(FxMessages.class);
+            var details = (Region) root.lookup("#details");
+            assertThat(details.localToScene(details.getLayoutBounds()).getMaxX())
+                    .isLessThanOrEqualTo(scene.getWidth());
+            visibleTexts(details).forEach(CustomersLayoutTest::assertWholeText);
+            assertThat(visibleTexts(details).map(Labeled::getText))
+                    .contains(messages.get("users.pin.set"), messages.get("users.activity.diagnosis"), "Worn pads");
+            return null;
+        });
     }
 
     private Scene showCustomers() throws Exception {
