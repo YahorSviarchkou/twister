@@ -4,6 +4,7 @@ import com.twister.fx.javafx.concurrent.FxTasks;
 import com.twister.fx.javafx.dialog.Dialogs;
 import com.twister.fx.javafx.dialog.Notifier;
 import com.twister.fx.javafx.error.FxErrorHandler;
+import com.twister.fx.javafx.error.LogLocation;
 import com.twister.fx.javafx.i18n.AvailableLanguages;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.i18n.MessageBundles;
@@ -96,8 +97,14 @@ public class JavaFxAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    Dialogs dialogs(FxMessages messages, ViewLoader views, ThemeManager themes) {
-        return new Dialogs(messages, views, themes);
+    Dialogs dialogs(FxMessages messages, ViewLoader views, ThemeManager themes, LogLocation log) {
+        return new Dialogs(messages, views, themes, log);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    LogLocation logLocation(Environment environment) {
+        return LogLocation.of(environment);
     }
 
     @Bean

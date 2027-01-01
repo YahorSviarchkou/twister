@@ -4,18 +4,21 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.twister.fx.javafx.error.LogLocation;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.testing.Fx;
 import com.twister.fx.javafx.theme.ThemeManager;
 import com.twister.fx.javafx.theme.ThemeMode;
 import com.twister.fx.javafx.view.View;
 import com.twister.fx.javafx.view.ViewLoader;
+import java.nio.file.Path;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import javafx.application.Platform;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.DialogPane;
 import javafx.scene.layout.Pane;
 import javafx.stage.Stage;
@@ -30,8 +33,11 @@ class DialogsTest {
 
     private static final String INFO_TITLE = "javafx.dialog.info.title";
 
+    private static final Path LOG_FILE = Path.of("logs", "app.log");
+
     private final ViewLoader views = mock(ViewLoader.class);
-    private final Dialogs dialogs = new Dialogs(messages(), views, new ThemeManager(ThemeMode.LIGHT));
+    private final Dialogs dialogs =
+            new Dialogs(messages(), views, new ThemeManager(ThemeMode.LIGHT), new LogLocation(LOG_FILE));
 
     @BeforeAll
     static void startToolkit() throws Exception {
@@ -67,6 +73,20 @@ class DialogsTest {
         assertThat(answer("javafx.dialog.error.title")).contains("javafx.dialog.error.title");
         assertThat(answer("javafx.dialog.warning.title")).contains("javafx.dialog.warning.title");
         assertThat(answer("javafx.dialog.cancel")).isEmpty();
+    }
+
+    @Test
+    void anUnexpectedErrorSaysWhereTheLogIs() throws Exception {
+        Platform.runLater(dialogs::unexpectedError);
+
+        Fx.run(() -> {
+            var pane = (DialogPane) Window.getWindows().getFirst().getScene().getRoot();
+            assertThat(pane.getContentText()).contains(LOG_FILE.toString());
+            assertThat(pane.getButtonTypes())
+                    .extracting(ButtonType::getText)
+                    .containsExactly(
+                            messages().get("javafx.dialog.close"), messages().get("javafx.log.open"));
+        });
     }
 
     /** Asks with the titles of an error and a warning as the answers and presses the button with this text. */
