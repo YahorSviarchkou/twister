@@ -8,6 +8,7 @@ import com.twister.domain.shared.DomainException;
 import com.twister.workflow.access.AccessPolicy;
 import com.twister.workflow.dao.CustomerDao;
 import com.twister.workflow.shared.CurrentActor;
+import com.twister.workflow.shared.Digits;
 import java.util.regex.Pattern;
 import org.springframework.stereotype.Component;
 
@@ -52,7 +53,7 @@ class CustomerChanges {
             throw new DomainException("customer.name.missing");
         }
         String cleanPhone = Phones.normalised(phone);
-        if (cleanPhone != null && takenByAnother(id, Phones.digits(cleanPhone))) {
+        if (cleanPhone != null && takenByAnother(id, Digits.of(cleanPhone))) {
             throw new DomainException("customer.phone.taken", cleanPhone);
         }
         String cleanEmail = clean(email);
@@ -67,7 +68,7 @@ class CustomerChanges {
         return customers.find(new CustomerFilter(null, digits), Integer.MAX_VALUE).stream()
                 .anyMatch(other -> !other.id().equals(id)
                         && other.phone() != null
-                        && Phones.digits(other.phone()).equals(digits));
+                        && Digits.of(other.phone()).equals(digits));
     }
 
     private static String clean(String text) {

@@ -1,0 +1,73 @@
+package com.twister.workflow.vehicle;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.twister.domain.customer.CustomerId;
+import com.twister.domain.vehicle.Vehicle;
+import com.twister.domain.vehicle.VehicleFilter;
+import com.twister.domain.vehicle.VehicleId;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The {@link VehicleDao} contract. Every implementation extends this class, so the in-memory fake the scenarios run on
+ * and the storage adapter behave the same.
+ */
+public abstract class VehicleDaoContract {
+
+    /** A new, empty store for each test. */
+    protected abstract VehicleDao vehicles();
+
+    /** A customer the store accepts as an owner, another one each time. */
+    protected abstract CustomerId owner();
+
+    @Test
+    void aSavedVehicleIsFoundByIdAndExactName() {
+        VehicleDao vehicles = vehicles();
+        Vehicle bike = vehicle(owner(), "Anna's bike", "Urban-X", 2022);
+
+        vehicles.save(bike);
+
+        assertThat(vehicles.findById(bike.id())).contains(bike);
+        assertThat(vehicles.findByName("Anna's bike")).contains(bike);
+        assertThat(vehicles.findByName("anna's bike")).isEmpty();
+        assertThat(vehicles.findById(VehicleId.newId())).isEmpty();
+    }
+
+    @Test
+    void findsByEveryFieldOfTheFilterSortedByName() {
+        VehicleDao vehicles = vehicles();
+        CustomerId anna = owner();
+        Vehicle scooter = vehicles.save(vehicle(anna, "Scooter", "Kick-1", 2024));
+        Vehicle bike = vehicles.save(vehicle(anna, "Bike", "Urban-X", 2022));
+        Vehicle other = vehicles.save(vehicle(owner(), "City bike", "Urban-Y", 2022));
+
+        assertThat(vehicles.find(filter(null, null, null, null))).containsExactly(bike, other, scooter);
+        assertThat(vehicles.find(filter(null, null, null, anna))).containsExactly(bike, scooter);
+        assertThat(vehicles.find(filter("BIKE", null, null, null))).containsExactly(bike, other);
+        assertThat(vehicles.find(filter(null, "urban", 2022, anna))).containsExactly(bike);
+    }
+
+    @Test
+    void aNameIsStoredOnceButAVehicleKeepsItsOwn() {
+        VehicleDao vehicles = vehicles();
+        CustomerId anna = owner();
+        Vehicle bike = vehicles.save(vehicle(anna, "Bike", "Urban-X", 2022));
+
+        assertThatThrownBy(() -> vehicles.save(vehicle(anna, "Bike", "Urban-Y", 2023)))
+                .isInstanceOf(RuntimeException.class);
+        vehicles.save(new Vehicle(bike.id(), anna, "Bike", "Red", "Urban-X", 2022, null, null, null, null, null));
+
+        assertThat(vehicles.find(filter(null, null, null, null)))
+                .singleElement()
+                .satisfies(found -> assertThat(found.description()).isEqualTo("Red"));
+    }
+
+    private static VehicleFilter filter(String name, String model, Integer year, CustomerId owner) {
+        return new VehicleFilter(name, model, null, null, year, null, owner);
+    }
+
+    private static Vehicle vehicle(CustomerId owner, String name, String model, Integer year) {
+        return new Vehicle(VehicleId.newId(), owner, name, null, model, year, null, null, null, null, null);
+    }
+}

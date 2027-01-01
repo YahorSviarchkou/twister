@@ -6,7 +6,8 @@ plugins {
 
 dependencies {
     implementation(project(":tw-core"))
-    implementation(libs.bundles.spring.jpa)
+    implementation(libs.spring.boot.starter)
+    implementation(libs.spring.tx) // a use case is one transaction; the storage is the adapters' matter
     implementation(libs.spring.security.crypto)
     compileOnly(libs.lombok)
     annotationProcessor(libs.lombok)

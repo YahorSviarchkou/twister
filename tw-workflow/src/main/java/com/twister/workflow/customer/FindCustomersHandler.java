@@ -5,6 +5,7 @@ import com.twister.domain.customer.CustomerFilter;
 import com.twister.workflow.access.AccessPolicy;
 import com.twister.workflow.dao.CustomerDao;
 import com.twister.workflow.shared.CurrentActor;
+import com.twister.workflow.shared.Digits;
 import com.twister.workflow.shared.UseCase;
 import com.twister.workflow.vehicle.VehicleDao;
 import java.util.List;
@@ -42,7 +43,7 @@ public class FindCustomersHandler {
         if (text.isEmpty()) {
             return List.of();
         }
-        String digits = Phones.digits(text);
+        String digits = Digits.of(text);
         var filter = digits.isEmpty() ? new CustomerFilter(text, null) : new CustomerFilter(null, digits);
         return matches.of(customers.find(filter, query.limit()));
     }

@@ -2,8 +2,8 @@ package com.twister.workflow.order;
 
 import com.twister.domain.access.Permission;
 import com.twister.workflow.access.AccessPolicy;
-import com.twister.workflow.customer.Phones;
 import com.twister.workflow.shared.CurrentActor;
+import com.twister.workflow.shared.Digits;
 import com.twister.workflow.shared.UseCase;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -60,7 +60,7 @@ public class ShowBoardHandler {
         } else if (LETTER.matcher(text).find()) {
             words = text;
         } else if (!text.isEmpty()) {
-            phone = Phones.digits(text);
+            phone = Digits.of(text);
             if (PLAIN_DIGITS.matcher(text).matches()) {
                 sequence = Integer.valueOf(text);
             }

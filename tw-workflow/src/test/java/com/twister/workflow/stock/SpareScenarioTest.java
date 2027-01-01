@@ -61,7 +61,9 @@ class SpareScenarioTest {
         SpareChoice chains = workflow.addType.handle(new AddSpareType("Chains"));
         SpareChoice kmc = workflow.addBrand.handle(new AddSpareBrand("KMC"));
         long chain = workflow.add.handle(new AddSpare("Chain X9", chains.id(), kmc.id(), null, new Money(17_50), 3));
-        workflow.spares.findById(chain).orElseThrow().setSku("X9-116");
+        Spare withSku = workflow.spares.findById(chain).orElseThrow();
+        withSku.setSku("X9-116");
+        workflow.spares.save(withSku);
 
         workflow.change.handle(
                 new ChangeSpare(chain, "Chain X9, 116 links", null, null, "Silver", new Money(18_00), 5));

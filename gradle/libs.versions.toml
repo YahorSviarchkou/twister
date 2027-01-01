@@ -21,6 +21,7 @@ license-report = "3.1.6"
 [libraries]
 # SPRING
 spring-boot-starter = { module = "org.springframework.boot:spring-boot-starter" }
+spring-tx = { module = "org.springframework:spring-tx" }
 spring-boot-data-jpa = { module = "org.springframework.boot:spring-boot-starter-data-jpa" }
 spring-boot-flyway = { module = "org.springframework.boot:spring-boot-starter-flyway" }
 spring-boot-cache = { module = "org.springframework.boot:spring-boot-starter-cache" }
