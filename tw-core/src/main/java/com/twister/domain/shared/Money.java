@@ -12,6 +12,12 @@ public record Money(long minor) implements Comparable<Money> {
 
     public static final Money ZERO = new Money(0);
 
+    /**
+     * The most a price may be and an order may come to, ten billion in whole units: far beyond any workshop, and sums
+     * over many orders still fit.
+     */
+    public static final Money LIMIT = new Money(1_000_000_000_000L);
+
     public Money {
         if (minor < 0) {
             throw new DomainException("money.negative", minor);
@@ -24,6 +30,18 @@ public record Money(long minor) implements Comparable<Money> {
 
     public Money times(int quantity) {
         return new Money(Math.multiplyExact(minor, quantity));
+    }
+
+    /**
+     * This amount, for one that is about to be stored.
+     *
+     * @throws DomainException {@code money.tooLarge} beyond {@link #LIMIT}
+     */
+    public Money withinLimit() {
+        if (LIMIT.isLessThan(this)) {
+            throw new DomainException("money.tooLarge", minor);
+        }
+        return this;
     }
 
     public boolean isLessThan(Money other) {

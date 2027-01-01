@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -108,7 +109,7 @@ public final class RepairOrder {
             LocalDate today,
             UserId by,
             Instant at) {
-        requireNotPast(dueDate, today);
+        requireNotPast(dueDate, today, at);
         List<StatusChange<OrderStatus>> history = new ArrayList<>();
         history.add(StatusChange.initial(OrderStatus.ACCEPTED, by, at));
         var order = new RepairOrder(
@@ -181,10 +182,23 @@ public final class RepairOrder {
         transition(OrderAction.START_DIAGNOSIS, by, at, null);
     }
 
-    /** Records or replaces the diagnosis; possible only during diagnosis. */
+    /**
+     * Records or replaces the diagnosis; possible only during diagnosis. The activity log keeps the replaced one, and
+     * the same findings and fee again change nothing.
+     */
     public void recordDiagnosis(String findings, Money fee, UserId by, Instant at) {
         requireStatus(OrderStatus.DIAGNOSIS, "order.diagnosis.locked");
-        diagnosis = new DiagnosticReport(findings, fee, by, at);
+        var recorded = new DiagnosticReport(findings, fee, by, at);
+        if (diagnosis != null
+                && diagnosis.findings().equals(findings)
+                && diagnosis.fee().equals(fee)) {
+            return;
+        }
+        requireChargesFit(fee, items.stream());
+        if (diagnosis != null) {
+            activities.add(new DiagnosisReplaced(diagnosis, by, at));
+        }
+        diagnosis = recorded;
         pendingEvents.add(new ChargesChanged(id, at));
     }
 
@@ -192,6 +206,7 @@ public final class RepairOrder {
     public WorkItem addWorkItem(long serviceTypeId, Money labour, List<PartLine> parts, UserId by, Instant at) {
         requireStatus(OrderStatus.DIAGNOSIS, "order.items.locked");
         var item = WorkItem.create(serviceTypeId, labour, parts, WorkItemStatus.CREATED, by, at);
+        requireChargesFit(fee(), Stream.concat(items.stream(), Stream.of(item)));
         items.add(item);
         pendingEvents.add(new ChargesChanged(id, at));
         return item;
@@ -202,6 +217,7 @@ public final class RepairOrder {
             long serviceTypeId, Money labour, List<PartLine> parts, ApprovalPolicy policy, UserId by, Instant at) {
         requireExtraWorkInRepair();
         var item = WorkItem.create(serviceTypeId, labour, parts, WorkItemStatus.PROPOSED, by, at);
+        requireChargesFit(fee(), Stream.concat(items.stream(), Stream.of(item)));
         Money total = item.total();
         var automatic = policy.autoApprove(total, by, at);
         items.add(item);
@@ -375,7 +391,7 @@ public final class RepairOrder {
         if (!dueDate.equals(expectedDueDate)) {
             throw new DomainException("order.dueDate.changed");
         }
-        requireNotPast(newDueDate, today);
+        requireNotPast(newDueDate, today, at);
         if (newDueDate.equals(dueDate)) {
             return;
         }
@@ -474,8 +490,26 @@ public final class RepairOrder {
 
     /** The active work and the diagnosis fee against the payments. */
     public Balance balance() {
-        Money fee = diagnosis == null ? Money.ZERO : diagnosis.fee();
-        return new Balance(estimateTotal().plus(fee), paid(payments));
+        return new Balance(estimateTotal().plus(fee()), paid(payments));
+    }
+
+    private Money fee() {
+        return diagnosis == null ? Money.ZERO : diagnosis.fee();
+    }
+
+    /** Checked before a charge is added: an order whose sum does not fit could not be read back. */
+    private static void requireChargesFit(Money fee, Stream<WorkItem> works) {
+        requireFits(() -> works.filter(item -> item.isActive() || item.status() == WorkItemStatus.PROPOSED)
+                .map(WorkItem::total)
+                .reduce(fee, Money::plus));
+    }
+
+    private static Money requireFits(Supplier<Money> sum) {
+        try {
+            return sum.get().withinLimit();
+        } catch (ArithmeticException tooLarge) {
+            throw new DomainException("money.tooLarge");
+        }
     }
 
     /** The actions a user may take now; drives the enabled buttons. */
@@ -549,7 +583,13 @@ public final class RepairOrder {
         }
         requireConsistentItems();
         // The workshop's zone is unknown here, and no zone has a calendar day earlier than the lowest offset has.
-        if (dueDate.isBefore(LocalDate.ofInstant(history.getFirst().at(), ZoneOffset.MIN))) {
+        // A moved date is checked against the day of its move: the PC clock may have been corrected since the intake.
+        LocalDate promised = activities.stream()
+                .filter(DueDateMoved.class::isInstance)
+                .map(activity -> ((DueDateMoved) activity).from())
+                .findFirst()
+                .orElse(dueDate);
+        if (promised.isBefore(earliestDay(history.getFirst().at()))) {
             throw inconsistent("due date before the intake day");
         }
         requireConsistentActivities();
@@ -569,12 +609,22 @@ public final class RepairOrder {
                 if (lastMovedTo != null && !lastMovedTo.equals(move.from())) {
                     throw inconsistent("due date moves do not form a chain");
                 }
+                if (move.to().isBefore(earliestDay(move.at()))) {
+                    throw inconsistent("due date moved into the past");
+                }
                 lastMovedTo = move.to();
+            }
+            if (activity instanceof DiagnosisReplaced && diagnosis == null) {
+                throw inconsistent("an earlier diagnosis without a current one");
             }
         }
         if (lastMovedTo != null && !lastMovedTo.equals(dueDate)) {
             throw inconsistent("last due date move does not match the due date");
         }
+    }
+
+    private static LocalDate earliestDay(Instant at) {
+        return LocalDate.ofInstant(at, ZoneOffset.MIN);
     }
 
     private boolean itemsMatch(OrderStatus current) {
@@ -630,9 +680,10 @@ public final class RepairOrder {
         return dueDate;
     }
 
-    private static void requireNotPast(LocalDate dueDate, LocalDate today) {
+    private static void requireNotPast(LocalDate dueDate, LocalDate today, Instant at) {
         Objects.requireNonNull(today, "today");
-        if (requireDueDate(dueDate).isBefore(today)) {
+        // The second check is the one a stored order has to pass, should today and the time ever disagree.
+        if (requireDueDate(dueDate).isBefore(today) || dueDate.isBefore(earliestDay(at))) {
             throw new DomainException("order.dueDate.past", dueDate, today);
         }
     }
@@ -675,6 +726,8 @@ public final class RepairOrder {
     }
 
     private void approveExtraWork(WorkItem item, Approval granted) {
+        // A proposal stored before there was a limit may not fit; it can still be declined.
+        requireChargesFit(fee(), items.stream());
         recordItemChange(item, item.approve(granted));
         reconcileWithItems(granted.recordedBy(), granted.at());
     }
@@ -728,7 +781,11 @@ public final class RepairOrder {
         if (payment.kind() == PaymentKind.CORRECTION && now.paid().isLessThan(payment.amount())) {
             throw new DomainException("payment.correction.tooMuch");
         }
-        return new Balance(now.charged(), plus(now.paid(), payment));
+        // Money taken back only makes the sum smaller.
+        Money paid = payment.kind() == PaymentKind.CORRECTION
+                ? plus(now.paid(), payment)
+                : requireFits(() -> plus(now.paid(), payment));
+        return new Balance(now.charged(), paid);
     }
 
     private static Money paid(List<Payment> payments) {

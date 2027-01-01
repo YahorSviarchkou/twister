@@ -140,7 +140,7 @@ class WorkItemDialogViewModelTest {
 
         model.save();
 
-        assertThat(model.errorKeyProperty().get()).isEqualTo("money.invalid");
+        assertThat(model.errorKeyProperty().get()).isEqualTo("money.tooLarge");
         assertThat(workflow.stored(order).items()).isEmpty();
 
         model.parts().getFirst().quantityProperty().set("2");

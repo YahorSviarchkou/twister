@@ -216,11 +216,9 @@ public class WorkItemDialogViewModel {
             errorKey.set("money.invalid");
             return;
         }
-        // TODO(discuss): only this dialog refuses an item whose total is too large for Money; tw-core accepts one
-        //  (WorkItem.create does not check that its total fits), and items that each fit are still stored when the
-        //  order's estimate total overflows, which then fails later as an unexpected error, not as a refusal.
+        // Each amount is fine here, so only their sum does not fit; the order checks it with its other work.
         if (total.get() == null) {
-            errorKey.set("money.invalid");
+            errorKey.set("money.tooLarge");
             return;
         }
         List<PartLine> lines = parts.stream().map(PartDraft::line).toList();

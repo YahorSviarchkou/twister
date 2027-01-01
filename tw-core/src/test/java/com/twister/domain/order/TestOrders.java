@@ -23,16 +23,20 @@ final class TestOrders {
     private TestOrders() {}
 
     static RepairOrder accepted() {
+        return accepted(DUE, NOW, TODAY);
+    }
+
+    static RepairOrder accepted(LocalDate dueDate, Instant at, LocalDate today) {
         return RepairOrder.accept(
                 new OrderNumber(2026, 1),
                 new CustomerId(UUID.randomUUID()),
                 new SubjectId(UUID.randomUUID()),
                 "Rear brake squeaks",
                 IntakeNotes.NONE,
-                DUE,
-                TODAY,
+                dueDate,
+                today,
                 FRONT_DESK,
-                NOW);
+                at);
     }
 
     static RepairOrder inDiagnosis() {

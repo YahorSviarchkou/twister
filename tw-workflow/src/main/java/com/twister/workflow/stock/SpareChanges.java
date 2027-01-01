@@ -73,7 +73,7 @@ class SpareChanges {
                 .type(type(details.typeId()))
                 .brand(brand(details.brandId()))
                 .description(Names.clean(details.description()))
-                .price(Prices.toDecimal(details.price()))
+                .price(Prices.toDecimal(details.price().withinLimit()))
                 .warehouseQuantity(details.stockQuantity())
                 .build();
     }

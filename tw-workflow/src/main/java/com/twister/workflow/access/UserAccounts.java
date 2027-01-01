@@ -29,8 +29,9 @@ public interface UserAccounts {
      * Saves the account if nobody saved it since it was loaded (optimistic locking).
      *
      * <p>{@link UserAccount#version()} {@code 0} means a new account: no account with its id may be stored yet. Any
-     * other version must equal the stored one. A successful save increases the stored version by one; the saved object
-     * keeps its old version, so the next change starts from {@link #find}.
+     * other version must equal the stored one. A save that changes something increases the stored version by one, and one
+     * that changes nothing keeps it; the saved object keeps its old version, so the next change starts from {@link
+     * #find}.
      *
      * @throws StaleDataException if a new account's id is already stored, or the stored version differs
      */

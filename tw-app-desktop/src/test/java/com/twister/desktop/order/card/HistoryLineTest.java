@@ -3,9 +3,11 @@ package com.twister.desktop.order.card;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
+import com.twister.domain.shared.Money;
 import com.twister.workflow.order.ChangeDueDate;
 import com.twister.workflow.order.OpenOrder;
 import com.twister.workflow.order.OrderCard;
+import com.twister.workflow.order.RecordDiagnosis;
 import com.twister.workflow.order.support.SwitchableActor;
 import com.twister.workflow.order.support.TestWorkflow;
 import java.time.Duration;
@@ -48,5 +50,20 @@ class HistoryLineTest {
                         SwitchableActor.FRONT_DESK.displayName(),
                         TestWorkflow.NOW));
         assertThat(lines.getLast().ofOrder()).isTrue();
+    }
+
+    @Test
+    void aChangedDiagnosisShowsWhatItWasBefore() {
+        var workflow = new TestWorkflow();
+        var id = workflow.diagnosedOrder();
+        var before = workflow.openOrder.handle(new OpenOrder(id)).diagnosis();
+        workflow.clock.advance(Duration.ofMinutes(1));
+        workflow.recordDiagnosis.handle(new RecordDiagnosis(id, "Bent rotor", new Money(7_00)));
+
+        var line = HistoryLine.of(workflow.openOrder.handle(new OpenOrder(id))).getFirst();
+
+        assertThat(line.earlierDiagnosis().before()).isEqualTo(before);
+        assertThat(line.note()).isEqualTo(before.findings());
+        assertThat(line.ofOrder()).isTrue();
     }
 }

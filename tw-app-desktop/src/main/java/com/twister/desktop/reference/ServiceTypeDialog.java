@@ -109,7 +109,7 @@ public class ServiceTypeDialog {
     private Node errorField(String key) {
         return switch (key) {
             case String value when value.startsWith("serviceType.name.") -> name;
-            case String value when value.startsWith("serviceType.price.") || value.equals("money.invalid") -> price;
+            case String value when value.startsWith("serviceType.price.") || value.startsWith("money.") -> price;
             default -> null;
         };
     }

@@ -44,6 +44,7 @@ import com.twister.persistence.repository.reference.TransportBrandRepository;
 import com.twister.persistence.repository.reference.TransportRepository;
 import com.twister.persistence.repository.reference.TransportTypeRepository;
 import com.twister.persistence.shared.SearchFunctionDataSource;
+import com.twister.persistence.shared.SignedInAuditor;
 import com.twister.persistence.shared.StrictSqliteDialect;
 import com.twister.persistence.shared.backup.BackupBeforeMigration;
 import com.twister.persistence.shared.backup.BackupConfiguration;
@@ -66,13 +67,13 @@ import com.twister.workflow.dao.reference.ReferenceDao;
 import com.twister.workflow.dao.reference.SpareDao;
 import com.twister.workflow.order.OrderQueries;
 import com.twister.workflow.order.OrderRepository;
+import com.twister.workflow.shared.CurrentActor;
 import com.twister.workflow.shared.DatabaseNotCopiedRefusal;
 import com.twister.workflow.shared.NewerDatabaseRefusal;
 import com.twister.workflow.vehicle.VehicleDao;
 import com.twister.workflow.workshop.WorkshopSettings;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Optional;
 import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
 import org.hibernate.cfg.JdbcSettings;
@@ -229,8 +230,8 @@ public class PersistenceConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public WorkshopSettings workshopSettings(DataSource dataSource) {
-        return new JdbcWorkshopSettings(dataSource);
+    public WorkshopSettings workshopSettings(DataSource dataSource, AuditorAware<String> auditor) {
+        return new JdbcWorkshopSettings(dataSource, auditor);
     }
 
     // One reference DAO per kind, declared with its domain type: use cases and reference services inject
@@ -295,7 +296,7 @@ public class PersistenceConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public AuditorAware<String> auditorAware() {
-        return () -> Optional.of("SYSTEM");
+    public AuditorAware<String> auditorAware(ObjectProvider<CurrentActor> actor) {
+        return new SignedInAuditor(actor::getIfAvailable);
     }
 }

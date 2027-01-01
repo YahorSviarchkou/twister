@@ -13,10 +13,12 @@ import java.util.List;
  * @param byName the display name of the staff member, {@code null} if the account is unknown
  * @param itemNumber the position of the work item on the card, from 1; {@code 0} for the order itself
  * @param itemName the service of the work item; {@code null} for the order and for an unknown service
- * @param fromKey the message key of the previous status, {@code null} for an initial status or a due date move
- * @param toKey the message key of the new status, {@code null} for a due date move
+ * @param fromKey the message key of the previous status, {@code null} for an initial status or a change
+ *     beyond the status
+ * @param toKey the message key of the new status, {@code null} for a change beyond the status
  * @param note free text, for example the reason of a cancellation
- * @param dueDateMove the date change, {@code null} for a status change
+ * @param dueDateMove the date change, {@code null} for another change
+ * @param earlierDiagnosis the diagnosis before a change of it, {@code null} for another change
  */
 public record HistoryLine(
         Instant at,
@@ -26,16 +28,29 @@ public record HistoryLine(
         String fromKey,
         String toKey,
         String note,
-        OrderCard.DueDateMove dueDateMove) {
+        OrderCard.DueDateMove dueDateMove,
+        OrderCard.EarlierDiagnosis earlierDiagnosis) {
 
     /**
      * The changes of the order and of all its items, newest first. At equal times, order status changes appear
-     * first, followed by item status changes and due date moves. Within each history the latest entry comes first.
+     * first, followed by item status changes, changes of the diagnosis and due date moves. Within each history the latest entry comes first.
      */
     static List<HistoryLine> of(OrderCard card) {
         List<HistoryLine> lines = new ArrayList<>();
         for (OrderCard.DueDateMove move : card.dueDateMoves()) {
-            lines.add(new HistoryLine(move.at(), move.byName(), 0, null, null, null, null, move));
+            lines.add(new HistoryLine(move.at(), move.byName(), 0, null, null, null, null, move, null));
+        }
+        for (OrderCard.EarlierDiagnosis change : card.earlierDiagnoses()) {
+            lines.add(new HistoryLine(
+                    change.at(),
+                    change.byName(),
+                    0,
+                    null,
+                    null,
+                    null,
+                    change.before().findings(),
+                    null,
+                    change));
         }
         List<OrderCard.Item> items = card.items();
         for (int index = 0; index < items.size(); index++) {
@@ -66,6 +81,7 @@ public record HistoryLine(
                 entry.from() == null ? null : keyPrefix + ((Enum<?>) entry.from()).name(),
                 keyPrefix + ((Enum<?>) entry.to()).name(),
                 entry.note(),
+                null,
                 null);
     }
 }

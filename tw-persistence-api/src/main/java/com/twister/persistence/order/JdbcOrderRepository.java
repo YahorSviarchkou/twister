@@ -4,6 +4,7 @@ import com.twister.domain.access.UserId;
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.order.Approval;
 import com.twister.domain.order.ApprovalChannel;
+import com.twister.domain.order.DiagnosisReplaced;
 import com.twister.domain.order.DiagnosticReport;
 import com.twister.domain.order.DueDateMoved;
 import com.twister.domain.order.IntakeNotes;
@@ -42,7 +43,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * {@link OrderRepository} on the tables of {@code V5__repair_orders.sql}, {@code V6__order_due_date.sql},
- * {@code V10__order_activities.sql}, {@code V11__extra_work_approval.sql},
+ * {@code V10__order_activities.sql}, {@code V19__diagnosis_changes.sql}, {@code V11__extra_work_approval.sql},
  * {@code V15__order_payments.sql}, {@code V16__names_in_orders.sql} and {@code V17__intake_notes.sql}, with plain
  * SQL over the
  * {@link RepairOrder.Snapshot}: the aggregate is a tree of immutable values, and the version check is one conditional
@@ -257,19 +258,43 @@ public class JdbcOrderRepository implements OrderRepository {
                                     text(move.by().value()),
                                     StoredInstants.format(move.at()))
                             .update();
+                case DiagnosisReplaced change ->
+                    jdbc.sql("INSERT INTO order_activities (order_id, position, kind, old_value, old_fee, old_by,"
+                                    + " old_at, changed_by, changed_at)"
+                                    + " VALUES (?, ?, 'DIAGNOSIS_REPLACED', ?, ?, ?, ?, ?, ?)"
+                                    + " ON CONFLICT (order_id, position) DO NOTHING")
+                            .params(
+                                    orderKey,
+                                    position,
+                                    change.previous().findings(),
+                                    change.previous().fee().minor(),
+                                    text(change.previous().diagnosedBy().value()),
+                                    StoredInstants.format(change.previous().at()),
+                                    text(change.by().value()),
+                                    StoredInstants.format(change.at()))
+                            .update();
             }
         }
     }
 
     private List<OrderActivity> activities(String orderKey) {
-        return jdbc.sql("SELECT kind, old_value, new_value, changed_by, changed_at FROM order_activities"
-                        + " WHERE order_id = ? ORDER BY position")
+        return jdbc.sql("SELECT kind, old_value, new_value, old_fee, old_by, old_at, changed_by, changed_at"
+                        + " FROM order_activities WHERE order_id = ? ORDER BY position")
                 .param(orderKey)
                 .<OrderActivity>query((rows, number) -> switch (rows.getString("kind")) {
                     case "DUE_DATE_MOVED" ->
                         new DueDateMoved(
                                 LocalDate.parse(rows.getString("old_value")),
                                 LocalDate.parse(rows.getString("new_value")),
+                                new UserId(UUID.fromString(rows.getString("changed_by"))),
+                                StoredInstants.parse(rows.getString("changed_at")));
+                    case "DIAGNOSIS_REPLACED" ->
+                        new DiagnosisReplaced(
+                                new DiagnosticReport(
+                                        rows.getString("old_value"),
+                                        new Money(rows.getLong("old_fee")),
+                                        new UserId(UUID.fromString(rows.getString("old_by"))),
+                                        StoredInstants.parse(rows.getString("old_at"))),
                                 new UserId(UUID.fromString(rows.getString("changed_by"))),
                                 StoredInstants.parse(rows.getString("changed_at")));
                     default -> throw new IllegalStateException("Unknown order activity: " + rows.getString("kind"));

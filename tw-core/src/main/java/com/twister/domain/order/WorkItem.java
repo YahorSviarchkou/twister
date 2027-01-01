@@ -50,6 +50,14 @@ public final class WorkItem {
 
     static WorkItem create(
             long serviceTypeId, Money labour, List<PartLine> parts, WorkItemStatus initial, UserId by, Instant at) {
+        if (parts != null) {
+            parts.stream()
+                    .mapToInt(PartLine::quantity)
+                    .filter(quantity -> quantity > PartLine.MAX_QUANTITY)
+                    .forEach(quantity -> {
+                        throw new DomainException("workItem.part.quantity.tooLarge", quantity);
+                    });
+        }
         List<StatusChange<WorkItemStatus>> history = new ArrayList<>();
         history.add(StatusChange.initial(initial, by, at));
         return new WorkItem(WorkItemId.newId(), serviceTypeId, labour, parts, null, history);

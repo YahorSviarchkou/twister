@@ -38,8 +38,6 @@ public class JpaUserAccounts implements UserAccounts {
         return repository.findAll().stream().map(JpaUserAccounts::toDomain).toList();
     }
 
-    // TODO(tw-42): a save that changes nothing (for example reactivating an active person) keeps the stored
-    //  version, as Hibernate writes nothing; the in-memory fake increases it. Harmless, but the contract differs.
     @Override
     @Transactional
     public void save(UserAccount account) {
