@@ -23,6 +23,7 @@
 | [0008](0008-github-issues-as-tracker.md) | Вести задачи в GitHub Issues | Принято | 2026-11-21 |
 | [0009](0009-sqlite-as-embedded-database.md) | Использовать встроенную SQLite | Принято | 2026-11-22 |
 | [0010](0010-users-roles-and-pin-sign-in.md) | Вход по PIN и фиксированные роли | Принято | 2026-12-05 |
+| [0011](0011-per-user-windows-installer.md) | Установщик Windows для одного пользователя | Предложено | 2027-01-01 |
 
 ## Добавить ADR
 

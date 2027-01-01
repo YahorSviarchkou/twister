@@ -1,56 +1,90 @@
-# TODO(discuss): the steps use root paths (gradlew bootJar, installer.iss, build/)
-# and only work for branches with the old layout (prod). Since TW-14 the legacy app
-# lives in legacy/ on dev. Adapt this workflow when releases move off prod.
-name: Build Windows Installer
+# Builds the Windows installer (tw-docs/adr/0011). A tag such as v2.1.0 makes version 2.1.0 and a draft release with
+# the installer; the owner publishes the draft, and the installers of earlier versions stay in their releases. Started
+# by hand, it only builds: the installer is an artifact of the run.
+name: Release
 
 on:
+  push:
+    tags: ['v*']
   workflow_dispatch:
-    inputs:
-      branch:
-        description: 'Choose branch'
-        required: true
-        default: 'prod'
-      release_name:
-        description: 'Release name'
-        required: true
-        default: 'v1.0.0'
 
-permissions:
-  contents: write
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  build-windows:
+  # Runs the code of the dependencies, so it cannot write to the repository. Actions are pinned to commits, as a tag can
+  # be moved.
+  build:
     runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
 
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.inputs.branch }}
+          persist-credentials: false
 
-      - name: Set up JDK
-        uses: actions/setup-java@v3
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: 17
-          cache: gradle
+          java-version: 25
 
-      - name: Build App Image
-        run: .\gradlew clean bootJar createAppImage
-
-      - name: Install Inno Setup
-        run: choco install innosetup -y
-
-      - name: Build Installer
-        run: iscc installer.iss
-
-      - name: List installer directory
-        run: dir build\installer
-
-      - name: Upload Release Asset
-        uses: softprops/action-gh-release@v1
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
-          files: build/installer/TwisterInstaller.exe
-          tag_name: ${{ github.event.inputs.release_name }}
+          # Nothing that another run has left goes into a release.
+          cache-disabled: true
+
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          $version = @()
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            if ($env:GITHUB_REF_NAME -cnotmatch '^v(\d+\.\d+\.\d+)$') { throw "$env:GITHUB_REF_NAME is not vX.Y.Z" }
+            $version = @("-Pversion=$($Matches[1])")
+          }
+          ./gradlew.bat :tw-app-desktop:installer @version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Install, start, upgrade and uninstall the app
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem tw-app-desktop/build/windows/installer/*-setup.exe
+          .github/scripts/windows-installer-test.ps1 -Setup $setup.FullName -Work "$env:RUNNER_TEMP/installer-test"
+          $hash = (Get-FileHash $setup.FullName -Algorithm SHA256).Hash.ToLower()
+          "$hash  $($setup.Name)" | Set-Content "$($setup.FullName).sha256"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer
+          path: tw-app-desktop/build/windows/installer/
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: installer
+          path: installer
+
+      - name: Create a draft release for the commit that was built
+        run: |
+          tagged=$(gh api "repos/$GH_REPO/commits/tags/$GITHUB_REF_NAME" --jq .sha)
+          if [ "$tagged" != "$GITHUB_SHA" ]; then
+            echo "$GITHUB_REF_NAME now points at $tagged, the installer was built from $GITHUB_SHA"
+            exit 1
+          fi
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --generate-notes --title "$GITHUB_REF_NAME" installer/*
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

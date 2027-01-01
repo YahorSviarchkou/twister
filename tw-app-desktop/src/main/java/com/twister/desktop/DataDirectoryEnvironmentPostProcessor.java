@@ -31,6 +31,7 @@ class DataDirectoryEnvironmentPostProcessor implements EnvironmentPostProcessor,
     static final String NOT_ABSOLUTE = "startup.dataFolderNotAbsolute";
 
     private static final String PROPERTY = "twister.data-dir";
+    private static final String OLD_LOGS = "logging.logback.rollingpolicy.file-name-pattern";
     private static final String RESOLVED_SOURCE = "twisterResolvedDataDir";
 
     @Override
@@ -56,6 +57,20 @@ class DataDirectoryEnvironmentPostProcessor implements EnvironmentPostProcessor,
         environment
                 .getPropertySources()
                 .addFirst(new MapPropertySource(RESOLVED_SOURCE, Map.of(PROPERTY, canonical.toString())));
+        nameOldLogs(environment);
+    }
+
+    /**
+     * Logback reads {@code %} in the names of the log files of earlier days as a pattern, and there is no way to escape
+     * it. A date format made of the character alone writes it.
+     */
+    private static void nameOldLogs(ConfigurableEnvironment environment) {
+        String log = environment.getProperty("logging.file.name");
+        if (log == null || !log.contains("%") || environment.containsProperty(OLD_LOGS)) {
+            return;
+        }
+        String pattern = log.replace("%", "%d{%, aux}") + ".%d{yyyy-MM-dd}.%i.gz";
+        environment.getPropertySources().addFirst(new MapPropertySource(OLD_LOGS, Map.of(OLD_LOGS, pattern)));
     }
 
     /** After the configuration files are read. All post-processors run before logging starts. */

@@ -56,8 +56,6 @@ spring:
 
 logging:
   file:
-    # TODO(discuss): Logback reads % in the path as a pattern, so such a data folder fails the start. Is it enough to
-    # reject it where the user chooses the folder?
     name: ${twister.data-dir}/logs/twister.log
   logback:
     rollingpolicy:
