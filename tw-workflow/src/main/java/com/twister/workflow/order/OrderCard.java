@@ -4,6 +4,8 @@ import com.twister.domain.access.UserId;
 import com.twister.domain.order.ApprovalChannel;
 import com.twister.domain.order.OrderAction;
 import com.twister.domain.order.OrderStatus;
+import com.twister.domain.order.PaymentKind;
+import com.twister.domain.order.PaymentMethod;
 import com.twister.domain.order.WorkItemAction;
 import com.twister.domain.order.WorkItemId;
 import com.twister.domain.order.WorkItemStatus;
@@ -22,6 +24,7 @@ import java.util.function.Function;
  * @param approval {@code null} until the estimate is approved
  * @param items all work items in the order they were added, cancelled and declined ones included
  * @param dueDateMoves the moves in the order they were made, oldest first
+ * @param payments the payments and corrections in the order they were recorded; the balance is in the header
  * @param actions what a user may do with the order now, by the aggregate's rules; who may do it is a separate
  *     permission check. Empty from {@link OrderQueries}
  */
@@ -32,17 +35,20 @@ public record OrderCard(
         List<Item> items,
         List<StatusEntry<OrderStatus>> history,
         List<DueDateMove> dueDateMoves,
+        List<PaymentLine> payments,
         Set<OrderAction> actions) {
 
     public OrderCard {
         items = List.copyOf(items);
         history = List.copyOf(history);
         dueDateMoves = List.copyOf(dueDateMoves);
+        payments = List.copyOf(payments);
         actions = Set.copyOf(actions);
     }
 
     public OrderCard withSubjectName(String name) {
-        return new OrderCard(order.withSubjectName(name), diagnosis, approval, items, history, dueDateMoves, actions);
+        return new OrderCard(
+                order.withSubjectName(name), diagnosis, approval, items, history, dueDateMoves, payments, actions);
     }
 
     /** The card with the actions available on the order and on each of its items. */
@@ -56,6 +62,7 @@ public record OrderCard(
                         .toList(),
                 history,
                 dueDateMoves,
+                payments,
                 orderActions);
     }
 
@@ -73,6 +80,23 @@ public record OrderCard(
      * @param byName the display name of the staff member, {@code null} if the account is unknown
      */
     public record DueDateMove(LocalDate from, LocalDate to, UserId by, String byName, Instant at) {}
+
+    /**
+     * An entry of the money taken for the order.
+     *
+     * @param receiptNumber the number of the external fiscal receipt, {@code null} if none was noted
+     * @param note {@code null} if none was given
+     * @param byName the display name of the staff member, {@code null} if the account is unknown
+     */
+    public record PaymentLine(
+            PaymentKind kind,
+            Money amount,
+            PaymentMethod method,
+            String receiptNumber,
+            String note,
+            UserId by,
+            String byName,
+            Instant at) {}
 
     /**
      * The approval of the original estimate or of one extra work item.

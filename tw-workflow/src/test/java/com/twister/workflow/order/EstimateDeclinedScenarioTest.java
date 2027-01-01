@@ -30,7 +30,7 @@ class EstimateDeclinedScenarioTest {
         assertThat(workflow.stored(id).diagnosis().orElseThrow().fee()).isEqualTo(new Money(500));
         assertThat(workflow.stored(id).items()).allMatch(item -> item.status() == WorkItemStatus.CANCELLED);
 
-        workflow.handOver.handle(new HandOverOrder(id));
+        workflow.handOver(id);
 
         assertThat(workflow.stored(id).status()).isEqualTo(HANDED_OVER);
     }

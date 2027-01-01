@@ -13,6 +13,15 @@ public class HandOverOrderHandler {
     }
 
     public void handle(HandOverOrder command) {
-        changes.apply(Permission.ORDER_HAND_OVER, command.orderId(), (order, by, at) -> order.handOver(by, at));
+        PaymentEntry payment = command.payment();
+        changes.apply(
+                Permission.ORDER_HAND_OVER,
+                command.orderId(),
+                (order, by, at) -> order.handOver(
+                        command.expectedVersion(),
+                        payment == null ? null : payment.by(by, at),
+                        command.debtReason(),
+                        by,
+                        at));
     }
 }

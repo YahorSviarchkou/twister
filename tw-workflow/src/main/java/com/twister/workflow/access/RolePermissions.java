@@ -7,6 +7,7 @@ import static com.twister.domain.access.Permission.ORDER_APPROVE_ESTIMATE;
 import static com.twister.domain.access.Permission.ORDER_CANCEL;
 import static com.twister.domain.access.Permission.ORDER_DIAGNOSE;
 import static com.twister.domain.access.Permission.ORDER_HAND_OVER;
+import static com.twister.domain.access.Permission.ORDER_TAKE_PAYMENT;
 import static com.twister.domain.access.Permission.ORDER_VIEW;
 import static com.twister.domain.access.Permission.REFERENCES_VIEW;
 import static com.twister.domain.access.Permission.WORK_ITEM_CHANGE;
@@ -21,8 +22,8 @@ import java.util.Set;
 
 /**
  * The fixed permissions of each role (tw-docs/adr/0010). A person with several roles may do what any of them may:
- * everybody sees the orders and looks up prices and spares, the front desk takes and hands over bikes, talks to the
- * customer and keeps the customer records, the mechanic diagnoses and repairs, the owner does everything and alone
+ * everybody sees the orders and looks up prices and spares, the front desk takes and hands over bikes, takes the
+ * payments, talks to the customer and keeps the customer records, the mechanic diagnoses and repairs, the owner does everything and alone
  * manages the staff, the price list, the spares and the workshop's details. Reading the workshop's details needs no
  * permission, only a signed-in person.
  */
@@ -40,6 +41,7 @@ public class RolePermissions implements AccessPolicy {
                         ORDER_APPROVE_ESTIMATE,
                         ORDER_CANCEL,
                         ORDER_HAND_OVER,
+                        ORDER_TAKE_PAYMENT,
                         CUSTOMER_VIEW,
                         CUSTOMER_MANAGE,
                         REFERENCES_VIEW));

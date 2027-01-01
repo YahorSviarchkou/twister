@@ -33,8 +33,7 @@ class DeclinedEstimateScenarioTest {
         assertThat(order.history().getLast().note()).isEqualTo("Customer declined the estimate");
         assertThat(order.item(item).status()).isEqualTo(WorkItemStatus.CANCELLED);
         assertThat(order.availableActions()).isEmpty();
-        assertThatThrownBy(() -> workflow.handOver.handle(new HandOverOrder(id)))
-                .isInstanceOf(IllegalTransitionException.class);
+        assertThatThrownBy(() -> workflow.handOver(id)).isInstanceOf(IllegalTransitionException.class);
     }
 
     @Test

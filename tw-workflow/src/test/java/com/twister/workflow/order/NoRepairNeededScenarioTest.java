@@ -21,7 +21,7 @@ class NoRepairNeededScenarioTest {
 
         workflow.closeWithoutRepair.handle(new CloseWithoutRepair(id));
         assertThat(workflow.stored(id).status()).isEqualTo(READY);
-        workflow.handOver.handle(new HandOverOrder(id));
+        workflow.handOver(id);
 
         assertThat(workflow.stored(id).status()).isEqualTo(HANDED_OVER);
         assertThat(workflow.stored(id).diagnosis().orElseThrow().fee()).isEqualTo(new Money(500));

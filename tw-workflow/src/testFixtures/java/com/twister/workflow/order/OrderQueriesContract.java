@@ -10,10 +10,14 @@ import com.twister.domain.customer.Customer;
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.order.ApprovalChannel;
 import com.twister.domain.order.ApprovalPolicy;
+import com.twister.domain.order.Balance;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderNumber;
 import com.twister.domain.order.OrderStatus;
 import com.twister.domain.order.PartLine;
+import com.twister.domain.order.Payment;
+import com.twister.domain.order.PaymentKind;
+import com.twister.domain.order.PaymentMethod;
 import com.twister.domain.order.RepairOrder;
 import com.twister.domain.order.SubjectId;
 import com.twister.domain.order.WorkItem;
@@ -112,6 +116,8 @@ public abstract class OrderQueriesContract {
                         "Squeaky brakes",
                         // Brakes 3000 + 2 x 1250 for pads, chain 2000; the cancelled wash does not count.
                         new Money(7_500),
+                        // The work and the diagnosis fee of 1500.
+                        new Balance(new Money(9_000), Money.ZERO),
                         MONDAY,
                         LocalDate.of(2026, 12, 12),
                         false,
@@ -306,7 +312,7 @@ public abstract class OrderQueriesContract {
         for (LocalDate dueDate : List.of(yesterday, TODAY)) {
             readyOrder(dueDate);
             RepairOrder handedOver = readyOrder(dueDate);
-            handedOver.handOver(FRONT_DESK, MONDAY.plusSeconds(180));
+            handedOver.handOver(handedOver.version(), null, null, FRONT_DESK, MONDAY.plusSeconds(180));
             orders().save(handedOver);
             RepairOrder cancelled = accepted(ANNA, MONDAY, dueDate);
             cancelled.cancel(cancelled.version(), "Changed their mind", FRONT_DESK, MONDAY.plusSeconds(60));
@@ -564,6 +570,62 @@ public abstract class OrderQueriesContract {
     }
 
     @Test
+    void cardListsThePaymentsAndTheBalance() {
+        RepairOrder accepted = accepted(ANNA, MONDAY, TODAY);
+        estimated(accepted);
+        pay(accepted.id(), payment(PaymentKind.PAYMENT, 4_000, PaymentMethod.CARD, "0042", null, 600));
+        pay(accepted.id(), payment(PaymentKind.CORRECTION, 1_000, PaymentMethod.CASH, null, "Typed wrong", 660));
+
+        OrderCard card = queries().details(accepted.id(), TODAY).orElseThrow();
+
+        assertThat(card.order().balance()).isEqualTo(new Balance(new Money(9_000), new Money(3_000)));
+        assertThat(card.payments())
+                .containsExactly(
+                        new OrderCard.PaymentLine(
+                                PaymentKind.PAYMENT,
+                                new Money(4_000),
+                                PaymentMethod.CARD,
+                                "0042",
+                                null,
+                                FRONT_DESK,
+                                "Irina",
+                                MONDAY.plusSeconds(600)),
+                        new OrderCard.PaymentLine(
+                                PaymentKind.CORRECTION,
+                                new Money(1_000),
+                                PaymentMethod.CASH,
+                                null,
+                                "Typed wrong",
+                                FRONT_DESK,
+                                "Irina",
+                                MONDAY.plusSeconds(660)));
+        assertThat(queries().board(BoardFilter.all(TODAY, 10)).rows())
+                .singleElement()
+                .extracting(BoardRow::balance)
+                .isEqualTo(card.order().balance());
+    }
+
+    @Test
+    void owedFilterFindsHandedOverOrdersWithADebt() {
+        RepairOrder inDebt = charged(TODAY);
+        handOver(inDebt, payment(PaymentKind.PAYMENT, 499, PaymentMethod.CASH, null, null, 180));
+        RepairOrder paid = charged(TODAY);
+        handOver(paid, payment(PaymentKind.PAYMENT, 500, PaymentMethod.CASH, null, null, 180));
+        RepairOrder takenBack = charged(TODAY);
+        handOver(takenBack, payment(PaymentKind.PAYMENT, 500, PaymentMethod.CASH, null, null, 180));
+        pay(takenBack.id(), payment(PaymentKind.CORRECTION, 500, PaymentMethod.CASH, null, "Wrong order", 240));
+        handOver(readyOrder(TODAY), null);
+        // Still in the workshop: the payment comes at the handover.
+        charged(TODAY);
+
+        var owed = new BoardFilter(Set.of(), null, null, null, null, TODAY, 10, 0, null, true);
+
+        assertThat(sequences(owed))
+                .containsExactly(inDebt.number().sequence(), takenBack.number().sequence());
+        assertThat(queries().board(owed).total()).isEqualTo(2);
+    }
+
+    @Test
     void unknownOrderHasNoCard() {
         assertThat(queries().details(OrderId.newId(), TODAY)).isEmpty();
     }
@@ -616,6 +678,32 @@ public abstract class OrderQueriesContract {
         return orders().get(order.id());
     }
 
+    /** A ready order without work that costs the diagnosis fee of 500. */
+    private RepairOrder charged(LocalDate dueDate) {
+        RepairOrder order = accepted(ANNA, MONDAY, dueDate);
+        order.startDiagnosis(MECHANIC, MONDAY.plusSeconds(60));
+        order.recordDiagnosis("Nothing wrong", new Money(500), MECHANIC, MONDAY.plusSeconds(90));
+        order.closeWithoutRepair(MECHANIC, MONDAY.plusSeconds(120));
+        orders().save(order);
+        return orders().get(order.id());
+    }
+
+    private void handOver(RepairOrder order, Payment payment) {
+        order.handOver(order.version(), payment, "Pays on Friday", FRONT_DESK, MONDAY.plusSeconds(180));
+        orders().save(order);
+    }
+
+    private void pay(OrderId id, Payment payment) {
+        RepairOrder order = orders().get(id);
+        order.recordPayment(order.version(), payment);
+        orders().save(order);
+    }
+
+    private static Payment payment(
+            PaymentKind kind, long minor, PaymentMethod method, String receipt, String note, int seconds) {
+        return new Payment(kind, new Money(minor), method, receipt, note, FRONT_DESK, MONDAY.plusSeconds(seconds));
+    }
+
     /** A stored order of the customer, accepted by the front desk; later changes are saved over the stored version. */
     private RepairOrder accepted(Customer customer, SubjectId subject, Instant at, LocalDate dueDate) {
         RepairOrder order = RepairOrder.accept(
@@ -636,7 +724,7 @@ public abstract class OrderQueriesContract {
     }
 
     private BoardFilter dueFilter(Set<OrderStatus> statuses, DueFilter due, int limit, int offset) {
-        return new BoardFilter(statuses, null, null, null, null, TODAY, limit, offset, due);
+        return new BoardFilter(statuses, null, null, null, null, TODAY, limit, offset, due, false);
     }
 
     private BoardFilter numberFilter(Integer year, int sequence) {

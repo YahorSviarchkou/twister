@@ -21,7 +21,6 @@ import com.twister.workflow.customer.CustomerCardTestWorkflow;
 import com.twister.workflow.order.AddWorkItem;
 import com.twister.workflow.order.ApproveEstimate;
 import com.twister.workflow.order.BoardRow;
-import com.twister.workflow.order.HandOverOrder;
 import com.twister.workflow.order.OrderCard;
 import com.twister.workflow.order.RecordDiagnosis;
 import com.twister.workflow.order.ShowCustomerOrders;
@@ -172,7 +171,7 @@ class ServiceBookScenarioTest {
         }
         orders.clock.advance(Duration.ofDays(2));
         orders.session.switchTo(FRONT_DESK);
-        orders.handOver.handle(new HandOverOrder(id));
+        orders.handOver(id);
         return id;
     }
 }

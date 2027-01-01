@@ -122,7 +122,11 @@ class PermissionMatrixTest {
             WorkItemId item = workflow.stored(id).items().getFirst().id();
             workflow.move(id, item, WorkItemAction.START);
             workflow.move(id, item, WorkItemAction.FINISH);
-            return new Prepared(id, () -> workflow.handOver.handle(new HandOverOrder(id)));
+            return new Prepared(id, () -> workflow.handOver(id));
+        }),
+        RECORD_PAYMENT(workflow -> {
+            OrderId id = workflow.newOrder();
+            return new Prepared(id, () -> workflow.pay(id, 1_000));
         });
 
         private final Function<TestWorkflow, Prepared> prepare;
@@ -159,7 +163,8 @@ class PermissionMatrixTest {
                         APPROVE_EXTRA_WORK,
                         DECLINE_EXTRA_WORK,
                         CANCEL,
-                        HAND_OVER -> true;
+                        HAND_OVER,
+                        RECORD_PAYMENT -> true;
                 default -> false;
             };
             rows.add(Arguments.of(useCase, "owner", OWNER, true));

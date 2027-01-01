@@ -73,8 +73,7 @@ class OrderUseCaseTest {
         OrderId id = workflow.newOrder();
         int published = workflow.events.published().size();
 
-        assertThatThrownBy(() -> workflow.handOver.handle(new HandOverOrder(id)))
-                .isInstanceOf(DomainException.class);
+        assertThatThrownBy(() -> workflow.handOver(id)).isInstanceOf(DomainException.class);
 
         assertThat(workflow.stored(id).status()).isEqualTo(OrderStatus.ACCEPTED);
         assertThat(workflow.events.published()).hasSize(published);

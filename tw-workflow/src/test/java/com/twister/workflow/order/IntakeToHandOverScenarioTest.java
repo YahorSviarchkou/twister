@@ -97,7 +97,7 @@ class IntakeToHandOverScenarioTest {
 
         // The customer collects the bike.
         workflow.session.switchTo(FRONT_DESK);
-        workflow.handOver.handle(new HandOverOrder(id));
+        workflow.handOver(id);
 
         RepairOrder order = workflow.stored(id);
         assertThat(order.status()).isEqualTo(HANDED_OVER);

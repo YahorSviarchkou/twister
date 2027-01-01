@@ -1,6 +1,7 @@
 package com.twister.workflow.order;
 
 import com.twister.domain.customer.CustomerId;
+import com.twister.domain.order.Balance;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderNumber;
 import com.twister.domain.order.OrderStatus;
@@ -17,6 +18,7 @@ import java.time.LocalDate;
  *     {@link OrderQueries} and for a subject the vertical does not know
  * @param estimateTotal the sum of the active work items (not proposed, declined or cancelled), without the diagnosis
  *     fee
+ * @param balance the estimate total and the diagnosis fee against the payments
  * @param acceptedAt when the order was accepted
  * @param overdue whether the due date has passed and the work is not done, see {@code RepairOrder.isOverdue}
  * @param pendingProposals how many extra work items still await the customer's decision, that is, are
@@ -37,6 +39,7 @@ public record BoardRow(
         String subjectName,
         String complaint,
         Money estimateTotal,
+        Balance balance,
         Instant acceptedAt,
         LocalDate dueDate,
         boolean overdue,
@@ -57,6 +60,7 @@ public record BoardRow(
                 name,
                 complaint,
                 estimateTotal,
+                balance,
                 acceptedAt,
                 dueDate,
                 overdue,
