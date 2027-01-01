@@ -2,10 +2,13 @@ package com.twister.domain.shared;
 
 /**
  * A non-negative amount in minor units (for example cents), stored as an integer because SQLite has no exact decimal
- * type (see tw-docs/adr/0009).
+ * type (tw-docs/adr/0009). It carries no currency: every amount is in the one currency of the installation
+ * (tw-docs/adr/0012).
  */
-// TODO(tw-35): currency and the number of decimals are postponed (open question 7a), so amounts carry no currency.
 public record Money(long minor) implements Comparable<Money> {
+
+    /** The digits of a minor unit, the same for every currency an installation may have. */
+    public static final int DECIMALS = 2;
 
     public static final Money ZERO = new Money(0);
 
