@@ -168,21 +168,41 @@ class NotifierTest {
     }
 
     @Test
-    void anErrorOverADialogMovesToTheWindowBehindItWhenTheDialogCloses() throws Exception {
+    void newsNeverPushesAnUnreadErrorOut() throws Exception {
+        var messages = new StaticMessageSource();
+        for (int i = 0; i < 6; i++) {
+            messages.addMessage("error" + i, Locale.ENGLISH, "Error " + i);
+        }
+        var notifier = new Notifier(new FxMessages(messages, Locale.ENGLISH), LONG);
+        for (int i = 0; i < 6; i++) {
+            notifier.error("error" + i);
+        }
+        notifier.success("error0");
+        Fx.flush();
+
+        assertThat(Fx.call(notifier::shown).stream().filter(CountdownNotification::stays))
+                .hasSize(6);
+        notifier.dismissErrors();
+    }
+
+    // Whichever of the two windows has the focus, which a test cannot choose: the error goes on over the other one.
+    @Test
+    void anErrorMovesToTheWindowLeftWhenItsOwnCloses() throws Exception {
         var notifier = notifier(LONG);
-        var dialog = Fx.call(() -> {
+        Fx.run(() -> {
             var stage = new Stage();
             stage.setScene(new Scene(new StackPane(), 300, 200));
             stage.show();
-            stage.requestFocus();
-            return stage;
         });
         notifier.error("saved");
         Fx.flush();
+        Window over = Fx.call(NotifierTest::popupOwner);
+        assertThat(over).isNotNull();
 
-        Fx.run(dialog::hide);
+        Fx.run(over::hide);
 
         awaitTrue(NotifierTest::popupShowing);
+        assertThat(Fx.call(NotifierTest::popupOwner)).isNotSameAs(over);
         assertThat(Fx.call(notifier::shown)).hasSize(1);
     }
 
@@ -209,6 +229,14 @@ class NotifierTest {
         var source = new StaticMessageSource();
         source.addMessage("saved", Locale.ENGLISH, "Saved");
         return new Notifier(new FxMessages(source, Locale.ENGLISH), visibleFor);
+    }
+
+    private static Window popupOwner() {
+        return Window.getWindows().stream()
+                .filter(window -> window instanceof Popup && window.isShowing())
+                .map(window -> ((Popup) window).getOwnerWindow())
+                .findFirst()
+                .orElse(null);
     }
 
     private static boolean popupShowing() {

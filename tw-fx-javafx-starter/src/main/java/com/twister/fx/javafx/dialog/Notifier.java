@@ -91,7 +91,8 @@ public class Notifier {
                 .filter(before -> before.stays() && before.says(style, text))
                 .forEach(this::dismiss);
         if (shown.size() >= MAX_VISIBLE) {
-            dismiss(shown.stream().filter(before -> !before.stays()).findFirst().orElseGet(shown::getFirst));
+            // Only news gives way: nobody may have read the errors yet.
+            shown.stream().filter(before -> !before.stays()).findFirst().ifPresent(this::dismiss);
         }
         var notification = new CountdownNotification(style, text, time, MAX_WIDTH, this::dismiss);
         shown.add(notification);
@@ -127,7 +128,9 @@ public class Notifier {
             bounds(followed).forEach(bound -> bound.removeListener(moved));
         }
         followed = owner;
-        bounds(owner).forEach(bound -> bound.addListener(moved));
+        if (owner != null) {
+            bounds(owner).forEach(bound -> bound.addListener(moved));
+        }
     }
 
     private void moved() {
@@ -157,6 +160,7 @@ public class Notifier {
         }
         if (shown.isEmpty()) {
             popup.hide();
+            follow(null);
         }
     }
 }
