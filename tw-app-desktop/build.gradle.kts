@@ -32,8 +32,8 @@ javafx {
     modules("javafx.controls", "javafx.fxml")
 }
 
-// TODO(discuss): on the classpath JavaFX prints "Unsupported JavaFX configuration" at every start, as a Boot jar
-// cannot have a module path. Put JavaFX into the runtime image when the installer is built?
+// Run from Gradle, JavaFX is on the class path and warns about an unsupported configuration at every start. The
+// packaged app has it in its runtime (build-logic, twister.windows-app).
 springBoot {
     mainClass = "com.twister.desktop.Launcher"
     // The splash window shows the version from META-INF/build-info.properties. Without the time the file only
