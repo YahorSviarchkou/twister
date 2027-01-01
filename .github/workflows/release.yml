@@ -64,7 +64,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    if: github.ref_type == 'tag'
+    if: github.event_name == 'push' && github.ref_type == 'tag'
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -77,8 +77,14 @@ jobs:
           name: installer
           path: installer
 
-      # The release belongs to the tag that started the run, so it points at the commit that was built.
-      - run: gh release create "$GITHUB_REF_NAME" --verify-tag --draft --generate-notes --title "$GITHUB_REF_NAME" installer/*
+      - name: Create a draft release for the commit that was built
+        run: |
+          tagged=$(gh api "repos/$GH_REPO/commits/tags/$GITHUB_REF_NAME" --jq .sha)
+          if [ "$tagged" != "$GITHUB_SHA" ]; then
+            echo "$GITHUB_REF_NAME now points at $tagged, the installer was built from $GITHUB_SHA"
+            exit 1
+          fi
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --generate-notes --title "$GITHUB_REF_NAME" installer/*
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
