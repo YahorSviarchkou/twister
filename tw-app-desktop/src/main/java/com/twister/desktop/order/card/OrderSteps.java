@@ -14,6 +14,7 @@ import com.twister.workflow.order.OrderCard;
 import com.twister.workflow.order.StatusEntry;
 import java.time.Instant;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.List;
 
 final class OrderSteps {
@@ -25,7 +26,8 @@ final class OrderSteps {
 
     static List<OrderStep> of(OrderCard card) {
         var latest = new EnumMap<OrderStatus, StatusEntry<OrderStatus>>(OrderStatus.class);
-        boolean closedWithoutRepair = false;
+        // Nothing was repaired: no estimate was needed, or the customer declined it.
+        var skipped = EnumSet.noneOf(OrderStatus.class);
         var history = card.history();
         for (int i = 0; i < history.size(); i++) {
             var entry = history.get(i);
@@ -37,18 +39,21 @@ final class OrderSteps {
             if (!passedThrough || !latest.containsKey(stepFor(entry.to()))) {
                 latest.put(stepFor(entry.to()), entry);
             }
-            closedWithoutRepair |= entry.from() == DIAGNOSIS && entry.to() == READY;
+            if (entry.to() == READY && entry.from() == DIAGNOSIS) {
+                skipped.addAll(List.of(APPROVAL, IN_PROGRESS));
+            } else if (entry.to() == READY && entry.from() == APPROVAL) {
+                skipped.add(IN_PROGRESS);
+            }
         }
 
         OrderStatus status = card.order().status();
         var cancellation = latest.get(CANCELLED);
         OrderStatus active = cancellation == null ? stepFor(status) : stepFor(cancellation.from());
         int activeIndex = PATH.indexOf(active);
-        boolean skippedRepair = closedWithoutRepair;
 
         return PATH.stream()
                 .map(step -> {
-                    if (skippedRepair && (step == APPROVAL || step == IN_PROGRESS)) {
+                    if (skipped.contains(step)) {
                         return new OrderStep(step, State.SKIPPED, null, null, false);
                     }
                     if (PATH.indexOf(step) > activeIndex) {

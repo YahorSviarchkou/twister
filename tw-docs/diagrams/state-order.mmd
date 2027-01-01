@@ -6,13 +6,14 @@ stateDiagram-v2
   Diagnosis --> Approval: estimate ready (diagnosis and at least one item)
   Diagnosis --> Ready: no repair needed (diagnosis, no items)
   Approval --> InProgress: customer approved / below threshold
+  Approval --> Ready: customer declined (items cancelled, diagnosis charged)
   InProgress --> WaitingForParts: all open items wait for parts (auto)
   WaitingForParts --> InProgress: no open items or some no longer wait (auto)
   InProgress --> Ready: all active items done and no pending proposal (auto)
   Ready --> HandedOver: handed over (payment not checked yet)
   Accepted --> Cancelled
   Diagnosis --> Cancelled
-  Approval --> Cancelled: customer declined
+  Approval --> Cancelled
   InProgress --> Cancelled
   WaitingForParts --> Cancelled
   HandedOver --> [*]

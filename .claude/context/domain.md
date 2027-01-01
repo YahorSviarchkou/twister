@@ -17,7 +17,7 @@ Repair workshop for personal light vehicles (bikes, kick scooters, e-scooters): 
 
 ## Current statuses (`tw-core`, see ADR 0005 and `../../tw-docs/diagrams/state-order.mmd`, `state-work-item.mmd`)
 
-- Order: ACCEPTED → DIAGNOSIS → APPROVAL → IN_PROGRESS ⇄ WAITING_FOR_PARTS → READY → HANDED_OVER; DIAGNOSIS → READY when no repair is needed; CANCELLED (with a reason) from any state before READY, including a declined estimate. Submitting an estimate below the threshold approves it at once.
+- Order: ACCEPTED → DIAGNOSIS → APPROVAL → IN_PROGRESS ⇄ WAITING_FOR_PARTS → READY → HANDED_OVER; DIAGNOSIS → READY when no repair is needed; APPROVAL → READY when the customer declines the estimate (items cancelled, with a reason); CANCELLED (with a reason) from any state before READY. Submitting an estimate below the threshold approves it at once.
 - The order moves IN_PROGRESS ⇄ WAITING_FOR_PARTS → READY by itself: it waits when every open item waits for parts and is READY when every non-cancelled item is DONE.
 - Work item: CREATED → IN_PROGRESS → DONE; WAITING_FOR_PARTS from CREATED or IN_PROGRESS, back to IN_PROGRESS when parts arrive; CANCELLED before DONE. Items are added only in DIAGNOSIS; cancelling the order cancels its open items.
 - Use cases in `tw-workflow` (`com.twister.workflow.order`): one command + handler per step, over the `OrderRepository` port. Accepting an order checks that the customer (`CustomerDao`) and the subject (`OrderSubjects` port, implemented by `vehicle.VehicleSubjects`) exist.

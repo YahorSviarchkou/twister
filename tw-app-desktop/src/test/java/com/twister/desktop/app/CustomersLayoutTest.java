@@ -8,10 +8,12 @@ import com.twister.desktop.access.DesktopSession;
 import com.twister.desktop.customer.CustomersView;
 import com.twister.desktop.order.OrdersPreset;
 import com.twister.desktop.order.OrdersView;
+import com.twister.desktop.order.card.OrderCardView;
 import com.twister.desktop.shared.ui.MoneyFormat;
 import com.twister.desktop.shared.ui.StatusChip;
 import com.twister.desktop.summary.SummaryView;
 import com.twister.domain.access.Pin;
+import com.twister.domain.order.OrderStatus;
 import com.twister.domain.shared.Money;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.theme.ThemeManager;
@@ -32,6 +34,8 @@ import com.twister.workflow.order.AddWorkItemHandler;
 import com.twister.workflow.order.DueFilter;
 import com.twister.workflow.order.RecordDiagnosis;
 import com.twister.workflow.order.RecordDiagnosisHandler;
+import com.twister.workflow.order.ShowBoard;
+import com.twister.workflow.order.ShowBoardHandler;
 import com.twister.workflow.order.StartDiagnosis;
 import com.twister.workflow.order.StartDiagnosisHandler;
 import com.twister.workflow.order.SubmitEstimate;
@@ -52,6 +56,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
@@ -72,6 +77,7 @@ import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
+import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
 import javafx.scene.text.Text;
 import javafx.stage.Stage;
@@ -364,6 +370,50 @@ abstract class CustomersLayoutTest {
             var table = root.lookup("#table");
             assertThat(filters.localToScene(filters.getLayoutBounds()).getMaxY())
                     .isLessThan(table.localToScene(table.getLayoutBounds()).getMinY());
+            return null;
+        });
+    }
+
+    @Test
+    void theCardOffersNoCancellationBeforeTheOrderIsRead() throws Exception {
+        onFx(() -> {
+            signInAndSeedOnce();
+            var root =
+                    context.getBean(ViewLoader.class).load(OrderCardView.class).root();
+            assertThat(root.lookup("#cancelOrder").isVisible()).isFalse();
+            return null;
+        });
+    }
+
+    // An order in approval offers two steps beside its number, with the longest names.
+    @Test
+    void theCardOfAnOrderInApprovalKeepsItsButtonsWhole() throws Exception {
+        var scene = show(
+                OrderCardView.class,
+                card -> card.show(context.getBean(ShowBoardHandler.class)
+                        .handle(new ShowBoard(Set.of(OrderStatus.APPROVAL), null, 1, 0))
+                        .rows()
+                        .getFirst()
+                        .id()),
+                SCREEN_WIDTH,
+                SCREEN_HEIGHT);
+        Parent root = scene.getRoot();
+        await(() -> !((Pane) root.lookup("#actionsBox")).getChildren().isEmpty());
+
+        onFx(() -> {
+            root.applyCss();
+            root.layout();
+            assertThat(root.lookup("#cancelOrder").isVisible()).isTrue();
+            var messages = context.getBean(FxMessages.class);
+            var buttons = (Pane) root.lookup("#actionsBox");
+            assertThat(buttons.getChildren())
+                    .extracting(button -> ((Labeled) button).getText())
+                    .containsExactly(
+                            messages.get("order.action.DECLINE_ESTIMATE"),
+                            messages.get("order.action.APPROVE_ESTIMATE"));
+            visibleTexts((Parent) buttons.getParent()).forEach(CustomersLayoutTest::assertWholeText);
+            assertThat(buttons.localToScene(buttons.getLayoutBounds()).getMaxX())
+                    .isLessThanOrEqualTo(scene.getWidth());
             return null;
         });
     }

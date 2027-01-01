@@ -3,6 +3,7 @@ package com.twister.domain.order;
 import static com.twister.domain.order.OrderAction.APPROVE_ESTIMATE;
 import static com.twister.domain.order.OrderAction.CANCEL;
 import static com.twister.domain.order.OrderAction.CLOSE_WITHOUT_REPAIR;
+import static com.twister.domain.order.OrderAction.DECLINE_ESTIMATE;
 import static com.twister.domain.order.OrderAction.FINISH;
 import static com.twister.domain.order.OrderAction.HAND_OVER;
 import static com.twister.domain.order.OrderAction.PARTS_ARRIVED;
@@ -45,6 +46,8 @@ final class OrderTransitions {
                     .on(APPROVAL, APPROVE_ESTIMATE)
                     .to(IN_PROGRESS)
                     .guard(require(RepairOrder::hasActiveItems, "order.estimate.empty"))
+                    .on(APPROVAL, DECLINE_ESTIMATE)
+                    .to(READY)
                     .on(IN_PROGRESS, WAIT_FOR_PARTS)
                     .to(WAITING_FOR_PARTS)
                     .guard(require(RepairOrder::allOpenItemsWaiting, "order.items.notWaiting"))

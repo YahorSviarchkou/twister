@@ -6,13 +6,14 @@
 - **Amended:** 2026-12-05 by the owner, while implementing #10:
   - an order can no longer be cancelled once Ready (the state diagram never allowed it);
   - a work item may go back from In progress to Waiting for parts;
-  - a declined estimate cancels the order, with the reason recorded;
+  - a declined estimate cancels the order, with the reason recorded (changed in #229, below);
   - the order's Waiting for parts, In progress and Ready transitions are derived from its work items inside the aggregate, not fired by users;
   - an order whose items are all cancelled during repair becomes Ready;
   - work items are added only during Diagnosis; approving extra work found later is a separate issue (amended in TW-34);
   - an estimate strictly below the configured threshold is approved automatically;
   - handover does not check payment yet; that comes with a later payment issue;
   - money is stored as integer minor units without a currency (ADR 0012).
+- **Amended:** 2027-01-01 by the owner, while implementing #229: a declined estimate no longer cancels the order. "Close without repair" from Approval cancels the items, keeps the diagnosis fee and makes the order Ready, with the reason recorded, so that the vehicle stays visible until it is handed back.
 
 ## Context
 
@@ -22,7 +23,7 @@ The domain has three state machines: `RepairOrder`, `RepairTask` and `RepairTask
 
 We will remove `RepairTask` as a separate stateful entity and keep two state machines:
 
-- **Order:** Accepted → Diagnosis → Approval → In progress ⇄ Waiting for parts → Ready → Handed over; Cancelled from any state before Ready; Diagnosis → Ready for "no repair needed" with a diagnosis-only invoice.
+- **Order:** Accepted → Diagnosis → Approval → In progress ⇄ Waiting for parts → Ready → Handed over; Cancelled from any state before Ready; Diagnosis → Ready for "no repair needed" and Approval → Ready for a declined estimate, both with only the diagnosis charged.
 - **Work item:** Created → (Waiting for parts) → In progress → Done; In progress → Waiting for parts when a part turns out to be missing during the work; Cancelled.
 
 The order becomes Ready when all non-cancelled work items are Done. See the [order state diagram](../diagrams/state-order.mmd) and [work item state diagram](../diagrams/state-work-item.mmd).

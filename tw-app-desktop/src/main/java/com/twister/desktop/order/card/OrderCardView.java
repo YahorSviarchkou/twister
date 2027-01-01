@@ -106,6 +106,9 @@ public class OrderCardView {
     private Button print;
 
     @FXML
+    private Button cancelOrder;
+
+    @FXML
     private HBox actionsBox;
 
     @FXML
@@ -419,23 +422,27 @@ public class OrderCardView {
                         times.format(approval.at()));
     }
 
-    // The way back out is on the left, as in the design; the main step comes last.
+    // The steps of the work, the main one last; cancelling is apart from them.
     private void showActions() {
+        showWhen(cancelOrder, model.actions().contains(OrderAction.CANCEL));
         List<Node> buttons = new ArrayList<>();
         for (OrderAction action : model.actions()) {
+            if (action == OrderAction.CANCEL) {
+                continue;
+            }
             var button = new Button(messages.get("order.action." + action.name()));
             button.setOnAction(event -> run(action));
-            if (action == OrderAction.CANCEL) {
-                button.getStyleClass().add("danger");
-                buttons.addFirst(button);
-            } else {
-                if (action != OrderAction.CLOSE_WITHOUT_REPAIR) {
-                    button.getStyleClass().add("accent");
-                }
-                buttons.add(button);
+            if (action != OrderAction.CLOSE_WITHOUT_REPAIR && action != OrderAction.DECLINE_ESTIMATE) {
+                button.getStyleClass().add("accent");
             }
+            buttons.add(button);
         }
         actionsBox.getChildren().setAll(buttons);
+    }
+
+    @FXML
+    void cancelOrder() {
+        run(OrderAction.CANCEL);
     }
 
     private void run(OrderAction action) {
@@ -447,6 +454,15 @@ public class OrderCardView {
                 if (dialogs.confirm("orderCard.close.confirm")) {
                     model.closeWithoutRepair();
                 }
+            }
+            case DECLINE_ESTIMATE -> {
+                var dialog = dialogs.showModal(
+                        CancelOrderDialog.class,
+                        "declineEstimateDialog.title",
+                        controller ->
+                                controller.forDeclinedEstimate(card.order().number()));
+                dialog.reason()
+                        .ifPresent(reason -> model.declineEstimate(card.order().version(), reason));
             }
             case APPROVE_ESTIMATE -> {
                 dialogs.showModal(ApproveEstimateDialog.class, "approveDialog.title", controller -> {
@@ -460,7 +476,8 @@ public class OrderCardView {
                 var dialog = dialogs.showModal(
                         CancelOrderDialog.class,
                         "cancelDialog.title",
-                        controller -> controller.forOrder(card.order().number()));
+                        controller -> controller.forOrder(
+                                card.order().number(), card.order().status()));
                 dialog.reason().ifPresent(reason -> model.cancel(card.order().version(), reason));
             }
             case HAND_OVER -> {

@@ -20,6 +20,7 @@ import com.twister.domain.order.OrderId;
 import com.twister.domain.order.WorkItemAction;
 import com.twister.workflow.order.ApproveEstimate;
 import com.twister.workflow.order.CloseWithoutRepair;
+import com.twister.workflow.order.DeclineEstimate;
 import com.twister.workflow.order.HandOverOrder;
 import com.twister.workflow.order.OpenOrder;
 import com.twister.workflow.order.SubmitEstimate;
@@ -136,6 +137,16 @@ class OrderStepsTest {
 
         workflow.handOver.handle(new HandOverOrder(id));
         assertThat(steps(id)).extracting(OrderStep::state).containsExactly(DONE, DONE, SKIPPED, SKIPPED, DONE, DONE);
+    }
+
+    @Test
+    void aDeclinedEstimateSkipsOnlyTheRepair() {
+        var id = estimateInApproval();
+        advance();
+        workflow.declineEstimate.handle(
+                new DeclineEstimate(id, workflow.stored(id).version(), "Too expensive"));
+
+        assertThat(steps(id)).extracting(OrderStep::state).containsExactly(DONE, DONE, DONE, SKIPPED, CURRENT, FUTURE);
     }
 
     @Test

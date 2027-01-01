@@ -235,6 +235,22 @@ public final class RepairOrder {
         approve(new Approval(channel, approvedBy, estimateTotal(), by, at), by, at);
     }
 
+    /**
+     * The customer declined the whole estimate: its items are cancelled, and the vehicle is ready to be handed back
+     * with only the diagnosis charged. It cannot be undone, so it needs the order unchanged since the user saw it.
+     *
+     * @param expectedVersion the order's {@link #version()} the user saw, else {@code order.stale}
+     * @param reason why the customer declined, for the history
+     */
+    public void declineEstimate(long expectedVersion, String reason, UserId by, Instant at) {
+        requireVersion(expectedVersion);
+        if (reason == null || reason.isBlank()) {
+            throw new DomainException("order.decline.reason");
+        }
+        transition(OrderAction.DECLINE_ESTIMATE, by, at, reason);
+        cancelUnfinishedItems(reason, by, at);
+    }
+
     /** Ends the diagnosis without repair: the vehicle is ready to be handed back with only the diagnosis charged. */
     public void closeWithoutRepair(UserId by, Instant at) {
         transition(OrderAction.CLOSE_WITHOUT_REPAIR, by, at, null);
@@ -289,9 +305,7 @@ public final class RepairOrder {
             throw new DomainException("order.cancel.reason");
         }
         transition(OrderAction.CANCEL, by, at, reason);
-        items.stream()
-                .filter(item -> item.isOpen() || item.status() == WorkItemStatus.PROPOSED)
-                .forEach(item -> applyToItem(item, WorkItemAction.CANCEL, by, at, reason));
+        cancelUnfinishedItems(reason, by, at);
     }
 
     /** The vehicle goes back to the customer. Payment is not checked yet. */
@@ -632,6 +646,12 @@ public final class RepairOrder {
         } else if (current == OrderStatus.WAITING_FOR_PARTS && !allOpenItemsWaiting()) {
             transition(OrderAction.PARTS_ARRIVED, by, at, null);
         }
+    }
+
+    private void cancelUnfinishedItems(String reason, UserId by, Instant at) {
+        items.stream()
+                .filter(item -> item.isOpen() || item.status() == WorkItemStatus.PROPOSED)
+                .forEach(item -> applyToItem(item, WorkItemAction.CANCEL, by, at, reason));
     }
 
     private void applyToItem(WorkItem item, WorkItemAction action, UserId by, Instant at, String note) {

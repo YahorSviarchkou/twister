@@ -22,6 +22,7 @@ import com.twister.workflow.order.ChangeDueDateHandler;
 import com.twister.workflow.order.ChangeWorkItemStatus;
 import com.twister.workflow.order.ChangeWorkItemStatusHandler;
 import com.twister.workflow.order.CloseWithoutRepairHandler;
+import com.twister.workflow.order.DeclineEstimateHandler;
 import com.twister.workflow.order.DeclineExtraWorkHandler;
 import com.twister.workflow.order.HandOverOrderHandler;
 import com.twister.workflow.order.OpenOrderHandler;
@@ -77,6 +78,7 @@ public class TestWorkflow {
     public final ApproveExtraWorkHandler approveExtraWork;
     public final DeclineExtraWorkHandler declineExtraWork;
     public final CloseWithoutRepairHandler closeWithoutRepair;
+    public final DeclineEstimateHandler declineEstimate;
     public final CancelOrderHandler cancel;
     public final ChangeWorkItemStatusHandler changeWorkItem;
     public final HandOverOrderHandler handOver;
@@ -104,6 +106,7 @@ public class TestWorkflow {
         approveExtraWork = new ApproveExtraWorkHandler(changes);
         declineExtraWork = new DeclineExtraWorkHandler(changes);
         closeWithoutRepair = new CloseWithoutRepairHandler(changes);
+        declineEstimate = new DeclineEstimateHandler(changes);
         cancel = new CancelOrderHandler(changes);
         changeWorkItem = new ChangeWorkItemStatusHandler(changes);
         handOver = new HandOverOrderHandler(changes);

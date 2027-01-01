@@ -21,7 +21,7 @@
 | ShowBoard, ShowSummary, OpenOrder | `ORDER_VIEW` | Да | Да | Да |
 | AcceptOrder, ChangeDueDate | `ORDER_ACCEPT` | Да | Да | Нет |
 | StartDiagnosis, RecordDiagnosis, AddWorkItem, SubmitEstimate, CloseWithoutRepair | `ORDER_DIAGNOSE` | Да | Нет | Да |
-| ApproveEstimate | `ORDER_APPROVE_ESTIMATE` | Да | Да | Нет |
+| ApproveEstimate, DeclineEstimate | `ORDER_APPROVE_ESTIMATE` | Да | Да | Нет |
 | CancelOrder | `ORDER_CANCEL` | Да | Да | Нет |
 | ChangeWorkItemStatus | `WORK_ITEM_CHANGE` | Да | Нет | Да |
 | HandOverOrder | `ORDER_HAND_OVER` | Да | Да | Нет |

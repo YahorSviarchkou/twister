@@ -20,4 +20,5 @@ sequenceDiagram
   Kernel->>Bus: EstimateApproved
   Bus->>API: broadcast
   API-->>Tablet: you can start
+  Note over Shell,Kernel: If the customer declines, the front desk closes the order without repair (with the reason):<br/>the items are cancelled, the order is Ready and the vehicle is handed back.
   Note over Kernel: Below the "no call needed" threshold the kernel approves on its own.<br/>Later: the customer approves by a link from Telegram.
