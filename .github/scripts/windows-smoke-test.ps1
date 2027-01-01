@@ -35,6 +35,17 @@ function Get-AppProcess {
         ForEach-Object { Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue }
 }
 
+# The splash window has the same title but no title bar. Closing it does not end the app, which then opens its main one.
+Add-Type -Namespace SmokeTest -Name User32 -MemberDefinition @'
+[DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr window, int index);
+'@
+function Test-MainWindow($candidate) {
+    $style = -16
+    $caption = 0x00C00000
+    $candidate.MainWindowHandle -ne 0 -and
+        ([SmokeTest.User32]::GetWindowLong($candidate.MainWindowHandle, $style) -band $caption) -eq $caption
+}
+
 $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
 $started = $false
 while (-not $started) {
@@ -44,10 +55,15 @@ while (-not $started) {
     $started = (Test-Path -LiteralPath $log) -and
         (Select-String -LiteralPath $log -Pattern 'Started \w+ in [\d.]+ seconds' -Quiet)
 }
-# The splash window closes and the main one opens.
-Start-Sleep -Seconds 5
-$window = Get-AppProcess | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
-if (-not $window) { Stop-WithLog 'The app shows no window' }
+$window = $null
+while (-not $window) {
+    if ($process.HasExited) { Stop-WithLog "The app ended by itself with code $($process.ExitCode)" }
+    if ((Get-Date) -gt $deadline) { Stop-WithLog 'The app does not show its main window' }
+    Start-Sleep -Milliseconds 500
+    $window = Get-AppProcess | Where-Object { Test-MainWindow $_ } | Select-Object -First 1
+}
+# Time for what fails right after the window has opened.
+Start-Sleep -Seconds 3
 Write-Host "Window: $($window.MainWindowTitle)"
 if ($KeepRunning) { return $window.Id }
 $window.CloseMainWindow() | Out-Null
