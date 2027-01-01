@@ -14,6 +14,7 @@ import com.twister.workflow.stock.AddSpare;
 import com.twister.workflow.stock.AddSpareBrand;
 import com.twister.workflow.stock.SpareRow;
 import com.twister.workflow.stock.StockTestWorkflow;
+import java.util.ArrayList;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -123,5 +124,22 @@ class SparesViewModelTest {
 
         assertThat(model.errorKeyProperty().get()).isEqualTo("access.notSignedIn");
         assertThat(model.spares()).isEmpty();
+    }
+
+    // Issue 224: the second error of the same kind in a row was not shown.
+    @Test
+    void everyFailedReadIsReported() {
+        var reported = new ArrayList<String>();
+        model.errorKeyProperty().addListener((observable, before, key) -> {
+            if (key != null) {
+                reported.add(key);
+            }
+        });
+        session.actor = null;
+
+        model.load();
+        model.load();
+
+        assertThat(reported).hasSize(2);
     }
 }

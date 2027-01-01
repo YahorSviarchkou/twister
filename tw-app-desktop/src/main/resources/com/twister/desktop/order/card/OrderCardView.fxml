@@ -103,15 +103,16 @@
                             <Label text="%orderCard.itemsLeft" styleClass="tw-field-label"/>
                             <Label fx:id="itemsLeft" wrapText="true" minHeight="-Infinity"/>
                         </VBox>
-                        <Label text="%orderCard.findings" styleClass="tw-field-label"/>
+                        <Label fx:id="findingsLabel" text="%orderCard.findings" styleClass="tw-field-label"/>
                         <GrowingTextArea fx:id="findings" minRowCount="3" maxRowCount="10" wrapText="true"/>
-                        <HBox spacing="8" alignment="CENTER_LEFT">
-                            <Label text="%orderCard.fee" styleClass="tw-field-label"/>
+                        <HBox fx:id="feeRow" spacing="8" alignment="CENTER_LEFT">
+                            <Label fx:id="feeLabel" text="%orderCard.fee" styleClass="tw-field-label"/>
                             <TextField fx:id="fee" prefColumnCount="10" styleClass="tw-num"/>
                             <Button fx:id="saveDiagnosis" text="%orderCard.diagnosis.save" onAction="#recordDiagnosis"/>
                             <Region HBox.hgrow="ALWAYS"/>
                             <Label fx:id="diagnosedBy" styleClass="tw-muted"/>
                         </HBox>
+                        <Label fx:id="diagnosisError" styleClass="tw-error" wrapText="true" minHeight="-Infinity"/>
                         <SectionHeader text="%orderCard.estimate.title">
                             <Button fx:id="addItem" text="%orderCard.item.add" onAction="#addItem" styleClass="accent"/>
                         </SectionHeader>

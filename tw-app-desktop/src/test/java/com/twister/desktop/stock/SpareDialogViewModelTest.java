@@ -3,6 +3,7 @@ package com.twister.desktop.stock;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.twister.desktop.shared.DirectBackground;
+import com.twister.desktop.shared.HeldBackground;
 import com.twister.domain.access.Actor;
 import com.twister.domain.access.Role;
 import com.twister.domain.access.UserId;
@@ -159,5 +160,28 @@ class SpareDialogViewModelTest {
 
     private List<SpareRow> spares() {
         return workflow.list.handle(new ListSpares(null));
+    }
+
+    @Test
+    void aDoubleClickAddsTheSpareOnce() {
+        var held = new HeldBackground();
+        var slow = new SpareDialogViewModel(
+                workflow.choices,
+                workflow.add,
+                workflow.change,
+                workflow.addType,
+                workflow.addBrand,
+                held,
+                new FxMessages(new StaticMessageSource(), Locale.US));
+        slow.nameProperty().set("Chain X9");
+        slow.priceProperty().set("17.50");
+        slow.quantityProperty().set("3");
+
+        slow.save();
+        slow.save();
+
+        assertThat(held.waiting()).isOne();
+        held.finishAll();
+        assertThat(slow.savedProperty().get()).isTrue();
     }
 }

@@ -1,6 +1,7 @@
 package com.twister.desktop.customer;
 
 import com.twister.desktop.shared.Background;
+import com.twister.desktop.shared.Operation;
 import com.twister.desktop.shared.ui.FormFields;
 import com.twister.desktop.shared.ui.FormFields.RequiredField;
 import com.twister.desktop.vehicle.TypeAndBrand;
@@ -13,6 +14,7 @@ import com.twister.workflow.vehicle.RegisterVehicleHandler;
 import com.twister.workflow.vehicle.VehicleBrandChoice;
 import java.util.List;
 import java.util.regex.Pattern;
+import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.SimpleStringProperty;
@@ -33,7 +35,7 @@ public class VehicleDialogViewModel {
     private static final Pattern YEAR = Pattern.compile("\\d{4}");
 
     private final RegisterVehicleHandler register;
-    private final Background background;
+    private final Operation saving;
     private final TypeAndBrand typeAndBrand;
 
     private final StringProperty name = new SimpleStringProperty("");
@@ -52,7 +54,7 @@ public class VehicleDialogViewModel {
             AddVehicleBrandHandler addBrand,
             Background background) {
         this.register = register;
-        this.background = background;
+        saving = new Operation(background);
         typeAndBrand = new TypeAndBrand(choices, addBrand, background);
     }
 
@@ -67,6 +69,9 @@ public class VehicleDialogViewModel {
     }
 
     public void save() {
+        if (saving.isRunning() || saved.get() != null) {
+            return;
+        }
         String typedYear = year.get().strip();
         if (!typedYear.isEmpty() && !YEAR.matcher(typedYear).matches()) {
             errorKey.set("vehicleDialog.year.invalid");
@@ -78,7 +83,7 @@ public class VehicleDialogViewModel {
         String typedModel = blankToNull(model.get());
         Integer issueYear = typedYear.isEmpty() ? null : Integer.valueOf(typedYear);
         TypeAndBrand.Picked picked = typeAndBrand.picked();
-        background.run(
+        saving.run(
                 () -> {
                     VehicleBrandChoice brand = typeAndBrand.brand(picked);
                     return register.handle(new RegisterVehicle(
@@ -106,6 +111,11 @@ public class VehicleDialogViewModel {
 
     private static String blankToNull(String text) {
         return text == null || text.isBlank() ? null : text.strip();
+    }
+
+    /** Whether the form is being stored now; the window keeps open and its buttons wait. */
+    public ReadOnlyBooleanProperty busyProperty() {
+        return saving.runningProperty();
     }
 
     public StringProperty nameProperty() {

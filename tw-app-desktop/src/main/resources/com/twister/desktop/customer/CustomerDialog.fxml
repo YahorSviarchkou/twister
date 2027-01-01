@@ -29,6 +29,6 @@
                maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
         <Button fx:id="submit" text="%customerDialog.add" onAction="#save" defaultButton="true"
                 styleClass="accent" minWidth="-Infinity"/>
-        <Button text="%javafx.dialog.cancel" onAction="#close" cancelButton="true" minWidth="-Infinity"/>
+        <Button fx:id="cancel" text="%javafx.dialog.cancel" onAction="#close" cancelButton="true" minWidth="-Infinity"/>
     </HBox>
 </VBox>

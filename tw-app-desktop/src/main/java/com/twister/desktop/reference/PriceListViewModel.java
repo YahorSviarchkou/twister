@@ -56,6 +56,7 @@ public class PriceListViewModel {
     public void load() {
         int load = ++latestLoad;
         String text = query.get();
+        errorKey.set(null);
         background.run(
                 () -> new Loaded(
                         text,
@@ -66,7 +67,11 @@ public class PriceListViewModel {
                         show(loaded);
                     }
                 },
-                refused -> errorKey.set(refused.messageKey()));
+                refused -> {
+                    if (load == latestLoad) {
+                        errorKey.set(refused.messageKey());
+                    }
+                });
     }
 
     /** After the dialog saved a service: tells so and shows the list as stored. */

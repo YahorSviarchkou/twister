@@ -1,6 +1,7 @@
 package com.twister.desktop.intake;
 
 import com.twister.desktop.shared.Background;
+import com.twister.desktop.shared.Operation;
 import com.twister.desktop.shared.ui.FormFields;
 import com.twister.desktop.shared.ui.FormFields.RequiredField;
 import com.twister.domain.customer.CustomerId;
@@ -14,6 +15,7 @@ import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
@@ -27,7 +29,7 @@ public class NewCustomerForm {
 
     private final RegisterCustomerHandler register;
     private final ShowCustomerHandler show;
-    private final Background background;
+    private final Operation saving;
 
     private final BooleanProperty open = new SimpleBooleanProperty();
     private final StringProperty surname = new SimpleStringProperty("");
@@ -36,6 +38,10 @@ public class NewCustomerForm {
     private final StringProperty phone = new SimpleStringProperty("");
     private final StringProperty email = new SimpleStringProperty("");
     private final StringProperty errorKey = new SimpleStringProperty();
+    // Grows whenever the form is opened or closed, so a late answer can tell that its input is gone.
+    private int entry;
+    // Stored already, but not read back yet: trying again must not register the customer twice.
+    private CustomerId registered;
     // Intake needs the phone as well as the names the customer record requires; see save.
     private final ObservableValue<List<String>> missingFields = FormFields.missingFields(
             new RequiredField(
@@ -47,7 +53,7 @@ public class NewCustomerForm {
     NewCustomerForm(RegisterCustomerHandler register, ShowCustomerHandler show, Background background) {
         this.register = register;
         this.show = show;
-        this.background = background;
+        saving = new Operation(background);
     }
 
     /** Opens the form empty, or with the phone or name the search was given. */
@@ -67,30 +73,63 @@ public class NewCustomerForm {
     }
 
     /**
-     * Registers the customer and hands them over as the search would show them, with the details as stored.
+     * Registers the customer once and hands them over as the search would show them, with the details as stored. An
+     * answer that comes after the form was closed is dropped: the search finds the customer. A form opened anew waits
+     * until the one before is stored.
      *
      * @param onRegistered receives the new customer, who has no vehicles and no visits yet
      */
     public void save(Consumer<CustomerMatch> onRegistered) {
+        if (saving.isRunning()) {
+            return;
+        }
+        if (registered != null) {
+            handOver(onRegistered);
+            return;
+        }
         // The workshop calls the customer when the vehicle is ready, so intake needs a phone the record may lack.
         if (phone.get().isBlank()) {
             errorKey.set("intake.customer.phone.missing");
             return;
         }
         var command = new RegisterCustomer(surname.get(), name.get(), patronymic.get(), phone.get(), email.get());
-        background.run(
-                () -> {
-                    CustomerId id = register.handle(command);
-                    return show.handle(new ShowCustomer(id));
+        int saved = entry;
+        saving.run(
+                () -> register.handle(command),
+                id -> {
+                    if (saved == entry) {
+                        registered = id;
+                        handOver(onRegistered);
+                    }
                 },
+                refused -> {
+                    if (saved == entry) {
+                        errorKey.set(refused.messageKey());
+                    }
+                });
+    }
+
+    private void handOver(Consumer<CustomerMatch> onRegistered) {
+        CustomerId id = registered;
+        int saved = entry;
+        saving.run(
+                () -> show.handle(new ShowCustomer(id)),
                 customer -> {
-                    clear();
-                    onRegistered.accept(customer);
+                    if (saved == entry) {
+                        clear();
+                        onRegistered.accept(customer);
+                    }
                 },
-                refused -> errorKey.set(refused.messageKey()));
+                refused -> {
+                    if (saved == entry) {
+                        errorKey.set(refused.messageKey());
+                    }
+                });
     }
 
     private void clear() {
+        entry++;
+        registered = null;
         open.set(false);
         surname.set("");
         name.set("");
@@ -110,6 +149,11 @@ public class NewCustomerForm {
         }
         Matcher matcher = FIELD_KEY.matcher(key);
         return matcher.find() ? matcher.group(1) : null;
+    }
+
+    /** Whether the form is being stored now; its button waits. */
+    public ReadOnlyBooleanProperty busyProperty() {
+        return saving.runningProperty();
     }
 
     public BooleanProperty openProperty() {

@@ -1,6 +1,7 @@
 package com.twister.desktop.customer;
 
 import com.twister.desktop.shared.Background;
+import com.twister.desktop.shared.Operation;
 import com.twister.desktop.shared.ui.FormFields;
 import com.twister.desktop.shared.ui.FormFields.RequiredField;
 import com.twister.domain.customer.CustomerId;
@@ -10,6 +11,7 @@ import com.twister.workflow.customer.RegisterCustomerHandler;
 import com.twister.workflow.customer.UpdateCustomer;
 import com.twister.workflow.customer.UpdateCustomerHandler;
 import java.util.List;
+import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.SimpleStringProperty;
@@ -26,7 +28,7 @@ public class CustomerDialogViewModel {
 
     private final RegisterCustomerHandler register;
     private final UpdateCustomerHandler update;
-    private final Background background;
+    private final Operation saving;
 
     private final StringProperty surname = new SimpleStringProperty("");
     private final StringProperty name = new SimpleStringProperty("");
@@ -45,7 +47,7 @@ public class CustomerDialogViewModel {
             RegisterCustomerHandler register, UpdateCustomerHandler update, Background background) {
         this.register = register;
         this.update = update;
-        this.background = background;
+        saving = new Operation(background);
     }
 
     /** Changes this customer instead of registering a new one. */
@@ -59,8 +61,11 @@ public class CustomerDialogViewModel {
     }
 
     public void save() {
+        if (saving.isRunning() || saved.get() != null) {
+            return;
+        }
         var form = new Form(editing, surname.get(), name.get(), patronymic.get(), phone.get(), email.get());
-        background.run(
+        saving.run(
                 () -> store(form),
                 stored -> {
                     errorKey.set(null);
@@ -85,6 +90,11 @@ public class CustomerDialogViewModel {
 
     /** The form as it was when saved, so the background work does not read properties of the FX thread. */
     private record Form(CustomerId id, String surname, String name, String patronymic, String phone, String email) {}
+
+    /** Whether the form is being stored now; the window keeps open and its buttons wait. */
+    public ReadOnlyBooleanProperty busyProperty() {
+        return saving.runningProperty();
+    }
 
     public StringProperty surnameProperty() {
         return surname;

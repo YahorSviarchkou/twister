@@ -84,7 +84,7 @@ class NotifierTest {
     @Test
     void theMouseOverTheNotificationHoldsTheBarUntilItLeaves() throws Exception {
         var notifier = notifier(LONG);
-        notifier.warning("saved");
+        notifier.success("saved");
         Fx.flush();
         var notification = Fx.call(() -> notifier.shown().getFirst());
         var countdown = notification.countdown();
@@ -123,7 +123,7 @@ class NotifierTest {
     @Test
     void theCloseButtonStopsTheClock() throws Exception {
         var notifier = notifier(LONG);
-        notifier.error("saved");
+        notifier.success("saved");
         Fx.flush();
         var notification = Fx.call(() -> notifier.shown().getFirst());
 
@@ -137,21 +137,80 @@ class NotifierTest {
         assertThat(Fx.call(NotifierTest::popupShowing)).isFalse();
     }
 
+    @Test
+    void errorsAndWarningsStayUntilClosedAndRepeatNothing() throws Exception {
+        var notifier = notifier(Duration.ofMillis(100));
+        notifier.error("saved");
+        notifier.warning("saved");
+        notifier.error("saved");
+        notifier.success("saved");
+        Fx.flush();
+
+        awaitTrue(() -> notifier.shown().size() == 2);
+        Thread.sleep(150);
+        assertThat(Fx.call(notifier::shown)).hasSize(2).allMatch(CountdownNotification::stays);
+
+        notifier.dismissErrors();
+        assertThat(Fx.call(notifier::shown)).isEmpty();
+        assertThat(Fx.call(NotifierTest::popupShowing)).isFalse();
+    }
+
+    @Test
+    void newsGivesWayBeforeAnErrorDoes() throws Exception {
+        var notifier = notifier(LONG);
+        notifier.error("saved");
+        for (int i = 0; i < 5; i++) {
+            notifier.info("saved");
+        }
+        Fx.flush();
+
+        assertThat(Fx.call(notifier::shown)).hasSize(5).anyMatch(CountdownNotification::stays);
+    }
+
+    @Test
+    void newsNeverPushesAnUnreadErrorOut() throws Exception {
+        var messages = new StaticMessageSource();
+        for (int i = 0; i < 6; i++) {
+            messages.addMessage("error" + i, Locale.ENGLISH, "Error " + i);
+        }
+        var notifier = new Notifier(new FxMessages(messages, Locale.ENGLISH), LONG);
+        for (int i = 0; i < 6; i++) {
+            notifier.error("error" + i);
+        }
+        notifier.success("error0");
+        Fx.flush();
+
+        assertThat(Fx.call(notifier::shown).stream().filter(CountdownNotification::stays))
+                .hasSize(6);
+        notifier.dismissErrors();
+    }
+
+    // Whichever of the two windows has the focus, which a test cannot choose: the error goes on over the other one.
+    @Test
+    void anErrorMovesToTheWindowLeftWhenItsOwnCloses() throws Exception {
+        var notifier = notifier(LONG);
+        Fx.run(() -> {
+            var stage = new Stage();
+            stage.setScene(new Scene(new StackPane(), 300, 200));
+            stage.show();
+        });
+        notifier.error("saved");
+        Fx.flush();
+        Window over = Fx.call(NotifierTest::popupOwner);
+        assertThat(over).isNotNull();
+
+        Fx.run(over::hide);
+
+        awaitTrue(NotifierTest::popupShowing);
+        assertThat(Fx.call(NotifierTest::popupOwner)).isNotSameAs(over);
+        assertThat(Fx.call(notifier::shown)).hasSize(1);
+    }
+
     @ParameterizedTest(name = "{0}")
-    @CsvSource({
-        "info,    accent,  #0969da",
-        "success, success, #2da44e",
-        "warning, warning, #bf8700",
-        "error,   danger,  #cf222e"
-    })
+    @CsvSource({"info,    accent,  #0969da", "success, success, #2da44e"})
     void theBarIsPaintedInTheThemeColourOfTheKind(String kind, String styleClass, String colour) throws Exception {
         var notifier = notifier(LONG);
-        BiConsumer<Notifier, String> post = switch (kind) {
-            case "info" -> Notifier::info;
-            case "success" -> Notifier::success;
-            case "warning" -> Notifier::warning;
-            default -> Notifier::error;
-        };
+        BiConsumer<Notifier, String> post = kind.equals("info") ? Notifier::info : Notifier::success;
 
         post.accept(notifier, "saved");
         Fx.flush();
@@ -170,6 +229,14 @@ class NotifierTest {
         var source = new StaticMessageSource();
         source.addMessage("saved", Locale.ENGLISH, "Saved");
         return new Notifier(new FxMessages(source, Locale.ENGLISH), visibleFor);
+    }
+
+    private static Window popupOwner() {
+        return Window.getWindows().stream()
+                .filter(window -> window instanceof Popup && window.isShowing())
+                .map(window -> ((Popup) window).getOwnerWindow())
+                .findFirst()
+                .orElse(null);
     }
 
     private static boolean popupShowing() {

@@ -3,6 +3,8 @@ package com.twister.desktop.customer;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.twister.desktop.shared.DirectBackground;
+import com.twister.desktop.shared.FailingBackground;
+import com.twister.desktop.shared.HeldBackground;
 import com.twister.domain.customer.Customer;
 import com.twister.domain.customer.CustomerId;
 import com.twister.workflow.customer.CustomerCardTestWorkflow;
@@ -92,5 +94,36 @@ class CustomerDialogViewModelTest {
 
         assertThat(model.errorKeyProperty().get()).isEqualTo("access.denied");
         assertThat(workflow.customers.count()).isZero();
+    }
+
+    // Issue 221: a customer without a phone was registered twice.
+    @Test
+    void aDoubleClickRegistersTheCustomerOnce() {
+        var held = new HeldBackground();
+        var slow = new CustomerDialogViewModel(workflow.register, workflow.update, held);
+        slow.surnameProperty().set("Petrova");
+        slow.nameProperty().set("Anna");
+
+        slow.save();
+        slow.save();
+        assertThat(slow.busyProperty().get()).isTrue();
+        assertThat(held.waiting()).isOne();
+        held.finishAll();
+        slow.save();
+
+        assertThat(slow.busyProperty().get()).isFalse();
+        assertThat(slow.savedProperty().get()).isNotNull();
+        assertThat(held.waiting()).as("already stored").isZero();
+    }
+
+    @Test
+    void anUnexpectedFailureLetsThePersonTryAgain() {
+        var failing = new CustomerDialogViewModel(workflow.register, workflow.update, new FailingBackground());
+        failing.surnameProperty().set("Petrova");
+        failing.nameProperty().set("Anna");
+
+        failing.save();
+
+        assertThat(failing.busyProperty().get()).isFalse();
     }
 }

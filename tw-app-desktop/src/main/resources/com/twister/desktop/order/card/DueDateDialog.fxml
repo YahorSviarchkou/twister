@@ -18,6 +18,6 @@
     <Label fx:id="error" styleClass="tw-error" wrapText="true" minHeight="-Infinity"/>
     <HBox spacing="8" alignment="CENTER_RIGHT">
         <Button fx:id="saveButton" text="%javafx.dialog.ok" onAction="#save" defaultButton="true" styleClass="accent"/>
-        <Button text="%javafx.dialog.cancel" onAction="#close" cancelButton="true"/>
+        <Button fx:id="cancelButton" text="%javafx.dialog.cancel" onAction="#close" cancelButton="true"/>
     </HBox>
 </VBox>

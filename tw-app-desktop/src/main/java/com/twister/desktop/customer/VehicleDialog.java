@@ -1,5 +1,6 @@
 package com.twister.desktop.customer;
 
+import com.twister.desktop.shared.ui.BusyWindow;
 import com.twister.desktop.shared.ui.FormFields;
 import com.twister.desktop.vehicle.TypeAndBrandFields;
 import com.twister.domain.customer.CustomerId;
@@ -71,6 +72,9 @@ public class VehicleDialog {
     @FXML
     private Button submit;
 
+    @FXML
+    private Button cancel;
+
     public VehicleDialog(VehicleDialogViewModel model, FxMessages messages) {
         this.model = model;
         this.messages = messages;
@@ -91,7 +95,9 @@ public class VehicleDialog {
         fields.field(yearLabel, year);
         fields.field(descriptionLabel, description);
         fields.required(nameLabel);
-        fields.submit(submit, stillNeeded, model.missingFieldsProperty());
+        fields.submit(submit, stillNeeded, model.missingFieldsProperty(), model.busyProperty());
+        cancel.disableProperty().bind(model.busyProperty());
+        BusyWindow.holdOpenWhile(root, model.busyProperty());
         model.savedProperty().addListener((observable, before, saved) -> {
             if (saved != null) {
                 close();
@@ -116,6 +122,9 @@ public class VehicleDialog {
 
     @FXML
     void close() {
+        if (model.busyProperty().get()) {
+            return;
+        }
         root.getScene().getWindow().hide();
     }
 

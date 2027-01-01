@@ -1,6 +1,7 @@
 package com.twister.desktop.order.card;
 
 import com.twister.desktop.shared.Background;
+import com.twister.desktop.shared.Operation;
 import com.twister.desktop.shared.ui.DateFields;
 import com.twister.domain.order.OrderId;
 import com.twister.workflow.order.ChangeDueDate;
@@ -36,12 +37,11 @@ public class DueDateDialogViewModel {
 
     private final ChangeDueDateHandler change;
     private final OpenOrderHandler open;
-    private final Background background;
 
     private final ObjectProperty<LocalDate> dueDate = new SimpleObjectProperty<>();
     private final StringProperty errorKey = new SimpleStringProperty();
     private final ReadOnlyBooleanWrapper saved = new ReadOnlyBooleanWrapper();
-    private final ReadOnlyBooleanWrapper busy = new ReadOnlyBooleanWrapper();
+    private final Operation saving;
     private final ReadOnlyObjectWrapper<LocalDate> storedDueDate = new ReadOnlyObjectWrapper<>();
     private OrderId orderId;
     private LocalDate expectedDueDate;
@@ -50,7 +50,7 @@ public class DueDateDialogViewModel {
     public DueDateDialogViewModel(ChangeDueDateHandler change, OpenOrderHandler open, Background background) {
         this.change = change;
         this.open = open;
-        this.background = background;
+        saving = new Operation(background);
     }
 
     /** Starts from the date promised now, as the card shows it. */
@@ -67,7 +67,7 @@ public class DueDateDialogViewModel {
     }
 
     public void save() {
-        if (busy.get() || saved.get()) {
+        if (saving.isRunning() || saved.get()) {
             return;
         }
         if (dueDate.get() == null) {
@@ -78,14 +78,12 @@ public class DueDateDialogViewModel {
             return;
         }
         var command = new ChangeDueDate(orderId, expectedDueDate, dueDate.get());
-        busy.set(true);
-        background.run(
+        saving.run(
                 () -> {
                     change.handle(command);
                     return null;
                 },
                 done -> {
-                    busy.set(false);
                     errorKey.set(null);
                     saved.set(true);
                 },
@@ -93,8 +91,6 @@ public class DueDateDialogViewModel {
                     errorKey.set(refused.messageKey());
                     if (CHANGED_MEANWHILE.contains(refused.messageKey())) {
                         showStoredDate();
-                    } else {
-                        busy.set(false);
                     }
                 });
     }
@@ -105,16 +101,14 @@ public class DueDateDialogViewModel {
      */
     private void showStoredDate() {
         OrderId id = orderId;
-        background.run(
+        saving.run(
                 () -> open.handle(new OpenOrder(id)).order().dueDate(),
                 stored -> {
                     storedDueDate.set(stored);
                     expectedDueDate = stored;
-                    busy.set(false);
                     onChangedMeanwhile.run();
                 },
                 refused -> {
-                    busy.set(false);
                     errorKey.set(refused.messageKey());
                 });
     }
@@ -129,7 +123,7 @@ public class DueDateDialogViewModel {
 
     /** Whether the date is being stored or the stored one read; the buttons wait. */
     public ReadOnlyBooleanProperty busyProperty() {
-        return busy.getReadOnlyProperty();
+        return saving.runningProperty();
     }
 
     public ObjectProperty<LocalDate> dueDateProperty() {
