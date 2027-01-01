@@ -49,8 +49,8 @@ class SpareScenarioTest {
                 .containsExactly("Колодки B01S", "Смазка", "Цепь CN-HG54, 116 зв.", "Цепь X9");
         // Words may match the name, the type and the brand, in any case.
         assertThat(workflow.list.handle(new ListSpares("SHIMANO цепь")))
-                .containsExactly(
-                        new SpareRow(hg54, "Цепь CN-HG54, 116 зв.", chains, shimano, null, new Money(2_190_00), 6));
+                .containsExactly(new SpareRow(
+                        hg54, "Цепь CN-HG54, 116 зв.", chains, shimano, null, new Money(2_190_00), 6, false));
         assertThat(workflow.list.handle(new ListSpares("колодки")))
                 .extracting(SpareRow::name)
                 .containsExactly("Колодки B01S");
@@ -72,7 +72,8 @@ class SpareScenarioTest {
         assertThat(stored.getSku()).isEqualTo("X9-116");
         assertThat(stored.getPrice()).isEqualByComparingTo(new BigDecimal("18.00"));
         assertThat(workflow.list.handle(new ListSpares("x9-116")))
-                .containsExactly(new SpareRow(chain, "Chain X9, 116 links", null, null, "Silver", new Money(18_00), 5));
+                .containsExactly(
+                        new SpareRow(chain, "Chain X9, 116 links", null, null, "Silver", new Money(18_00), 5, false));
     }
 
     @Test
@@ -147,5 +148,29 @@ class SpareScenarioTest {
 
         assertThat(row.price()).isNull();
         assertThat(row.stockQuantity()).isZero();
+    }
+
+    @Test
+    void aRetiredSpareLeavesTheListsUntilItIsOfferedAgain() {
+        long chain = workflow.add.handle(new AddSpare("Chain X9", null, null, null, new Money(17_50), 3));
+        workflow.add.handle(new AddSpare("Cassette", null, null, null, new Money(25_00), 1));
+
+        workflow.retire.handle(new RetireSpare(chain, true));
+        workflow.retire.handle(new RetireSpare(chain, true));
+
+        assertThat(workflow.list.handle(new ListSpares("")))
+                .extracting(SpareRow::name)
+                .containsExactly("Cassette");
+        assertThat(workflow.list.handle(new ListSpares("chain", true)))
+                .containsExactly(new SpareRow(chain, "Chain X9", null, null, null, new Money(17_50), 3, true));
+        assertThatThrownBy(() -> workflow.add.handle(new AddSpare("chain x9", null, null, null, new Money(1), 0)))
+                .hasFieldOrPropertyWithValue("messageKey", "spare.name.retired");
+
+        // Editing does not offer it again by the way.
+        workflow.change.handle(new ChangeSpare(chain, "Chain X9", null, null, null, new Money(18_00), 2));
+        assertThat(workflow.list.handle(new ListSpares("chain"))).isEmpty();
+
+        workflow.retire.handle(new RetireSpare(chain, false));
+        assertThat(workflow.list.handle(new ListSpares("chain"))).hasSize(1);
     }
 }

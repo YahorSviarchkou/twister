@@ -10,9 +10,17 @@ import com.twister.workflow.shared.Prices;
  * @param type {@code null} if not given; the same for brand and description
  * @param price {@code null} for a spare stored without one
  * @param stockQuantity how many are on the shelf, zero if never counted
+ * @param retired whether the workshop no longer offers it
  */
 public record SpareRow(
-        long id, String name, SpareChoice type, SpareChoice brand, String description, Money price, int stockQuantity) {
+        long id,
+        String name,
+        SpareChoice type,
+        SpareChoice brand,
+        String description,
+        Money price,
+        int stockQuantity,
+        boolean retired) {
 
     static SpareRow of(Spare spare) {
         return new SpareRow(
@@ -22,6 +30,7 @@ public record SpareRow(
                 SpareChoice.of(spare.getBrand()),
                 spare.getDescription(),
                 Prices.toMoney(spare.getPrice()),
-                spare.getWarehouseQuantity() == null ? 0 : spare.getWarehouseQuantity());
+                spare.getWarehouseQuantity() == null ? 0 : spare.getWarehouseQuantity(),
+                spare.isRetired());
     }
 }

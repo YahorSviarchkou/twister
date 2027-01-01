@@ -48,11 +48,13 @@ public abstract class ReferenceDaoContract {
         ServiceType saved = references.save(service("Chain"));
 
         saved.setName("Chain and cassette");
+        saved.setRetired(true);
         references.findById(saved.getId()).orElseThrow().setName("Cassette");
         assertThat(references.findAll()).extracting(ServiceType::getName).containsExactly("Chain");
 
         references.save(saved);
         assertThat(references.findAll()).extracting(ServiceType::getName).containsExactly("Chain and cassette");
+        assertThat(references.findAll()).extracting(ServiceType::isRetired).containsExactly(true);
     }
 
     @Test

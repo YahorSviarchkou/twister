@@ -31,6 +31,7 @@ public class ListServiceTypesHandler {
     public List<ServiceTypeRow> handle(ListServiceTypes query) {
         access.require(actor.current(), Permission.REFERENCES_VIEW);
         return serviceTypes.findAll().stream()
+                .filter(service -> query.withRetired() || !service.isRetired())
                 .filter(service -> Names.matches(query.query(), service.getName(), service.getDescription()))
                 .map(ServiceTypeRow::of)
                 .toList();

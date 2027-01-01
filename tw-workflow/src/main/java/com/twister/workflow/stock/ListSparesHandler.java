@@ -32,6 +32,7 @@ public class ListSparesHandler {
     public List<SpareRow> handle(ListSpares query) {
         access.require(actor.current(), Permission.REFERENCES_VIEW);
         return spares.find(SpareFilter.builder().build()).stream()
+                .filter(spare -> query.withRetired() || !spare.isRetired())
                 .filter(spare -> Names.matches(
                         query.query(),
                         spare.getName(),
