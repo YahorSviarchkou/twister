@@ -117,7 +117,7 @@ public final class RepairOrder {
                 number,
                 customerId,
                 subjectId,
-                complaint,
+                OrderTexts.complaint(complaint),
                 intake,
                 dueDate,
                 null,
@@ -194,6 +194,10 @@ public final class RepairOrder {
                 && diagnosis.fee().equals(fee)) {
             return;
         }
+        // Only what is typed now: a longer report stored earlier may still get another fee.
+        if (diagnosis == null || !diagnosis.findings().equals(findings)) {
+            OrderTexts.checkFindings(findings);
+        }
         requireChargesFit(fee, items.stream());
         if (diagnosis != null) {
             activities.add(new DiagnosisReplaced(diagnosis, by, at));
@@ -230,12 +234,14 @@ public final class RepairOrder {
     public void approveExtraWork(WorkItemId itemId, ApprovalChannel channel, String approvedBy, UserId by, Instant at) {
         WorkItem item = requireProposedItem(itemId);
         requireManualChannel(channel);
+        OrderTexts.checkApprovedBy(approvedBy);
         approveExtraWork(item, new Approval(channel, approvedBy, item.total(), by, at));
     }
 
     public void declineExtraWork(WorkItemId itemId, String note, UserId by, Instant at) {
         WorkItem item = requireProposedItem(itemId);
-        applyToItem(item, WorkItemAction.DECLINE, by, at, note);
+        String given = OrderTexts.reason(note);
+        applyToItem(item, WorkItemAction.DECLINE, by, at, given);
         reconcileWithItems(by, at);
     }
 
@@ -264,6 +270,7 @@ public final class RepairOrder {
             long expectedVersion, ApprovalChannel channel, String approvedBy, UserId by, Instant at) {
         requireVersion(expectedVersion);
         requireManualChannel(channel);
+        OrderTexts.checkApprovedBy(approvedBy);
         approve(new Approval(channel, approvedBy, estimateTotal(), by, at), by, at);
     }
 
@@ -277,11 +284,9 @@ public final class RepairOrder {
      */
     public void declineEstimate(long expectedVersion, String reason, UserId by, Instant at) {
         requireVersion(expectedVersion);
-        if (reason == null || reason.isBlank()) {
-            throw new DomainException("order.decline.reason");
-        }
-        transition(OrderAction.DECLINE_ESTIMATE, by, at, reason);
-        cancelUnfinishedItems(reason, by, at);
+        String given = OrderTexts.requiredReason(reason, "order.decline.reason");
+        transition(OrderAction.DECLINE_ESTIMATE, by, at, given);
+        cancelUnfinishedItems(given, by, at);
     }
 
     /** Ends the diagnosis without repair: the vehicle is ready to be handed back with only the diagnosis charged. */
@@ -299,10 +304,8 @@ public final class RepairOrder {
      */
     public void returnToDiagnosis(long expectedVersion, String reason, UserId by, Instant at) {
         requireVersion(expectedVersion);
-        if (reason == null || reason.isBlank()) {
-            throw new DomainException("order.return.reason");
-        }
-        transition(OrderAction.RETURN_TO_DIAGNOSIS, by, at, reason);
+        String given = OrderTexts.requiredReason(reason, "order.return.reason");
+        transition(OrderAction.RETURN_TO_DIAGNOSIS, by, at, given);
     }
 
     /**
@@ -316,16 +319,14 @@ public final class RepairOrder {
     public void reopenWorkItem(WorkItemId itemId, long expectedVersion, String reason, UserId by, Instant at) {
         requireVersion(expectedVersion);
         WorkItem item = item(itemId);
-        if (reason == null || reason.isBlank()) {
-            throw new DomainException("order.reopen.reason");
-        }
+        String given = OrderTexts.requiredReason(reason, "order.reopen.reason");
         if (!orderAllows(WorkItemAction.REOPEN)) {
             throw new DomainException("order.items.locked", status());
         }
         if (!item.isDone()) {
             throw new DomainException("order.workItem.stale");
         }
-        applyToItem(item, WorkItemAction.REOPEN, by, at, reason);
+        applyToItem(item, WorkItemAction.REOPEN, by, at, given);
         reconcileWithItems(by, at);
     }
 
@@ -377,11 +378,9 @@ public final class RepairOrder {
      */
     public void cancel(long expectedVersion, String reason, UserId by, Instant at) {
         requireVersion(expectedVersion);
-        if (reason == null || reason.isBlank()) {
-            throw new DomainException("order.cancel.reason");
-        }
-        transition(OrderAction.CANCEL, by, at, reason);
-        cancelUnfinishedItems(reason, by, at);
+        String given = OrderTexts.requiredReason(reason, "order.cancel.reason");
+        transition(OrderAction.CANCEL, by, at, given);
+        cancelUnfinishedItems(given, by, at);
     }
 
     /**
@@ -411,13 +410,11 @@ public final class RepairOrder {
         }
         OrderTransitions.MACHINE.fire(this, status(), OrderAction.HAND_OVER);
         boolean owed = (payment == null ? balance() : balanceAfter(payment)).isOwed();
-        if (owed && (debtReason == null || debtReason.isBlank())) {
-            throw new DomainException("order.handOver.debtReason");
-        }
+        String given = owed ? OrderTexts.requiredReason(debtReason, "order.handOver.debtReason") : null;
         if (payment != null) {
             addPayment(payment);
         }
-        transition(OrderAction.HAND_OVER, by, at, owed ? debtReason.strip() : null);
+        transition(OrderAction.HAND_OVER, by, at, given);
     }
 
     /**

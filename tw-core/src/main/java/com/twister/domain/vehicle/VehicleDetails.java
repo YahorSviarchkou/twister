@@ -1,6 +1,7 @@
 package com.twister.domain.vehicle;
 
 import com.twister.domain.shared.DomainException;
+import com.twister.domain.shared.Texts;
 
 /**
  * What the desk writes down about a vehicle, checked when it is entered: a {@link Vehicle} stored before a limit
@@ -41,13 +42,6 @@ public record VehicleDetails(
     }
 
     private static String clean(String text, String field, int max) {
-        if (text == null || text.isBlank()) {
-            return null;
-        }
-        String stripped = text.strip();
-        if (stripped.codePointCount(0, stripped.length()) > max) {
-            throw new DomainException("vehicle." + field + ".tooLong", max);
-        }
-        return stripped;
+        return Texts.limited(text, max, "vehicle." + field + ".tooLong");
     }
 }
