@@ -34,16 +34,16 @@ public class ChangeSpareHandler {
                         command.brandId(),
                         command.description(),
                         command.price(),
-                        stock(command, SpareRow.stockOf(stored)))));
+                        stock(command.count(), SpareRow.stockOf(stored)))));
     }
 
-    private static int stock(ChangeSpare command, int current) {
-        if (command.stockQuantity() == command.seenStockQuantity()) {
+    private static int stock(ChangeSpare.Count count, int current) {
+        if (count == null) {
             return current;
         }
-        if (command.seenStockQuantity() != current) {
+        if (count.seen() != current) {
             throw new StaleStockException(current);
         }
-        return command.stockQuantity();
+        return count.stockQuantity();
     }
 }
