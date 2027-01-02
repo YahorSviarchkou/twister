@@ -12,8 +12,8 @@ public final class SerialNumbers {
 
     public static final String HYPHEN = "-";
 
-    /** Fewer characters are found in too many numbers, and every phone fragment would bring up strangers. */
-    public static final int SEARCH_MIN = 4;
+    // Fewer characters are found in too many numbers, and every phone fragment would bring up strangers.
+    private static final int PART_MIN = 4;
 
     private SerialNumbers() {}
 
@@ -24,8 +24,8 @@ public final class SerialNumbers {
                 : TextFolding.fold(number).replace(SPACE, "").replace(HYPHEN, "");
     }
 
-    /** Whether a typed text may be a part of a serial number: long enough and with a digit, unlike a name. */
-    public static boolean maybeIn(String text) {
-        return !Digits.of(text).isEmpty() && key(text).length() >= SEARCH_MIN;
+    /** Whether a typed text is worth looking for inside serial numbers: long enough and with a digit, unlike a name. */
+    public static boolean maybePartOf(String text) {
+        return !Digits.of(text).isEmpty() && key(text).length() >= PART_MIN;
     }
 }

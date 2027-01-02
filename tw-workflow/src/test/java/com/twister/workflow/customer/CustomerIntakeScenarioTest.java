@@ -83,16 +83,29 @@ class CustomerIntakeScenarioTest {
         numbered(maria, "WTU 1234-57");
         numbered(oleg, "SN-99");
 
-        // Digits alone may be a phone, which comes first; with letters it can only be a number on a vehicle.
+        // Digits alone may be a phone, which comes first; with letters it is rather a number on a vehicle.
         assertThat(found("1234")).containsExactly(anna, maria);
-        assertThat(found("wtu-1234")).containsExactly(maria);
+        assertThat(found("wtu-1234")).containsExactly(maria, anna);
         assertThat(found("tel. 1234")).as("no such number").containsExactly(anna);
-        assertThat(found("WTU123456")).containsExactly(maria);
+        assertThat(found("n99")).as("too short for a part of a number").isEmpty();
+        assertThat(found("-")).as("every number with a hyphen").isEmpty();
+    }
+
+    @Test
+    void aWholeSerialNumberComesFirstHoweverShortOrPlain() {
+        CustomerId anna = register("Petrova", "Anna", null, "+375291234567");
+        CustomerId maria = register("Orlova", "Maria", null, null);
+        CustomerId oleg = register("Smirnov", "Oleg", null, null);
+        numbered(maria, "1234");
+        numbered(oleg, "A1");
+        numbered(oleg, "ABCD");
+
         assertThat(workflow.find.handle(new FindCustomers("1234", 1)))
+                .as("not pushed out by phones")
                 .extracting(CustomerMatch::id)
-                .containsExactly(anna);
-        assertThat(found("n99")).as("too short for a serial number").isEmpty();
-        assertThat(found("sn99")).containsExactly(oleg);
+                .containsExactly(maria);
+        assertThat(found("a-1")).as("then the phone with a 1").containsExactly(oleg, anna);
+        assertThat(found("abcd")).containsExactly(oleg);
     }
 
     private List<CustomerId> found(String text) {

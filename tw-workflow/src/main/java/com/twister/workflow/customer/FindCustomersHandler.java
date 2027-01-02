@@ -41,8 +41,9 @@ public class FindCustomersHandler {
     }
 
     /**
-     * @return at most the limit of customers, by surname and name; the owners of vehicles found by their serial number
-     *     come after those found by phone, or alone if the text has letters
+     * @return at most the limit of customers: first the owners of vehicles with exactly this serial number, then those
+     *     found by phone or name and those with a part of a serial number. A text with letters is rather a number on a
+     *     vehicle than a phone, so there the parts come before the phones. Each group is by surname and name.
      * @throws com.twister.workflow.access.AccessDeniedException if the current user may not view customers
      */
     @Transactional(readOnly = true)
@@ -53,30 +54,33 @@ public class FindCustomersHandler {
             return List.of();
         }
         String digits = Digits.of(text);
-        if (digits.isEmpty()) {
-            return matches.of(customers.find(new CustomerFilter(text, null), query.limit()));
-        }
-        List<Customer> bySerialNumber = ownersBySerialNumber(text);
-        // A phone has no letters, so the digits of a serial number that was found say nothing about phones.
-        if (!bySerialNumber.isEmpty() && text.codePoints().anyMatch(Character::isLetter)) {
-            return matches.of(bySerialNumber.stream().limit(query.limit()).toList());
-        }
-        List<Customer> byPhone = customers.find(new CustomerFilter(null, digits), query.limit());
-        return matches.of(Stream.concat(byPhone.stream(), bySerialNumber.stream())
+        var filter = digits.isEmpty() ? new CustomerFilter(text, null) : new CustomerFilter(null, digits);
+        List<Customer> byPhoneOrName = customers.find(filter, query.limit());
+        List<Vehicle> numbered = vehiclesNumbered(text);
+        String key = SerialNumbers.key(text);
+        List<Customer> exact =
+                ownersOf(numbered.stream().filter(vehicle -> key.equals(SerialNumbers.key(vehicle.serialNumber()))));
+        List<Customer> partial = SerialNumbers.maybePartOf(text) ? ownersOf(numbered.stream()) : List.of();
+        boolean letters = text.codePoints().anyMatch(Character::isLetter);
+        return matches.of(Stream.of(exact, letters ? partial : byPhoneOrName, letters ? byPhoneOrName : partial)
+                .flatMap(List::stream)
                 .distinct()
                 .limit(query.limit())
                 .toList());
     }
 
-    private List<Customer> ownersBySerialNumber(String text) {
-        if (!SerialNumbers.maybeIn(text)) {
-            return List.of();
-        }
-        return vehicles.find(VehicleFilter.withSerialNumber(text)).stream()
-                .map(Vehicle::owner)
+    private List<Vehicle> vehiclesNumbered(String text) {
+        // Without this a lone hyphen would be a part of every number.
+        return SerialNumbers.key(text).isEmpty() ? List.of() : vehicles.find(VehicleFilter.withSerialNumber(text));
+    }
+
+    private List<Customer> ownersOf(Stream<Vehicle> owned) {
+        return owned.map(Vehicle::owner)
                 .distinct()
                 .flatMap(owner -> customers.findById(owner).stream())
-                .sorted(Comparator.comparing(Customer::surname).thenComparing(Customer::name))
+                .sorted(Comparator.comparing(Customer::surname)
+                        .thenComparing(Customer::name)
+                        .thenComparing(customer -> customer.id().value().toString()))
                 .toList();
     }
 }
