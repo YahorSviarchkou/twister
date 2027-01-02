@@ -76,6 +76,7 @@ final class EntityFixtures {
                         .name("Bleeding")
                         .description("Brake bleeding")
                         .price(new BigDecimal("25.00"))
+                        .version(3L)
                         .build());
     }
 
@@ -96,6 +97,7 @@ final class EntityFixtures {
                         .material("Ceramic")
                         .warehouseQuantity(7)
                         .price(new BigDecimal("19.90"))
+                        .version(4L)
                         .build());
     }
 

@@ -10,6 +10,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
 import lombok.experimental.SuperBuilder;
+import org.hibernate.annotations.OptimisticLock;
 import org.springframework.data.annotation.CreatedBy;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedBy;
@@ -34,9 +35,12 @@ public abstract class AuditableEntity {
     @Column(nullable = false, updatable = false)
     private String createdBy;
 
+    // The stamps say who wrote last, they are no change of their own: a write that leaves the version alone keeps it.
     @LastModifiedDate
+    @OptimisticLock(excluded = true)
     private Instant updatedAt;
 
     @LastModifiedBy
+    @OptimisticLock(excluded = true)
     private String updatedBy;
 }

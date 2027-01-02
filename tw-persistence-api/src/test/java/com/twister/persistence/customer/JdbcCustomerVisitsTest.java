@@ -67,7 +67,7 @@ class JdbcCustomerVisitsTest {
         CustomerId oleg = customer("Smirnov");
         RepairOrder handedOver = accepted(anna, MONDAY);
         handedOver.startDiagnosis(BY, MONDAY.plusSeconds(60));
-        handedOver.recordDiagnosis("Nothing wrong", new Money(0), BY, MONDAY.plusSeconds(90));
+        handedOver.recordDiagnosis(0, "Nothing wrong", new Money(0), BY, MONDAY.plusSeconds(90));
         handedOver.closeWithoutRepair(BY, MONDAY.plusSeconds(120));
         handedOver.handOver(handedOver.version(), null, "Pays later", BY, MONDAY.plusSeconds(3_600));
         orders.save(handedOver);

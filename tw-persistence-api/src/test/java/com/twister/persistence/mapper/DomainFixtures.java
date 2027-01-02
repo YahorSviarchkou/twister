@@ -69,6 +69,7 @@ final class DomainFixtures {
                         .name("Bleeding")
                         .description("Brake bleeding")
                         .price(new BigDecimal("25.00"))
+                        .version(3)
                         .build());
     }
 
@@ -89,6 +90,7 @@ final class DomainFixtures {
                         .material("Ceramic")
                         .warehouseQuantity(7)
                         .price(new BigDecimal("19.90"))
+                        .version(4)
                         .build());
     }
 

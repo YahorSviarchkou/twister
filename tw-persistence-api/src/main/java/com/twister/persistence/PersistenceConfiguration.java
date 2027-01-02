@@ -247,35 +247,35 @@ public class PersistenceConfiguration {
     // ReferenceDao<T>, and Spring tells the beans apart by the generic return type.
     @Bean
     public ReferenceDao<Country> countryDao(CountryRepository repository, CountryRepositoryMapper mapper) {
-        return new JpaReferenceDao<>(repository, mapper);
+        return new JpaReferenceDao<>("country", repository, mapper);
     }
 
     @Bean
     public ReferenceDao<ServiceType> serviceTypeDao(
             ServiceTypeRepository repository, ServiceTypeRepositoryMapper mapper) {
-        return new JpaReferenceDao<>(repository, mapper);
+        return new JpaReferenceDao<>("serviceType", repository, mapper);
     }
 
     @Bean
     public ReferenceDao<SpareBrand> spareBrandDao(SpareBrandRepository repository, SpareBrandRepositoryMapper mapper) {
-        return new JpaReferenceDao<>(repository, mapper);
+        return new JpaReferenceDao<>("spareBrand", repository, mapper);
     }
 
     @Bean
     public ReferenceDao<SpareType> spareTypeDao(SpareTypeRepository repository, SpareTypeRepositoryMapper mapper) {
-        return new JpaReferenceDao<>(repository, mapper);
+        return new JpaReferenceDao<>("spareType", repository, mapper);
     }
 
     @Bean
     public ReferenceDao<VehicleType> vehicleTypeDao(
             VehicleTypeRepository repository, VehicleTypeRepositoryMapper mapper) {
-        return new JpaReferenceDao<>(repository, mapper);
+        return new JpaReferenceDao<>("vehicleType", repository, mapper);
     }
 
     @Bean
     public ReferenceDao<VehicleBrand> vehicleBrandDao(
             VehicleBrandRepository repository, VehicleBrandRepositoryMapper mapper) {
-        return new JpaReferenceDao<>(repository, mapper);
+        return new JpaReferenceDao<>("vehicleBrand", repository, mapper);
     }
 
     @Bean

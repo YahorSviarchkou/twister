@@ -6,8 +6,10 @@ import com.twister.persistence.mapper.reference.SpareRepositoryMapper;
 import com.twister.persistence.repository.reference.SpareRepository;
 import com.twister.persistence.repository.specification.SpareSpecification;
 import com.twister.workflow.dao.reference.SpareDao;
+import com.twister.workflow.shared.StaleDataException;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.Sort;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,6 +41,10 @@ public class JpaSpareDao implements SpareDao {
     @Override
     @Transactional
     public Spare save(Spare spare) {
-        return mapper.toDomain(repository.saveAndFlush(mapper.toEntity(spare)));
+        try {
+            return mapper.toDomain(repository.saveAndFlush(mapper.toEntity(spare)));
+        } catch (OptimisticLockingFailureException e) {
+            throw new StaleDataException("spare", spare.getId());
+        }
     }
 }

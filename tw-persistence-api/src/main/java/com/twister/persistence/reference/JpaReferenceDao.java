@@ -5,8 +5,10 @@ import com.twister.persistence.entity.reference.ReferenceEntity;
 import com.twister.persistence.mapper.RepositoryMapper;
 import com.twister.persistence.repository.reference.ReferenceRepository;
 import com.twister.workflow.dao.reference.ReferenceDao;
+import com.twister.workflow.shared.StaleDataException;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.Sort;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,10 +23,13 @@ public class JpaReferenceDao<D extends Reference, E extends ReferenceEntity> imp
 
     private static final Sort BY_NAME = Sort.by("name");
 
+    private final String kind;
     private final ReferenceRepository<E> repository;
     private final RepositoryMapper<E, D> mapper;
 
-    public JpaReferenceDao(ReferenceRepository<E> repository, RepositoryMapper<E, D> mapper) {
+    /** @param kind names the reference in {@link StaleDataException}, for example {@code serviceType} */
+    public JpaReferenceDao(String kind, ReferenceRepository<E> repository, RepositoryMapper<E, D> mapper) {
+        this.kind = kind;
         this.repository = repository;
         this.mapper = mapper;
     }
@@ -44,6 +49,10 @@ public class JpaReferenceDao<D extends Reference, E extends ReferenceEntity> imp
     @Override
     @Transactional
     public D save(D reference) {
-        return mapper.toDomain(repository.saveAndFlush(mapper.toEntity(reference)));
+        try {
+            return mapper.toDomain(repository.saveAndFlush(mapper.toEntity(reference)));
+        } catch (OptimisticLockingFailureException e) {
+            throw new StaleDataException(kind, reference.getId());
+        }
     }
 }
