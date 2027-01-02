@@ -2,7 +2,7 @@
 
 Please do not describe a vulnerability in a public issue, discussion or pull request.
 
-Report it privately: open the [Security tab](https://github.com/YahorSviarchkou/twister/security) of this repository and choose **Report a vulnerability**. Only the maintainer sees the report.
+Report it privately: open the [Security tab](https://github.com/YahorSviarchkou/twister/security) of this repository and choose **Report a vulnerability**. The report is not public.
 
 Say what you did, what happened and which version you used, shown under "About" in Settings. Please leave out real customer data, database files and logs with names or phones.
 
