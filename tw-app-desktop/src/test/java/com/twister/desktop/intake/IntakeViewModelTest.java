@@ -595,6 +595,20 @@ class IntakeViewModelTest {
     }
 
     @Test
+    void aComplaintThatIsTooLongIsRefusedBesideItsFieldAndStays() {
+        chooseIvanova();
+        model.complaintProperty().set("x".repeat(501));
+        model.dueInDays(4);
+
+        model.accept();
+
+        assertThat(model.errorKeyProperty().get()).isEqualTo("order.complaint.tooLong");
+        assertThat(IntakeViewModel.fieldOf("order.complaint.tooLong")).isEqualTo("complaint");
+        assertThat(model.complaintProperty().get()).hasSize(501);
+        assertThat(orders.orders.all()).isEmpty();
+    }
+
+    @Test
     void notesThatDoNotFitOnTheReceiptAreRefusedBesideTheirField() {
         chooseIvanova();
         model.complaintProperty().set("Brakes squeal");

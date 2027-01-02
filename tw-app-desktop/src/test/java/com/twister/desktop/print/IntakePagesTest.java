@@ -9,6 +9,7 @@ import com.google.zxing.qrcode.QRCodeReader;
 import com.twister.desktop.app.FxPlatform;
 import com.twister.domain.order.IntakeNotes;
 import com.twister.domain.order.OrderNumber;
+import com.twister.domain.order.OrderTexts;
 import com.twister.domain.workshop.PaperFormat;
 import com.twister.domain.workshop.WorkshopDetails;
 import com.twister.fx.javafx.i18n.FxMessages;
@@ -207,6 +208,34 @@ class IntakePagesTest {
         }
     }
 
+    @Test
+    void theLongestComplaintStaysReadableOnBothPapers() throws Exception {
+        String words = "Переключатели проскакивают под нагрузкой. ".repeat(40);
+        String lines = "Переключатели проскакивают\n".repeat(OrderTexts.COMPLAINT_LINES_MAX);
+        for (String complaint : List.of(words.substring(0, OrderTexts.COMPLAINT_MAX), lines.strip())) {
+            var documents = documents(SPITSA, null, complaint);
+            double scale = onFx(() ->
+                    pages(RUSSIAN)
+                            .build(documents, PaperFormat.A4, A4_WIDTH, A4_HEIGHT)
+                            .getFirst()
+                            .getTransforms()
+                            .stream()
+                            .mapToDouble(transform -> transform.getMxx())
+                            .findFirst()
+                            .orElse(1));
+            double roll = onFx(() -> pages(RUSSIAN)
+                    .build(documents, PaperFormat.ROLL_80, IntakePages.ROLL_WIDTH, A4_HEIGHT)
+                    .getFirst()
+                    .getBoundsInParent()
+                    .getHeight());
+
+            assertThat(scale).as("scale on A4").isGreaterThanOrEqualTo(0.999);
+            assertThat(FxPrinters.isCut(roll, 297 * IntakePages.POINTS_PER_MM))
+                    .as("cut on a roll page of 297 mm, height %s", roll)
+                    .isFalse();
+        }
+    }
+
     // The signatures are at the end: a roll paper of a fixed length must not cut them off unnoticed.
     @Test
     void aReceiptLongerThanTheRollPaperIsNoticedAndAnUsualOneFits() throws Exception {
@@ -271,6 +300,10 @@ class IntakePagesTest {
     }
 
     private static IntakeDocuments documents(WorkshopDetails workshop, LocalDateTime reprintedAt) {
+        return documents(workshop, reprintedAt, "Переключатели проскакивают");
+    }
+
+    private static IntakeDocuments documents(WorkshopDetails workshop, LocalDateTime reprintedAt, String complaint) {
         return new IntakeDocuments(
                 workshop,
                 PaperFormat.A4,
@@ -287,7 +320,7 @@ class IntakePagesTest {
                 "Big.Nine",
                 "синий",
                 "WTU 123-A",
-                "Переключатели проскакивают",
+                complaint,
                 new IntakeNotes("Царапина на раме", "Зарядное устройство"),
                 DUE);
     }

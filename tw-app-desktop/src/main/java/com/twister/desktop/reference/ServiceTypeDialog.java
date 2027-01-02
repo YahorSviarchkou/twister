@@ -113,6 +113,7 @@ public class ServiceTypeDialog implements SuspendableDialog {
         return switch (key) {
             case String value when value.startsWith("serviceType.name.") -> name;
             case String value when value.startsWith("serviceType.price.") || value.startsWith("money.") -> price;
+            case "serviceType.description.tooLong" -> description;
             default -> null;
         };
     }
