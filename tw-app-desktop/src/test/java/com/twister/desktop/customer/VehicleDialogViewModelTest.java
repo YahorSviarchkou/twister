@@ -8,9 +8,11 @@ import com.twister.domain.customer.CustomerId;
 import com.twister.domain.vehicle.Vehicle;
 import com.twister.domain.vehicle.VehicleId;
 import com.twister.workflow.customer.CustomerCardTestWorkflow;
+import com.twister.workflow.customer.CustomerMatch.OwnedVehicle;
 import com.twister.workflow.vehicle.AddVehicleBrand;
 import com.twister.workflow.vehicle.InMemoryVehicleTypes;
 import com.twister.workflow.vehicle.VehicleTypeChoice;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -25,7 +27,7 @@ class VehicleDialogViewModelTest {
     void annaIsACustomer() {
         anna = workflow.customer("Petrova", "Anna", null);
         workflow.addVehicleBrand.handle(new AddVehicleBrand("Merida"));
-        model.forOwner(anna);
+        model.forOwner(anna, List.of());
         model.load();
     }
 
@@ -116,17 +118,26 @@ class VehicleDialogViewModelTest {
     }
 
     @Test
-    void nameIsRequiredAndUnique() {
+    void nameIsRequiredAndARepeatedOneOnlyWarns() {
         model.save();
 
         assertThat(model.errorKeyProperty().get()).isEqualTo("vehicle.name.missing");
 
-        workflow.vehicle(anna, "Blue Merida");
-        model.nameProperty().set("Blue Merida");
+        VehicleId first = workflow.vehicle(anna, "Blue Merida");
+        model.forOwner(anna, List.of(new OwnedVehicle(first, "Blue Merida", null, null, null, null, null)));
+        model.nameProperty().set("Blue Meri");
+        assertThat(model.nameRepeatedProperty().get()).isFalse();
+        model.nameProperty().set(" blue merida ");
+        assertThat(model.nameRepeatedProperty().get()).isTrue();
+
+        model.serialNumberProperty().set(" WTU 123-A ");
+        model.colourProperty().set("blue");
         model.save();
 
-        assertThat(model.errorKeyProperty().get()).isEqualTo("vehicle.name.taken");
-        assertThat(model.savedProperty().get()).isNull();
+        Vehicle second = workflow.vehicles.findById(model.savedProperty().get()).orElseThrow();
+        assertThat(second.id()).isNotEqualTo(first);
+        assertThat(second.serialNumber()).isEqualTo("WTU 123-A");
+        assertThat(second.colour()).isEqualTo("blue");
     }
 
     @Test
@@ -134,7 +145,7 @@ class VehicleDialogViewModelTest {
         var held = new HeldBackground();
         var slow = new VehicleDialogViewModel(
                 workflow.registerVehicle, workflow.vehicleChoices, workflow.addVehicleBrand, held);
-        slow.forOwner(anna);
+        slow.forOwner(anna, List.of());
         slow.nameProperty().set("Blue Merida");
 
         slow.save();

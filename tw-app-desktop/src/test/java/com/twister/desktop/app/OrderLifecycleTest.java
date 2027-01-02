@@ -121,7 +121,7 @@ class OrderLifecycleTest {
         CustomerId anna = bean(RegisterCustomerHandler.class)
                 .handle(new RegisterCustomer("Petrova", "Anna", null, "+375 29 000 00 00", null));
         VehicleId bike = bean(RegisterVehicleHandler.class)
-                .handle(new RegisterVehicle(anna, "Anna's bike", null, "Urban-X", 2022, null, null, null, null, null));
+                .handle(new RegisterVehicle(anna, "Anna's bike", null, "Urban-X", 2022, null, null, null, null));
 
         LocalDate today = LocalDate.now(bean(Clock.class));
         OrderId id = bean(AcceptOrderHandler.class)

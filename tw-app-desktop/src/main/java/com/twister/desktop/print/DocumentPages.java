@@ -275,11 +275,11 @@ abstract class DocumentPages<D> {
     }
 
     /** The vehicle in one line; {@code name} is {@code null} when it is not registered. */
-    protected String vehicle(String name, String type, String brand, String model) {
+    protected String vehicle(String name, String type, String brand, String model, String colour) {
         if (name == null) {
             return messages.get("print.vehicle.unknown");
         }
-        return joined(" · ", name, VehicleTypeNames.of(type, messages), joined(" ", brand, model));
+        return joined(" · ", name, VehicleTypeNames.of(type, messages), joined(" ", brand, model), colour);
     }
 
     protected static Node centered(Node node) {

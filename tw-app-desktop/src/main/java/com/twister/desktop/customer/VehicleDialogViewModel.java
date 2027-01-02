@@ -4,9 +4,11 @@ import com.twister.desktop.shared.Background;
 import com.twister.desktop.shared.Operation;
 import com.twister.desktop.shared.ui.FormFields;
 import com.twister.desktop.shared.ui.FormFields.RequiredField;
+import com.twister.desktop.vehicle.RepeatedName;
 import com.twister.desktop.vehicle.TypeAndBrand;
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.vehicle.VehicleId;
+import com.twister.workflow.customer.CustomerMatch.OwnedVehicle;
 import com.twister.workflow.vehicle.AddVehicleBrandHandler;
 import com.twister.workflow.vehicle.ListVehicleChoicesHandler;
 import com.twister.workflow.vehicle.RegisterVehicle;
@@ -14,18 +16,23 @@ import com.twister.workflow.vehicle.RegisterVehicleHandler;
 import com.twister.workflow.vehicle.VehicleBrandChoice;
 import java.util.List;
 import java.util.regex.Pattern;
+import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
+import javafx.beans.value.ObservableBooleanValue;
 import javafx.beans.value.ObservableValue;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
 import org.springframework.beans.factory.config.ConfigurableBeanFactory;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
 
 /**
- * Registers a vehicle of a customer: a name to tell it apart, and optionally its type, brand, model, year and a note.
+ * Registers a vehicle of a customer: a name to tell it apart, and optionally its type, brand, model, year,
+ * serial number, colour and a note.
  * A brand typed that is not known yet is added on save.
  */
 @Component
@@ -41,7 +48,11 @@ public class VehicleDialogViewModel {
     private final StringProperty name = new SimpleStringProperty("");
     private final StringProperty model = new SimpleStringProperty("");
     private final StringProperty year = new SimpleStringProperty("");
+    private final StringProperty serialNumber = new SimpleStringProperty("");
+    private final StringProperty colour = new SimpleStringProperty("");
     private final StringProperty description = new SimpleStringProperty("");
+    private final ObservableList<OwnedVehicle> owned = FXCollections.observableArrayList();
+    private final BooleanBinding nameRepeated = RepeatedName.of(name, owned);
     private final StringProperty errorKey = new SimpleStringProperty();
     private final ReadOnlyObjectWrapper<VehicleId> saved = new ReadOnlyObjectWrapper<>();
     private final ObservableValue<List<String>> missingFields;
@@ -67,9 +78,14 @@ public class VehicleDialogViewModel {
         typeAndBrand.load(errorKey::set);
     }
 
-    /** The customer the new vehicle belongs to; required before {@link #save()}. */
-    public void forOwner(CustomerId owner) {
+    /**
+     * The customer the new vehicle belongs to; required before {@link #save()}.
+     *
+     * @param vehicles those the customer already has, to warn about a repeated name
+     */
+    public void forOwner(CustomerId owner, List<OwnedVehicle> vehicles) {
         this.owner = owner;
+        owned.setAll(vehicles);
     }
 
     public void save() {
@@ -85,6 +101,8 @@ public class VehicleDialogViewModel {
         String typedName = name.get().strip();
         String typedDescription = blankToNull(description.get());
         String typedModel = blankToNull(model.get());
+        String typedSerialNumber = blankToNull(serialNumber.get());
+        String typedColour = blankToNull(colour.get());
         Integer issueYear = typedYear.isEmpty() ? null : Integer.valueOf(typedYear);
         TypeAndBrand.Picked picked = typeAndBrand.picked();
         saving.run(
@@ -98,9 +116,8 @@ public class VehicleDialogViewModel {
                             issueYear,
                             picked.typeId(),
                             brand == null ? null : brand.id(),
-                            null,
-                            null,
-                            null));
+                            typedSerialNumber,
+                            typedColour));
                 },
                 stored -> {
                     errorKey.set(null);
@@ -142,6 +159,20 @@ public class VehicleDialogViewModel {
     /** The year it was made, four digits or blank. */
     public StringProperty yearProperty() {
         return year;
+    }
+
+    /** The serial or frame number, optional. */
+    public StringProperty serialNumberProperty() {
+        return serialNumber;
+    }
+
+    public StringProperty colourProperty() {
+        return colour;
+    }
+
+    /** Whether the customer already has a vehicle of the typed name; the form warns, and it can be saved. */
+    public ObservableBooleanValue nameRepeatedProperty() {
+        return nameRepeated;
     }
 
     public StringProperty descriptionProperty() {

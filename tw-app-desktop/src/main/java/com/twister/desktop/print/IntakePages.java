@@ -72,8 +72,15 @@ public class IntakePages extends DocumentPages<IntakeDocuments> {
             fields.add(new Field("print.phone", documents.customerPhone(), false));
         }
         String vehicle = vehicle(
-                documents.vehicleName(), documents.vehicleType(), documents.vehicleBrand(), documents.vehicleModel());
+                documents.vehicleName(),
+                documents.vehicleType(),
+                documents.vehicleBrand(),
+                documents.vehicleModel(),
+                documents.vehicleColour());
         fields.add(new Field("print.vehicle", vehicle, true));
+        if (documents.vehicleSerialNumber() != null) {
+            fields.add(new Field("print.vehicle.serialNumber", documents.vehicleSerialNumber(), false));
+        }
         fields.add(new Field("print.complaint", documents.complaint(), false));
         fields.add(new Field("print.condition", noted(documents.intake().condition()), false));
         fields.add(new Field("print.itemsLeft", noted(documents.intake().itemsLeft()), false));

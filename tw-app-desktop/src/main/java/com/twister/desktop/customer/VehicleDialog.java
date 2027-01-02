@@ -8,7 +8,9 @@ import com.twister.domain.vehicle.VehicleId;
 import com.twister.fx.javafx.dialog.SuspendableDialog;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
+import com.twister.workflow.customer.CustomerMatch.OwnedVehicle;
 import com.twister.workflow.vehicle.VehicleTypeChoice;
+import java.util.List;
 import java.util.Optional;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
@@ -44,6 +46,12 @@ public class VehicleDialog implements SuspendableDialog {
     private TextField year;
 
     @FXML
+    private TextField serialNumber;
+
+    @FXML
+    private TextField colour;
+
+    @FXML
     private TextField description;
 
     @FXML
@@ -65,7 +73,16 @@ public class VehicleDialog implements SuspendableDialog {
     private Label yearLabel;
 
     @FXML
+    private Label serialNumberLabel;
+
+    @FXML
+    private Label colourLabel;
+
+    @FXML
     private Label descriptionLabel;
+
+    @FXML
+    private Label nameRepeated;
 
     @FXML
     private Label stillNeeded;
@@ -87,6 +104,8 @@ public class VehicleDialog implements SuspendableDialog {
         TypeAndBrandFields.bind(type, brand, model.typeAndBrand(), messages);
         vehicleModel.textProperty().bindBidirectional(model.modelProperty());
         year.textProperty().bindBidirectional(model.yearProperty());
+        serialNumber.textProperty().bindBidirectional(model.serialNumberProperty());
+        colour.textProperty().bindBidirectional(model.colourProperty());
         description.textProperty().bindBidirectional(model.descriptionProperty());
         var fields = new FormFields(messages, error, model.errorKeyProperty(), this::errorField);
         fields.field(nameLabel, name);
@@ -94,7 +113,11 @@ public class VehicleDialog implements SuspendableDialog {
         fields.field(brandLabel, brand, model.typeAndBrand().brandNameProperty());
         fields.field(vehicleModelLabel, vehicleModel);
         fields.field(yearLabel, year);
+        fields.field(serialNumberLabel, serialNumber);
+        fields.field(colourLabel, colour);
         fields.field(descriptionLabel, description);
+        nameRepeated.visibleProperty().bind(model.nameRepeatedProperty());
+        nameRepeated.managedProperty().bind(nameRepeated.visibleProperty());
         fields.required(nameLabel);
         fields.required(typeLabel);
         fields.submit(submit, stillNeeded, model.missingFieldsProperty(), model.busyProperty());
@@ -108,8 +131,9 @@ public class VehicleDialog implements SuspendableDialog {
         model.load();
     }
 
-    public void forOwner(CustomerId owner) {
-        model.forOwner(owner);
+    /** @param vehicles those the customer already has */
+    public void forOwner(CustomerId owner, List<OwnedVehicle> vehicles) {
+        model.forOwner(owner, vehicles);
     }
 
     /** The vehicle registered before the window closed, if any. */
@@ -135,6 +159,10 @@ public class VehicleDialog implements SuspendableDialog {
             case String value when value.startsWith("vehicle.name.") -> name;
             case String value when value.startsWith("vehicleBrand.name.") -> brand;
             case "vehicleDialog.year.invalid" -> year;
+            case "vehicle.model.tooLong" -> vehicleModel;
+            case "vehicle.serialNumber.tooLong" -> serialNumber;
+            case "vehicle.colour.tooLong" -> colour;
+            case "vehicle.description.tooLong" -> description;
             default -> null;
         };
     }

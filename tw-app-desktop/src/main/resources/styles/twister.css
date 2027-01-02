@@ -114,6 +114,10 @@
     -fx-text-fill: -tw-danger;
 }
 
+.tw-warning {
+    -fx-text-fill: -tw-warn;
+}
+
 .tw-form-legend {
     -fx-font-size: 12px;
 }

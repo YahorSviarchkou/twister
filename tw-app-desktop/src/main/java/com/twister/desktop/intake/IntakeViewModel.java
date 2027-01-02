@@ -100,7 +100,7 @@ public class IntakeViewModel {
         accepting = new Operation(background);
         ReadOnlyBooleanProperty busy = accepting.runningProperty();
         newCustomer = new NewCustomerForm(registerCustomer, show, background);
-        newVehicle = new NewVehicleForm(registerVehicle, vehicleChoices, addVehicleBrand, background, clock);
+        newVehicle = new NewVehicleForm(registerVehicle, vehicleChoices, addVehicleBrand, background, clock, vehicles);
         // The customer signs for the notes, so those about one vehicle must not stay for another.
         vehicle.addListener((observable, before, now) -> {
             if (before != null && (now == null || !now.id().equals(before.id()))) {

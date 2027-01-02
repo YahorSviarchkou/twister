@@ -200,6 +200,12 @@ public class CustomersView {
     private TableColumn<OwnedVehicle, String> vehicleModelColumn;
 
     @FXML
+    private TableColumn<OwnedVehicle, String> vehicleColourColumn;
+
+    @FXML
+    private TableColumn<OwnedVehicle, String> vehicleSerialNumberColumn;
+
+    @FXML
     private TableView<BoardRow> ordersTable;
 
     @FXML
@@ -338,7 +344,10 @@ public class CustomersView {
         if (customer == null) {
             return;
         }
-        dialogs.showModal(VehicleDialog.class, "vehicleDialog.title", dialog -> dialog.forOwner(customer.id()))
+        dialogs.showModal(
+                        VehicleDialog.class,
+                        "vehicleDialog.title",
+                        dialog -> dialog.forOwner(customer.id(), customer.vehicles()))
                 .saved()
                 .ifPresent(model::vehicleAdded);
     }
@@ -431,6 +440,8 @@ public class CustomersView {
         text(vehicleTypeColumn, vehicle -> orEmpty(VehicleTypeNames.of(vehicle.type(), messages)));
         text(vehicleBrandColumn, vehicle -> orEmpty(vehicle.brand()));
         text(vehicleModelColumn, vehicle -> orEmpty(vehicle.model()));
+        text(vehicleColourColumn, vehicle -> orEmpty(vehicle.colour()));
+        text(vehicleSerialNumberColumn, vehicle -> orEmpty(vehicle.serialNumber()));
     }
 
     private void orderColumns() {

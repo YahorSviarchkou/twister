@@ -135,6 +135,8 @@
                                         <TextField fx:id="vehicleName" promptText="%vehicleDialog.name.prompt"/>
                                         <Label text="%vehicleDialog.name.hint" styleClass="tw-intake-hint"
                                                wrapText="true" minHeight="-Infinity"/>
+                                        <Label fx:id="vehicleNameRepeated" text="%vehicle.name.repeated"
+                                               styleClass="tw-warning" wrapText="true" minHeight="-Infinity"/>
                                     </VBox>
                                     <VBox spacing="4" minWidth="300">
                                         <Label fx:id="vehicleBrandLabel" text="%intake.vehicle.brand"
@@ -144,7 +146,8 @@
                                     </VBox>
                                     <HBox spacing="12" minWidth="300">
                                         <VBox spacing="4" HBox.hgrow="ALWAYS">
-                                            <Label text="%intake.vehicle.model" styleClass="tw-field-label"/>
+                                            <Label fx:id="vehicleModelLabel" text="%intake.vehicle.model"
+                                                   styleClass="tw-field-label"/>
                                             <TextField fx:id="vehicleModel"/>
                                         </VBox>
                                         <VBox spacing="4">
@@ -153,6 +156,16 @@
                                             <TextField fx:id="vehicleYear" prefColumnCount="6" styleClass="tw-num"/>
                                         </VBox>
                                     </HBox>
+                                    <VBox spacing="4" minWidth="300">
+                                        <Label fx:id="vehicleSerialNumberLabel" text="%vehicle.serialNumber"
+                                               styleClass="tw-field-label"/>
+                                        <TextField fx:id="vehicleSerialNumber"/>
+                                    </VBox>
+                                    <VBox spacing="4" minWidth="300">
+                                        <Label fx:id="vehicleColourLabel" text="%vehicle.colour"
+                                               styleClass="tw-field-label"/>
+                                        <TextField fx:id="vehicleColour"/>
+                                    </VBox>
                                 </ColumnsPane>
                                 <Label fx:id="vehicleError" styleClass="tw-error" wrapText="true"
                                        minHeight="-Infinity"/>
