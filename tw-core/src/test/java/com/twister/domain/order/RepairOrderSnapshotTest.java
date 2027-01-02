@@ -152,7 +152,7 @@ class RepairOrderSnapshotTest {
     void restoresTheEarlierVersionsOfADiagnosis() {
         RepairOrder order = TestOrders.diagnosed();
         DiagnosticReport first = order.diagnosis().orElseThrow();
-        order.recordDiagnosis("Bent rotor", new Money(700), FRONT_DESK, NOW.plusSeconds(5));
+        order.recordDiagnosis(1, "Bent rotor", new Money(700), FRONT_DESK, NOW.plusSeconds(5));
 
         RepairOrder restored = RepairOrder.restore(order.snapshot());
 

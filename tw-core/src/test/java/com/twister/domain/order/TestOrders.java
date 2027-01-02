@@ -47,7 +47,7 @@ final class TestOrders {
 
     static RepairOrder diagnosed() {
         RepairOrder order = inDiagnosis();
-        order.recordDiagnosis("Worn brake pads", new Money(500), MECHANIC, NOW);
+        order.recordDiagnosis(0, "Worn brake pads", new Money(500), MECHANIC, NOW);
         return order;
     }
 
