@@ -35,6 +35,9 @@ class OrderTextsTest {
         RepairOrder order = TestOrders.inDiagnosis();
 
         assertRefused("order.diagnosis.tooLong", () -> order.recordDiagnosis(PAGE, Money.ZERO, MECHANIC, NOW));
+        assertRefused(
+                "order.diagnosis.tooLong",
+                () -> order.recordDiagnosis("\n".repeat(5_000) + "Loose chain", Money.ZERO, MECHANIC, NOW));
         order.recordDiagnosis("ж".repeat(OrderTexts.FINDINGS_MAX), Money.ZERO, MECHANIC, NOW);
 
         assertEquals(

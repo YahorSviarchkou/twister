@@ -23,4 +23,13 @@ public final class Texts {
         }
         return stripped;
     }
+
+    /**
+     * As {@link #limited(String, int, String)} for a change: the text that is {@code stored} already passes at any
+     * length, so that the rest of a form can be changed without shortening it.
+     */
+    public static String limited(String text, String stored, int max, String tooLongKey) {
+        boolean kept = text != null && stored != null && text.strip().equals(stored.strip());
+        return limited(text, kept ? Integer.MAX_VALUE : max, tooLongKey);
+    }
 }

@@ -12,7 +12,8 @@ public final class OrderTexts {
     /** The complaint is printed on the receipts next to the {@link IntakeNotes}, so it gets as much room as they do. */
     public static final int COMPLAINT_MAX = IntakeNotes.MAX_LENGTH;
 
-    public static final int COMPLAINT_LINES_MAX = IntakeNotes.MAX_LINES;
+    /** Fewer than in the notes: full lines wrap on a roll, and more do not fit on a page of 297 mm. */
+    public static final int COMPLAINT_LINES_MAX = 7;
 
     public static final int FINDINGS_MAX = 4_000;
     public static final int REASON_MAX = 500;
@@ -40,9 +41,15 @@ public final class OrderTexts {
         return complaint;
     }
 
-    /** @throws DomainException {@code order.diagnosis.tooLong} */
+    /**
+     * Counts surrounding blanks too, as the findings are stored as typed.
+     *
+     * @throws DomainException {@code order.diagnosis.tooLong}
+     */
     static void checkFindings(String text) {
-        Texts.limited(text, FINDINGS_MAX, "order.diagnosis.tooLong");
+        if (text.codePointCount(0, text.length()) > FINDINGS_MAX) {
+            throw new DomainException("order.diagnosis.tooLong", FINDINGS_MAX);
+        }
     }
 
     /** @throws DomainException {@code order.approval.approvedBy.tooLong} */
