@@ -52,14 +52,11 @@ class SpareChanges {
      * with a blank description as {@code null}.
      *
      * @param base a new spare or the stored one, whose id and audit stamps stay
-     * @throws DomainException if the name or price is missing, the quantity is negative, another spare has the same
+     * @throws DomainException if the name or price is missing, a text is too long, the quantity is negative, another spare has the same
      *     name in any case, or the type or brand does not exist
      */
     Spare checked(Spare base, SpareDetails details) {
-        String name = Names.clean(details.name());
-        if (name == null) {
-            throw new DomainException("spare.name.missing");
-        }
+        String name = Names.required("spare", details.name());
         if (details.price() == null) {
             throw new DomainException("spare.price.missing");
         }
@@ -79,7 +76,7 @@ class SpareChanges {
                 .name(name)
                 .type(type(details.typeId()))
                 .brand(brand(details.brandId()))
-                .description(Names.clean(details.description()))
+                .description(Names.description("spare", details.description()))
                 .price(Prices.toDecimal(details.price().withinLimit()))
                 .warehouseQuantity(details.stockQuantity())
                 .build();

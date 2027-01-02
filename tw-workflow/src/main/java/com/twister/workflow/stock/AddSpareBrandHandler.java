@@ -24,10 +24,7 @@ public class AddSpareBrandHandler {
      */
     public SpareChoice handle(AddSpareBrand command) {
         changes.requireManager();
-        String name = Names.clean(command.name());
-        if (name == null) {
-            throw new DomainException("spareBrand.name.missing");
-        }
+        String name = Names.required("spareBrand", command.name());
         if (Names.taken(brands.findAll(), SpareBrand::getId, SpareBrand::getName, name, null)) {
             throw new DomainException("spareBrand.name.taken", name);
         }

@@ -38,13 +38,10 @@ class PriceListChanges {
      * {@code null}.
      *
      * @param base a new service or the stored one, whose id and audit stamps stay
-     * @throws DomainException if the name or price is missing or another service has the same name in any case
+     * @throws DomainException if the name or price is missing, a text is too long or another service has the same name in any case
      */
     ServiceType checked(ServiceType base, String name, String description, Money price) {
-        String cleanName = Names.clean(name);
-        if (cleanName == null) {
-            throw new DomainException("serviceType.name.missing");
-        }
+        String cleanName = Names.required("serviceType", name);
         if (price == null) {
             throw new DomainException("serviceType.price.missing");
         }
@@ -60,7 +57,7 @@ class PriceListChanges {
         }
         return base.toBuilder()
                 .name(cleanName)
-                .description(Names.clean(description))
+                .description(Names.description("serviceType", description))
                 .price(Prices.toDecimal(price.withinLimit()))
                 .build();
     }

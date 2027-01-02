@@ -32,10 +32,7 @@ public class AddVehicleBrandHandler {
      */
     public VehicleBrandChoice handle(AddVehicleBrand command) {
         access.require(actor.current(), Permission.CUSTOMER_MANAGE);
-        String name = Names.clean(command.name());
-        if (name == null) {
-            throw new DomainException("vehicleBrand.name.missing");
-        }
+        String name = Names.required("vehicleBrand", command.name());
         if (Names.taken(brands.findAll(), VehicleBrand::getId, VehicleBrand::getName, name, null)) {
             throw new DomainException("vehicleBrand.name.taken", name);
         }

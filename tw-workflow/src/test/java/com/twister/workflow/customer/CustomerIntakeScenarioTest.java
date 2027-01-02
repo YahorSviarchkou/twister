@@ -151,6 +151,19 @@ class CustomerIntakeScenarioTest {
     }
 
     @Test
+    void textsThatAreTooLongAreRefusedByTheirField() {
+        String name = "я".repeat(81);
+
+        assertRefused(new RegisterCustomer(name, "Anna", null, null, null), "customer.surname.tooLong");
+        assertRefused(new RegisterCustomer("Petrova", name, null, null, null), "customer.name.tooLong");
+        assertRefused(new RegisterCustomer("Petrova", "Anna", name, null, null), "customer.patronymic.tooLong");
+        assertRefused(
+                new RegisterCustomer("Petrova", "Anna", null, null, "a".repeat(250) + "@b.by"),
+                "customer.email.tooLong");
+        register("я".repeat(80), "Anna", null, null);
+    }
+
+    @Test
     void malformedPhoneOrEmailIsRefused() {
         assertRefused(new RegisterCustomer("Petrova", "Anna", null, "call me", null), "customer.phone.invalid");
         assertRefused(new RegisterCustomer("Petrova", "Anna", null, "29+123", null), "customer.phone.invalid");
