@@ -23,6 +23,6 @@ sequenceDiagram
   else
     Order->>Order: запись об оплате, готов -> выдан
     UseCase->>Store: оплата, состояние, причина в истории
-    Window-->>Desk: выдано
+    Window-->>Desk: выдано, напечатать квитанцию о работе?
   end
   Note over Window,Register: Позже фискальный плагин напечатает чек<br/>и подставит его номер.

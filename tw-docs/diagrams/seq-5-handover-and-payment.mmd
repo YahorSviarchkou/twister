@@ -23,6 +23,6 @@ sequenceDiagram
   else
     Order->>Order: payment entry, Ready -> Handed over
     UseCase->>Store: payment, status, reason in the history
-    Window-->>Desk: handed over
+    Window-->>Desk: handed over, print the work receipt?
   end
   Note over Window,Register: Later a fiscal plugin prints the receipt<br/>and fills in its number.

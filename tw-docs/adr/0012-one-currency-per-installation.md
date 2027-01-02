@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2027-01-01
+- **Amended:** 2027-01-02 while implementing #232: the workshop setting exists
 - **Deciders:** project owner (one currency per installation); the other rules drafted while implementing #35
 
 ## Context
@@ -10,7 +11,7 @@ ADR 0009 stores money as integer minor units and leaves the currency open. Payme
 
 ## Decision
 
-- **Currency.** An installation has exactly one currency, and every amount is in it. `Money` and the stored amounts do not carry it. It becomes a workshop setting with the first place that shows it to a customer (#232).
+- **Currency.** An installation has exactly one currency, and every amount is in it. `Money` and the stored amounts do not carry it. It is a workshop setting (`Workshop.currency`), named on the work receipt (#232). Until the owner chooses one the receipt prints without a currency and the preview says so: guessing it from the computer could put a wrong one on paper.
 - **Changing it.** The setting names the currency and never converts: amounts stay the numbers they are. A redenomination or a move to another currency would be a migration of its own.
 - **Decimals.** Always two: `Money.DECIMALS`. Only currencies with two decimals can be chosen, so not the yen (none) or the Kuwaiti dinar (three).
 - **Rounding.** Nothing is rounded today: amounts are added and multiplied by whole quantities, and a typed amount with more than two decimals is refused. The first feature that needs a percentage rounds half up to the minor unit, once per line, so that the lines add up to the total.
@@ -25,5 +26,5 @@ ADR 0009 stores money as integer minor units and leaves the currency open. Payme
 ## Consequences
 
 - Payments can be built without touching the stored prices and estimates.
-- Until #232 amounts are shown as plain numbers, as in the price list today.
+- The screens show amounts as plain numbers; only documents for the customer name the currency, by its ISO code, which every font can print.
 - Several currencies, or one without two decimals, need a new ADR and a migration.
