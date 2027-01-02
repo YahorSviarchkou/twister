@@ -1,5 +1,6 @@
 package com.twister.workflow.customer;
 
+import com.twister.domain.customer.Customer;
 import com.twister.workflow.dao.CustomerDao;
 import com.twister.workflow.shared.NotFoundException;
 import com.twister.workflow.shared.UseCase;
@@ -23,10 +24,10 @@ public class UpdateCustomerHandler {
      */
     public void handle(UpdateCustomer command) {
         changes.requireManager();
-        if (customers.findById(command.id()).isEmpty()) {
-            throw new NotFoundException("customer", command.id());
-        }
+        Customer stored =
+                customers.findById(command.id()).orElseThrow(() -> new NotFoundException("customer", command.id()));
         customers.save(changes.checked(
+                stored,
                 command.id(),
                 command.version(),
                 command.surname(),

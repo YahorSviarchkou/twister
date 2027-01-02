@@ -1,13 +1,18 @@
 package com.twister.desktop.order;
 
+import com.twister.desktop.shared.MessageLabels;
 import com.twister.domain.order.OrderNumber;
 import com.twister.domain.order.OrderStatus;
+import com.twister.domain.order.OrderTexts;
+import com.twister.domain.shared.DomainException;
 import com.twister.fx.javafx.dialog.DialogWindow;
 import com.twister.fx.javafx.dialog.SuspendableDialog;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
 import java.util.Optional;
 import javafx.beans.binding.Bindings;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.beans.property.StringProperty;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -22,6 +27,7 @@ import javafx.scene.layout.VBox;
 public class OrderReasonDialog implements SuspendableDialog {
 
     private final FxMessages messages;
+    private final StringProperty errorKey = new SimpleStringProperty();
     private String confirmed;
 
     @FXML
@@ -34,6 +40,9 @@ public class OrderReasonDialog implements SuspendableDialog {
     private TextArea reason;
 
     @FXML
+    private Label error;
+
+    @FXML
     private Button ok;
 
     public OrderReasonDialog(FxMessages messages) {
@@ -42,6 +51,8 @@ public class OrderReasonDialog implements SuspendableDialog {
 
     @FXML
     void initialize() {
+        MessageLabels.bindCollapsing(error, errorKey, messages);
+        reason.textProperty().addListener((observable, before, now) -> errorKey.set(null));
         ok.disableProperty()
                 .bind(Bindings.createBooleanBinding(() -> reason.getText().isBlank(), reason.textProperty()));
     }
@@ -84,8 +95,16 @@ public class OrderReasonDialog implements SuspendableDialog {
 
     @FXML
     void confirm() {
-        if (!reason.getText().isBlank()) {
-            confirmed = reason.getText().strip();
+        String given;
+        try {
+            given = OrderTexts.reason(reason.getText());
+        } catch (DomainException tooLong) {
+            // Checked before the window closes, so that the text can be shortened here.
+            errorKey.set(tooLong.messageKey());
+            return;
+        }
+        if (given != null) {
+            confirmed = given;
             close();
         }
     }

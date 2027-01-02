@@ -143,6 +143,22 @@ class OrderCardViewModelTest {
     }
 
     @Test
+    void findingsThatAreTooLongAreRefusedAtTheirFieldAndStay() {
+        OrderId id = workflow.diagnosedOrder();
+        model.open(id);
+        workflow.recordDiagnosis.handle(new RecordDiagnosis(id, "Somebody else's report", Money.ZERO));
+        String page = "x".repeat(4_001);
+
+        model.findingsProperty().set(page);
+        model.recordDiagnosis();
+
+        assertThat(model.diagnosisErrorKeyProperty().get()).isEqualTo("order.diagnosis.tooLong");
+        assertThat(model.errorKeyProperty().get()).isNull();
+        assertThat(model.findingsProperty().get()).isEqualTo(page);
+        assertThat(model.diagnosisBusyProperty().get()).isFalse();
+    }
+
+    @Test
     void aRefreshKeepsTheFindingsBeingTypedUntilTheStoredReportChanges() {
         OrderId id = workflow.diagnosedOrder();
         model.open(id);

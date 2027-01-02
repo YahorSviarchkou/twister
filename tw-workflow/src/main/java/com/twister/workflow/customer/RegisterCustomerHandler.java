@@ -23,6 +23,7 @@ public class RegisterCustomerHandler {
     public CustomerId handle(RegisterCustomer command) {
         changes.requireManager();
         Customer customer = changes.checked(
+                null,
                 CustomerId.newId(),
                 0,
                 command.surname(),

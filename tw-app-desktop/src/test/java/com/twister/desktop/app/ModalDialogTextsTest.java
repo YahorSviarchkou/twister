@@ -30,6 +30,7 @@ import com.twister.domain.order.IntakeNotes;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderNumber;
 import com.twister.domain.order.OrderStatus;
+import com.twister.domain.order.OrderTexts;
 import com.twister.domain.order.SubjectId;
 import com.twister.domain.shared.Money;
 import com.twister.fx.javafx.dialog.Dialogs;
@@ -621,6 +622,37 @@ abstract class ModalDialogTextsTest {
         assertThat(hidden)
                 .allSatisfy((dialog, text) ->
                         assertThat(text).as("text hidden in %s", dialog).isLessThanOrEqualTo(0.5));
+    }
+
+    @Test
+    void aReasonThatIsTooLongIsRefusedInTheWindowAndStays() throws Exception {
+        var views = context.getBean(ViewLoader.class);
+        call(() -> {
+            var loaded = views.load(OrderReasonDialog.class);
+            var stage = new Stage();
+            stage.setScene(new Scene(loaded.root()));
+            stage.show();
+            var reason = (TextArea) loaded.root().lookup("#reason");
+            var error = (Label) loaded.root().lookup("#error");
+            assertThat(error.isVisible()).isFalse();
+
+            reason.setText("x".repeat(OrderTexts.REASON_MAX + 1));
+            ((Button) loaded.root().lookup("#ok")).fire();
+
+            assertThat(stage.isShowing()).isTrue();
+            assertThat(error.isVisible()).isTrue();
+            assertThat(error.getText())
+                    .isEqualTo(context.getBean(FxMessages.class).get("order.reason.tooLong"));
+            assertThat(loaded.controller().reason()).isEmpty();
+
+            reason.setText("x".repeat(OrderTexts.REASON_MAX));
+            assertThat(error.isVisible()).isFalse();
+            ((Button) loaded.root().lookup("#ok")).fire();
+
+            assertThat(stage.isShowing()).isFalse();
+            assertThat(loaded.controller().reason()).isPresent();
+            return null;
+        });
     }
 
     private void applyThemeAndSignInOwner() {

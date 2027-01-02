@@ -159,6 +159,7 @@ public class SpareDialog implements SuspendableDialog {
             when value.startsWith("spare.quantity.")
                     || value.startsWith("quantity.")
                     || value.equals("spareDialog.quantity.invalid") -> quantity;
+            case "spare.description.tooLong" -> description;
             default -> null;
         };
     }

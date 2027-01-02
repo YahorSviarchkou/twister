@@ -15,6 +15,7 @@
     <Label fx:id="prompt" wrapText="true" minHeight="-Infinity"/>
     <Label text="%cancelDialog.reason" styleClass="tw-field-label"/>
     <GrowingTextArea fx:id="reason" prefColumnCount="32" minRowCount="3" maxRowCount="3" wrapText="true"/>
+    <Label fx:id="error" styleClass="tw-error" wrapText="true" minHeight="-Infinity"/>
     <HBox spacing="8" alignment="CENTER_RIGHT">
         <Button fx:id="ok" text="%cancelDialog.confirm" onAction="#confirm" styleClass="danger"/>
         <Button text="%cancelDialog.back" onAction="#close" cancelButton="true"/>
