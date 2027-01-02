@@ -1,5 +1,7 @@
 package com.twister.workflow.shared;
 
+import com.twister.domain.shared.DomainException;
+import com.twister.domain.shared.Texts;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Locale;
@@ -12,9 +14,34 @@ public final class Names {
 
     private Names() {}
 
-    /** The text without surrounding blanks, {@code null} if nothing is left. */
-    public static String clean(String text) {
-        return text == null || text.isBlank() ? null : text.strip();
+    /** The longest name of a service, a spare, a type or a brand. */
+    private static final int NAME_MAX = 120;
+
+    private static final int DESCRIPTION_MAX = 500;
+
+    /**
+     * A name typed for an item of a catalogue, without surrounding blanks.
+     *
+     * @param stored the name the item has now, kept at any length; {@code null} for a new item
+     * @param what the kind of item, for example {@code spare}
+     * @throws DomainException {@code <what>.name.missing} or {@code <what>.name.tooLong}
+     */
+    public static String required(String what, String typed, String stored) {
+        String name = Texts.limited(typed, stored, NAME_MAX, what + ".name.tooLong");
+        if (name == null) {
+            throw new DomainException(what + ".name.missing");
+        }
+        return name;
+    }
+
+    /**
+     * A description typed for an item of a catalogue, {@code null} for a blank one.
+     *
+     * @param stored the description the item has now, kept at any length; {@code null} for none
+     * @throws DomainException {@code <what>.description.tooLong}
+     */
+    public static String description(String what, String typed, String stored) {
+        return Texts.limited(typed, stored, DESCRIPTION_MAX, what + ".description.tooLong");
     }
 
     /**
@@ -37,11 +64,10 @@ public final class Names {
      * @param texts may contain {@code null}s
      */
     public static boolean matches(String query, String... texts) {
-        String clean = clean(query);
-        if (clean == null) {
+        if (query == null || query.isBlank()) {
             return true;
         }
-        return Arrays.stream(clean.split("\\s+"))
+        return Arrays.stream(query.strip().split("\\s+"))
                 .map(TextFolding::fold)
                 .allMatch(word -> Stream.of(texts)
                         .filter(Objects::nonNull)

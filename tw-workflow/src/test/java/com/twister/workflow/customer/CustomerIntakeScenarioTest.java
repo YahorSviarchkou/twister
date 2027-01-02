@@ -151,6 +151,19 @@ class CustomerIntakeScenarioTest {
     }
 
     @Test
+    void textsThatAreTooLongAreRefusedByTheirField() {
+        String name = "я".repeat(81);
+
+        assertRefused(new RegisterCustomer(name, "Anna", null, null, null), "customer.surname.tooLong");
+        assertRefused(new RegisterCustomer("Petrova", name, null, null, null), "customer.name.tooLong");
+        assertRefused(new RegisterCustomer("Petrova", "Anna", name, null, null), "customer.patronymic.tooLong");
+        assertRefused(
+                new RegisterCustomer("Petrova", "Anna", null, null, "a".repeat(250) + "@b.by"),
+                "customer.email.tooLong");
+        register("я".repeat(80), "Anna", null, null);
+    }
+
+    @Test
     void malformedPhoneOrEmailIsRefused() {
         assertRefused(new RegisterCustomer("Petrova", "Anna", null, "call me", null), "customer.phone.invalid");
         assertRefused(new RegisterCustomer("Petrova", "Anna", null, "29+123", null), "customer.phone.invalid");
@@ -169,6 +182,26 @@ class CustomerIntakeScenarioTest {
 
         assertThat(workflow.customers.findById(anna))
                 .contains(new Customer(anna, "Ivanova", "Anna", null, "+375291234567", "a@b.by", 1));
+    }
+
+    @Test
+    void thePhoneOfACustomerStoredWithALongNameCanBeChanged() {
+        String longName = "я".repeat(200);
+        CustomerId anna = CustomerId.newId();
+        workflow.customers.save(new Customer(anna, "Petrova", longName, null, null, null, 0));
+
+        workflow.update.handle(new UpdateCustomer(
+                anna,
+                workflow.customers.findById(anna).orElseThrow().version(),
+                "Petrova",
+                longName,
+                null,
+                "+375291234567",
+                null));
+
+        assertThat(workflow.customers.findById(anna).orElseThrow())
+                .returns("+375291234567", Customer::phone)
+                .returns(longName, Customer::name);
     }
 
     @Test

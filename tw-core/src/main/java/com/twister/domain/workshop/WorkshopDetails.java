@@ -1,6 +1,7 @@
 package com.twister.domain.workshop;
 
 import com.twister.domain.shared.DomainException;
+import com.twister.domain.shared.Texts;
 
 /**
  * What the workshop prints about itself on its documents. Every text is stripped of surrounding blanks; an optional
@@ -52,13 +53,6 @@ public record WorkshopDetails(
     }
 
     private static String clean(String text, String field, int max) {
-        if (text == null || text.isBlank()) {
-            return null;
-        }
-        String stripped = text.strip();
-        if (stripped.codePointCount(0, stripped.length()) > max) {
-            throw new DomainException("workshop." + field + ".tooLong", max);
-        }
-        return stripped;
+        return Texts.limited(text, max, "workshop." + field + ".tooLong");
     }
 }

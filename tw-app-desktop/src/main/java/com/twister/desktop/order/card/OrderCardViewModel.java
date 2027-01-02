@@ -731,10 +731,16 @@ public class OrderCardViewModel {
     }
 
     private void actionRefused(OrderId id, String key) {
-        if (id.equals(orderId)) {
-            fail(key);
-            load();
+        if (!id.equals(orderId)) {
+            return;
         }
+        if ("order.diagnosis.tooLong".equals(key)) {
+            // Shown at the field like the other checks of the typing; reading the order again could replace it.
+            diagnosisErrorKey.set(key);
+            return;
+        }
+        fail(key);
+        load();
     }
 
     private Loaded read(OrderId id) {
