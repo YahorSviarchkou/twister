@@ -10,10 +10,12 @@ import com.twister.workflow.access.RolePermissions;
 import com.twister.workflow.dao.reference.InMemoryReferenceDao;
 import com.twister.workflow.shared.CurrentActor;
 import com.twister.workflow.vehicle.AddVehicleBrandHandler;
+import com.twister.workflow.vehicle.ChangeVehicleHandler;
 import com.twister.workflow.vehicle.InMemoryVehicleDao;
 import com.twister.workflow.vehicle.InMemoryVehicleTypes;
 import com.twister.workflow.vehicle.ListVehicleChoicesHandler;
 import com.twister.workflow.vehicle.RegisterVehicleHandler;
+import com.twister.workflow.vehicle.VehicleChanges;
 import java.util.EnumSet;
 import java.util.Set;
 
@@ -43,17 +45,20 @@ class CustomerTestWorkflow {
     final RegisterCustomerHandler register;
     final UpdateCustomerHandler update;
     final RegisterVehicleHandler registerVehicle;
+    final ChangeVehicleHandler changeVehicle;
     final ListVehicleChoicesHandler vehicleChoices;
     final AddVehicleBrandHandler addVehicleBrand;
 
     CustomerTestWorkflow() {
+        var vehicleChanges = new VehicleChanges(vehicleTypes, vehicleBrands, session, access, clock);
         var changes = new CustomerChanges(customers, session, access);
         customers.visitsFrom(visits);
         find = new FindCustomersHandler(customers, vehicles, visits, session, access);
         list = new ListCustomersHandler(customers, vehicles, visits, session, access);
         register = new RegisterCustomerHandler(customers, changes);
         update = new UpdateCustomerHandler(customers, changes);
-        registerVehicle = new RegisterVehicleHandler(vehicles, customers, vehicleTypes, vehicleBrands, session, access);
+        registerVehicle = new RegisterVehicleHandler(vehicles, customers, vehicleChanges);
+        changeVehicle = new ChangeVehicleHandler(vehicles, vehicleChanges);
         vehicleChoices = new ListVehicleChoicesHandler(vehicleTypes, vehicleBrands, session, access);
         addVehicleBrand = new AddVehicleBrandHandler(vehicleBrands, session, access);
     }

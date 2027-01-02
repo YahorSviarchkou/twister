@@ -43,7 +43,8 @@ class CustomerChanges {
      * @throws DomainException if the surname or name is missing, the phone or email is malformed, or another customer
      *     has the same phone
      */
-    Customer checked(CustomerId id, String surname, String name, String patronymic, String phone, String email) {
+    Customer checked(
+            CustomerId id, long version, String surname, String name, String patronymic, String phone, String email) {
         String cleanSurname = clean(surname);
         if (cleanSurname == null) {
             throw new DomainException("customer.surname.missing");
@@ -60,7 +61,7 @@ class CustomerChanges {
         if (cleanEmail != null && !EMAIL.matcher(cleanEmail).matches()) {
             throw new DomainException("customer.email.invalid", cleanEmail);
         }
-        return new Customer(id, cleanSurname, cleanName, clean(patronymic), cleanPhone, cleanEmail);
+        return new Customer(id, cleanSurname, cleanName, clean(patronymic), cleanPhone, cleanEmail, version);
     }
 
     // The same digits with or without a leading plus are one number.

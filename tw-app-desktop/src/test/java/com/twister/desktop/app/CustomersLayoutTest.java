@@ -7,6 +7,7 @@ import com.twister.desktop.TwisterDesktopApplication;
 import com.twister.desktop.access.DesktopSession;
 import com.twister.desktop.access.UsersView;
 import com.twister.desktop.customer.CustomersView;
+import com.twister.desktop.customer.VehicleDialog;
 import com.twister.desktop.intake.IntakeView;
 import com.twister.desktop.order.OrdersPreset;
 import com.twister.desktop.order.OrdersView;
@@ -24,6 +25,7 @@ import com.twister.domain.order.IntakeNotes;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderStatus;
 import com.twister.domain.shared.Money;
+import com.twister.domain.vehicle.VehicleId;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.theme.ThemeManager;
 import com.twister.fx.javafx.view.ViewLoader;
@@ -34,6 +36,7 @@ import com.twister.workflow.access.SignInChoices;
 import com.twister.workflow.access.SignInChoicesHandler;
 import com.twister.workflow.access.SignInHandler;
 import com.twister.workflow.access.SignInResult;
+import com.twister.workflow.customer.CustomerMatch.OwnedVehicle;
 import com.twister.workflow.customer.RegisterCustomer;
 import com.twister.workflow.customer.RegisterCustomerHandler;
 import com.twister.workflow.order.AcceptOrder;
@@ -56,6 +59,8 @@ import com.twister.workflow.reference.AddServiceType;
 import com.twister.workflow.reference.AddServiceTypeHandler;
 import com.twister.workflow.stock.AddSpare;
 import com.twister.workflow.stock.AddSpareHandler;
+import com.twister.workflow.vehicle.AddVehicleBrand;
+import com.twister.workflow.vehicle.AddVehicleBrandHandler;
 import com.twister.workflow.vehicle.RegisterVehicle;
 import com.twister.workflow.vehicle.RegisterVehicleHandler;
 import java.io.IOException;
@@ -264,6 +269,8 @@ abstract class CustomersLayoutTest {
                         .as("right edge of %s", text.getText())
                         .isLessThanOrEqualTo(Math.min(scene.getWidth(), viewport.getMaxX()));
             });
+            assertWholeText((Button) card.lookup("#editVehicle"));
+            assertWholeText((Button) card.lookup("#addVehicle"));
             assertThat(card.lookup("#close").isVisible()).isFalse();
             stage.setWidth(WIDE);
             return null;
@@ -578,6 +585,41 @@ abstract class CustomersLayoutTest {
                                 - input.getPadding().getLeft()
                                 - input.getPadding().getRight());
             }
+            return null;
+        });
+    }
+
+    @Test
+    void theVehicleFormOpensWithWhatIsStored() throws Exception {
+        onFx(() -> {
+            signInAndSeedOnce();
+            context.getBean(AddVehicleBrandHandler.class).handle(new AddVehicleBrand("Kugoo"));
+            return null;
+        });
+        var scooter = new OwnedVehicle(
+                VehicleId.newId(), "Grey Kugoo", "E_SCOOTER", "Kugoo", "G2", 2024, "grey", "SN 1", "No bell", 3);
+        var scene = show(VehicleDialog.class, dialog -> dialog.edit(scooter, List.of(scooter)), 480, 560);
+        Parent root = scene.getRoot();
+
+        await(() -> !((ComboBox<?>) root.lookup("#type")).getItems().isEmpty());
+        onFx(() -> {
+            root.applyCss();
+            root.layout();
+            var brand = (ComboBox<?>) root.lookup("#brand");
+            assertThat(((ComboBox<?>) root.lookup("#type")).getValue()).isNotNull();
+            assertThat(brand.getEditor().getText()).isEqualTo("Kugoo");
+            assertThat(((TextField) root.lookup("#year")).getText()).isEqualTo("2024");
+            assertThat(((TextField) root.lookup("#description")).getText()).isEqualTo("No bell");
+            assertThat(root.lookup("#nameRepeated").isVisible()).isFalse();
+            assertThat(root.lookup("#type").lookupAll(".list-cell"))
+                    .extracting(Labeled.class::cast)
+                    .filteredOn(
+                            cell -> cell.getText() != null && !cell.getText().isEmpty())
+                    .isNotEmpty()
+                    .allSatisfy(CustomersLayoutTest::assertWholeText);
+            var submit = (Button) root.lookup("#submit");
+            assertThat(submit.isDisabled()).isFalse();
+            assertWholeText(submit);
             return null;
         });
     }

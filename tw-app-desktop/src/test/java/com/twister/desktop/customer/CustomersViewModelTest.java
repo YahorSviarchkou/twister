@@ -20,6 +20,7 @@ import com.twister.workflow.order.BoardRow;
 import com.twister.workflow.order.RecordDiagnosis;
 import com.twister.workflow.order.StartDiagnosis;
 import com.twister.workflow.order.support.SwitchableActor;
+import com.twister.workflow.vehicle.ChangeVehicle;
 import com.twister.workflow.vehicle.ServiceRecord;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -354,7 +355,7 @@ class CustomersViewModelTest {
     void changedCustomerIsShownInPlaceWithTheSameVehiclePicked() {
         pickAnna();
         model.selectedVehicleProperty().set(vehicle(scooter));
-        workflow.update.handle(new UpdateCustomer(anna, "Petrova", "Anna", "Sergeevna", "+375291234567", null));
+        workflow.update.handle(new UpdateCustomer(anna, 0, "Petrova", "Anna", "Sergeevna", "+375291234567", null));
 
         model.customerSaved(anna);
 
@@ -374,6 +375,27 @@ class CustomersViewModelTest {
         assertThat(model.vehicles()).hasSize(3);
         assertThat(model.selectedVehicleProperty().get().id()).isEqualTo(kick);
         assertThat(model.serviceBook()).isEmpty();
+    }
+
+    @Test
+    void aVehicleChangedOrGivenUpIsShownAsStored() {
+        pickAnna();
+        model.selectedVehicleProperty().set(vehicle(scooter));
+        workflow.changeVehicle.handle(
+                new ChangeVehicle(scooter, 0, "Red scooter", null, null, null, null, null, null, null));
+
+        model.changeGivenUp();
+
+        assertThat(model.doneKeyProperty().get()).isNull();
+        assertThat(model.selectedVehicleProperty().get().id()).isEqualTo(scooter);
+        assertThat(model.selectedVehicleProperty().get().version())
+                .as("the next try starts from the stored one")
+                .isEqualTo(1);
+
+        model.vehicleChanged(scooter);
+
+        assertThat(model.doneKeyProperty().get()).isEqualTo("customers.vehicle.saved");
+        assertThat(model.selectedVehicleProperty().get().name()).isEqualTo("Red scooter");
     }
 
     @Test

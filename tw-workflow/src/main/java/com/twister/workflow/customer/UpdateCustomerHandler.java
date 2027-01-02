@@ -18,6 +18,7 @@ public class UpdateCustomerHandler {
     /**
      * @throws com.twister.workflow.access.AccessDeniedException if the current user may not manage customers
      * @throws NotFoundException if the customer is not registered
+     * @throws com.twister.workflow.shared.StaleDataException if the customer has changed since the version given
      * @throws com.twister.domain.shared.DomainException if the details are incomplete or the phone is taken
      */
     public void handle(UpdateCustomer command) {
@@ -27,6 +28,7 @@ public class UpdateCustomerHandler {
         }
         customers.save(changes.checked(
                 command.id(),
+                command.version(),
                 command.surname(),
                 command.name(),
                 command.patronymic(),

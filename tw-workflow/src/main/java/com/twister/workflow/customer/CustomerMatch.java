@@ -12,6 +12,7 @@ import java.util.stream.Stream;
  * A row of the customer search: who the customer is, their vehicles and their visits, flat for a list.
  *
  * @param lastVisit {@code null} for a customer without orders, see {@link Visits#last()}
+ * @param version what {@link UpdateCustomer} needs to notice a newer change
  */
 public record CustomerMatch(
         CustomerId id,
@@ -22,7 +23,8 @@ public record CustomerMatch(
         String email,
         List<OwnedVehicle> vehicles,
         int orderCount,
-        Instant lastVisit) {
+        Instant lastVisit,
+        long version) {
 
     public CustomerMatch {
         vehicles = List.copyOf(vehicles);
@@ -38,7 +40,17 @@ public record CustomerMatch(
      * One vehicle of the customer.
      *
      * @param type the name of the vehicle type, {@code null} if not given; the same for the other details
+     * @param version what {@link com.twister.workflow.vehicle.ChangeVehicle} needs to notice a newer change
      */
     public record OwnedVehicle(
-            VehicleId id, String name, String type, String brand, String model, String colour, String serialNumber) {}
+            VehicleId id,
+            String name,
+            String type,
+            String brand,
+            String model,
+            Integer issueYear,
+            String colour,
+            String serialNumber,
+            String description,
+            long version) {}
 }

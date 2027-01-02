@@ -87,7 +87,7 @@ class JpaVehicleDaoTest extends VehicleDaoContract {
     void changeKeepsTheRowAndCountsTheWrite() {
         Vehicle saved = vehicles.save(vehicle(anna, "Anna's bike", "Urban-X"));
 
-        vehicles.save(new Vehicle(saved.id(), anna, "Anna's bike", "Red", "Urban-Y", 2024, bike, null, null, null));
+        vehicles.save(new Vehicle(saved.id(), anna, "Anna's bike", "Red", "Urban-Y", 2024, bike, null, null, null, 0));
 
         assertThat(vehicles.findById(saved.id())).map(Vehicle::model).contains("Urban-Y");
         assertThat(new JdbcTemplate(dataSource)
@@ -119,6 +119,6 @@ class JpaVehicleDaoTest extends VehicleDaoContract {
     }
 
     private Vehicle vehicle(CustomerId owner, String name, String model) {
-        return new Vehicle(VehicleId.newId(), owner, name, null, model, null, bike, null, null, null);
+        return new Vehicle(VehicleId.newId(), owner, name, null, model, null, bike, null, null, null, 0);
     }
 }

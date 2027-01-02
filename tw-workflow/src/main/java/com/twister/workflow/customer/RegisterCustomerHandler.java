@@ -24,6 +24,7 @@ public class RegisterCustomerHandler {
         changes.requireManager();
         Customer customer = changes.checked(
                 CustomerId.newId(),
+                0,
                 command.surname(),
                 command.name(),
                 command.patronymic(),

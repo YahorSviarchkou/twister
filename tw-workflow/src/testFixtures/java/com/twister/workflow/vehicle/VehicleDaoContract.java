@@ -1,12 +1,14 @@
 package com.twister.workflow.vehicle;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.vehicle.Vehicle;
 import com.twister.domain.vehicle.VehicleFilter;
 import com.twister.domain.vehicle.VehicleId;
 import com.twister.domain.vehicle.VehicleType;
+import com.twister.workflow.shared.StaleDataException;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -50,6 +52,24 @@ public abstract class VehicleDaoContract {
     }
 
     @Test
+    void aCopyReadBeforeTheLastChangeIsRefused() {
+        VehicleDao vehicles = vehicles();
+        Vehicle first = vehicles.save(vehicle(owner(), "First", null, null));
+        Vehicle changed = vehicles.save(new Vehicle(
+                first.id(), first.owner(), "Second", null, null, null, null, null, null, null, first.version()));
+
+        assertThat(changed.version()).isEqualTo(first.version() + 1);
+        assertThat(vehicles.findById(first.id())).contains(changed);
+        assertThat(vehicles.save(changed)).as("nothing new to store").isEqualTo(changed);
+        assertThatThrownBy(() -> vehicles.save(new Vehicle(
+                        first.id(), first.owner(), "Third", null, null, null, null, null, null, null, first.version())))
+                .isInstanceOf(StaleDataException.class)
+                .satisfies(
+                        e -> assertThat(((StaleDataException) e).messageKey()).isEqualTo("vehicle.stale"));
+        assertThat(vehicles.findById(first.id())).contains(changed);
+    }
+
+    @Test
     void namesMayRepeatAndAChangeTouchesOnlyItsVehicle() {
         VehicleDao vehicles = vehicles();
         CustomerId anna = owner();
@@ -57,7 +77,7 @@ public abstract class VehicleDaoContract {
 
         Vehicle same = vehicles.save(vehicle(anna, "Bike", "Urban-X", 2022));
         Vehicle others = vehicles.save(vehicle(owner(), "Bike", "Urban-Y", 2023));
-        vehicles.save(new Vehicle(bike.id(), anna, "Bike", "Red", "Urban-X", 2022, null, null, null, null));
+        vehicles.save(new Vehicle(bike.id(), anna, "Bike", "Red", "Urban-X", 2022, null, null, null, null, 0));
 
         assertThat(vehicles.find(filter("Bike", null, null, null))).hasSize(3);
         assertThat(vehicles.findById(bike.id())).map(Vehicle::description).contains("Red");
@@ -80,14 +100,14 @@ public abstract class VehicleDaoContract {
     }
 
     private Vehicle numbered(String serialNumber) {
-        return new Vehicle(VehicleId.newId(), owner(), "Bike", null, null, null, null, null, serialNumber, "Blue");
+        return new Vehicle(VehicleId.newId(), owner(), "Bike", null, null, null, null, null, serialNumber, "Blue", 0);
     }
 
     @Test
     void findsByTypeAndKeepsItWhenTheReadOneIsChanged() {
         VehicleDao vehicles = vehicles();
         VehicleType type = type();
-        var bike = new Vehicle(VehicleId.newId(), owner(), "Bike", null, null, null, type, null, null, null);
+        var bike = new Vehicle(VehicleId.newId(), owner(), "Bike", null, null, null, type, null, null, null, 0);
         vehicles.save(bike);
         vehicles.save(vehicle(owner(), "Other", null, null));
 
@@ -103,6 +123,6 @@ public abstract class VehicleDaoContract {
     }
 
     private static Vehicle vehicle(CustomerId owner, String name, String model, Integer year) {
-        return new Vehicle(VehicleId.newId(), owner, name, null, model, year, null, null, null, null);
+        return new Vehicle(VehicleId.newId(), owner, name, null, model, year, null, null, null, null, 0);
     }
 }

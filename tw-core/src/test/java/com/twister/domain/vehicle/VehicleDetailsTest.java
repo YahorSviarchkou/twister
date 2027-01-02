@@ -52,7 +52,7 @@ class VehicleDetailsTest {
     @Test
     void aVehicleStoredBeforeTheLimitsStillOpens() {
         var stored = new Vehicle(
-                VehicleId.newId(), CustomerId.newId(), "n".repeat(300), null, null, null, null, null, null, null);
+                VehicleId.newId(), CustomerId.newId(), "n".repeat(300), null, null, null, null, null, null, null, 0);
 
         assertEquals(300, stored.name().length());
     }

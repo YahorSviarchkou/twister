@@ -6,6 +6,7 @@ import com.twister.desktop.shared.ui.FormFields;
 import com.twister.desktop.shared.ui.FormFields.RequiredField;
 import com.twister.desktop.vehicle.RepeatedName;
 import com.twister.desktop.vehicle.TypeAndBrand;
+import com.twister.desktop.vehicle.TypedYear;
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.vehicle.VehicleId;
 import com.twister.workflow.customer.CustomerMatch.OwnedVehicle;
@@ -14,8 +15,6 @@ import com.twister.workflow.vehicle.ListVehicleChoicesHandler;
 import com.twister.workflow.vehicle.RegisterVehicle;
 import com.twister.workflow.vehicle.RegisterVehicleHandler;
 import com.twister.workflow.vehicle.VehicleBrandChoice;
-import java.time.Clock;
-import java.time.Year;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
@@ -32,12 +31,8 @@ import javafx.collections.ObservableList;
 /** The inline form of the intake screen that registers a vehicle the customer brought for the first time. */
 public class NewVehicleForm {
 
-    // Older vehicles are restored, not repaired: a year before this is a typo.
-    private static final int FIRST_YEAR = 1900;
-
     private final RegisterVehicleHandler register;
     private final Operation saving;
-    private final Clock clock;
     private final TypeAndBrand typeAndBrand;
 
     private final BooleanProperty open = new SimpleBooleanProperty();
@@ -58,11 +53,9 @@ public class NewVehicleForm {
             ListVehicleChoicesHandler choices,
             AddVehicleBrandHandler addBrand,
             Background background,
-            Clock clock,
             ObservableList<OwnedVehicle> owned) {
         this.register = register;
         saving = new Operation(background);
-        this.clock = clock;
         nameRepeated = RepeatedName.of(name, owned);
         typeAndBrand = new TypeAndBrand(choices, addBrand, background);
         missingFields = FormFields.missingFields(
@@ -101,12 +94,7 @@ public class NewVehicleForm {
         if (saving.isRunning()) {
             return;
         }
-        String typedYear = year.get().strip();
-        Integer issueYear = typedYear.isEmpty() ? null : yearOf(typedYear);
-        if (!typedYear.isEmpty() && issueYear == null) {
-            errorKey.set("intake.vehicle.year.invalid");
-            return;
-        }
+        String typedYear = year.get();
         String typedName = name.get().strip();
         String typedModel = blankAsNull(model.get());
         String typedSerialNumber = blankAsNull(serialNumber.get());
@@ -115,6 +103,7 @@ public class NewVehicleForm {
         int saved = entry;
         saving.run(
                 () -> {
+                    Integer issueYear = TypedYear.parse(typedYear);
                     VehicleBrandChoice brand = typeAndBrand.brand(picked);
                     VehicleId id = register.handle(new RegisterVehicle(
                             owner,
@@ -132,8 +121,11 @@ public class NewVehicleForm {
                             picked.type() == null ? null : picked.type().code(),
                             brand == null ? null : brand.name(),
                             typedModel,
+                            issueYear,
                             typedColour,
-                            typedSerialNumber);
+                            typedSerialNumber,
+                            null,
+                            0);
                 },
                 owned -> {
                     onRegistered.accept(owned);
@@ -150,17 +142,6 @@ public class NewVehicleForm {
                     // A new brand may have been added before the vehicle was refused.
                     typeAndBrand.load(errorKey::set);
                 });
-    }
-
-    /** The typed year, {@code null} if it is not one; next year's models are sold in autumn. */
-    private Integer yearOf(String typed) {
-        int value;
-        try {
-            value = Integer.parseInt(typed);
-        } catch (NumberFormatException e) {
-            return null;
-        }
-        return value < FIRST_YEAR || value > Year.now(clock).getValue() + 1 ? null : value;
     }
 
     private static String blankAsNull(String text) {

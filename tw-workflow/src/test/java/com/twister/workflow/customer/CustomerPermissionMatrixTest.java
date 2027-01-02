@@ -10,8 +10,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.twister.domain.access.Actor;
 import com.twister.domain.customer.Customer;
 import com.twister.domain.customer.CustomerId;
+import com.twister.domain.vehicle.VehicleId;
 import com.twister.workflow.access.AccessDeniedException;
+import com.twister.workflow.shared.NotFoundException;
 import com.twister.workflow.vehicle.AddVehicleBrand;
+import com.twister.workflow.vehicle.ChangeVehicle;
 import com.twister.workflow.vehicle.ListVehicleChoices;
 import com.twister.workflow.vehicle.RegisterVehicle;
 import java.util.ArrayList;
@@ -37,9 +40,18 @@ class CustomerPermissionMatrixTest {
         REGISTER((workflow, anna) ->
                 workflow.register.handle(new RegisterCustomer("Orlova", "Maria", null, null, null))),
         UPDATE((workflow, anna) ->
-                workflow.update.handle(new UpdateCustomer(anna, "Ivanova", "Anna", null, null, null))),
+                workflow.update.handle(new UpdateCustomer(anna, 0, "Ivanova", "Anna", null, null, null))),
         REGISTER_VEHICLE((workflow, anna) -> workflow.registerVehicle.handle(
                 new RegisterVehicle(anna, "Blue Cube", null, null, null, null, null, null, null))),
+        // Nobody has this vehicle: who may change vehicles learns that, anybody else is refused before.
+        CHANGE_VEHICLE((workflow, anna) -> assertThatThrownBy(() -> workflow.changeVehicle.handle(
+                        new ChangeVehicle(VehicleId.newId(), 0, "Blue Cube", null, null, null, null, null, null, null)))
+                .isInstanceOfSatisfying(RuntimeException.class, refused -> {
+                    if (refused instanceof AccessDeniedException) {
+                        throw refused;
+                    }
+                    assertThat(refused).isInstanceOf(NotFoundException.class);
+                })),
         LIST_VEHICLE_CHOICES((workflow, anna) -> workflow.vehicleChoices.handle(new ListVehicleChoices())),
         ADD_VEHICLE_BRAND((workflow, anna) -> workflow.addVehicleBrand.handle(new AddVehicleBrand("Cube")));
 

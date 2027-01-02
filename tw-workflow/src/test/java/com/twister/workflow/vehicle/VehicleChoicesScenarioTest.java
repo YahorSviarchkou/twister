@@ -54,7 +54,8 @@ class VehicleChoicesScenarioTest {
         assertThat(vehicle.type().getName()).isEqualTo("E_SCOOTER");
         assertThat(vehicle.brand().getName()).isEqualTo("Merida");
         assertThat(workflow.show.handle(new ShowCustomer(anna)).vehicles())
-                .containsExactly(new OwnedVehicle(id, "Grey Kugoo", "E_SCOOTER", "Merida", "G2", null, null));
+                .containsExactly(
+                        new OwnedVehicle(id, "Grey Kugoo", "E_SCOOTER", "Merida", "G2", null, null, null, null, 0));
     }
 
     @Test

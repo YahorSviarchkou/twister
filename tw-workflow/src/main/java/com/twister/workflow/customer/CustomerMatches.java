@@ -52,7 +52,8 @@ class CustomerMatches {
                 customer.email(),
                 owned,
                 visits.orders(),
-                visits.last());
+                visits.last(),
+                customer.version());
     }
 
     private static OwnedVehicle owned(Vehicle vehicle) {
@@ -62,8 +63,11 @@ class CustomerMatches {
                 nameOf(vehicle.type()),
                 nameOf(vehicle.brand()),
                 vehicle.model(),
+                vehicle.issueYear(),
                 vehicle.colour(),
-                vehicle.serialNumber());
+                vehicle.serialNumber(),
+                vehicle.description(),
+                vehicle.version());
     }
 
     private static String nameOf(Reference reference) {

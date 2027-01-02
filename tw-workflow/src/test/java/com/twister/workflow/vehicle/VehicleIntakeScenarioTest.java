@@ -18,8 +18,10 @@ import com.twister.workflow.order.AcceptOrder;
 import com.twister.workflow.order.AcceptOrderHandler;
 import com.twister.workflow.order.support.TestWorkflow;
 import com.twister.workflow.shared.NotFoundException;
+import java.time.Year;
 import java.util.List;
 import java.util.Map;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 
 /** A customer's vehicle is registered and taken in for repair, through the real use cases and the subject lookup. */
@@ -29,8 +31,10 @@ class VehicleIntakeScenarioTest {
     private final InMemoryVehicleDao vehicles = new InMemoryVehicleDao();
     private final InMemoryVehicleTypes types = new InMemoryVehicleTypes();
     private final InMemoryReferenceDao<VehicleBrand> brands = new InMemoryReferenceDao<>();
-    private final RegisterVehicleHandler register =
-            new RegisterVehicleHandler(vehicles, workflow.customers, types, brands, workflow.session, workflow.access);
+    private final VehicleChanges changes =
+            new VehicleChanges(types, brands, workflow.session, workflow.access, workflow.clock);
+    private final RegisterVehicleHandler register = new RegisterVehicleHandler(vehicles, workflow.customers, changes);
+    private final ChangeVehicleHandler change = new ChangeVehicleHandler(vehicles, changes);
     private final AcceptOrderHandler accept = new AcceptOrderHandler(
             workflow.orders,
             workflow.customers,
@@ -108,6 +112,67 @@ class VehicleIntakeScenarioTest {
                 .isInstanceOf(DomainException.class)
                 .satisfies(e -> assertThat(((DomainException) e).messageKey()).isEqualTo("vehicle.name.tooLong"));
         assertThat(vehicles.count()).isOne();
+    }
+
+    @Test
+    void changeReplacesTheDetailsAndKeepsTheOwner() {
+        CustomerId owner = workflow.customers.register("Ivanova");
+        VehicleId id = register.handle(new RegisterVehicle(
+                owner, "Blue Cub", "Scratched", "Aim", 2022, InMemoryVehicleTypes.BIKE, null, "WTU 1", "blue"));
+
+        change.handle(new ChangeVehicle(
+                id, 0, " Blue Cube ", " ", null, 2021, InMemoryVehicleTypes.E_SCOOTER, null, "WTU 12", "blue"));
+
+        Vehicle changed = vehicles.findById(id).orElseThrow();
+        assertThat(changed.owner()).isEqualTo(owner);
+        assertThat(changed.name()).isEqualTo("Blue Cube");
+        assertThat(changed.description()).isNull();
+        assertThat(changed.model()).isNull();
+        assertThat(changed.issueYear()).isEqualTo(2021);
+        assertThat(changed.type().getName()).isEqualTo("E_SCOOTER");
+        assertThat(changed.serialNumber()).isEqualTo("WTU 12");
+        assertThat(changed.version()).isEqualTo(1);
+        assertThat(vehicles.count()).isOne();
+    }
+
+    @Test
+    void changeFromAnOutdatedCopyOrOfAnUnknownVehicleIsRefused() {
+        VehicleId id = register.handle(registration(workflow.customers.register("Ivanova"), "Blue Cube"));
+        change.handle(renamed(id, 0, "Red Cube"));
+
+        assertKey("vehicle.stale", () -> change.handle(renamed(id, 0, "Green Cube")));
+        assertKey("vehicle.notFound", () -> change.handle(renamed(VehicleId.newId(), 0, "Green Cube")));
+        assertKey("vehicle.name.missing", () -> change.handle(renamed(id, 1, " ")));
+        assertThat(vehicles.findById(id).orElseThrow().name()).isEqualTo("Red Cube");
+    }
+
+    @Test
+    void yearIsFrom1900ToNextYearWhenRegisteringAndChanging() {
+        CustomerId owner = workflow.customers.register("Ivanova");
+        int next = Year.now(workflow.clock).getValue() + 1;
+        VehicleId id = register.handle(made(owner, next));
+        register.handle(made(owner, 1900));
+
+        assertKey("vehicle.year.invalid", () -> register.handle(made(owner, next + 1)));
+        assertKey("vehicle.year.invalid", () -> register.handle(made(owner, 1899)));
+        assertKey(
+                "vehicle.year.invalid",
+                () -> change.handle(new ChangeVehicle(id, 0, "Cube", null, null, 9999, null, null, null, null)));
+        assertThat(vehicles.count()).isEqualTo(2);
+    }
+
+    private static RegisterVehicle made(CustomerId owner, int year) {
+        return new RegisterVehicle(owner, "Cube", null, null, year, null, null, null, null);
+    }
+
+    private static ChangeVehicle renamed(VehicleId id, long version, String name) {
+        return new ChangeVehicle(id, version, name, null, null, null, null, null, null, null);
+    }
+
+    private static void assertKey(String key, ThrowingCallable action) {
+        assertThatThrownBy(action)
+                .isInstanceOf(DomainException.class)
+                .satisfies(e -> assertThat(((DomainException) e).messageKey()).isEqualTo(key));
     }
 
     @Test

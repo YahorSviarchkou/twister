@@ -6,6 +6,7 @@ import com.twister.domain.vehicle.VehicleFilter;
 import com.twister.domain.vehicle.VehicleId;
 import com.twister.workflow.dao.reference.Stored;
 import com.twister.workflow.shared.SerialNumbers;
+import com.twister.workflow.shared.StaleDataException;
 import com.twister.workflow.shared.TextFolding;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -45,12 +46,23 @@ public class InMemoryVehicleDao implements VehicleDao {
 
     @Override
     public Vehicle save(Vehicle vehicle) {
-        stored.put(vehicle.id(), copy(vehicle));
-        return vehicle;
+        Vehicle before = stored.get(vehicle.id());
+        if (vehicle.version() != (before == null ? 0 : before.version())) {
+            throw new StaleDataException("vehicle", vehicle.id());
+        }
+        // Like the SQLite adapter, only a real change counts.
+        boolean changed = before != null && !before.equals(vehicle);
+        Vehicle saved = copy(vehicle, changed ? vehicle.version() + 1 : vehicle.version());
+        stored.put(saved.id(), saved);
+        return copy(saved);
     }
 
     // The type and the brand can be changed in place; such a change must not reach the store.
     private static Vehicle copy(Vehicle vehicle) {
+        return copy(vehicle, vehicle.version());
+    }
+
+    private static Vehicle copy(Vehicle vehicle, long version) {
         return new Vehicle(
                 vehicle.id(),
                 vehicle.owner(),
@@ -61,7 +73,8 @@ public class InMemoryVehicleDao implements VehicleDao {
                 copy(vehicle.type()),
                 copy(vehicle.brand()),
                 vehicle.serialNumber(),
-                vehicle.colour());
+                vehicle.colour(),
+                version);
     }
 
     private static <T extends Reference> T copy(T reference) {

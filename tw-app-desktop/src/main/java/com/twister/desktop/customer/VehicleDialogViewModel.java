@@ -6,16 +6,18 @@ import com.twister.desktop.shared.ui.FormFields;
 import com.twister.desktop.shared.ui.FormFields.RequiredField;
 import com.twister.desktop.vehicle.RepeatedName;
 import com.twister.desktop.vehicle.TypeAndBrand;
+import com.twister.desktop.vehicle.TypedYear;
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.vehicle.VehicleId;
 import com.twister.workflow.customer.CustomerMatch.OwnedVehicle;
 import com.twister.workflow.vehicle.AddVehicleBrandHandler;
+import com.twister.workflow.vehicle.ChangeVehicle;
+import com.twister.workflow.vehicle.ChangeVehicleHandler;
 import com.twister.workflow.vehicle.ListVehicleChoicesHandler;
 import com.twister.workflow.vehicle.RegisterVehicle;
 import com.twister.workflow.vehicle.RegisterVehicleHandler;
 import com.twister.workflow.vehicle.VehicleBrandChoice;
 import java.util.List;
-import java.util.regex.Pattern;
 import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyObjectProperty;
@@ -31,7 +33,7 @@ import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
 
 /**
- * Registers a vehicle of a customer: a name to tell it apart, and optionally its type, brand, model, year,
+ * Registers a vehicle of a customer or corrects a registered one: a name to tell it apart, and optionally its type, brand, model, year,
  * serial number, colour and a note.
  * A brand typed that is not known yet is added on save.
  */
@@ -39,9 +41,8 @@ import org.springframework.stereotype.Component;
 @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
 public class VehicleDialogViewModel {
 
-    private static final Pattern YEAR = Pattern.compile("\\d{4}");
-
     private final RegisterVehicleHandler register;
+    private final ChangeVehicleHandler change;
     private final Operation saving;
     private final TypeAndBrand typeAndBrand;
 
@@ -57,13 +58,16 @@ public class VehicleDialogViewModel {
     private final ReadOnlyObjectWrapper<VehicleId> saved = new ReadOnlyObjectWrapper<>();
     private final ObservableValue<List<String>> missingFields;
     private CustomerId owner;
+    private OwnedVehicle editing;
 
     public VehicleDialogViewModel(
             RegisterVehicleHandler register,
+            ChangeVehicleHandler change,
             ListVehicleChoicesHandler choices,
             AddVehicleBrandHandler addBrand,
             Background background) {
         this.register = register;
+        this.change = change;
         saving = new Operation(background);
         typeAndBrand = new TypeAndBrand(choices, addBrand, background);
         missingFields = FormFields.missingFields(
@@ -79,7 +83,7 @@ public class VehicleDialogViewModel {
     }
 
     /**
-     * The customer the new vehicle belongs to; required before {@link #save()}.
+     * The customer the new vehicle belongs to; required before {@link #save()} unless a vehicle is {@linkplain #edit edited}.
      *
      * @param vehicles those the customer already has, to warn about a repeated name
      */
@@ -88,37 +92,41 @@ public class VehicleDialogViewModel {
         owned.setAll(vehicles);
     }
 
+    /**
+     * Changes this vehicle instead of registering a new one.
+     *
+     * @param vehicles all of the same customer, to warn about the name of another one
+     */
+    public void edit(OwnedVehicle vehicle, List<OwnedVehicle> vehicles) {
+        editing = vehicle;
+        owned.setAll(vehicles.stream()
+                .filter(other -> !other.id().equals(vehicle.id()))
+                .toList());
+        name.set(vehicle.name());
+        typeAndBrand.start(vehicle.type(), vehicle.brand());
+        model.set(orEmpty(vehicle.model()));
+        year.set(vehicle.issueYear() == null ? "" : vehicle.issueYear().toString());
+        serialNumber.set(orEmpty(vehicle.serialNumber()));
+        colour.set(orEmpty(vehicle.colour()));
+        description.set(orEmpty(vehicle.description()));
+    }
+
     public void save() {
         if (saving.isRunning() || saved.get() != null) {
             return;
         }
-        String typedYear = year.get().strip();
-        if (!typedYear.isEmpty() && !YEAR.matcher(typedYear).matches()) {
-            errorKey.set("vehicleDialog.year.invalid");
-            return;
-        }
-        CustomerId forOwner = owner;
-        String typedName = name.get().strip();
-        String typedDescription = blankToNull(description.get());
-        String typedModel = blankToNull(model.get());
-        String typedSerialNumber = blankToNull(serialNumber.get());
-        String typedColour = blankToNull(colour.get());
-        Integer issueYear = typedYear.isEmpty() ? null : Integer.valueOf(typedYear);
-        TypeAndBrand.Picked picked = typeAndBrand.picked();
+        var form = new Form(
+                owner,
+                editing,
+                name.get(),
+                typeAndBrand.picked(),
+                model.get(),
+                year.get(),
+                serialNumber.get(),
+                colour.get(),
+                description.get());
         saving.run(
-                () -> {
-                    VehicleBrandChoice brand = typeAndBrand.brand(picked);
-                    return register.handle(new RegisterVehicle(
-                            forOwner,
-                            typedName,
-                            typedDescription,
-                            typedModel,
-                            issueYear,
-                            picked.typeId(),
-                            brand == null ? null : brand.id(),
-                            typedSerialNumber,
-                            typedColour));
-                },
+                () -> store(form),
                 stored -> {
                     errorKey.set(null);
                     saved.set(stored);
@@ -130,9 +138,51 @@ public class VehicleDialogViewModel {
                 });
     }
 
-    private static String blankToNull(String text) {
-        return text == null || text.isBlank() ? null : text.strip();
+    private VehicleId store(Form form) {
+        Integer issueYear = TypedYear.parse(form.year());
+        VehicleBrandChoice brand = typeAndBrand.brand(form.picked());
+        Long brandId = brand == null ? null : brand.id();
+        if (form.editing() == null) {
+            return register.handle(new RegisterVehicle(
+                    form.owner(),
+                    form.name(),
+                    form.description(),
+                    form.model(),
+                    issueYear,
+                    form.picked().typeId(),
+                    brandId,
+                    form.serialNumber(),
+                    form.colour()));
+        }
+        change.handle(new ChangeVehicle(
+                form.editing().id(),
+                form.editing().version(),
+                form.name(),
+                form.description(),
+                form.model(),
+                issueYear,
+                form.picked().typeId(),
+                brandId,
+                form.serialNumber(),
+                form.colour()));
+        return form.editing().id();
     }
+
+    private static String orEmpty(String text) {
+        return text == null ? "" : text;
+    }
+
+    /** The form as it was when saved, so the background work does not read properties of the FX thread. */
+    private record Form(
+            CustomerId owner,
+            OwnedVehicle editing,
+            String name,
+            TypeAndBrand.Picked picked,
+            String model,
+            String year,
+            String serialNumber,
+            String colour,
+            String description) {}
 
     /** Whether the form is being stored now; the window keeps open and its buttons wait. */
     public ReadOnlyBooleanProperty busyProperty() {
@@ -184,7 +234,7 @@ public class VehicleDialogViewModel {
         return errorKey;
     }
 
-    /** The vehicle once registered, {@code null} before; the dialog closes then. */
+    /** The vehicle once stored, {@code null} before; the dialog closes then. */
     public ReadOnlyObjectProperty<VehicleId> savedProperty() {
         return saved.getReadOnlyProperty();
     }

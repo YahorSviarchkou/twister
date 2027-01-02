@@ -15,6 +15,10 @@ public interface VehicleDao {
     /** Vehicles matching every field of the filter that is set, sorted by name and then by id; an empty filter matches all. */
     List<Vehicle> find(VehicleFilter filter);
 
-    /** Creates or updates the vehicle with its id and returns it as stored. */
+    /**
+     * Creates or updates the vehicle with its id and returns it as stored, with the version of this change.
+     *
+     * @throws com.twister.workflow.shared.StaleDataException if the stored vehicle has another version than this one
+     */
     Vehicle save(Vehicle vehicle);
 }

@@ -7,17 +7,19 @@ import com.twister.persistence.entity.CustomerEntity;
 import com.twister.persistence.repository.CustomerRepository;
 import com.twister.persistence.repository.specification.CustomerSpecification;
 import com.twister.workflow.dao.CustomerDao;
+import com.twister.workflow.shared.StaleDataException;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import javax.sql.DataSource;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.Sort;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * {@link CustomerDao} on the {@code customers} table. A save copies the customer into the stored row, so its audit
- * fields and version stay, and flushes at once: an order saved with plain JDBC in the same transaction must see the
+ * fields stay, refuses a copy read before the last change, and flushes at once: an order saved with plain JDBC in the same transaction must see the
  * row for its foreign key. The most recent customers are read with plain SQL, joined with the visits {@link
  * JdbcCustomerVisits} counts.
  */
@@ -26,10 +28,11 @@ public class JpaCustomerDao implements CustomerDao {
     private static final Sort BY_NAME = Sort.by("surname", "name", "patronymic");
 
     // Instants are fixed-width UTC text (StoredInstants), so the last visit and the registration compare as text.
-    private static final String RECENT_FIRST = "SELECT c.id, c.surname, c.name, c.patronymic, c.phone, c.email"
-            + " FROM customers c LEFT JOIN (SELECT o.customer_id, max(h.changed_at) AS last_visit"
-            + JdbcCustomerVisits.VISITS + " GROUP BY o.customer_id) v ON v.customer_id = c.id"
-            + " ORDER BY coalesce(v.last_visit, c.created_at) DESC, c.id DESC LIMIT :limit OFFSET :offset";
+    private static final String RECENT_FIRST =
+            "SELECT c.id, c.surname, c.name, c.patronymic, c.phone, c.email, c.version"
+                    + " FROM customers c LEFT JOIN (SELECT o.customer_id, max(h.changed_at) AS last_visit"
+                    + JdbcCustomerVisits.VISITS + " GROUP BY o.customer_id) v ON v.customer_id = c.id"
+                    + " ORDER BY coalesce(v.last_visit, c.created_at) DESC, c.id DESC LIMIT :limit OFFSET :offset";
 
     private final CustomerRepository repository;
     private final JdbcClient jdbc;
@@ -69,7 +72,8 @@ public class JpaCustomerDao implements CustomerDao {
                         row.getString("name"),
                         row.getString("patronymic"),
                         row.getString("phone"),
-                        row.getString("email")))
+                        row.getString("email"),
+                        row.getLong("version")))
                 .list();
     }
 
@@ -82,16 +86,22 @@ public class JpaCustomerDao implements CustomerDao {
     @Override
     @Transactional
     public Customer save(Customer customer) {
-        CustomerEntity entity = repository
-                .findById(customer.id().value())
-                .orElseGet(
-                        () -> CustomerEntity.builder().id(customer.id().value()).build());
+        Optional<CustomerEntity> stored = repository.findById(customer.id().value());
+        if (customer.version() != stored.map(CustomerEntity::getVersion).orElse(0L)) {
+            throw new StaleDataException("customer", customer.id());
+        }
+        CustomerEntity entity = stored.orElseGet(
+                () -> CustomerEntity.builder().id(customer.id().value()).build());
         entity.setSurname(customer.surname());
         entity.setName(customer.name());
         entity.setPatronymic(customer.patronymic());
         entity.setPhone(customer.phone());
         entity.setEmail(customer.email());
-        return toDomain(repository.saveAndFlush(entity));
+        try {
+            return toDomain(repository.saveAndFlush(entity));
+        } catch (OptimisticLockingFailureException e) {
+            throw new StaleDataException("customer", customer.id());
+        }
     }
 
     private static Customer toDomain(CustomerEntity entity) {
@@ -101,6 +111,7 @@ public class JpaCustomerDao implements CustomerDao {
                 entity.getName(),
                 entity.getPatronymic(),
                 entity.getPhone(),
-                entity.getEmail());
+                entity.getEmail(),
+                entity.getVersion());
     }
 }

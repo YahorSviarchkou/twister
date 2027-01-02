@@ -14,12 +14,14 @@ import com.twister.workflow.order.AcceptOrder;
 import com.twister.workflow.order.ShowCustomerOrdersHandler;
 import com.twister.workflow.order.support.TestWorkflow;
 import com.twister.workflow.vehicle.AddVehicleBrandHandler;
+import com.twister.workflow.vehicle.ChangeVehicleHandler;
 import com.twister.workflow.vehicle.InMemoryVehicleDao;
 import com.twister.workflow.vehicle.InMemoryVehicleTypes;
 import com.twister.workflow.vehicle.ListVehicleChoicesHandler;
 import com.twister.workflow.vehicle.RegisterVehicle;
 import com.twister.workflow.vehicle.RegisterVehicleHandler;
 import com.twister.workflow.vehicle.ShowServiceBookHandler;
+import com.twister.workflow.vehicle.VehicleChanges;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collection;
@@ -59,12 +61,15 @@ public class CustomerCardTestWorkflow {
     public final RegisterCustomerHandler register;
     public final UpdateCustomerHandler update;
     public final RegisterVehicleHandler registerVehicle;
+    public final ChangeVehicleHandler changeVehicle;
     public final ListVehicleChoicesHandler vehicleChoices;
     public final AddVehicleBrandHandler addVehicleBrand;
     public final ShowCustomerOrdersHandler customerOrders = orders.customerOrders;
     public final ShowServiceBookHandler serviceBook;
 
     public CustomerCardTestWorkflow() {
+        var vehicleChanges =
+                new VehicleChanges(vehicleTypes, vehicleBrands, orders.session, orders.access, orders.clock);
         var changes = new CustomerChanges(customers, orders.session, orders.access);
         customers.visitsFrom(visits);
         find = new FindCustomersHandler(customers, vehicles, visits, orders.session, orders.access);
@@ -72,8 +77,8 @@ public class CustomerCardTestWorkflow {
         show = new ShowCustomerHandler(customers, vehicles, visits, orders.session, orders.access);
         register = new RegisterCustomerHandler(customers, changes);
         update = new UpdateCustomerHandler(customers, changes);
-        registerVehicle = new RegisterVehicleHandler(
-                vehicles, customers, vehicleTypes, vehicleBrands, orders.session, orders.access);
+        registerVehicle = new RegisterVehicleHandler(vehicles, customers, vehicleChanges);
+        changeVehicle = new ChangeVehicleHandler(vehicles, vehicleChanges);
         vehicleChoices = new ListVehicleChoicesHandler(vehicleTypes, vehicleBrands, orders.session, orders.access);
         addVehicleBrand = new AddVehicleBrandHandler(vehicleBrands, orders.session, orders.access);
         serviceBook = new ShowServiceBookHandler(vehicles, orders.queries, orders.session, orders.access, orders.clock);

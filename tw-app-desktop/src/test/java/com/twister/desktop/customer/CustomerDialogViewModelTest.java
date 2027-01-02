@@ -9,6 +9,7 @@ import com.twister.domain.customer.Customer;
 import com.twister.domain.customer.CustomerId;
 import com.twister.workflow.customer.CustomerCardTestWorkflow;
 import com.twister.workflow.customer.ShowCustomer;
+import com.twister.workflow.customer.UpdateCustomer;
 import com.twister.workflow.order.support.SwitchableActor;
 import org.junit.jupiter.api.Test;
 
@@ -46,6 +47,20 @@ class CustomerDialogViewModelTest {
         assertThat(model.errorKeyProperty().get()).isNull();
         assertThat(workflow.customers.findById(saved))
                 .contains(new Customer(saved, "Petrova", "Anna", null, "+375291234567", null));
+    }
+
+    @Test
+    void contactsChangedMeanwhileAreNotOverwritten() {
+        CustomerId anna = workflow.customer("Petrova", "Anna", "+375291234567");
+        model.edit(workflow.show.handle(new ShowCustomer(anna)));
+        workflow.update.handle(new UpdateCustomer(anna, 0, "Petrova", "Anna", null, "+375290000000", null));
+
+        model.patronymicProperty().set("Sergeevna");
+        model.save();
+
+        assertThat(model.errorKeyProperty().get()).isEqualTo("customer.stale");
+        assertThat(model.savedProperty().get()).isNull();
+        assertThat(workflow.customers.findById(anna).orElseThrow().phone()).isEqualTo("+375290000000");
     }
 
     @Test

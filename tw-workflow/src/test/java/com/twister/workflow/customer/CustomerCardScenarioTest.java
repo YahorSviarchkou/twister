@@ -35,7 +35,7 @@ class CustomerCardScenarioTest {
         assertThat(fresh.orderCount()).isZero();
         assertThat(fresh.lastVisit()).isNull();
 
-        workflow.update.handle(new UpdateCustomer(anna, "Petrova", "Anna", "Sergeevna", "+375291234567", "a@b.by"));
+        workflow.update.handle(new UpdateCustomer(anna, 0, "Petrova", "Anna", "Sergeevna", "+375291234567", "a@b.by"));
         VehicleId bike = workflow.vehicle(anna, "Merida Big.Nine");
         workflow.order(anna, bike, "Brakes squeal");
         workflow.orders.clock.advance(Duration.ofDays(3));
