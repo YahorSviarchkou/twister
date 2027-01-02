@@ -2,7 +2,8 @@
 version: 2
 updates:
   - package-ecosystem: gradle
-    directories: ["/", "/build-logic"]
+    # Covers build-logic too: it is an included build with the same version catalog.
+    directory: /
     target-branch: dev
     schedule:
       interval: monthly
@@ -14,7 +15,8 @@ updates:
       minor-and-patch:
         update-types: [minor, patch]
     ignore:
-      # Changed by hand with its licence texts, see gradle/libs.versions.toml and #256.
+      # The JavaFX version is changed by hand with its licence texts, see gradle/libs.versions.toml and #256. Its
+      # Gradle plugin may be updated like any other.
       - dependency-name: "org.openjfx:*"
 
   - package-ecosystem: github-actions
