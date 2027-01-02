@@ -11,6 +11,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
+import java.util.function.IntFunction;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javafx.geometry.Pos;
@@ -69,25 +71,60 @@ abstract class DocumentPages<D> {
 
     /**
      * @param width the printable width; slips on a roll take at most {@link #ROLL_WIDTH} of it
-     * @param height the printable height of an A4 page; slips are as long as their content
+     * @param height the printable height of a page; a slip may be longer, and the printer then refuses it
      * @param place puts each new page into a scene, before it is styled and laid out
      * @return the pages in printing order
      */
     public List<Region> build(D document, PaperFormat format, double width, double height, Consumer<Region> place) {
         return switch (format) {
             case A4 -> sheets(document, width, height, place);
-            case ROLL_80 ->
-                slips(document).stream()
-                        .map(slip -> laidOut(placed(slip, place), Math.min(width, ROLL_WIDTH)))
-                        .toList();
+            case ROLL_80 -> slips(document, Math.min(width, ROLL_WIDTH), height, place);
         };
     }
 
     /** The A4 pages, placed and laid out. */
     protected abstract List<Region> sheets(D document, double width, double height, Consumer<Region> place);
 
-    /** The slips of the roll, not placed yet. */
-    protected abstract List<Region> slips(D document);
+    /** The slips of the roll, placed and laid out. */
+    protected abstract List<Region> slips(D document, double width, double height, Consumer<Region> place);
+
+    /**
+     * Pages that each take the blocks that fit, the next one starting with the first that did not. A block higher than
+     * a whole page gets one of its own.
+     *
+     * @param blocks builds all blocks anew for each page, as a styled node must not move to another
+     * @param continued the line above the blocks of a later page, by the page's number
+     */
+    protected static List<VBox> paged(
+            Supplier<List<Node>> blocks,
+            IntFunction<Node> continued,
+            String style,
+            double width,
+            double height,
+            Consumer<Region> place) {
+        List<VBox> pages = new ArrayList<>();
+        int printed = 0;
+        int all = blocks.get().size();
+        while (printed < all) {
+            var page = new VBox();
+            page.getStyleClass().add(style);
+            if (printed > 0) {
+                page.getChildren().add(continued.apply(pages.size() + 1));
+            }
+            int head = page.getChildren().size();
+            page.getChildren().addAll(blocks.get().subList(printed, all));
+            laidOut(placed(page, place), width);
+            int fitting = (int) page.getChildren().stream()
+                            .takeWhile(block -> block.getBoundsInParent().getMaxY() <= height)
+                            .count()
+                    - head;
+            int taken = Math.max(1, fitting);
+            page.getChildren().remove(head + taken, page.getChildren().size());
+            pages.add(page);
+            printed += taken;
+        }
+        return pages;
+    }
 
     // When the page is too long, it is laid out wider and scaled down by as much: wider lines wrap less, so the scaled
     // page fits both ways.

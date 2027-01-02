@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.layout.HBox;
@@ -32,8 +33,10 @@ public class IntakePages extends DocumentPages<IntakeDocuments> {
     }
 
     @Override
-    protected List<Region> slips(IntakeDocuments documents) {
-        return List.of(rollReceipt(documents), rollTag(documents));
+    protected List<Region> slips(IntakeDocuments documents, double width, double height, Consumer<Region> place) {
+        return Stream.of(rollReceipt(documents), rollTag(documents))
+                .map(slip -> laidOut(placed(slip, place), width))
+                .toList();
     }
 
     private VBox sheetContent(IntakeDocuments documents) {

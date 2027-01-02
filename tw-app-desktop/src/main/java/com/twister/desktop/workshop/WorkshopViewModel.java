@@ -99,7 +99,25 @@ public class WorkshopViewModel {
         if (saving.isRunning()) {
             return;
         }
-        var command = new ChangeWorkshop(
+        ChangeWorkshop command = typed();
+        saving.run(
+                () -> change.handle(command),
+                stored -> {
+                    if (typed().equals(command)) {
+                        fill(stored);
+                    } else {
+                        // Typed on while it was stored: that stays for the next save.
+                        version = stored.version();
+                        errorKey.set(null);
+                    }
+                    doneKey.set(null);
+                    doneKey.set("workshopScreen.saved");
+                },
+                refused -> errorKey.set(refused.messageKey()));
+    }
+
+    private ChangeWorkshop typed() {
+        return new ChangeWorkshop(
                 name.get(),
                 address.get(),
                 phone.get(),
@@ -111,14 +129,6 @@ public class WorkshopViewModel {
                 paperFormat.get(),
                 currency.get(),
                 version);
-        saving.run(
-                () -> change.handle(command),
-                stored -> {
-                    fill(stored);
-                    doneKey.set(null);
-                    doneKey.set("workshopScreen.saved");
-                },
-                refused -> errorKey.set(refused.messageKey()));
     }
 
     // The policy decides from the roles in memory, as the menu does. Nobody signed in: the screen loads behind the

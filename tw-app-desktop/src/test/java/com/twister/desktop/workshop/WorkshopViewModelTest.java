@@ -197,4 +197,24 @@ class WorkshopViewModelTest {
                 .doesNotHaveDuplicates()
                 .isSorted();
     }
+
+    @Test
+    void whatIsTypedWhileItIsStoredStaysForTheNextSave() {
+        var held = new HeldBackground();
+        var slow = new WorkshopViewModel(workflow.show, workflow.change, new RolePermissions(), session, held);
+        slow.load();
+        held.finishAll();
+        slow.nameProperty().set("Velo");
+        slow.warrantyProperty().set("30 days");
+        slow.save();
+
+        slow.warrantyProperty().set("90 days");
+        held.finishAll();
+
+        assertThat(slow.warrantyProperty().get()).isEqualTo("90 days");
+        slow.save();
+        held.finishAll();
+        assertThat(slow.errorKeyProperty().get()).isNull();
+        assertThat(workflow.settings.load().details().warranty()).isEqualTo("90 days");
+    }
 }

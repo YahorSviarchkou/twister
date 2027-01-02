@@ -95,7 +95,9 @@ class WorkReceiptPagesTest {
             assertThat(texts)
                     .as(paper.name())
                     .contains("Total", "60.00", "Paid", "15.00", "Still to pay", "45.00", "Printed")
-                    .doesNotContain("Handed over", "Paid too much");
+                    // Nobody signs for a vehicle that is still here.
+                    .doesNotContain("Handed over", "Paid too much", "Handed over by")
+                    .noneMatch(text -> text.startsWith("By signing"));
         }
     }
 
@@ -137,6 +139,38 @@ class WorkReceiptPagesTest {
         assertThat(pages.getLast()).contains("Warranty", "Handed over by");
     }
 
+    @Test
+    void aWarrantyOfManyLinesGoesOnInItsOwnSizeInsteadOfShrinking() throws Exception {
+        String lines = "Twenty characters ok\n".repeat(180);
+        WorkReceipt receipt = receipt(BYN, HANDED_OVER, List.of(BRAKES), new Balance(Money.ZERO, Money.ZERO), lines);
+        List<Region> pages = onFx(() -> pages(Locale.US).build(receipt, PaperFormat.A4, A4_WIDTH, A4_HEIGHT));
+
+        assertThat(pages)
+                .hasSizeGreaterThan(1)
+                .allSatisfy(page -> assertThat(page.getTransforms()).isEmpty());
+        assertThat(pages.stream().flatMap(page -> texts(page).stream()))
+                .filteredOn("Twenty characters ok"::equals)
+                .hasSize(180);
+    }
+
+    // Some drivers offer the 80 mm roll only as sheets of 297 mm.
+    @Test
+    void aLongSlipGoesOnWhereTheDriverLimitsItsLength() throws Exception {
+        double paper = 297 * IntakePages.POINTS_PER_MM;
+        WorkReceipt receipt =
+                receipt(BYN, HANDED_OVER, Collections.nCopies(30, BRAKES), new Balance(new Money(1_000), Money.ZERO));
+        List<Region> slips =
+                onFx(() -> pages(Locale.US).build(receipt, PaperFormat.ROLL_80, IntakePages.ROLL_WIDTH, paper));
+        List<Region> endless = onFx(
+                () -> pages(Locale.US).build(receipt, PaperFormat.ROLL_80, IntakePages.ROLL_WIDTH, Double.MAX_VALUE));
+
+        assertThat(endless).hasSize(1);
+        assertThat(slips).hasSizeGreaterThan(1).noneMatch(slip -> FxPrinters.isCut(slip.getHeight(), paper));
+        assertThat(slips.stream().flatMap(slip -> texts(slip).stream()))
+                .filteredOn("Колодки Shimano B05S"::equals)
+                .hasSize(30);
+    }
+
     // The widest amounts an order may have keep to their columns and the slip.
     @Test
     void theHighestAmountsAreNotCutShort() throws Exception {
@@ -167,8 +201,17 @@ class WorkReceiptPagesTest {
 
     private static WorkReceipt receipt(
             Currency currency, LocalDateTime handedOverAt, List<WorkReceipt.Job> jobs, Balance balance) {
+        return receipt(currency, handedOverAt, jobs, balance, "30 дней на работы.");
+    }
+
+    private static WorkReceipt receipt(
+            Currency currency,
+            LocalDateTime handedOverAt,
+            List<WorkReceipt.Job> jobs,
+            Balance balance,
+            String warranty) {
         return new WorkReceipt(
-                new WorkshopDetails("Спица", null, null, null, null, null, null, "30 дней на работы."),
+                new WorkshopDetails("Спица", null, null, null, null, null, null, warranty),
                 PaperFormat.A4,
                 currency,
                 new OrderNumber(2026, 12),

@@ -22,7 +22,8 @@ import javafx.scene.text.TextAlignment;
 
 /**
  * The receipt of the completed work: the jobs with their parts, the diagnosis, the total and what was paid. On A4 a
- * long list goes on over several pages; on an 80 mm roll it is one slip.
+ * long list goes on over several pages; on an 80 mm roll it is one slip, or several when the driver limits its length. The signatures
+ * come with the handover they confirm.
  */
 public class WorkReceiptPages extends DocumentPages<WorkReceipt> {
 
@@ -38,38 +39,27 @@ public class WorkReceiptPages extends DocumentPages<WorkReceipt> {
         counts = NumberFormat.getIntegerInstance(messages.locale());
     }
 
-    // A page takes the blocks that fit, and the next one starts with the first that did not. Blocks are built anew for
-    // each page, as a styled node must not move to another.
     @Override
     protected List<Region> sheets(WorkReceipt receipt, double width, double height, Consumer<Region> place) {
-        List<Region> pages = new ArrayList<>();
-        int printed = 0;
-        int all = blocks(receipt).size();
-        while (printed < all) {
-            var page = new VBox();
-            if (printed > 0) {
-                page.getChildren()
-                        .add(text(
-                                messages.get(
-                                        "print.work.continued",
-                                        receipt.number().toString(),
-                                        counts.format(pages.size() + 1L)),
-                                "tw-print-muted"));
-            }
-            int head = page.getChildren().size();
-            page.getChildren().addAll(blocks(receipt).subList(printed, all));
-            laidOut(placed(page, place), width);
-            int fitting = (int) page.getChildren().stream()
-                            .takeWhile(block -> block.getBoundsInParent().getMaxY() <= height)
-                            .count()
-                    - head;
-            // A block higher than a whole page is scaled down to one.
-            int taken = Math.max(1, fitting);
-            page.getChildren().remove(head + taken, page.getChildren().size());
-            pages.add(fitted(page, width, height));
-            printed += taken;
-        }
-        return pages;
+        return paged(() -> blocks(receipt), page -> continued(receipt, page), "tw-print-list", width, height, place)
+                .stream()
+                .map(page -> fitted(page, width, height))
+                .toList();
+    }
+
+    // Some drivers offer the roll only in sheets of 297 mm: the receipt then goes on over several.
+    @Override
+    protected List<Region> slips(WorkReceipt receipt, double width, double height, Consumer<Region> place) {
+        return paged(() -> slipBlocks(receipt), page -> continued(receipt, page), "tw-print-slip", width, height, place)
+                .stream()
+                .map(page -> laidOut(page, width))
+                .toList();
+    }
+
+    private Node continued(WorkReceipt receipt, int page) {
+        return text(
+                messages.get("print.work.continued", receipt.number().toString(), counts.format(page)),
+                "tw-print-muted");
     }
 
     private List<Node> blocks(WorkReceipt receipt) {
@@ -95,16 +85,17 @@ public class WorkReceiptPages extends DocumentPages<WorkReceipt> {
             blocks.add(charge(messages.get("print.work.diagnosis"), receipt.diagnosisFee()));
         }
         blocks.add(totals(receipt));
-        if (receipt.warranty() != null) {
-            blocks.add(spaced(note("print.work.warranty", receipt.warranty())));
+        List<Node> warranty = warranty(receipt);
+        warranty.stream().limit(1).forEach(WorkReceiptPages::spaced);
+        blocks.addAll(warranty);
+        if (receipt.handedOverAt() != null) {
+            blocks.add(spaced(sheetSignatures(
+                    "print.work.signature.agree", "print.work.signature.workshop", "print.signature.customer")));
         }
-        blocks.add(spaced(sheetSignatures(
-                "print.work.signature.agree", "print.work.signature.workshop", "print.signature.customer")));
         return blocks;
     }
 
-    @Override
-    protected List<Region> slips(WorkReceipt receipt) {
+    private List<Node> slipBlocks(WorkReceipt receipt) {
         List<Node> parts = new ArrayList<>(slipHead(receipt.workshop(), "print.work.title", receipt.number()));
         parts.add(rule("tw-print-dashed"));
         fields(receipt).stream().map(this::slipField).forEach(parts::add);
@@ -125,14 +116,27 @@ public class WorkReceiptPages extends DocumentPages<WorkReceipt> {
                     line(text(messages.get("print.work.diagnosis"), "tw-print-strong"), money(receipt.diagnosisFee())));
         }
         parts.add(totals(receipt));
-        if (receipt.warranty() != null) {
-            parts.add(note("print.work.warranty", receipt.warranty()));
+        parts.addAll(warranty(receipt));
+        if (receipt.handedOverAt() != null) {
+            var signatures = new VBox(slipSignatures(
+                            "print.work.signature.agree", "print.work.signature.workshop", "print.signature.customer")
+                    .toArray(Node[]::new));
+            signatures.getStyleClass().add("tw-print-slip");
+            parts.add(signatures);
         }
-        parts.addAll(slipSignatures(
-                "print.work.signature.agree", "print.work.signature.workshop", "print.signature.customer"));
-        var slip = new VBox(parts.toArray(Node[]::new));
-        slip.getStyleClass().add("tw-print-slip");
-        return List.of(slip);
+        return parts;
+    }
+
+    // A block for each line, so that a long text goes on over the page.
+    private List<Node> warranty(WorkReceipt receipt) {
+        if (receipt.warranty() == null) {
+            return List.of();
+        }
+        List<String> lines = receipt.warranty().lines().toList();
+        List<Node> blocks = new ArrayList<>();
+        blocks.add(note("print.work.warranty", lines.getFirst()));
+        lines.stream().skip(1).map(line -> text(line, "tw-print-small")).forEach(blocks::add);
+        return blocks;
     }
 
     private List<Field> fields(WorkReceipt receipt) {

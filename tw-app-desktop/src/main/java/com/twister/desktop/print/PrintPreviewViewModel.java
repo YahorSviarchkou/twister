@@ -72,10 +72,7 @@ public class PrintPreviewViewModel {
         workshopMissing = Bindings.createBooleanBinding(
                 () -> document.get() != null && document.get().workshop() == null, document);
         currencyMissing = Bindings.createBooleanBinding(
-                () -> document.get() != null
-                        && document.get().workshop() != null
-                        && document.get().currencyMissing(),
-                document);
+                () -> document.get() != null && document.get().currencyMissing(), document);
         canPrint = document.isNotNull().and(printer.isNotNull());
         printer.addListener((observable, before, now) -> checkRoll());
         paperFormat.addListener((observable, before, now) -> checkRoll());
