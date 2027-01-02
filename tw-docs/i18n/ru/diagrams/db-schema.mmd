@@ -1,4 +1,4 @@
-%% Основные таблицы SQLite до V17 (ADR 0009). Таблицы STRICT, UUID как текст, деньги в минимальных единицах,
+%% Основные таблицы SQLite до V17 и stock_movements из V24 (ADR 0009). Таблицы STRICT, UUID как текст, деньги в минимальных единицах,
 %% отметки времени как текст в UTC. Колонки аудита (created_at, created_by, updated_at, updated_by) опущены.
 %% repair_orders.subject_id хранит идентификатор техники без внешнего ключа (ADR 0005).
 erDiagram
@@ -12,6 +12,8 @@ erDiagram
   work_items ||--|{ work_item_status_changes : "история"
   service_types ||--o{ work_items : "цена по"
   spares ||--o{ work_item_parts : "берётся из"
+  spares ||--o{ stock_movements : "движения"
+  work_items ||--o{ stock_movements : "берёт и возвращает"
   user_accounts ||--o{ user_account_roles : "содержит"
   user_accounts ||--o{ order_status_changes : "изменил"
   user_accounts ||--o{ access_events : "относится к"
@@ -93,6 +95,15 @@ erDiagram
     text spare_name
     integer quantity
     integer unit_price
+  }
+  stock_movements {
+    integer id PK
+    integer spare_id FK
+    text work_item_id FK
+    integer change "минус: списано"
+    integer missing "сколько не хватило"
+    text moved_by FK
+    text moved_at
   }
   work_item_status_changes {
     text work_item_id PK, FK
