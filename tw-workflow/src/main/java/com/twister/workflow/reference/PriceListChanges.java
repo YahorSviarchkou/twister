@@ -41,7 +41,7 @@ class PriceListChanges {
      * @throws DomainException if the name or price is missing, a text is too long or another service has the same name in any case
      */
     ServiceType checked(ServiceType base, String name, String description, Money price) {
-        String cleanName = Names.required("serviceType", name);
+        String cleanName = Names.required("serviceType", name, base.getName());
         if (price == null) {
             throw new DomainException("serviceType.price.missing");
         }
@@ -57,7 +57,7 @@ class PriceListChanges {
         }
         return base.toBuilder()
                 .name(cleanName)
-                .description(Names.description("serviceType", description))
+                .description(Names.description("serviceType", description, base.getDescription()))
                 .price(Prices.toDecimal(price.withinLimit()))
                 .build();
     }

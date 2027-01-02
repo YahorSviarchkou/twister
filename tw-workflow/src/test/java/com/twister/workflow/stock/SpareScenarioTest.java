@@ -8,6 +8,7 @@ import com.twister.domain.access.Role;
 import com.twister.domain.access.UserId;
 import com.twister.domain.reference.Spare;
 import com.twister.domain.shared.Money;
+import com.twister.payload.SpareFilter;
 import com.twister.workflow.access.AccessTestWorkflow;
 import com.twister.workflow.shared.NotFoundException;
 import java.math.BigDecimal;
@@ -54,6 +55,21 @@ class SpareScenarioTest {
         assertThat(workflow.list.handle(new ListSpares("колодки")))
                 .extracting(SpareRow::name)
                 .containsExactly("Колодки B01S");
+    }
+
+    @Test
+    void theStockOfASpareStoredWithALongDescriptionCanBeCorrected() {
+        String page = "d".repeat(2_000);
+        var stored = Spare.builder().name("Chain").description(page).build();
+        workflow.spares.save(stored);
+        long chain =
+                workflow.spares.find(SpareFilter.builder().build()).getFirst().getId();
+
+        workflow.change.handle(new ChangeSpare(chain, "Chain", null, null, page, new Money(1), count(3, 0)));
+
+        assertThat(workflow.spares.findById(chain).orElseThrow())
+                .returns(3, Spare::getWarehouseQuantity)
+                .returns(page, Spare::getDescription);
     }
 
     @Test

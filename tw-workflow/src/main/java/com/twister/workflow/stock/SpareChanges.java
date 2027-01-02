@@ -56,7 +56,7 @@ class SpareChanges {
      *     name in any case, or the type or brand does not exist
      */
     Spare checked(Spare base, SpareDetails details) {
-        String name = Names.required("spare", details.name());
+        String name = Names.required("spare", details.name(), base.getName());
         if (details.price() == null) {
             throw new DomainException("spare.price.missing");
         }
@@ -76,7 +76,7 @@ class SpareChanges {
                 .name(name)
                 .type(type(details.typeId()))
                 .brand(brand(details.brandId()))
-                .description(Names.description("spare", details.description()))
+                .description(Names.description("spare", details.description(), base.getDescription()))
                 .price(Prices.toDecimal(details.price().withinLimit()))
                 .warehouseQuantity(details.stockQuantity())
                 .build();

@@ -24,7 +24,7 @@ public class AddSpareTypeHandler {
      */
     public SpareChoice handle(AddSpareType command) {
         changes.requireManager();
-        String name = Names.required("spareType", command.name());
+        String name = Names.required("spareType", command.name(), null);
         if (Names.taken(types.findAll(), SpareType::getId, SpareType::getName, name, null)) {
             throw new DomainException("spareType.name.taken", name);
         }

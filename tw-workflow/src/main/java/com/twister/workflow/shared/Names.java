@@ -22,11 +22,12 @@ public final class Names {
     /**
      * A name typed for an item of a catalogue, without surrounding blanks.
      *
+     * @param stored the name the item has now, kept at any length; {@code null} for a new item
      * @param what the kind of item, for example {@code spare}
      * @throws DomainException {@code <what>.name.missing} or {@code <what>.name.tooLong}
      */
-    public static String required(String what, String typed) {
-        String name = Texts.limited(typed, NAME_MAX, what + ".name.tooLong");
+    public static String required(String what, String typed, String stored) {
+        String name = Texts.limited(typed, stored, NAME_MAX, what + ".name.tooLong");
         if (name == null) {
             throw new DomainException(what + ".name.missing");
         }
@@ -36,10 +37,11 @@ public final class Names {
     /**
      * A description typed for an item of a catalogue, {@code null} for a blank one.
      *
+     * @param stored the description the item has now, kept at any length; {@code null} for none
      * @throws DomainException {@code <what>.description.tooLong}
      */
-    public static String description(String what, String typed) {
-        return Texts.limited(typed, DESCRIPTION_MAX, what + ".description.tooLong");
+    public static String description(String what, String typed, String stored) {
+        return Texts.limited(typed, stored, DESCRIPTION_MAX, what + ".description.tooLong");
     }
 
     /**

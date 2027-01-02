@@ -185,6 +185,26 @@ class CustomerIntakeScenarioTest {
     }
 
     @Test
+    void thePhoneOfACustomerStoredWithALongNameCanBeChanged() {
+        String longName = "я".repeat(200);
+        CustomerId anna = CustomerId.newId();
+        workflow.customers.save(new Customer(anna, "Petrova", longName, null, null, null, 0));
+
+        workflow.update.handle(new UpdateCustomer(
+                anna,
+                workflow.customers.findById(anna).orElseThrow().version(),
+                "Petrova",
+                longName,
+                null,
+                "+375291234567",
+                null));
+
+        assertThat(workflow.customers.findById(anna).orElseThrow())
+                .returns("+375291234567", Customer::phone)
+                .returns(longName, Customer::name);
+    }
+
+    @Test
     void updateFromAnOutdatedCopyIsRefused() {
         CustomerId anna = register("Petrova", "Anna", null, "+375291234567");
         workflow.update.handle(new UpdateCustomer(anna, 0, "Ivanova", "Anna", null, "+375291234567", null));
