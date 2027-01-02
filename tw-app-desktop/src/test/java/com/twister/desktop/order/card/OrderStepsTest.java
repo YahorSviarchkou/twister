@@ -22,6 +22,7 @@ import com.twister.workflow.order.ApproveEstimate;
 import com.twister.workflow.order.CloseWithoutRepair;
 import com.twister.workflow.order.DeclineEstimate;
 import com.twister.workflow.order.OpenOrder;
+import com.twister.workflow.order.ReturnToDiagnosis;
 import com.twister.workflow.order.SubmitEstimate;
 import com.twister.workflow.order.support.SwitchableActor;
 import com.twister.workflow.order.support.TestWorkflow;
@@ -118,6 +119,33 @@ class OrderStepsTest {
                 .containsExactly(
                         new OrderStep(APPROVAL, DONE, workflow.clock.instant(), "Owner", false),
                         new OrderStep(IN_PROGRESS, CURRENT, workflow.clock.instant(), "Owner", false));
+    }
+
+    @Test
+    void backInDiagnosisTheStepsSkippedWithoutRepairAreAheadAgain() {
+        var id = workflow.diagnosedOrder();
+        workflow.closeWithoutRepair.handle(new CloseWithoutRepair(id));
+        advance();
+        workflow.returnToDiagnosis.handle(
+                new ReturnToDiagnosis(id, workflow.stored(id).version(), "Agreed after all"));
+
+        assertThat(steps(id))
+                .extracting(OrderStep::state)
+                .containsExactly(DONE, CURRENT, FUTURE, FUTURE, FUTURE, FUTURE);
+        assertThat(steps(id).get(1).at()).isEqualTo(workflow.clock.instant());
+    }
+
+    @Test
+    void anEstimateSubmittedAgainShowsItsOwnApprovalStepNotTheWithdrawnOne() {
+        var id = estimateInApproval();
+        advance();
+        workflow.returnToDiagnosis.handle(
+                new ReturnToDiagnosis(id, workflow.stored(id).version(), "Wrong price"));
+        workflow.approveWithoutCallBelow(1_000_000);
+        advance();
+        workflow.submitEstimate.handle(new SubmitEstimate(id));
+
+        assertThat(steps(id).get(2)).isEqualTo(new OrderStep(APPROVAL, DONE, workflow.clock.instant(), "Owner", false));
     }
 
     @Test

@@ -10,6 +10,7 @@ stateDiagram-v2
   InProgress --> WaitingForParts: part missing during work
   WaitingForParts --> InProgress: parts arrived
   InProgress --> Done: finish work
+  Done --> InProgress: reopen (reason, until the handover)
   Created --> Cancelled
   WaitingForParts --> Cancelled
   InProgress --> Cancelled

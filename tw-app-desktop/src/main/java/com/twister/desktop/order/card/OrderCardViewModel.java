@@ -32,6 +32,10 @@ import com.twister.workflow.order.RecordCustomerTold;
 import com.twister.workflow.order.RecordCustomerToldHandler;
 import com.twister.workflow.order.RecordDiagnosis;
 import com.twister.workflow.order.RecordDiagnosisHandler;
+import com.twister.workflow.order.ReopenWorkItem;
+import com.twister.workflow.order.ReopenWorkItemHandler;
+import com.twister.workflow.order.ReturnToDiagnosis;
+import com.twister.workflow.order.ReturnToDiagnosisHandler;
 import com.twister.workflow.order.StartDiagnosis;
 import com.twister.workflow.order.StartDiagnosisHandler;
 import com.twister.workflow.order.SubmitEstimate;
@@ -82,6 +86,7 @@ public class OrderCardViewModel {
             OrderAction.START_DIAGNOSIS, Permission.ORDER_DIAGNOSE,
             OrderAction.SUBMIT_ESTIMATE, Permission.ORDER_DIAGNOSE,
             OrderAction.CLOSE_WITHOUT_REPAIR, Permission.ORDER_DIAGNOSE,
+            OrderAction.RETURN_TO_DIAGNOSIS, Permission.ORDER_RETURN_TO_DIAGNOSIS,
             OrderAction.APPROVE_ESTIMATE, Permission.ORDER_APPROVE_ESTIMATE,
             OrderAction.DECLINE_ESTIMATE, Permission.ORDER_APPROVE_ESTIMATE,
             OrderAction.CANCEL, Permission.ORDER_CANCEL,
@@ -109,8 +114,10 @@ public class OrderCardViewModel {
     private final SubmitEstimateHandler submitEstimate;
     private final CloseWithoutRepairHandler closeWithoutRepair;
     private final DeclineEstimateHandler declineEstimate;
+    private final ReturnToDiagnosisHandler returnToDiagnosis;
     private final CancelOrderHandler cancel;
     private final ChangeWorkItemStatusHandler changeWorkItem;
+    private final ReopenWorkItemHandler reopenWorkItem;
     private final RecordCustomerToldHandler recordTold;
     private final CurrentActor actor;
     private final AccessPolicy access;
@@ -148,8 +155,10 @@ public class OrderCardViewModel {
             SubmitEstimateHandler submitEstimate,
             CloseWithoutRepairHandler closeWithoutRepair,
             DeclineEstimateHandler declineEstimate,
+            ReturnToDiagnosisHandler returnToDiagnosis,
             CancelOrderHandler cancel,
             ChangeWorkItemStatusHandler changeWorkItem,
+            ReopenWorkItemHandler reopenWorkItem,
             RecordCustomerToldHandler recordTold,
             CurrentActor actor,
             AccessPolicy access,
@@ -161,8 +170,10 @@ public class OrderCardViewModel {
         this.submitEstimate = submitEstimate;
         this.closeWithoutRepair = closeWithoutRepair;
         this.declineEstimate = declineEstimate;
+        this.returnToDiagnosis = returnToDiagnosis;
         this.cancel = cancel;
         this.changeWorkItem = changeWorkItem;
+        this.reopenWorkItem = reopenWorkItem;
         this.recordTold = recordTold;
         this.actor = actor;
         this.access = access;
@@ -332,6 +343,17 @@ public class OrderCardViewModel {
     }
 
     /**
+     * Takes an estimate nobody approved, or an order closed without repair, back to the diagnosis.
+     *
+     * @param expectedVersion the version of the card the user confirmed on
+     */
+    public void returnToDiagnosis(long expectedVersion, String reason) {
+        act(
+                id -> returnToDiagnosis.handle(new ReturnToDiagnosis(id, expectedVersion, reason)),
+                loaded -> doneKey.set("orderCard.returnedToDiagnosis"));
+    }
+
+    /**
      * Cancels the order and its open work items; the reason goes into the history.
      *
      * @param expectedVersion the version of the card the user confirmed on
@@ -369,6 +391,16 @@ public class OrderCardViewModel {
                 id -> changeWorkItem.handle(
                         new ChangeWorkItemStatus(id, item.id(), item.status(), action, expectedVersion)),
                 loaded -> {});
+    }
+
+    /** Takes a finished item back into work, as {@link #changeItem(ShownItem, WorkItemAction)} moves it. */
+    public void reopenItem(ShownItem shown, String reason) {
+        if (shown.orderId().equals(orderId)) {
+            act(
+                    id -> reopenWorkItem.handle(
+                            new ReopenWorkItem(id, shown.item().id(), shown.version(), reason)),
+                    loaded -> doneKey.set("orderCard.item.reopened"));
+        }
     }
 
     /**

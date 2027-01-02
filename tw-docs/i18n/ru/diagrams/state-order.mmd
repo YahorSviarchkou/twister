@@ -15,13 +15,16 @@ stateDiagram-v2
   Diagnosis --> Ready: ремонт не нужен (диагностика, работ нет)
   Approval --> InProgress: клиент согласовал / сумма ниже порога
   Approval --> Ready: клиент отказался (работы отменены, в счёт идёт диагностика)
+  Approval --> Diagnosis: смета возвращена (с причиной)
+  Ready --> Diagnosis: закрыт без ремонта по ошибке или клиент передумал (с причиной)
   InProgress --> WaitingForParts: все открытые работы ждут запчастей (автоматически)
   WaitingForParts --> InProgress: открытых работ нет или часть уже не ждёт (автоматически)
   InProgress --> Ready: все активные работы выполнены и нет ожидающих предложений (автоматически)
+  Ready --> InProgress: выполненная работа возвращена (автоматически)
   Ready --> HandedOver: выдача (долг требует причины)
   Accepted --> Cancelled
   Diagnosis --> Cancelled
-  Approval --> Cancelled: клиент отказался
+  Approval --> Cancelled
   InProgress --> Cancelled
   WaitingForParts --> Cancelled
   HandedOver --> [*]

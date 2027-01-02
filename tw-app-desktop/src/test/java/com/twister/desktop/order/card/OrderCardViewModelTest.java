@@ -411,12 +411,16 @@ class OrderCardViewModelTest {
 
         assertThat(card().order().status()).isEqualTo(OrderStatus.APPROVAL);
         assertThat(model.doneKeyProperty().get()).isEqualTo("orderCard.estimate.submitted");
-        assertThat(model.actions()).isEmpty();
+        assertThat(model.actions()).containsExactly(OrderAction.RETURN_TO_DIAGNOSIS);
 
         workflow.session.switchTo(SwitchableActor.FRONT_DESK);
         model.reload();
         assertThat(model.actions())
-                .containsExactly(OrderAction.DECLINE_ESTIMATE, OrderAction.APPROVE_ESTIMATE, OrderAction.CANCEL);
+                .containsExactly(
+                        OrderAction.RETURN_TO_DIAGNOSIS,
+                        OrderAction.DECLINE_ESTIMATE,
+                        OrderAction.APPROVE_ESTIMATE,
+                        OrderAction.CANCEL);
 
         var dialog = approveDialog();
         dialog.prepare(card());
@@ -523,7 +527,7 @@ class OrderCardViewModelTest {
 
         assertThat(onlyItem().status()).isEqualTo(WorkItemStatus.DONE);
         assertThat(card().order().status()).isEqualTo(OrderStatus.READY);
-        assertThat(model.itemActions(onlyItem())).isEmpty();
+        assertThat(model.itemActions(onlyItem())).containsExactly(WorkItemAction.REOPEN);
         // The order became ready because the item was done: the order's step is the newest.
         assertThat(model.history())
                 .first()
@@ -589,7 +593,11 @@ class OrderCardViewModelTest {
         workflow.session.switchTo(SwitchableActor.FRONT_DESK);
         model.open(id);
         assertThat(model.actions())
-                .containsExactly(OrderAction.DECLINE_ESTIMATE, OrderAction.APPROVE_ESTIMATE, OrderAction.CANCEL);
+                .containsExactly(
+                        OrderAction.RETURN_TO_DIAGNOSIS,
+                        OrderAction.DECLINE_ESTIMATE,
+                        OrderAction.APPROVE_ESTIMATE,
+                        OrderAction.CANCEL);
 
         later();
         model.declineEstimate(card().order().version(), "Too expensive");
@@ -597,7 +605,41 @@ class OrderCardViewModelTest {
         assertThat(card().order().status()).isEqualTo(OrderStatus.READY);
         assertThat(onlyItem().status()).isEqualTo(WorkItemStatus.CANCELLED);
         assertThat(model.doneKeyProperty().get()).isEqualTo("orderCard.closed");
+        assertThat(model.actions()).containsExactly(OrderAction.RETURN_TO_DIAGNOSIS, OrderAction.HAND_OVER);
+
+        later();
+        model.returnToDiagnosis(card().order().version(), "Agreed after all");
+
+        assertThat(card().order().status()).isEqualTo(OrderStatus.DIAGNOSIS);
+        assertThat(model.doneKeyProperty().get()).isEqualTo("orderCard.returnedToDiagnosis");
+        assertThat(model.history().getFirst().note()).isEqualTo("Agreed after all");
+    }
+
+    @Test
+    void aFinishedItemGoesBackToWorkFromItsMenuWithAReason() {
+        OrderId id = workflow.diagnosedOrder();
+        WorkItemId item = workflow.addItem(id, 50_00);
+        workflow.submitEstimate.handle(new SubmitEstimate(id));
+        workflow.approveEstimate.handle(
+                new ApproveEstimate(id, workflow.stored(id).version(), ApprovalChannel.PHONE, "Anna"));
+        workflow.move(id, item, WorkItemAction.START);
+        workflow.move(id, item, WorkItemAction.FINISH);
+        workflow.session.switchTo(SwitchableActor.FRONT_DESK);
+        model.open(id);
+        assertThat(model.itemActions(onlyItem())).isEmpty();
         assertThat(model.actions()).containsExactly(OrderAction.HAND_OVER);
+
+        workflow.session.switchTo(SwitchableActor.MECHANIC);
+        model.reload();
+        assertThat(model.itemControls(onlyItem()))
+                .isEqualTo(new OrderCardViewModel.ItemControls(false, null, List.of(WorkItemAction.REOPEN)));
+        later();
+        model.reopenItem(OrderCardViewModel.ShownItem.on(card(), onlyItem()), "Still squeaks");
+
+        assertThat(card().order().status()).isEqualTo(OrderStatus.IN_PROGRESS);
+        assertThat(onlyItem().status()).isEqualTo(WorkItemStatus.IN_PROGRESS);
+        assertThat(model.doneKeyProperty().get()).isEqualTo("orderCard.item.reopened");
+        assertThat(model.history()).extracting(HistoryLine::note).contains("Still squeaks");
     }
 
     @Test
@@ -609,7 +651,7 @@ class OrderCardViewModelTest {
 
         model.open(id);
 
-        assertThat(model.actions()).isEmpty();
+        assertThat(model.actions()).containsExactly(OrderAction.RETURN_TO_DIAGNOSIS);
     }
 
     @Test
@@ -652,11 +694,11 @@ class OrderCardViewModelTest {
 
         assertThat(card().order().status()).isEqualTo(OrderStatus.READY);
         assertThat(model.doneKeyProperty().get()).isEqualTo("orderCard.closed");
-        assertThat(model.actions()).isEmpty();
+        assertThat(model.actions()).containsExactly(OrderAction.RETURN_TO_DIAGNOSIS);
 
         workflow.session.switchTo(SwitchableActor.FRONT_DESK);
         model.reload();
-        assertThat(model.actions()).containsExactly(OrderAction.HAND_OVER);
+        assertThat(model.actions()).containsExactly(OrderAction.RETURN_TO_DIAGNOSIS, OrderAction.HAND_OVER);
 
         workflow.handOver(id);
         model.handedOver();
@@ -1477,8 +1519,10 @@ class OrderCardViewModelTest {
                 workflow.submitEstimate,
                 workflow.closeWithoutRepair,
                 workflow.declineEstimate,
+                workflow.returnToDiagnosis,
                 workflow.cancel,
                 workflow.changeWorkItem,
+                workflow.reopenWorkItem,
                 workflow.recordCustomerTold,
                 workflow.session,
                 workflow.access,

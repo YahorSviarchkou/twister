@@ -251,6 +251,12 @@ public class InMemoryOrderQueries implements OrderQueries {
                 order.status() == OrderStatus.READY
                         ? activities(order, CustomerTold.class)
                                 .map(CustomerTold::at)
+                                .filter(at -> order.history().stream()
+                                        .filter(change -> change.from() == OrderStatus.READY)
+                                        .reduce((earlier, later) -> later)
+                                        .map(StatusChange::at)
+                                        .filter(reopened -> !at.isAfter(reopened))
+                                        .isEmpty())
                                 .reduce((earlier, later) -> later)
                                 .orElse(null)
                         : null,

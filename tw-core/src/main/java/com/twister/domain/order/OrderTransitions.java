@@ -7,6 +7,8 @@ import static com.twister.domain.order.OrderAction.DECLINE_ESTIMATE;
 import static com.twister.domain.order.OrderAction.FINISH;
 import static com.twister.domain.order.OrderAction.HAND_OVER;
 import static com.twister.domain.order.OrderAction.PARTS_ARRIVED;
+import static com.twister.domain.order.OrderAction.REOPEN;
+import static com.twister.domain.order.OrderAction.RETURN_TO_DIAGNOSIS;
 import static com.twister.domain.order.OrderAction.START_DIAGNOSIS;
 import static com.twister.domain.order.OrderAction.SUBMIT_ESTIMATE;
 import static com.twister.domain.order.OrderAction.WAIT_FOR_PARTS;
@@ -25,8 +27,8 @@ import com.twister.domain.shared.fsm.StateMachine;
 import java.util.EnumSet;
 
 /**
- * The order status table from tw-docs/diagrams/state-order.mmd (tw-docs/adr/0005). WAIT_FOR_PARTS, PARTS_ARRIVED and
- * FINISH follow from the work items ({@link RepairOrder}); no user fires them.
+ * The order status table from tw-docs/diagrams/state-order.mmd (tw-docs/adr/0005). WAIT_FOR_PARTS, PARTS_ARRIVED,
+ * FINISH and REOPEN follow from the work items ({@link RepairOrder}); no user fires them.
  */
 final class OrderTransitions {
 
@@ -48,6 +50,11 @@ final class OrderTransitions {
                     .guard(require(RepairOrder::hasActiveItems, "order.estimate.empty"))
                     .on(APPROVAL, DECLINE_ESTIMATE)
                     .to(READY)
+                    .on(APPROVAL, RETURN_TO_DIAGNOSIS)
+                    .to(DIAGNOSIS)
+                    .on(READY, RETURN_TO_DIAGNOSIS)
+                    .to(DIAGNOSIS)
+                    .guard(require(order -> order.approval().isEmpty(), "order.return.repaired"))
                     .on(IN_PROGRESS, WAIT_FOR_PARTS)
                     .to(WAITING_FOR_PARTS)
                     .guard(require(RepairOrder::allOpenItemsWaiting, "order.items.notWaiting"))
@@ -57,6 +64,9 @@ final class OrderTransitions {
                     .on(IN_PROGRESS, FINISH)
                     .to(READY)
                     .guard(require(RepairOrder::workComplete, "order.items.notDone"))
+                    .on(READY, REOPEN)
+                    .to(IN_PROGRESS)
+                    .guard(require(order -> !order.workComplete(), "order.items.allDone"))
                     .on(READY, HAND_OVER)
                     .to(HANDED_OVER)
                     .onAnyOf(EnumSet.of(ACCEPTED, DIAGNOSIS, APPROVAL, IN_PROGRESS, WAITING_FOR_PARTS), CANCEL)

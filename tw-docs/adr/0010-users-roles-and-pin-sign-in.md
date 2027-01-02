@@ -15,6 +15,7 @@
 - **Amended:** 2026-12-13 for #153: the sign-in mode is shown and switched in Settings, in its Sign-in section; the Staff screen shows only a short notice with a link to Settings while PIN sign-in is off (see "Sign-in mode" below).
 - **Amended:** 2026-12-24 while implementing #159: the summary of the orders (ShowSummary) joins the matrix with `ORDER_VIEW` (every role); it is the first allowed screen of every role.
 - **Amended:** 2027-01-01 while implementing #250: changes of who is an owner are confirmed with the PIN of the owner who makes them, and every change of a staff account is recorded (see "Changes of staff accounts" below).
+- **Amended:** 2027-01-02 while implementing #230: ReopenWorkItem joins `WORK_ITEM_CHANGE`, and ReturnToDiagnosis joins the matrix with `ORDER_RETURN_TO_DIAGNOSIS` (every role), as a wrong estimate is noticed by the mechanic or while the front desk talks to the customer.
 
 ## Context
 
@@ -33,8 +34,9 @@ We will have staff accounts with fixed roles, sign-in by PIN and a role-based pe
   | AcceptOrder, ChangeDueDate | `ORDER_ACCEPT` | yes | yes | no |
   | StartDiagnosis, RecordDiagnosis, AddWorkItem, SubmitEstimate, CloseWithoutRepair | `ORDER_DIAGNOSE` | yes | no | yes |
   | ApproveEstimate, DeclineEstimate | `ORDER_APPROVE_ESTIMATE` | yes | yes | no |
+  | ReturnToDiagnosis | `ORDER_RETURN_TO_DIAGNOSIS` | yes | yes | yes |
   | CancelOrder | `ORDER_CANCEL` | yes | yes | no |
-  | ChangeWorkItemStatus | `WORK_ITEM_CHANGE` | yes | no | yes |
+  | ChangeWorkItemStatus, ReopenWorkItem | `WORK_ITEM_CHANGE` | yes | no | yes |
   | HandOverOrder, with the payment taken then | `ORDER_HAND_OVER` | yes | yes | no |
   | RecordPayment (payments and corrections) | `ORDER_TAKE_PAYMENT` | yes | yes | no |
   | FindCustomers, ListVehicleChoices | `CUSTOMER_VIEW` | yes | yes | yes |

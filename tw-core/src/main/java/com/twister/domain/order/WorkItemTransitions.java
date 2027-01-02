@@ -5,6 +5,7 @@ import static com.twister.domain.order.WorkItemAction.CANCEL;
 import static com.twister.domain.order.WorkItemAction.DECLINE;
 import static com.twister.domain.order.WorkItemAction.FINISH;
 import static com.twister.domain.order.WorkItemAction.PARTS_ARRIVED;
+import static com.twister.domain.order.WorkItemAction.REOPEN;
 import static com.twister.domain.order.WorkItemAction.START;
 import static com.twister.domain.order.WorkItemAction.WAIT_FOR_PARTS;
 import static com.twister.domain.order.WorkItemStatus.CANCELLED;
@@ -39,6 +40,8 @@ final class WorkItemTransitions {
                     .to(IN_PROGRESS)
                     .on(IN_PROGRESS, FINISH)
                     .to(DONE)
+                    .on(DONE, REOPEN)
+                    .to(IN_PROGRESS)
                     .onAnyOf(EnumSet.of(PROPOSED, CREATED, WAITING_FOR_PARTS, IN_PROGRESS), CANCEL)
                     .to(CANCELLED)
                     .build();

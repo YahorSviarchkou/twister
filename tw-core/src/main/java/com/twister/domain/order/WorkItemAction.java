@@ -6,6 +6,7 @@ public enum WorkItemAction {
     WAIT_FOR_PARTS,
     PARTS_ARRIVED,
     FINISH,
+    REOPEN,
     CANCEL,
     APPROVE,
     DECLINE

@@ -7,6 +7,8 @@ import static com.twister.domain.order.OrderAction.DECLINE_ESTIMATE;
 import static com.twister.domain.order.OrderAction.FINISH;
 import static com.twister.domain.order.OrderAction.HAND_OVER;
 import static com.twister.domain.order.OrderAction.PARTS_ARRIVED;
+import static com.twister.domain.order.OrderAction.REOPEN;
+import static com.twister.domain.order.OrderAction.RETURN_TO_DIAGNOSIS;
 import static com.twister.domain.order.OrderAction.START_DIAGNOSIS;
 import static com.twister.domain.order.OrderAction.SUBMIT_ESTIMATE;
 import static com.twister.domain.order.OrderAction.WAIT_FOR_PARTS;
@@ -34,10 +36,15 @@ class OrderTransitionsTest {
     private static final Map<OrderStatus, Map<OrderAction, OrderStatus>> DIAGRAM = Map.of(
             ACCEPTED, Map.of(START_DIAGNOSIS, DIAGNOSIS, CANCEL, CANCELLED),
             DIAGNOSIS, Map.of(SUBMIT_ESTIMATE, APPROVAL, CLOSE_WITHOUT_REPAIR, READY, CANCEL, CANCELLED),
-            APPROVAL, Map.of(APPROVE_ESTIMATE, IN_PROGRESS, DECLINE_ESTIMATE, READY, CANCEL, CANCELLED),
+            APPROVAL,
+                    Map.of(
+                            APPROVE_ESTIMATE, IN_PROGRESS,
+                            DECLINE_ESTIMATE, READY,
+                            RETURN_TO_DIAGNOSIS, DIAGNOSIS,
+                            CANCEL, CANCELLED),
             IN_PROGRESS, Map.of(WAIT_FOR_PARTS, WAITING_FOR_PARTS, FINISH, READY, CANCEL, CANCELLED),
             WAITING_FOR_PARTS, Map.of(PARTS_ARRIVED, IN_PROGRESS, CANCEL, CANCELLED),
-            READY, Map.of(HAND_OVER, HANDED_OVER),
+            READY, Map.of(HAND_OVER, HANDED_OVER, REOPEN, IN_PROGRESS, RETURN_TO_DIAGNOSIS, DIAGNOSIS),
             HANDED_OVER, Map.of(),
             CANCELLED, Map.of());
 

@@ -14,7 +14,7 @@ import com.twister.desktop.customer.CustomerDialog;
 import com.twister.desktop.customer.CustomersView;
 import com.twister.desktop.customer.VehicleDialog;
 import com.twister.desktop.intake.IntakeView;
-import com.twister.desktop.order.CancelOrderDialog;
+import com.twister.desktop.order.OrderReasonDialog;
 import com.twister.desktop.order.OrdersView;
 import com.twister.desktop.order.card.ApproveEstimateDialog;
 import com.twister.desktop.order.card.DueDateDialog;
@@ -238,7 +238,7 @@ class DesktopContextTest {
                 ChangePinDialog.class,
                 SummaryView.class,
                 OrdersView.class,
-                CancelOrderDialog.class,
+                OrderReasonDialog.class,
                 PriceListView.class,
                 ServiceTypeDialog.class,
                 SparesView.class,

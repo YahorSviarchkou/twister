@@ -25,8 +25,8 @@ import java.util.stream.Stream;
  *
  * <p>Every status change goes through {@link OrderTransitions}, and the machine is fired before any data changes, so a
  * rejected action leaves the order untouched. The status is always the last entry of the history. The order follows
- * its work items by itself: it waits for parts while every open item waits, and it is ready once all active work is
- * done and every proposal has been resolved.
+ * its work items by itself: it waits for parts while every open item waits, it is ready once all active work is
+ * done and every proposal has been resolved, and it is in progress again once a finished item is reopened.
  *
  * <p>The planned due date is a calendar day in the workshop's zone, which the domain does not know: callers pass
  * {@code today} as the workshop sees it.
@@ -269,7 +269,8 @@ public final class RepairOrder {
 
     /**
      * The customer declined the whole estimate: its items are cancelled, and the vehicle is ready to be handed back
-     * with only the diagnosis charged. It cannot be undone, so it needs the order unchanged since the user saw it.
+     * with only the diagnosis charged. The cancelled items do not come back, so it needs the order unchanged since the
+     * user saw it.
      *
      * @param expectedVersion the order's {@link #version()} the user saw, else {@code order.stale}
      * @param reason why the customer declined, for the history
@@ -286,6 +287,46 @@ public final class RepairOrder {
     /** Ends the diagnosis without repair: the vehicle is ready to be handed back with only the diagnosis charged. */
     public void closeWithoutRepair(UserId by, Instant at) {
         transition(OrderAction.CLOSE_WITHOUT_REPAIR, by, at, null);
+    }
+
+    /**
+     * Takes an estimate the customer has not approved back to the diagnosis, where it can be corrected, or an order
+     * that was closed without repair: the customer changed their mind, or it was closed by mistake. The items stay as
+     * they are, cancelled ones included.
+     *
+     * @param expectedVersion the order's {@link #version()} the user saw, else {@code order.stale}
+     * @param reason why, for the history
+     */
+    public void returnToDiagnosis(long expectedVersion, String reason, UserId by, Instant at) {
+        requireVersion(expectedVersion);
+        if (reason == null || reason.isBlank()) {
+            throw new DomainException("order.return.reason");
+        }
+        transition(OrderAction.RETURN_TO_DIAGNOSIS, by, at, reason);
+    }
+
+    /**
+     * Takes a finished work item back into work until the vehicle is handed over; a ready order is in progress again.
+     * Its price, its approval and the payments stay.
+     *
+     * @param expectedVersion the order's {@link #version()} the user saw, else {@code order.stale}: the item may have
+     *     been reopened and finished again meanwhile
+     * @param reason why, for the history
+     */
+    public void reopenWorkItem(WorkItemId itemId, long expectedVersion, String reason, UserId by, Instant at) {
+        requireVersion(expectedVersion);
+        WorkItem item = item(itemId);
+        if (reason == null || reason.isBlank()) {
+            throw new DomainException("order.reopen.reason");
+        }
+        if (!orderAllows(WorkItemAction.REOPEN)) {
+            throw new DomainException("order.items.locked", status());
+        }
+        if (!item.isDone()) {
+            throw new DomainException("order.workItem.stale");
+        }
+        applyToItem(item, WorkItemAction.REOPEN, by, at, reason);
+        reconcileWithItems(by, at);
     }
 
     /**
@@ -316,6 +357,9 @@ public final class RepairOrder {
         }
         if (isCustomerDecision(action)) {
             throw new DomainException("order.extraWork.useDecision");
+        }
+        if (action == WorkItemAction.REOPEN) {
+            throw new DomainException("order.reopen.reason");
         }
         if (!orderAllows(action)) {
             throw new DomainException(
@@ -587,6 +631,13 @@ public final class RepairOrder {
         if (diagnosed && diagnosis == null) {
             throw inconsistent("no diagnosis after the diagnosis");
         }
+        boolean repaired = false;
+        for (StatusChange<OrderStatus> change : history) {
+            repaired |= change.to() == OrderStatus.IN_PROGRESS;
+            if (repaired && change.to() == OrderStatus.DIAGNOSIS) {
+                throw inconsistent("back in the diagnosis after the repair");
+            }
+        }
         boolean approved = history.stream()
                 .anyMatch(change -> change.from() == OrderStatus.APPROVAL && change.to() == OrderStatus.IN_PROGRESS);
         if (approved != (approval != null)) {
@@ -715,7 +766,11 @@ public final class RepairOrder {
     }
 
     private boolean orderAllows(WorkItemAction action) {
-        return action == WorkItemAction.CANCEL ? ITEMS_CANCELLABLE.contains(status()) : IN_WORK.contains(status());
+        return switch (action) {
+            case CANCEL -> ITEMS_CANCELLABLE.contains(status());
+            case REOPEN -> status() == OrderStatus.READY || IN_WORK.contains(status());
+            case START, WAIT_FOR_PARTS, PARTS_ARRIVED, FINISH, APPROVE, DECLINE -> IN_WORK.contains(status());
+        };
     }
 
     private static boolean isCustomerDecision(WorkItemAction action) {
@@ -773,6 +828,10 @@ public final class RepairOrder {
      */
     private void reconcileWithItems(UserId by, Instant at) {
         OrderStatus current = status();
+        if (current == OrderStatus.READY && !workComplete()) {
+            transition(OrderAction.REOPEN, by, at, null);
+            return;
+        }
         if (!IN_WORK.contains(current)) {
             return;
         }

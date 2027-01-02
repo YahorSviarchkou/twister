@@ -8,7 +8,7 @@
 <?import com.twister.desktop.shared.ui.GrowingTextArea?>
 
 <VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml" fx:id="root"
-      fx:controller="com.twister.desktop.order.CancelOrderDialog" spacing="8" styleClass="tw-dialog">
+      fx:controller="com.twister.desktop.order.OrderReasonDialog" spacing="8" styleClass="tw-dialog">
     <padding>
         <Insets topRightBottomLeft="20"/>
     </padding>

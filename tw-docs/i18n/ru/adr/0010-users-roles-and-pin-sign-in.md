@@ -8,6 +8,7 @@
 - **Дополнено 13 декабря 2026:** первый PIN из оболочки (#143), режим входа в разделе «Вход» экрана «Настройки» (#153).
 - **Дополнено 24 декабря 2026:** сводка заказов (ShowSummary) доступна с правом `ORDER_VIEW` и открывается первой для каждой роли (#159).
 - **Дополнено 1 января 2027:** смену владельцев подтверждает PIN того владельца, который её делает, а каждое изменение учётной записи сотрудника записывается (#250).
+- **Дополнено 2 января 2027:** работу возвращает в ремонт тот, кто меняет работы, а заказ на диагностику — любая роль (#230).
 
 ## Контекст
 
@@ -23,8 +24,9 @@
 | AcceptOrder, ChangeDueDate | `ORDER_ACCEPT` | Да | Да | Нет |
 | StartDiagnosis, RecordDiagnosis, AddWorkItem, SubmitEstimate, CloseWithoutRepair | `ORDER_DIAGNOSE` | Да | Нет | Да |
 | ApproveEstimate, DeclineEstimate | `ORDER_APPROVE_ESTIMATE` | Да | Да | Нет |
+| ReturnToDiagnosis | `ORDER_RETURN_TO_DIAGNOSIS` | Да | Да | Да |
 | CancelOrder | `ORDER_CANCEL` | Да | Да | Нет |
-| ChangeWorkItemStatus | `WORK_ITEM_CHANGE` | Да | Нет | Да |
+| ChangeWorkItemStatus, ReopenWorkItem | `WORK_ITEM_CHANGE` | Да | Нет | Да |
 | HandOverOrder вместе с оплатой при выдаче | `ORDER_HAND_OVER` | Да | Да | Нет |
 | RecordPayment (оплаты и исправления) | `ORDER_TAKE_PAYMENT` | Да | Да | Нет |
 | FindCustomers, ListVehicleChoices | `CUSTOMER_VIEW` | Да | Да | Да |

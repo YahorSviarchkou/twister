@@ -1,6 +1,6 @@
 package com.twister.desktop.order.card;
 
-import com.twister.desktop.order.CancelOrderDialog;
+import com.twister.desktop.order.OrderReasonDialog;
 import com.twister.desktop.order.OrdersChangedRelay;
 import com.twister.desktop.print.PrintPreview;
 import com.twister.desktop.shared.ui.FormFields;
@@ -111,6 +111,9 @@ public class OrderCardView implements UnsavedInput {
 
     @FXML
     private Button print;
+
+    @FXML
+    private Button returnToDiagnosis;
 
     @FXML
     private Button cancelOrder;
@@ -522,7 +525,7 @@ public class OrderCardView implements UnsavedInput {
         if (!waits) {
             return;
         }
-        if (card.told().isEmpty()) {
+        if (card.order().toldAt() == null) {
             told.setText(messages.get("orderCard.told.none"));
             return;
         }
@@ -600,15 +603,16 @@ public class OrderCardView implements UnsavedInput {
                         times.format(approval.at()));
     }
 
-    // The steps of the work, the main one last; cancelling is apart from them.
+    // The steps of the work, the main one last; cancelling and going back are apart from them.
     private void showActions() {
+        showWhen(returnToDiagnosis, model.actions().contains(OrderAction.RETURN_TO_DIAGNOSIS));
         showWhen(cancelOrder, model.actions().contains(OrderAction.CANCEL));
         List<Node> buttons = new ArrayList<>();
         if (model.mayTellCustomerProperty().get()) {
             buttons.add(tellButton());
         }
         for (OrderAction action : model.actions()) {
-            if (action == OrderAction.CANCEL) {
+            if (action == OrderAction.CANCEL || action == OrderAction.RETURN_TO_DIAGNOSIS) {
                 continue;
             }
             var button = new Button(messages.get("order.action." + action.name()));
@@ -649,6 +653,11 @@ public class OrderCardView implements UnsavedInput {
     }
 
     @FXML
+    void returnToDiagnosis() {
+        run(OrderAction.RETURN_TO_DIAGNOSIS);
+    }
+
+    @FXML
     void cancelOrder() {
         run(OrderAction.CANCEL);
     }
@@ -666,12 +675,22 @@ public class OrderCardView implements UnsavedInput {
             }
             case DECLINE_ESTIMATE -> {
                 var dialog = dialogs.showModal(
-                        CancelOrderDialog.class,
+                        OrderReasonDialog.class,
                         "declineEstimateDialog.title",
                         controller ->
                                 controller.forDeclinedEstimate(card.order().number()));
                 dialog.reason()
                         .ifPresent(reason -> model.declineEstimate(card.order().version(), reason));
+            }
+            case RETURN_TO_DIAGNOSIS -> {
+                var dialog = dialogs.showModal(
+                        OrderReasonDialog.class,
+                        "returnToDiagnosisDialog.title",
+                        controller -> controller.forReturnToDiagnosis(
+                                card.order().number(), card.order().status()));
+                dialog.reason()
+                        .ifPresent(
+                                reason -> model.returnToDiagnosis(card.order().version(), reason));
             }
             case APPROVE_ESTIMATE -> {
                 dialogs.showModal(ApproveEstimateDialog.class, "approveDialog.title", controller -> {
@@ -692,7 +711,7 @@ public class OrderCardView implements UnsavedInput {
     private void askReasonAndCancel() {
         BoardRow order = model.cardProperty().get().order();
         var dialog = dialogs.showModal(
-                CancelOrderDialog.class,
+                OrderReasonDialog.class,
                 "cancelDialog.title",
                 controller -> controller.forOrder(order.number(), order.status()));
         dialog.reason().ifPresent(reason -> model.cancel(order.version(), reason));
@@ -748,6 +767,14 @@ public class OrderCardView implements UnsavedInput {
     }
 
     private void changeItem(OrderCardViewModel.ShownItem shown, WorkItemAction action) {
+        if (action == WorkItemAction.REOPEN) {
+            var dialog = dialogs.showModal(
+                    OrderReasonDialog.class,
+                    "reopenItemDialog.title",
+                    controller -> controller.forReopenedItem(serviceName(shown.item())));
+            dialog.reason().ifPresent(reason -> model.reopenItem(shown, reason));
+            return;
+        }
         if (action == WorkItemAction.CANCEL
                 && !dialogs.confirm(
                         "orderCard.item.cancel.confirm",
