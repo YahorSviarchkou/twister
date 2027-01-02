@@ -57,7 +57,8 @@ class IntakePagesTest {
             null,
             "spica.example",
             "7701234567",
-            "Хранение — 30 дней.\nГарантия на работы — 30 дней.");
+            "Хранение — 30 дней.\nГарантия на работы — 30 дней.",
+            null);
 
     @BeforeAll
     static void startFx() throws InterruptedException {
@@ -122,7 +123,7 @@ class IntakePagesTest {
     @Test
     void longTermsShrinkTheA4PageToFitInsteadOfRunningOffIt() throws Exception {
         var wordy = new WorkshopDetails(
-                "Spitsa", null, null, null, null, null, "Terms of storage and warranty. ".repeat(120));
+                "Spitsa", null, null, null, null, null, "Terms of storage and warranty. ".repeat(120), null);
         Bounds page = onFx(() -> pages(Locale.US)
                 .build(documents(wordy), PaperFormat.A4, A4_WIDTH, A4_HEIGHT)
                 .getFirst()
@@ -207,7 +208,7 @@ class IntakePagesTest {
     void aReceiptLongerThanTheRollPaperIsNoticedAndAnUsualOneFits() throws Exception {
         double paper = 297 * IntakePages.POINTS_PER_MM;
         var wordy = new WorkshopDetails(
-                "Spitsa", null, null, null, null, null, "Terms of storage and warranty. ".repeat(120));
+                "Spitsa", null, null, null, null, null, "Terms of storage and warranty. ".repeat(120), null);
         var heights = onFx(() -> Stream.of(SPITSA, wordy)
                 .map(workshop -> pages(Locale.US)
                         .build(documents(workshop), PaperFormat.ROLL_80, IntakePages.ROLL_WIDTH, paper)

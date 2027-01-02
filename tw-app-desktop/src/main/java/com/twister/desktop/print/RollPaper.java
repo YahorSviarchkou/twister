@@ -12,8 +12,8 @@ import java.util.function.ToDoubleFunction;
 final class RollPaper {
 
     // Drivers name the roll by its width (80 mm, sometimes 79.5) or by what they print on it (72 mm).
-    private static final double NARROWEST = 70 * IntakePages.POINTS_PER_MM;
-    private static final double WIDEST = 82 * IntakePages.POINTS_PER_MM;
+    private static final double NARROWEST = 70 * DocumentPages.POINTS_PER_MM;
+    private static final double WIDEST = 82 * DocumentPages.POINTS_PER_MM;
 
     private RollPaper() {}
 

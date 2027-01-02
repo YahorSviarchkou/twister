@@ -1,5 +1,5 @@
 /*
- * The printed intake receipt and order tag (IntakePages). Sizes are in px, which are points on paper: JavaFX prints
+ * The printed documents (DocumentPages). Sizes are in px, which are points on paper: JavaFX prints
  * one unit as 1/72 inch. Colours are fixed, so that neither theme reaches the paper. The fonts are the IBM Plex files
  * of fonts/ibm-plex, under the short family names inside them (see styles/twister.css).
  */
@@ -133,4 +133,30 @@
 
 .tw-print-slip .tw-print-dashed {
     -fx-border-color: black;
+}
+
+/* The work receipt: a line above each job and the totals, the parts of a job set in below it. */
+.tw-print-item {
+    -fx-spacing: 8px;
+    -fx-padding: 3px 0 3px 0;
+}
+
+.tw-print-line {
+    -fx-spacing: 8px;
+}
+
+.tw-print-charge {
+    -fx-border-color: #bbbbbb;
+    -fx-border-width: 0.5px 0 0 0;
+}
+
+.tw-print-page .tw-print-part {
+    -fx-padding: 0 0 0 12px;
+}
+
+.tw-print-totals {
+    -fx-spacing: 3px;
+    -fx-padding: 6px 0 0 0;
+    -fx-border-color: black;
+    -fx-border-width: 1px 0 0 0;
 }

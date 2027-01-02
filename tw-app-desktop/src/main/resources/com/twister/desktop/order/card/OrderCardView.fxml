@@ -31,7 +31,12 @@
                 visible="false" managed="false"/>
         <Button fx:id="cancelOrder" text="%order.action.CANCEL" onAction="#cancelOrder" styleClass="danger"
                 visible="false" managed="false"/>
-        <Button fx:id="print" text="%print.button" onAction="#print">
+        <Button fx:id="printWork" text="%print.work.button" onAction="#printWork" visible="false" managed="false">
+            <graphic>
+                <FontIcon iconLiteral="fth-printer"/>
+            </graphic>
+        </Button>
+        <Button fx:id="print" text="%print.intake.button" onAction="#print">
             <graphic>
                 <FontIcon iconLiteral="fth-printer"/>
             </graphic>

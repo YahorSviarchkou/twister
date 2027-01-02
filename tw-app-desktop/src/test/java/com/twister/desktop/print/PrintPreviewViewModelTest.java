@@ -9,8 +9,11 @@ import com.twister.desktop.shared.DirectBackground;
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderNumber;
+import com.twister.domain.shared.Money;
 import com.twister.domain.workshop.PaperFormat;
-import com.twister.workflow.print.IntakeDocuments;
+import com.twister.workflow.order.CloseWithoutRepair;
+import com.twister.workflow.order.RecordDiagnosis;
+import com.twister.workflow.order.StartDiagnosis;
 import com.twister.workflow.print.PrintTestWorkflow;
 import com.twister.workflow.workshop.ChangeWorkshop;
 import java.util.ArrayList;
@@ -28,6 +31,7 @@ class PrintPreviewViewModelTest {
     private final FakePrinters printers = new FakePrinters();
     private final PrintPreviewViewModel model = new PrintPreviewViewModel(
             workflow.documents,
+            workflow.workReceipt,
             printers,
             workflow.intake.orders.session,
             workflow.intake.orders.access,
@@ -48,7 +52,7 @@ class PrintPreviewViewModelTest {
 
         model.prepare(order, false);
 
-        assertThat(model.documentsProperty().get().number()).isEqualTo(new OrderNumber(2026, 1));
+        assertThat(model.documentProperty().get().number()).isEqualTo(new OrderNumber(2026, 1));
         assertThat(model.paperFormatProperty().get()).isEqualTo(PaperFormat.ROLL_80);
         assertThat(model.printerNames()).containsExactly("HP LaserJet", "Xprinter XP-80C");
         assertThat(model.printerProperty().get()).isEqualTo("Xprinter XP-80C");
@@ -88,6 +92,7 @@ class PrintPreviewViewModelTest {
         workflow.intake.orders.session.switchTo(OWNER);
         var ownersPreview = new PrintPreviewViewModel(
                 workflow.documents,
+                workflow.workReceipt,
                 printers,
                 workflow.intake.orders.session,
                 workflow.intake.orders.access,
@@ -104,7 +109,10 @@ class PrintPreviewViewModelTest {
         workflow.intake.orders.session.switchTo(MECHANIC);
 
         model.prepare(order, true);
-        assertThat(model.documentsProperty().get().reprintedAt()).isNotNull();
+        assertThat(((PrintedDocument.Intake) model.documentProperty().get())
+                        .content()
+                        .reprintedAt())
+                .isNotNull();
         model.print();
 
         assertThat(printers.jobs).containsExactly(new Job("HP LaserJet", PaperFormat.A4, new OrderNumber(2026, 1)));
@@ -139,20 +147,47 @@ class PrintPreviewViewModelTest {
 
         var lost = new PrintPreviewViewModel(
                 workflow.documents,
+                workflow.workReceipt,
                 printers,
                 workflow.intake.orders.session,
                 workflow.intake.orders.access,
                 new DirectBackground());
         lost.prepare(new OrderId(UUID.randomUUID()), false);
 
-        assertThat(lost.documentsProperty().get()).isNull();
+        assertThat(lost.documentProperty().get()).isNull();
         assertThat(lost.errorKeyProperty().get()).isEqualTo("order.notFound");
+    }
+
+    @Test
+    void theWorkReceiptIsPrintedOnceTheOrderIsReadyAndWarnsWithoutACurrency() {
+        setUpWorkshop(PaperFormat.A4);
+        model.prepareWorkReceipt(order);
+        assertThat(model.documentProperty().get()).isNull();
+        assertThat(model.errorKeyProperty().get()).isEqualTo("print.work.notFinished");
+
+        var orders = workflow.intake.orders;
+        orders.session.switchTo(OWNER);
+        orders.startDiagnosis.handle(new StartDiagnosis(order));
+        orders.recordDiagnosis.handle(new RecordDiagnosis(order, "Nothing to repair", new Money(500)));
+        orders.closeWithoutRepair.handle(new CloseWithoutRepair(order));
+        model.prepareWorkReceipt(order);
+
+        assertThat(model.errorKeyProperty().get()).isNull();
+        assertThat(model.documentProperty().get()).isInstanceOf(PrintedDocument.Work.class);
+        assertThat(model.workshopMissingProperty().get()).isFalse();
+        assertThat(model.currencyMissingProperty().get()).isTrue();
+        model.print();
+        assertThat(printers.jobs).containsExactly(new Job("Xprinter XP-80C", PaperFormat.A4, new OrderNumber(2026, 1)));
+
+        // The intake receipt shows no amounts.
+        model.prepare(order, true);
+        assertThat(model.currencyMissingProperty().get()).isFalse();
     }
 
     private void setUpWorkshop(PaperFormat format) {
         workflow.intake.orders.session.switchTo(OWNER);
         workflow.workshop.change.handle(
-                new ChangeWorkshop("Spitsa", null, null, null, null, null, "Storage 30 days.", format, 0));
+                new ChangeWorkshop("Spitsa", null, null, null, null, null, "Storage 30 days.", null, format, null, 0));
         workflow.intake.orders.session.switchTo(FRONT_DESK);
     }
 
@@ -182,11 +217,11 @@ class PrintPreviewViewModelTest {
         }
 
         @Override
-        public Outcome print(String printer, PaperFormat format, IntakeDocuments documents) {
+        public Outcome print(String printer, PaperFormat format, PrintedDocument document) {
             if (refusal != null) {
                 return refusal;
             }
-            jobs.add(new Job(printer, format, documents.number()));
+            jobs.add(new Job(printer, format, document.number()));
             return Outcome.PRINTED;
         }
     }

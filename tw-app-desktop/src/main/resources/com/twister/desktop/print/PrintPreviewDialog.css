@@ -1,6 +1,7 @@
 /*
  * The print preview (design Print.dc.html) over the tokens of styles/twister.css: the zoom above, the pages on a grey
- * desk in the middle, the printer, the paper and the actions below, always in sight. The pages carry their own stylesheet, IntakePages.css.
+ * desk in the middle, the printer, the paper and the actions below, always in sight. The pages carry their own
+ * stylesheet, DocumentPages.css.
  */
 
 .tw-print-dialog {

@@ -47,8 +47,10 @@
                    minHeight="-Infinity"/>
             <Label fx:id="rollMissing" text="%print.roll.missing" styleClass="tw-print-warning" wrapText="true"
                    minHeight="-Infinity"/>
-            <VBox fx:id="workshopMissing">
-                <Label text="%print.workshop.missing" styleClass="tw-print-warning" wrapText="true"
+            <VBox fx:id="settingsMissing">
+                <Label fx:id="workshopMissing" text="%print.workshop.missing" styleClass="tw-print-warning" wrapText="true"
+                       minHeight="-Infinity"/>
+                <Label fx:id="currencyMissing" text="%print.currency.missing" styleClass="tw-print-warning" wrapText="true"
                        minHeight="-Infinity"/>
                 <Hyperlink fx:id="openWorkshop" text="%print.workshop.fillIn" onAction="#openWorkshop"/>
             </VBox>

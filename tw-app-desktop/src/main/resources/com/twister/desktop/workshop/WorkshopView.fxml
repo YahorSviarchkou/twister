@@ -2,6 +2,7 @@
 
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.control.TextField?>
@@ -62,11 +63,20 @@
                         <Label text="%workshopScreen.website" styleClass="tw-field-label" labelFor="$website"/>
                         <TextField fx:id="website"/>
                     </VBox>
+                    <VBox styleClass="tw-workshop-field" GridPane.columnIndex="1" GridPane.rowIndex="3">
+                        <Label text="%workshopScreen.currency" styleClass="tw-field-label" labelFor="$currency"/>
+                        <ComboBox fx:id="currency" maxWidth="Infinity"/>
+                    </VBox>
                 </GridPane>
                 <VBox styleClass="tw-workshop-field">
                     <Label text="%workshopScreen.intakeTerms" styleClass="tw-field-label" labelFor="$intakeTerms"/>
                     <GrowingTextArea fx:id="intakeTerms" minRowCount="6" maxRowCount="6" wrapText="true"/>
                     <Label text="%workshopScreen.intakeTerms.hint" styleClass="tw-workshop-hint" wrapText="true"/>
+                </VBox>
+                <VBox styleClass="tw-workshop-field">
+                    <Label text="%workshopScreen.warranty" styleClass="tw-field-label" labelFor="$warranty"/>
+                    <GrowingTextArea fx:id="warranty" minRowCount="3" maxRowCount="6" wrapText="true"/>
+                    <Label text="%workshopScreen.warranty.hint" styleClass="tw-workshop-hint" wrapText="true"/>
                 </VBox>
             </VBox>
             <VBox fx:id="printPanel" styleClass="tw-workshop-panel">

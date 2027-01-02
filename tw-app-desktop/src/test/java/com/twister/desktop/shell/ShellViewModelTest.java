@@ -319,7 +319,7 @@ class ShellViewModelTest {
         assertThat(model.workshopNameProperty().get()).as("not set up").isEmpty();
 
         workshop.change.handle(
-                new ChangeWorkshop("Velo Service", null, null, null, null, null, null, PaperFormat.A4, 0));
+                new ChangeWorkshop("Velo Service", null, null, null, null, null, null, null, PaperFormat.A4, null, 0));
         model.loadWorkshopName();
         assertThat(model.workshopNameProperty().get()).isEqualTo("Velo Service");
     }

@@ -8,8 +8,8 @@ import com.twister.fx.javafx.navigation.Navigator;
 import org.springframework.stereotype.Component;
 
 /**
- * Opens the print preview of an order's intake receipt and tag, for the intake and the order card. Printing is
- * always a button, never automatic (seq-1-bike-intake shows the target, where a print plugin prints on its own).
+ * Opens the print preview of an order's documents, for the intake and the order card. Printing is always a button,
+ * never automatic (seq-1-bike-intake shows the target, where a print plugin prints on its own).
  */
 @Component
 public class PrintPreview {
@@ -25,7 +25,8 @@ public class PrintPreview {
     }
 
     /**
-     * Shows the preview right after the intake and waits until it closes; call it on the FX thread.
+     * Shows the intake receipt and the tag right after the intake and waits until the preview closes; call it on the
+     * FX thread.
      *
      * @return whether the documents went to the printer; the next print is then {@link #openAgain another one}
      */
@@ -43,7 +44,22 @@ public class PrintPreview {
                 PrintPreviewDialog.class, "print.title", preview -> preview.prepare(orderId, reprint));
         if (dialog.printed()) {
             notifier.success("print.printed");
-        } else if (dialog.workshopWanted()) {
+        }
+        return closed(dialog);
+    }
+
+    /** Shows the receipt of the completed work, for an order that is ready or handed over. */
+    public void openWorkReceipt(OrderId orderId) {
+        var dialog = dialogs.showModal(
+                PrintPreviewDialog.class, "print.work.print", preview -> preview.prepareWorkReceipt(orderId));
+        if (dialog.printed()) {
+            notifier.success("print.work.printed");
+        }
+        closed(dialog);
+    }
+
+    private boolean closed(PrintPreviewDialog dialog) {
+        if (dialog.workshopWanted()) {
             navigator.leaveFor(WorkshopView.class);
         }
         return dialog.printed();

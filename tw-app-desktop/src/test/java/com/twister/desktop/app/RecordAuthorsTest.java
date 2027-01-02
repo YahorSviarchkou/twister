@@ -91,7 +91,7 @@ class RecordAuthorsTest {
     }
 
     private static ChangeWorkshop workshop(String name, long version) {
-        return new ChangeWorkshop(name, null, null, null, null, null, null, PaperFormat.A4, version);
+        return new ChangeWorkshop(name, null, null, null, null, null, null, null, PaperFormat.A4, null, version);
     }
 
     private static String id(Actor actor) {

@@ -13,6 +13,11 @@ import com.twister.workflow.workshop.ChangeWorkshop;
 import com.twister.workflow.workshop.ChangeWorkshopHandler;
 import com.twister.workflow.workshop.ShowWorkshop;
 import com.twister.workflow.workshop.ShowWorkshopHandler;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.Currency;
+import java.util.List;
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javafx.beans.binding.Bindings;
@@ -56,6 +61,8 @@ public class WorkshopViewModel {
     private final StringProperty website = new SimpleStringProperty("");
     private final StringProperty taxId = new SimpleStringProperty("");
     private final StringProperty intakeTerms = new SimpleStringProperty("");
+    private final StringProperty warranty = new SimpleStringProperty("");
+    private final ObjectProperty<Currency> currency = new SimpleObjectProperty<>();
     private final ObjectProperty<PaperFormat> paperFormat = new SimpleObjectProperty<>(PaperFormat.A4);
     private final BooleanProperty loaded = new SimpleBooleanProperty();
     private final ReadOnlyBooleanWrapper mayManage = new ReadOnlyBooleanWrapper();
@@ -100,7 +107,9 @@ public class WorkshopViewModel {
                 website.get(),
                 taxId.get(),
                 intakeTerms.get(),
+                warranty.get(),
                 paperFormat.get(),
+                currency.get(),
                 version);
         saving.run(
                 () -> change.handle(command),
@@ -131,6 +140,8 @@ public class WorkshopViewModel {
         website.set(details == null ? "" : text(details.website()));
         taxId.set(details == null ? "" : text(details.taxId()));
         intakeTerms.set(details == null ? "" : text(details.intakeTerms()));
+        warranty.set(details == null ? "" : text(details.warranty()));
+        currency.set(workshop.currency());
         paperFormat.set(workshop.paperFormat());
         version = workshop.version();
         errorKey.set(null);
@@ -175,6 +186,25 @@ public class WorkshopViewModel {
 
     public StringProperty intakeTermsProperty() {
         return intakeTerms;
+    }
+
+    public StringProperty warrantyProperty() {
+        return warranty;
+    }
+
+    /** What the amounts are in, {@code null} until chosen. */
+    public ObjectProperty<Currency> currencyProperty() {
+        return currency;
+    }
+
+    /** The currencies in use in some country that amounts can be in, by their code. */
+    public static List<Currency> currencies() {
+        return Arrays.stream(Locale.getISOCountries())
+                .map(country -> Currency.getInstance(Locale.of("", country)))
+                .filter(currency -> currency != null && Workshop.supports(currency))
+                .distinct()
+                .sorted(Comparator.comparing(Currency::getCurrencyCode))
+                .toList();
     }
 
     public ObjectProperty<PaperFormat> paperFormatProperty() {

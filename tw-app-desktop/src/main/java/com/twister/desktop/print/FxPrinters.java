@@ -2,7 +2,6 @@ package com.twister.desktop.print;
 
 import com.twister.domain.workshop.PaperFormat;
 import com.twister.fx.javafx.i18n.FxMessages;
-import com.twister.workflow.print.IntakeDocuments;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -51,17 +50,16 @@ class FxPrinters implements Printers {
     }
 
     @Override
-    public Outcome print(String name, PaperFormat format, IntakeDocuments documents) {
+    public Outcome print(String name, PaperFormat format, PrintedDocument document) {
         Optional<Printer> printer = find(name);
         if (printer.isEmpty()) {
             log.warn("The printer {} is gone", name);
             return Outcome.FAILED;
         }
         PageLayout layout = layout(printer.get(), format);
-        List<Region> pages = new IntakePages(messages)
-                .build(documents, format, layout.getPrintableWidth(), layout.getPrintableHeight());
+        List<Region> pages = document.pages(messages, format, layout.getPrintableWidth(), layout.getPrintableHeight());
         if (pages.stream().anyMatch(page -> isCut(page.getBoundsInParent().getHeight(), layout.getPrintableHeight()))) {
-            log.warn("The paper of the printer {} is too short for order {}", name, documents.number());
+            log.warn("The paper of the printer {} is too short for order {}", name, document.number());
             return Outcome.TOO_LONG;
         }
         PrinterJob job = PrinterJob.createPrinterJob(printer.get());
@@ -70,15 +68,12 @@ class FxPrinters implements Printers {
             return Outcome.FAILED;
         }
         job.getJobSettings()
-                .setJobName(messages.get("print.jobName", documents.number().toString()));
+                .setJobName(messages.get("print.jobName", document.number().toString()));
         job.getJobSettings().setPageLayout(layout);
         for (Region page : pages) {
             if (!job.printPage(layout, page)) {
                 log.warn(
-                        "The printer {} failed on a page of order {}: {}",
-                        name,
-                        documents.number(),
-                        job.getJobStatus());
+                        "The printer {} failed on a page of order {}: {}", name, document.number(), job.getJobStatus());
                 job.cancelJob();
                 return Outcome.FAILED;
             }
