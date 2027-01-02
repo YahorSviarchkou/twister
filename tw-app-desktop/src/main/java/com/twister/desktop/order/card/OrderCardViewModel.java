@@ -41,6 +41,7 @@ import com.twister.workflow.order.StartDiagnosisHandler;
 import com.twister.workflow.order.SubmitEstimate;
 import com.twister.workflow.order.SubmitEstimateHandler;
 import com.twister.workflow.shared.CurrentActor;
+import com.twister.workflow.stock.PartShortage;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumMap;
@@ -51,6 +52,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -142,6 +144,7 @@ public class OrderCardViewModel {
     private final StringProperty diagnosisErrorKey = new SimpleStringProperty();
     private final StringProperty errorKey = new SimpleStringProperty();
     private final StringProperty doneKey = new SimpleStringProperty();
+    private final ReadOnlyObjectWrapper<List<PartShortage>> shortages = new ReadOnlyObjectWrapper<>(List.of());
     private OrderId orderId;
     private OrderCard.Diagnosis shownDiagnosis;
     private Supplier<UnsavedDiagnosis> askAboutUnsaved = () -> UnsavedDiagnosis.KEEP_EDITING;
@@ -387,10 +390,16 @@ public class OrderCardViewModel {
      * @param expectedVersion the version of the card the user acted on; a cancellation needs it unchanged
      */
     public void changeItem(OrderCard.Item item, WorkItemAction action, long expectedVersion) {
+        var missing = new AtomicReference<List<PartShortage>>(List.of());
         act(
-                id -> changeWorkItem.handle(
-                        new ChangeWorkItemStatus(id, item.id(), item.status(), action, expectedVersion)),
-                loaded -> {});
+                id -> missing.set(changeWorkItem.handle(
+                        new ChangeWorkItemStatus(id, item.id(), item.status(), action, expectedVersion))),
+                loaded -> {
+                    if (!missing.get().isEmpty()) {
+                        shortages.set(List.of());
+                        shortages.set(missing.get());
+                    }
+                });
     }
 
     /** Takes a finished item back into work, as {@link #changeItem(ShownItem, WorkItemAction)} moves it. */
@@ -646,6 +655,11 @@ public class OrderCardViewModel {
     /** The message key of the last success, set again for each one. */
     public StringProperty doneKeyProperty() {
         return doneKey;
+    }
+
+    /** The parts the work finished last used beyond the stock, set again each time; the work is finished all the same. */
+    public ReadOnlyObjectProperty<List<PartShortage>> shortagesProperty() {
+        return shortages.getReadOnlyProperty();
     }
 
     private void announce(String key) {

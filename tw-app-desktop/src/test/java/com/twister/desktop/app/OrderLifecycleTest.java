@@ -176,6 +176,8 @@ class OrderLifecycleTest {
 
         assertThat(queryFile("SELECT count(*) FROM work_items")).isEqualTo("2");
         assertThat(queryFile("SELECT amount FROM order_payments")).isEqualTo("10000");
+        assertThat(queryFile("SELECT warehouse_quantity FROM spares")).isEqualTo("3");
+        assertThat(queryFile("SELECT change FROM stock_movements")).isEqualTo("-2");
         assertThat(queryFile("SELECT status FROM repair_orders")).isEqualTo("HANDED_OVER");
         assertThat(queryFile("SELECT due_date FROM repair_orders"))
                 .isEqualTo(today.plusDays(7).toString());

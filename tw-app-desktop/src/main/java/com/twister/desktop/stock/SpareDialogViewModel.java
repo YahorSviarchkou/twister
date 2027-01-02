@@ -20,6 +20,7 @@ import com.twister.workflow.stock.ListSpareChoicesHandler;
 import com.twister.workflow.stock.SpareChoice;
 import com.twister.workflow.stock.SpareChoices;
 import com.twister.workflow.stock.SpareRow;
+import com.twister.workflow.stock.StaleStockException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -76,6 +77,7 @@ public class SpareDialogViewModel {
                     quantity.map(text -> SPACES.matcher(text).replaceAll("").isEmpty())
                             .orElse(true)));
     private SpareRow editing;
+    private int seenQuantity;
     private Long stored;
 
     public SpareDialogViewModel(
@@ -113,6 +115,7 @@ public class SpareDialogViewModel {
     /** Changes this spare instead of adding a new one. */
     public void edit(SpareRow spare) {
         editing = spare;
+        seenQuantity = spare.stockQuantity();
         name.set(spare.name());
         typeName.set(spare.type() == null ? "" : spare.type().name());
         brandName.set(spare.brand() == null ? "" : spare.brand().name());
@@ -146,6 +149,7 @@ public class SpareDialogViewModel {
                 description.get(),
                 amount,
                 Integer.parseInt(count),
+                seenQuantity,
                 editing,
                 known);
         saving.run(
@@ -157,6 +161,10 @@ public class SpareDialogViewModel {
                 },
                 refused -> {
                     errorKey.set(refused.messageKey());
+                    if (refused instanceof StaleStockException stale) {
+                        // The message asks to check the shelf; saving again is then the owner's answer.
+                        seenQuantity = stale.current();
+                    }
                     // A type or brand may have been added before the spare was refused.
                     load();
                 });
@@ -171,7 +179,14 @@ public class SpareDialogViewModel {
                     new AddSpare(form.name(), typeId, brandId, form.description(), form.price(), form.quantity()));
         }
         change.handle(new ChangeSpare(
-                form.editing().id(), form.name(), typeId, brandId, form.description(), form.price(), form.quantity()));
+                form.editing().id(),
+                form.name(),
+                typeId,
+                brandId,
+                form.description(),
+                form.price(),
+                form.quantity(),
+                form.seenQuantity()));
         return form.editing().id();
     }
 
@@ -254,6 +269,7 @@ public class SpareDialogViewModel {
             String description,
             Money price,
             int quantity,
+            int seenQuantity,
             SpareRow editing,
             SpareChoices known) {}
 }

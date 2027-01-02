@@ -42,5 +42,5 @@
         </columns>
     </TableView>
     <CheckBox fx:id="showRetired" text="%spares.showRetired"/>
-    <Label text="%spares.stock.byHand" styleClass="tw-muted" wrapText="true" minHeight="-Infinity"/>
+    <Label text="%spares.stock.byRepairs" styleClass="tw-muted" wrapText="true" minHeight="-Infinity"/>
 </VBox>

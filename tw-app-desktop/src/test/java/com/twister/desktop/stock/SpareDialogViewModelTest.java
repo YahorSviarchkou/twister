@@ -7,6 +7,7 @@ import com.twister.desktop.shared.HeldBackground;
 import com.twister.domain.access.Actor;
 import com.twister.domain.access.Role;
 import com.twister.domain.access.UserId;
+import com.twister.domain.reference.Spare;
 import com.twister.domain.shared.Money;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.workflow.access.AccessTestWorkflow;
@@ -103,6 +104,29 @@ class SpareDialogViewModelTest {
         assertThat(model.stored()).isEqualTo(chain);
         assertThat(spares())
                 .containsExactly(new SpareRow(chain, "Chain", null, null, null, new Money(2_000), 0, false));
+    }
+
+    @Test
+    void aCountOverAStockThatARepairChangedIsAskedForOnceMore() {
+        long chain = workflow.add.handle(new AddSpare("Chain", null, null, null, new Money(2_000), 5));
+        model.load();
+        model.edit(spares().getFirst());
+        Spare afterRepair = workflow.spares.findById(chain).orElseThrow();
+        afterRepair.setWarehouseQuantity(3);
+        workflow.spares.save(afterRepair);
+
+        model.quantityProperty().set("9");
+        model.save();
+
+        assertThat(model.savedProperty().get()).isFalse();
+        assertThat(model.errorKeyProperty().get()).isEqualTo("spare.quantity.stale");
+        assertThat(model.quantityProperty().get()).isEqualTo("9");
+        assertThat(spares()).extracting(SpareRow::stockQuantity).containsExactly(3);
+
+        model.save();
+
+        assertThat(model.savedProperty().get()).isTrue();
+        assertThat(spares()).extracting(SpareRow::stockQuantity).containsExactly(9);
     }
 
     @Test
