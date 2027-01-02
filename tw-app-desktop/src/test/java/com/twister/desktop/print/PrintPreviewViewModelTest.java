@@ -168,7 +168,7 @@ class PrintPreviewViewModelTest {
         var orders = workflow.intake.orders;
         orders.session.switchTo(OWNER);
         orders.startDiagnosis.handle(new StartDiagnosis(order));
-        orders.recordDiagnosis.handle(new RecordDiagnosis(order, "Nothing to repair", new Money(500)));
+        orders.recordDiagnosis.handle(new RecordDiagnosis(order, 0, "Nothing to repair", new Money(500)));
         orders.closeWithoutRepair.handle(new CloseWithoutRepair(order));
         model.prepareWorkReceipt(order);
 

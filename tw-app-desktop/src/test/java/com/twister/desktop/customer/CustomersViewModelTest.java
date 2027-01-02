@@ -297,11 +297,11 @@ class CustomersViewModelTest {
         workflow.orders.session.switchTo(SwitchableActor.OWNER);
         OrderId estimated = workflow.order(anna, bike, "Brakes squeal");
         workflow.orders.startDiagnosis.handle(new StartDiagnosis(estimated));
-        workflow.orders.recordDiagnosis.handle(new RecordDiagnosis(estimated, "Worn pads", Money.ZERO));
+        workflow.orders.recordDiagnosis.handle(new RecordDiagnosis(estimated, 0, "Worn pads", Money.ZERO));
         workflow.orders.addItem(estimated, 2_500);
         OrderId cancelled = workflow.order(anna, bike, "Gears skip");
         workflow.orders.startDiagnosis.handle(new StartDiagnosis(cancelled));
-        workflow.orders.recordDiagnosis.handle(new RecordDiagnosis(cancelled, "Worn cable", new Money(300)));
+        workflow.orders.recordDiagnosis.handle(new RecordDiagnosis(cancelled, 0, "Worn cable", new Money(300)));
         workflow.orders.addItem(cancelled, 900);
         workflow.orders.cancel(cancelled, "Too expensive");
 

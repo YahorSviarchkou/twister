@@ -12,6 +12,7 @@ import com.twister.workflow.access.AccessTestWorkflow;
 import com.twister.workflow.access.RolePermissions;
 import com.twister.workflow.stock.AddSpare;
 import com.twister.workflow.stock.AddSpareBrand;
+import com.twister.workflow.stock.ChangeSpare;
 import com.twister.workflow.stock.SpareRow;
 import com.twister.workflow.stock.StockTestWorkflow;
 import java.util.ArrayList;
@@ -115,6 +116,21 @@ class SparesViewModelTest {
         var nothing = new StockTestWorkflow(session);
         return new SparesViewModel(
                 nothing.list, nothing.retire, session, new RolePermissions(), new DirectBackground());
+    }
+
+    @Test
+    void anEditGivenUpReadsTheListAgainSoTheNextOneStartsFresh() {
+        model.load();
+        SpareRow seen = model.spares().getFirst();
+        model.selectedProperty().set(seen);
+        workflow.change.handle(
+                new ChangeSpare(seen.id(), seen.version(), seen.name(), null, null, null, new Money(1), null));
+
+        model.changeGivenUp();
+
+        assertThat(model.selectedProperty().get().id()).isEqualTo(seen.id());
+        assertThat(model.selectedProperty().get().version()).isEqualTo(seen.version() + 1);
+        assertThat(model.doneKeyProperty().get()).isNull();
     }
 
     @Test

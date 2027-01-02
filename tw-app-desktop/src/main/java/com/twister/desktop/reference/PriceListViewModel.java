@@ -97,6 +97,14 @@ public class PriceListViewModel {
         load();
     }
 
+    /**
+     * After the dialog was closed without saving a change. It may have been refused because its data was out of date, so
+     * the list is read again: otherwise the dialog would open with the same old data.
+     */
+    public void changeGivenUp() {
+        load();
+    }
+
     /** Takes the selected service out of what staff pick from, or offers it again. */
     public void retireOrRestore() {
         ServiceTypeRow service = selected.get();

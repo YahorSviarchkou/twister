@@ -146,7 +146,7 @@ class OrderCardViewModelTest {
     void findingsThatAreTooLongAreRefusedAtTheirFieldAndStay() {
         OrderId id = workflow.diagnosedOrder();
         model.open(id);
-        workflow.recordDiagnosis.handle(new RecordDiagnosis(id, "Somebody else's report", Money.ZERO));
+        workflow.recordDiagnosis.handle(new RecordDiagnosis(id, 1, "Somebody else's report", Money.ZERO));
         String page = "x".repeat(4_001);
 
         model.findingsProperty().set(page);
@@ -325,12 +325,12 @@ class OrderCardViewModelTest {
     }
 
     @Test
-    void whatTheQuestionWasAboutIsSavedEvenIfTheCardWasRefreshedMeanwhile() {
+    void whatTheQuestionWasAboutIsKeptButNotSavedOverAReportRecordedMeanwhile() {
         OrderId id = workflow.diagnosedOrder();
         workflow.addItem(id, 50_00);
         model.open(id);
         model.whenDiagnosisUnsaved(() -> {
-            workflow.recordDiagnosis.handle(new RecordDiagnosis(id, "Worn chain", new Money(20_00)));
+            workflow.recordDiagnosis.handle(new RecordDiagnosis(id, 1, "Worn chain", new Money(20_00)));
             model.reload();
             return OrderCardViewModel.UnsavedDiagnosis.SAVE;
         });
@@ -338,8 +338,50 @@ class OrderCardViewModelTest {
 
         model.submitEstimate();
 
-        assertThat(card().order().status()).isEqualTo(OrderStatus.APPROVAL);
-        assertThat(card().diagnosis().fee()).isEqualTo(new Money(30_00));
+        assertThat(model.diagnosisErrorKeyProperty().get()).isEqualTo("order.diagnosis.changed");
+        assertThat(model.feeProperty().get()).isEqualTo("30");
+        assertThat(workflow.stored(id).status()).isEqualTo(OrderStatus.DIAGNOSIS);
+        assertThat(workflow.stored(id).diagnosis().orElseThrow().fee()).isEqualTo(new Money(20_00));
+    }
+
+    @Test
+    void aReportOverANewerOneIsRefusedAndStaysInSightUntilTheOrderIsOpenedAgain() {
+        OrderId id = workflow.diagnosedOrder();
+        model.open(id);
+        workflow.recordDiagnosis.handle(new RecordDiagnosis(id, 1, "Somebody else's report", Money.ZERO));
+        model.findingsProperty().set("Worn chain and a bent hanger");
+
+        model.recordDiagnosis();
+
+        assertThat(model.diagnosisErrorKeyProperty().get()).isEqualTo("order.diagnosis.changed");
+        assertThat(model.errorKeyProperty().get()).isNull();
+        assertThat(model.diagnosisBusyProperty().get()).isFalse();
+        // The news of the other report may come after the refusal, and another try is refused just the same.
+        model.ordersChanged(Set.of(id));
+        model.recordDiagnosis();
+        assertThat(model.diagnosisErrorKeyProperty().get()).isEqualTo("order.diagnosis.changed");
+        assertThat(model.findingsProperty().get()).isEqualTo("Worn chain and a bent hanger");
+        assertThat(workflow.stored(id).diagnosis().orElseThrow().findings()).isEqualTo("Somebody else's report");
+
+        model.open(id);
+        assertThat(model.diagnosisErrorKeyProperty().get()).isNull();
+        assertThat(model.findingsProperty().get()).isEqualTo("Somebody else's report");
+        model.findingsProperty().set("Somebody else's report, and a bent hanger");
+        model.recordDiagnosis();
+        assertThat(card().diagnosis().findings()).isEqualTo("Somebody else's report, and a bent hanger");
+    }
+
+    /** Anything else on the order may change while the mechanic types. */
+    @Test
+    void aReportIsSavedAfterTheOrderChangedOtherwise() {
+        OrderId id = workflow.diagnosedOrder();
+        model.open(id);
+        model.findingsProperty().set("Worn chain and a bent hanger");
+        workflow.addItem(id, 1500);
+
+        model.recordDiagnosis();
+
+        assertThat(card().diagnosis().findings()).isEqualTo("Worn chain and a bent hanger");
     }
 
     @Test
@@ -495,7 +537,7 @@ class OrderCardViewModelTest {
         assertThat(dialog.feeProperty().get()).isNull();
 
         OrderId id = workflow.diagnosedOrder();
-        workflow.recordDiagnosis.handle(new RecordDiagnosis(id, "Worn chain", Money.ZERO));
+        workflow.recordDiagnosis.handle(new RecordDiagnosis(id, 1, "Worn chain", Money.ZERO));
         workflow.addItem(id, 50_00);
         workflow.submitEstimate.handle(new SubmitEstimate(id));
         dialog.prepare(card(id));

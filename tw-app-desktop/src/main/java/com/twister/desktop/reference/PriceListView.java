@@ -176,12 +176,20 @@ public class PriceListView {
                 ServiceTypeDialog.class,
                 "serviceTypeDialog.title.edit",
                 controller -> controller.edit(service),
-                this::closed);
+                this::editClosed);
     }
 
     private void closed(ServiceTypeDialog dialog) {
         if (dialog.saved()) {
             model.saved();
+        }
+    }
+
+    private void editClosed(ServiceTypeDialog dialog) {
+        if (dialog.saved()) {
+            model.saved();
+        } else {
+            model.changeGivenUp();
         }
     }
 

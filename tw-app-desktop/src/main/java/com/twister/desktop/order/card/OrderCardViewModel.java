@@ -107,6 +107,8 @@ public class OrderCardViewModel {
     private static final Set<OrderStatus> DONE =
             EnumSet.of(OrderStatus.READY, OrderStatus.HANDED_OVER, OrderStatus.CANCELLED);
 
+    private static final String DIAGNOSIS_CHANGED = "order.diagnosis.changed";
+
     private static final Set<Permission> ASKED = Stream.concat(
                     NEEDS.values().stream(),
                     Stream.of(Permission.ORDER_ACCEPT, Permission.WORK_ITEM_CHANGE, Permission.ORDER_TAKE_PAYMENT))
@@ -150,6 +152,10 @@ public class OrderCardViewModel {
     private final ReadOnlyObjectWrapper<Shortage> shortage = new ReadOnlyObjectWrapper<>();
     private OrderId orderId;
     private OrderCard.Diagnosis shownDiagnosis;
+    private int shownDiagnosisVersion;
+    private Draft storing;
+    // What is typed was refused because of a newer report; it stays in sight until the person opens the order again.
+    private boolean outdatedDraft;
     private Supplier<UnsavedDiagnosis> askAboutUnsaved = () -> UnsavedDiagnosis.KEEP_EDITING;
     // Reads overlap when an action and a change announced by another screen arrive together; the latest one wins.
     private int latestLoad;
@@ -191,12 +197,15 @@ public class OrderCardViewModel {
     public void open(OrderId id) {
         orderId = Objects.requireNonNull(id, "id");
         shownDiagnosis = null;
+        shownDiagnosisVersion = 0;
+        outdatedDraft = false;
         load();
     }
 
     /** Reads the order again, for example when the card comes back on screen. */
     public void reload() {
         if (orderId != null) {
+            outdatedDraft = false;
             load();
         }
     }
@@ -229,11 +238,14 @@ public class OrderCardViewModel {
 
     /** Stores the findings and the fee as typed; a blank fee is no fee. */
     public void recordDiagnosis() {
-        recordDiagnosis(findings.get(), fee.get(), () -> doneKey.set("orderCard.diagnosis.saved"));
+        recordDiagnosis(draft(), () -> doneKey.set("orderCard.diagnosis.saved"));
     }
 
-    private void recordDiagnosis(String typedFindings, String typedFee, Runnable onStored) {
-        Optional<Money> charged = feeOf(typedFee);
+    private void recordDiagnosis(Draft draft, Runnable onStored) {
+        if (diagnosisBusy.get()) {
+            return;
+        }
+        Optional<Money> charged = feeOf(draft.fee());
         diagnosisErrorKey.set(null);
         if (charged.isEmpty()) {
             diagnosisErrorKey.set("money.invalid");
@@ -243,18 +255,21 @@ public class OrderCardViewModel {
             diagnosisErrorKey.set("money.tooLarge");
             return;
         }
-        if (typedFindings.isBlank()) {
+        if (draft.findings().isBlank()) {
             diagnosisErrorKey.set("order.diagnosis.empty");
             return;
         }
-        actOnDiagnosis(id -> recordDiagnosis.handle(new RecordDiagnosis(id, typedFindings, charged.get())), loaded -> {
-            // A refresh of the card may still be on its way; what it brings is stored here already, so it
-            // leaves alone what is typed from now on.
-            if (loaded.card().order().id().equals(orderId)) {
-                takeDiagnosis(loaded.card().diagnosis());
-            }
-            onStored.run();
-        });
+        storing = draft;
+        actOnDiagnosis(
+                id -> recordDiagnosis.handle(new RecordDiagnosis(id, draft.seen(), draft.findings(), charged.get())),
+                loaded -> {
+                    // A refresh of the card may still be on its way; what it brings is stored here already, so it
+                    // leaves alone what is typed from now on.
+                    if (loaded.card().order().id().equals(orderId)) {
+                        takeDiagnosis(loaded.card());
+                    }
+                    onStored.run();
+                });
     }
 
     private Optional<Money> feeOf(String typed) {
@@ -274,10 +289,9 @@ public class OrderCardViewModel {
             return;
         }
         // A refresh may replace the fields while the question is open; what was asked about is what gets stored.
-        String typedFindings = findings.get();
-        String typedFee = fee.get();
+        Draft asked = draft();
         switch (askAboutUnsaved.get()) {
-            case SAVE -> recordDiagnosis(typedFindings, typedFee, step);
+            case SAVE -> recordDiagnosis(asked, step);
             case DISCARD -> step.run();
             case KEEP_EDITING -> {}
         }
@@ -309,8 +323,14 @@ public class OrderCardViewModel {
                 || !feeOf(fee.get()).equals(Optional.of(storedFee));
     }
 
-    private void takeDiagnosis(OrderCard.Diagnosis stored) {
-        shownDiagnosis = stored;
+    private Draft draft() {
+        return new Draft(findings.get(), fee.get(), shownDiagnosis, shownDiagnosisVersion);
+    }
+
+    private void takeDiagnosis(OrderCard read) {
+        shownDiagnosis = read.diagnosis();
+        shownDiagnosisVersion = read.diagnosisVersion();
+        outdatedDraft = false;
         showStoredDiagnosis();
     }
 
@@ -734,13 +754,23 @@ public class OrderCardViewModel {
         if (!id.equals(orderId)) {
             return;
         }
-        if ("order.diagnosis.tooLong".equals(key)) {
+        if ("order.diagnosis.tooLong".equals(key) || DIAGNOSIS_CHANGED.equals(key)) {
             // Shown at the field like the other checks of the typing; reading the order again could replace it.
-            diagnosisErrorKey.set(key);
+            keepTyped(key);
             return;
         }
         fail(key);
         load();
+    }
+
+    // A refresh may have replaced the fields while the report was being stored.
+    private void keepTyped(String key) {
+        findings.set(storing.findings());
+        fee.set(storing.fee());
+        shownDiagnosis = storing.shown();
+        shownDiagnosisVersion = storing.seen();
+        outdatedDraft = DIAGNOSIS_CHANGED.equals(key);
+        diagnosisErrorKey.set(key);
     }
 
     private Loaded read(OrderId id) {
@@ -782,8 +812,8 @@ public class OrderCardViewModel {
         history.setAll(HistoryLine.of(read));
         // Typing is kept while the stored report stays the same, so a refresh does not wipe it. Once the person cannot
         // store it any more, it would only look stored.
-        if (!Objects.equals(read.diagnosis(), shownDiagnosis) || !mayDiagnose.get()) {
-            takeDiagnosis(read.diagnosis());
+        if (!mayDiagnose.get() || (!outdatedDraft && !Objects.equals(read.diagnosis(), shownDiagnosis))) {
+            takeDiagnosis(read);
         }
         card.set(read);
     }
@@ -792,6 +822,14 @@ public class OrderCardViewModel {
         errorKey.set(null);
         errorKey.set(key);
     }
+
+    /**
+     * The findings and the fee as typed.
+     *
+     * @param shown the stored report the typing started from, {@code null} if there was none
+     * @param seen the {@link OrderCard#diagnosisVersion()} of that report
+     */
+    private record Draft(String findings, String fee, OrderCard.Diagnosis shown, int seen) {}
 
     private record Loaded(OrderCard card, Set<Permission> granted) {}
 

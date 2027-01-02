@@ -11,6 +11,7 @@ import com.twister.domain.shared.Money;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.workflow.access.AccessTestWorkflow;
 import com.twister.workflow.reference.AddServiceType;
+import com.twister.workflow.reference.ChangeServiceType;
 import com.twister.workflow.reference.ListServiceTypes;
 import com.twister.workflow.reference.PriceListTestWorkflow;
 import com.twister.workflow.reference.ServiceTypeRow;
@@ -55,7 +56,8 @@ class ServiceTypeDialogViewModelTest {
 
         assertThat(model.savedProperty().get()).isTrue();
         assertThat(model.stored()).isOne();
-        assertThat(services()).containsExactly(new ServiceTypeRow(1, "Замена цепи", null, new Money(130_050), false));
+        assertThat(services())
+                .containsExactly(new ServiceTypeRow(1, "Замена цепи", null, new Money(130_050), false, 0));
     }
 
     @Test
@@ -76,7 +78,7 @@ class ServiceTypeDialogViewModelTest {
         assertThat(model.savedProperty().get()).isTrue();
         assertThat(model.stored()).isEqualTo(chain.id());
         assertThat(services())
-                .containsExactly(new ServiceTypeRow(chain.id(), "Chain", null, new Money(1_250_000), false));
+                .containsExactly(new ServiceTypeRow(chain.id(), "Chain", null, new Money(1_250_000), false, 1));
     }
 
     @Test
@@ -109,10 +111,26 @@ class ServiceTypeDialogViewModelTest {
 
     @Test
     void serviceWithoutAPriceOpensWithAnEmptyPrice() {
-        model.edit(new ServiceTypeRow(3, "Imported", null, null, false));
+        model.edit(new ServiceTypeRow(3, "Imported", null, null, false, 0));
 
         assertThat(model.priceProperty().get()).isEmpty();
         assertThat(model.descriptionProperty().get()).isEmpty();
+    }
+
+    @Test
+    void aChangeFromAnOutdatedListIsRefusedAndKeepsWhatIsTyped() {
+        workflow.add.handle(new AddServiceType("Chain", null, new Money(30_00)));
+        ServiceTypeRow seen = services().getFirst();
+        workflow.change.handle(new ChangeServiceType(seen.id(), seen.version(), "Chain", null, new Money(35_00)));
+
+        model.edit(seen);
+        model.descriptionProperty().set("With a new pin");
+        model.save();
+
+        assertThat(model.errorKeyProperty().get()).isEqualTo("serviceType.stale");
+        assertThat(model.savedProperty().get()).isFalse();
+        assertThat(model.descriptionProperty().get()).isEqualTo("With a new pin");
+        assertThat(services()).extracting(ServiceTypeRow::price).containsExactly(new Money(35_00));
     }
 
     private List<ServiceTypeRow> services() {
