@@ -11,6 +11,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 public final class SqliteTables {
 
     private static final List<String> CHILDREN_FIRST = List.of(
+            "stock_movements",
             "work_item_status_changes",
             "work_item_parts",
             "work_items",

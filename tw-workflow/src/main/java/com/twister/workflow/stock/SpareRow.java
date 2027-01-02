@@ -30,7 +30,11 @@ public record SpareRow(
                 SpareChoice.of(spare.getBrand()),
                 spare.getDescription(),
                 Prices.toMoney(spare.getPrice()),
-                spare.getWarehouseQuantity() == null ? 0 : spare.getWarehouseQuantity(),
+                stockOf(spare),
                 spare.isRetired());
+    }
+
+    static int stockOf(Spare spare) {
+        return spare.getWarehouseQuantity() == null ? 0 : spare.getWarehouseQuantity();
     }
 }

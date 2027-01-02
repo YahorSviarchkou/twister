@@ -68,6 +68,14 @@ Keep the setup file of the version you had.
 
 If there is no copy from right before the update, stop: choose "Quit", move the files back from `after-update`, install the newer version again and ask the developer.
 
+## Spares in stock
+
+Finishing a work item takes its parts off the stock. Taking the work back puts them there again.
+
+- **Count with the work in progress in mind.** Parts that a mechanic has taken for unfinished work are still in the stock: add them to what lies on the shelf. Otherwise they are taken off twice.
+- **After a delivery** or a count, the owner opens the spare in Spares, presses "Edit" and enters the new number. If a repair changed the stock in the meantime, Twister asks to check the number and save again.
+- **If there were too few**, Twister says so when the work is finished, and the work is finished all the same. Usually the number in Twister was wrong: count the spare and correct it.
+
 ## When a customer asks about their data
 
 - **To change it:** open the customer in Customers and press "Edit". Receipts that were printed stay as they are.

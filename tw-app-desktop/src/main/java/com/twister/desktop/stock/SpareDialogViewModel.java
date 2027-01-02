@@ -20,6 +20,7 @@ import com.twister.workflow.stock.ListSpareChoicesHandler;
 import com.twister.workflow.stock.SpareChoice;
 import com.twister.workflow.stock.SpareChoices;
 import com.twister.workflow.stock.SpareRow;
+import com.twister.workflow.stock.StaleStockException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -76,6 +77,8 @@ public class SpareDialogViewModel {
                     quantity.map(text -> SPACES.matcher(text).replaceAll("").isEmpty())
                             .orElse(true)));
     private SpareRow editing;
+    private int seenQuantity;
+    private boolean countRefused;
     private Long stored;
 
     public SpareDialogViewModel(
@@ -113,6 +116,7 @@ public class SpareDialogViewModel {
     /** Changes this spare instead of adding a new one. */
     public void edit(SpareRow spare) {
         editing = spare;
+        seenQuantity = spare.stockQuantity();
         name.set(spare.name());
         typeName.set(spare.type() == null ? "" : spare.type().name());
         brandName.set(spare.brand() == null ? "" : spare.brand().name());
@@ -146,6 +150,7 @@ public class SpareDialogViewModel {
                 description.get(),
                 amount,
                 Integer.parseInt(count),
+                newCount(Integer.parseInt(count)),
                 editing,
                 known);
         saving.run(
@@ -157,9 +162,20 @@ public class SpareDialogViewModel {
                 },
                 refused -> {
                     errorKey.set(refused.messageKey());
+                    if (refused instanceof StaleStockException stale) {
+                        // The message asks to check the shelf; whatever number is saved next is the owner's answer,
+                        // also one that happens to equal the stock now.
+                        countRefused = true;
+                        seenQuantity = stale.current();
+                    }
                     // A type or brand may have been added before the spare was refused.
                     load();
                 });
+    }
+
+    // An untouched number is no count: a repair may have changed the stock since the window opened.
+    private ChangeSpare.Count newCount(int entered) {
+        return countRefused || entered != seenQuantity ? new ChangeSpare.Count(entered, seenQuantity) : null;
     }
 
     private long store(Form form) {
@@ -171,7 +187,7 @@ public class SpareDialogViewModel {
                     new AddSpare(form.name(), typeId, brandId, form.description(), form.price(), form.quantity()));
         }
         change.handle(new ChangeSpare(
-                form.editing().id(), form.name(), typeId, brandId, form.description(), form.price(), form.quantity()));
+                form.editing().id(), form.name(), typeId, brandId, form.description(), form.price(), form.newCount()));
         return form.editing().id();
     }
 
@@ -254,6 +270,7 @@ public class SpareDialogViewModel {
             String description,
             Money price,
             int quantity,
+            ChangeSpare.Count newCount,
             SpareRow editing,
             SpareChoices known) {}
 }

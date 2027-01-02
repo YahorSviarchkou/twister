@@ -52,6 +52,7 @@ import com.twister.persistence.shared.backup.BackupProperties;
 import com.twister.persistence.shared.backup.SqliteBackup;
 import com.twister.persistence.shared.migration.NewerDatabaseCheck;
 import com.twister.persistence.shared.transaction.SerialTransactionsConfiguration;
+import com.twister.persistence.stock.JdbcStockMovements;
 import com.twister.persistence.vehicle.JpaVehicleDao;
 import com.twister.persistence.workshop.JdbcWorkshopSettings;
 import com.twister.workflow.access.AccessEvents;
@@ -70,6 +71,7 @@ import com.twister.workflow.order.OrderRepository;
 import com.twister.workflow.shared.CurrentActor;
 import com.twister.workflow.shared.DatabaseNotCopiedRefusal;
 import com.twister.workflow.shared.NewerDatabaseRefusal;
+import com.twister.workflow.stock.StockMovements;
 import com.twister.workflow.vehicle.VehicleDao;
 import com.twister.workflow.workshop.WorkshopSettings;
 import java.nio.file.Path;
@@ -214,6 +216,12 @@ public class PersistenceConfiguration {
     @ConditionalOnMissingBean
     public OrderQueries orderQueries(DataSource dataSource) {
         return new JdbcOrderQueries(dataSource);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public StockMovements stockMovements(DataSource dataSource) {
+        return new JdbcStockMovements(dataSource);
     }
 
     @Bean

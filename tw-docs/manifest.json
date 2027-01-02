@@ -277,6 +277,19 @@
       ]
     },
     {
+      "id": "adr-0014",
+      "title": "0014 Parts written off with the work",
+      "type": "md",
+      "section": "adr",
+      "path": "adr/0014-parts-written-off-with-the-work.md",
+      "date": "2027-01-02",
+      "status": "Accepted",
+      "tags": [
+        "domain",
+        "stock"
+      ]
+    },
+    {
       "id": "adr-template",
       "title": "ADR template",
       "type": "md",

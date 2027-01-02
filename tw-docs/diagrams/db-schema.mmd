@@ -1,4 +1,4 @@
-%% Main SQLite tables through V17 (ADR 0009). STRICT tables, UUIDs as text, money as integer minor units,
+%% Main SQLite tables through V17 and stock_movements of V24 (ADR 0009). STRICT tables, UUIDs as text, money as integer minor units,
 %% timestamps as UTC text. Audit columns (created_at, created_by, updated_at, updated_by) left out.
 %% repair_orders.subject_id is the vehicle id without a foreign key: order tables know nothing of vehicles (ADR 0005).
 erDiagram
@@ -12,6 +12,8 @@ erDiagram
   work_items ||--|{ work_item_status_changes : history
   service_types ||--o{ work_items : "priced by"
   spares ||--o{ work_item_parts : "taken from"
+  spares ||--o{ stock_movements : "moved by"
+  work_items ||--o{ stock_movements : "takes and returns"
   user_accounts ||--o{ user_account_roles : has
   user_accounts ||--o{ order_status_changes : "changed by"
   user_accounts ||--o{ access_events : "concerns"
@@ -93,6 +95,15 @@ erDiagram
     text spare_name
     integer quantity
     integer unit_price
+  }
+  stock_movements {
+    integer id PK
+    integer spare_id FK
+    text work_item_id FK
+    integer change "negative: written off"
+    integer missing "pieces the stock lacked"
+    text moved_by FK
+    text moved_at
   }
   work_item_status_changes {
     text work_item_id PK, FK

@@ -20,6 +20,7 @@ public class ChangeSpareHandler {
     /**
      * @throws com.twister.workflow.access.AccessDeniedException if the current user may not change the spares
      * @throws NotFoundException if the spare does not exist
+     * @throws StaleStockException if the owner entered a new count and the stock is not the one they saw
      * @throws com.twister.domain.shared.DomainException if the details are incomplete or wrong, or the name is taken
      */
     public void handle(ChangeSpare command) {
@@ -33,6 +34,16 @@ public class ChangeSpareHandler {
                         command.brandId(),
                         command.description(),
                         command.price(),
-                        command.stockQuantity())));
+                        stock(command.count(), SpareRow.stockOf(stored)))));
+    }
+
+    private static int stock(ChangeSpare.Count count, int current) {
+        if (count == null) {
+            return current;
+        }
+        if (count.seen() != current) {
+            throw new StaleStockException(current);
+        }
+        return count.stockQuantity();
     }
 }

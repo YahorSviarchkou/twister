@@ -14,12 +14,15 @@ import com.twister.domain.order.ContactChannel;
 import com.twister.domain.order.OrderAction;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.OrderStatus;
+import com.twister.domain.order.PartLine;
 import com.twister.domain.order.WorkItemAction;
 import com.twister.domain.order.WorkItemId;
 import com.twister.domain.order.WorkItemStatus;
+import com.twister.domain.reference.Spare;
 import com.twister.domain.shared.DomainException;
 import com.twister.domain.shared.Money;
 import com.twister.fx.javafx.i18n.FxMessages;
+import com.twister.workflow.order.AddWorkItem;
 import com.twister.workflow.order.ApproveEstimate;
 import com.twister.workflow.order.ApproveExtraWork;
 import com.twister.workflow.order.BoardRow;
@@ -33,6 +36,7 @@ import com.twister.workflow.order.StartDiagnosis;
 import com.twister.workflow.order.SubmitEstimate;
 import com.twister.workflow.order.support.SwitchableActor;
 import com.twister.workflow.order.support.TestWorkflow;
+import com.twister.workflow.stock.PartShortage;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -613,6 +617,39 @@ class OrderCardViewModelTest {
         assertThat(card().order().status()).isEqualTo(OrderStatus.DIAGNOSIS);
         assertThat(model.doneKeyProperty().get()).isEqualTo("orderCard.returnedToDiagnosis");
         assertThat(model.history().getFirst().note()).isEqualTo("Agreed after all");
+    }
+
+    @Test
+    void finishingWorkWithTooFewPartsInStockWarnsEachTime() {
+        long cable = workflow.spares
+                .save(Spare.builder().name("Cable").warehouseQuantity(1).build())
+                .getId();
+        OrderId id = workflow.diagnosedOrder();
+        workflow.addWorkItem.handle(
+                new AddWorkItem(id, 1, new Money(50_00), List.of(new PartLine(cable, 2, new Money(500)))));
+        workflow.submitEstimate.handle(new SubmitEstimate(id));
+        workflow.approveEstimate.handle(
+                new ApproveEstimate(id, workflow.stored(id).version(), ApprovalChannel.PHONE, "Anna"));
+        model.open(id);
+        List<OrderCardViewModel.Shortage> warned = new ArrayList<>();
+        model.shortageProperty().addListener((observable, before, now) -> {
+            if (now != null) {
+                warned.add(now);
+            }
+        });
+        var shortage =
+                new OrderCardViewModel.Shortage(workflow.stored(id).number(), List.of(new PartShortage("Cable", 2, 1)));
+
+        model.changeItem(onlyItem(), WorkItemAction.START, card().order().version());
+        assertThat(warned).isEmpty();
+        model.changeItem(onlyItem(), WorkItemAction.FINISH, card().order().version());
+
+        assertThat(onlyItem().status()).isEqualTo(WorkItemStatus.DONE);
+        assertThat(warned).containsExactly(shortage);
+
+        model.reopenItem(OrderCardViewModel.ShownItem.on(card(), onlyItem()), "Still squeaks");
+        model.changeItem(onlyItem(), WorkItemAction.FINISH, card().order().version());
+        assertThat(warned).containsExactly(shortage, shortage);
     }
 
     @Test

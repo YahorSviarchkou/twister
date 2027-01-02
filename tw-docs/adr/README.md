@@ -26,6 +26,7 @@ An ADR records one decision: the context, what was decided, and the consequences
 | [0011](0011-per-user-windows-installer.md) | Ship the desktop app as a per-user Windows installer | Proposed | 2027-01-01 |
 | [0012](0012-one-currency-per-installation.md) | Keep one currency per installation and amounts without one | Accepted | 2027-01-01 |
 | [0013](0013-payments-as-append-only-entries.md) | Record payments as append-only entries on the order | Accepted | 2027-01-01 |
+| [0014](0014-parts-written-off-with-the-work.md) | Write parts off in the step that finishes the work | Accepted | 2027-01-02 |
 
 ## Writing a new ADR
 

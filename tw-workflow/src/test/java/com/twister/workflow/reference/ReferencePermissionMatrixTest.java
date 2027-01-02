@@ -57,8 +57,8 @@ class ReferencePermissionMatrixTest {
         ADD_SPARE(true, test -> test.stock.add.handle(new AddSpare("Pads", null, null, null, Money.ZERO, 1))),
         CHANGE_SPARE(
                 true,
-                test -> test.stock.change.handle(
-                        new ChangeSpare(test.spare, "Chain", null, null, null, new Money(1), 2))),
+                test -> test.stock.change.handle(new ChangeSpare(
+                        test.spare, "Chain", null, null, null, new Money(1), new ChangeSpare.Count(2, 1)))),
         ADD_SPARE_TYPE(true, test -> test.stock.addType.handle(new AddSpareType("Chains"))),
         ADD_SPARE_BRAND(true, test -> test.stock.addBrand.handle(new AddSpareBrand("KMC")));
 
