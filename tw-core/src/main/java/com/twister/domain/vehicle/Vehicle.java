@@ -1,7 +1,6 @@
 package com.twister.domain.vehicle;
 
 import com.twister.domain.customer.CustomerId;
-import com.twister.domain.reference.Country;
 import java.util.Objects;
 
 /**
@@ -9,10 +8,10 @@ import java.util.Objects;
  * package; order, work item, stock and billing code must not import it (tw-docs/adr/0005).
  *
  * @param owner the customer the vehicle belongs to
+ * @param name how the workshop tells it apart; customers may have vehicles of the same name
+ * @param serialNumber the serial or frame number, {@code null} if not given; the same for the other details
  * @param type bike, kick scooter or e-scooter, as reference data
  */
-// TODO(tw-40): name (unique among all vehicles), sku and url come from the catalogue-like reference this class used
-//  to extend. Does an owned vehicle need them, or rather a frame or serial number?
 public record Vehicle(
         VehicleId id,
         CustomerId owner,
@@ -22,12 +21,26 @@ public record Vehicle(
         Integer issueYear,
         VehicleType type,
         VehicleBrand brand,
-        Country country,
-        String sku,
-        String url) {
+        String serialNumber,
+        String colour) {
 
     public Vehicle {
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(owner, "owner");
+    }
+
+    /** A vehicle registered now, with details that were just checked. */
+    public static Vehicle register(CustomerId owner, VehicleDetails details, VehicleType type, VehicleBrand brand) {
+        return new Vehicle(
+                VehicleId.newId(),
+                owner,
+                details.name(),
+                details.description(),
+                details.model(),
+                details.issueYear(),
+                type,
+                brand,
+                details.serialNumber(),
+                details.colour());
     }
 }
