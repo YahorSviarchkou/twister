@@ -19,6 +19,13 @@ class VehicleDetailsTest {
     }
 
     @Test
+    void unusualDashesAndSpacesOfASerialNumberBecomePlain() {
+        var details = new VehicleDetails("Bike", null, null, "WTU\u2011123\u00A0\u00A0456\u2013A", null, null);
+
+        assertEquals("WTU-123 456-A", details.serialNumber());
+    }
+
+    @Test
     void nameIsRequired() {
         assertRefused("vehicle.name.missing", () -> new VehicleDetails(" ", null, null, null, null, null));
         assertRefused("vehicle.name.missing", () -> new VehicleDetails(null, null, null, null, null, null));

@@ -8,7 +8,7 @@ import com.twister.domain.shared.DomainException;
  * Lengths count characters, so that Cyrillic gets as much room as Latin letters.
  *
  * @param name required; how the workshop tells the vehicle apart, not unique
- * @param serialNumber the serial or frame number, as it is written on the vehicle
+ * @param serialNumber the serial or frame number, as it is written on the vehicle, with plain hyphens and spaces
  */
 public record VehicleDetails(
         String name, String model, Integer issueYear, String serialNumber, String colour, String description) {
@@ -29,9 +29,15 @@ public record VehicleDetails(
             throw new DomainException("vehicle.name.missing");
         }
         model = clean(model, "model", MODEL_MAX);
-        serialNumber = clean(serialNumber, "serialNumber", SERIAL_NUMBER_MAX);
+        serialNumber = clean(plain(serialNumber), "serialNumber", SERIAL_NUMBER_MAX);
         colour = clean(colour, "colour", COLOUR_MAX);
         description = clean(description, "description", DESCRIPTION_MAX);
+    }
+
+    // A number copied from a document may have dashes and spaces that look usual but are other characters, and a search
+    // typed on the keyboard would not find it.
+    private static String plain(String number) {
+        return number == null ? null : number.replaceAll("\\p{Pd}", "-").replaceAll("[\\p{Z}\\s]+", " ");
     }
 
     private static String clean(String text, String field, int max) {
