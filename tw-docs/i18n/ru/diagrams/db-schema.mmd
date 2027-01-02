@@ -23,7 +23,6 @@ erDiagram
   spare_types ||--o{ spares : "тип"
   spare_brands ||--o{ spares : "марка"
   countries ||--o{ spares : "происхождение"
-  countries ||--o{ vehicles : "происхождение"
 
   customers {
     text id PK
@@ -37,12 +36,13 @@ erDiagram
   vehicles {
     text id PK
     text owner_id FK
-    text name UK
+    text name "как мастерская его отличает, может повторяться (V26)"
     text model
     integer issue_year
     integer type_id FK
     integer brand_id FK
-    integer country_id FK
+    text serial_number "серийный номер или номер рамы, необязателен (V26)"
+    text colour
     integer version
   }
   repair_orders {
