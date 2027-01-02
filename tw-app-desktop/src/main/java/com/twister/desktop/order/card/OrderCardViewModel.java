@@ -9,6 +9,7 @@ import com.twister.domain.order.Balance;
 import com.twister.domain.order.ContactChannel;
 import com.twister.domain.order.OrderAction;
 import com.twister.domain.order.OrderId;
+import com.twister.domain.order.OrderNumber;
 import com.twister.domain.order.OrderStatus;
 import com.twister.domain.order.WorkItemAction;
 import com.twister.domain.order.WorkItemId;
@@ -144,7 +145,7 @@ public class OrderCardViewModel {
     private final StringProperty diagnosisErrorKey = new SimpleStringProperty();
     private final StringProperty errorKey = new SimpleStringProperty();
     private final StringProperty doneKey = new SimpleStringProperty();
-    private final ReadOnlyObjectWrapper<List<PartShortage>> shortages = new ReadOnlyObjectWrapper<>(List.of());
+    private final ReadOnlyObjectWrapper<Shortage> shortage = new ReadOnlyObjectWrapper<>();
     private OrderId orderId;
     private OrderCard.Diagnosis shownDiagnosis;
     private Supplier<UnsavedDiagnosis> askAboutUnsaved = () -> UnsavedDiagnosis.KEEP_EDITING;
@@ -391,15 +392,20 @@ public class OrderCardViewModel {
      */
     public void changeItem(OrderCard.Item item, WorkItemAction action, long expectedVersion) {
         var missing = new AtomicReference<List<PartShortage>>(List.of());
+        // The person may have left for another order by the time the warning comes.
+        OrderNumber number = card.get().order().number();
+        Runnable warn = () -> {
+            if (!missing.get().isEmpty()) {
+                shortage.set(null);
+                shortage.set(new Shortage(number, missing.get()));
+            }
+        };
         act(
                 id -> missing.set(changeWorkItem.handle(
                         new ChangeWorkItemStatus(id, item.id(), item.status(), action, expectedVersion))),
-                loaded -> {
-                    if (!missing.get().isEmpty()) {
-                        shortages.set(List.of());
-                        shortages.set(missing.get());
-                    }
-                });
+                loaded -> warn.run(),
+                // Also when the item was finished and only reading the card again failed.
+                warn);
     }
 
     /** Takes a finished item back into work, as {@link #changeItem(ShownItem, WorkItemAction)} moves it. */
@@ -658,9 +664,12 @@ public class OrderCardViewModel {
     }
 
     /** The parts the work finished last used beyond the stock, set again each time; the work is finished all the same. */
-    public ReadOnlyObjectProperty<List<PartShortage>> shortagesProperty() {
-        return shortages.getReadOnlyProperty();
+    public ReadOnlyObjectProperty<Shortage> shortageProperty() {
+        return shortage.getReadOnlyProperty();
     }
+
+    /** The spares a finished work item of this order used beyond the stock. */
+    public record Shortage(OrderNumber order, List<PartShortage> parts) {}
 
     private void announce(String key) {
         doneKey.set(null);

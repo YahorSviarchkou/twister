@@ -631,9 +631,14 @@ class OrderCardViewModelTest {
         workflow.approveEstimate.handle(
                 new ApproveEstimate(id, workflow.stored(id).version(), ApprovalChannel.PHONE, "Anna"));
         model.open(id);
-        List<List<PartShortage>> warned = new ArrayList<>();
-        model.shortagesProperty().addListener((observable, before, now) -> warned.add(now));
-        var shortage = List.of(new PartShortage("Cable", 2, 1));
+        List<OrderCardViewModel.Shortage> warned = new ArrayList<>();
+        model.shortageProperty().addListener((observable, before, now) -> {
+            if (now != null) {
+                warned.add(now);
+            }
+        });
+        var shortage =
+                new OrderCardViewModel.Shortage(workflow.stored(id).number(), List.of(new PartShortage("Cable", 2, 1)));
 
         model.changeItem(onlyItem(), WorkItemAction.START, card().order().version());
         assertThat(warned).isEmpty();
@@ -644,7 +649,7 @@ class OrderCardViewModelTest {
 
         model.reopenItem(OrderCardViewModel.ShownItem.on(card(), onlyItem()), "Still squeaks");
         model.changeItem(onlyItem(), WorkItemAction.FINISH, card().order().version());
-        assertThat(warned).containsExactly(shortage, List.of(), shortage);
+        assertThat(warned).containsExactly(shortage, shortage);
     }
 
     @Test

@@ -111,9 +111,7 @@ class SpareDialogViewModelTest {
         long chain = workflow.add.handle(new AddSpare("Chain", null, null, null, new Money(2_000), 5));
         model.load();
         model.edit(spares().getFirst());
-        Spare afterRepair = workflow.spares.findById(chain).orElseThrow();
-        afterRepair.setWarehouseQuantity(3);
-        workflow.spares.save(afterRepair);
+        repairLeaves(chain, 3);
 
         model.quantityProperty().set("9");
         model.save();
@@ -127,6 +125,48 @@ class SpareDialogViewModelTest {
 
         assertThat(model.savedProperty().get()).isTrue();
         assertThat(spares()).extracting(SpareRow::stockQuantity).containsExactly(9);
+    }
+
+    // The refused count equals the stock by then, which must not make it look untouched.
+    @Test
+    void aSecondRepairDoesNotSwallowTheCount() {
+        long chain = workflow.add.handle(new AddSpare("Chain", null, null, null, new Money(2_000), 10));
+        model.load();
+        model.edit(spares().getFirst());
+        model.quantityProperty().set("8");
+        repairLeaves(chain, 8);
+        model.save();
+        repairLeaves(chain, 7);
+
+        model.save();
+
+        assertThat(model.savedProperty().get()).isFalse();
+        assertThat(model.errorKeyProperty().get()).isEqualTo("spare.quantity.stale");
+
+        model.save();
+
+        assertThat(model.savedProperty().get()).isTrue();
+        assertThat(spares()).extracting(SpareRow::stockQuantity).containsExactly(8);
+    }
+
+    @Test
+    void anUntouchedCountKeepsWhatARepairLeft() {
+        long chain = workflow.add.handle(new AddSpare("Chain", null, null, null, new Money(2_000), 10));
+        model.load();
+        model.edit(spares().getFirst());
+        repairLeaves(chain, 7);
+
+        model.priceProperty().set("30");
+        model.save();
+
+        assertThat(model.savedProperty().get()).isTrue();
+        assertThat(spares()).extracting(SpareRow::stockQuantity).containsExactly(7);
+    }
+
+    private void repairLeaves(long spare, int inStock) {
+        Spare stored = workflow.spares.findById(spare).orElseThrow();
+        stored.setWarehouseQuantity(inStock);
+        workflow.spares.save(stored);
     }
 
     @Test

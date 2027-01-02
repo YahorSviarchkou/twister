@@ -78,6 +78,7 @@ public class SpareDialogViewModel {
                             .orElse(true)));
     private SpareRow editing;
     private int seenQuantity;
+    private boolean countRefused;
     private Long stored;
 
     public SpareDialogViewModel(
@@ -149,7 +150,7 @@ public class SpareDialogViewModel {
                 description.get(),
                 amount,
                 Integer.parseInt(count),
-                seenQuantity,
+                newCount(Integer.parseInt(count)),
                 editing,
                 known);
         saving.run(
@@ -162,12 +163,19 @@ public class SpareDialogViewModel {
                 refused -> {
                     errorKey.set(refused.messageKey());
                     if (refused instanceof StaleStockException stale) {
-                        // The message asks to check the shelf; saving again is then the owner's answer.
+                        // The message asks to check the shelf; whatever number is saved next is the owner's answer,
+                        // also one that happens to equal the stock now.
+                        countRefused = true;
                         seenQuantity = stale.current();
                     }
                     // A type or brand may have been added before the spare was refused.
                     load();
                 });
+    }
+
+    // An untouched number is no count: a repair may have changed the stock since the window opened.
+    private ChangeSpare.Count newCount(int entered) {
+        return countRefused || entered != seenQuantity ? new ChangeSpare.Count(entered, seenQuantity) : null;
     }
 
     private long store(Form form) {
@@ -179,14 +187,7 @@ public class SpareDialogViewModel {
                     new AddSpare(form.name(), typeId, brandId, form.description(), form.price(), form.quantity()));
         }
         change.handle(new ChangeSpare(
-                form.editing().id(),
-                form.name(),
-                typeId,
-                brandId,
-                form.description(),
-                form.price(),
-                form.quantity(),
-                form.seenQuantity()));
+                form.editing().id(), form.name(), typeId, brandId, form.description(), form.price(), form.newCount()));
         return form.editing().id();
     }
 
@@ -269,7 +270,7 @@ public class SpareDialogViewModel {
             String description,
             Money price,
             int quantity,
-            int seenQuantity,
+            ChangeSpare.Count newCount,
             SpareRow editing,
             SpareChoices known) {}
 }

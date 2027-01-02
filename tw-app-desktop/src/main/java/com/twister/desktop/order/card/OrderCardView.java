@@ -370,11 +370,12 @@ public class OrderCardView implements UnsavedInput {
                 notifier.success(key);
             }
         });
-        model.shortagesProperty().addListener((observable, before, shortages) -> {
-            if (!shortages.isEmpty()) {
+        model.shortageProperty().addListener((observable, before, shortage) -> {
+            if (shortage != null) {
                 notifier.warning(
                         "orderCard.parts.short",
-                        shortages.stream()
+                        shortage.order().toString(),
+                        shortage.parts().stream()
                                 .map(part -> messages.get(
                                         "orderCard.parts.short.part", part.spareName(), part.used(), part.inStock()))
                                 .collect(Collectors.joining("\n")));
