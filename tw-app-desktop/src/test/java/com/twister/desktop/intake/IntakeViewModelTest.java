@@ -315,6 +315,21 @@ class IntakeViewModelTest {
     }
 
     @Test
+    void aVehicleRegisteredNowIsThereWhenTheSameCustomerIsChosenAgain() {
+        model.queryProperty().set("Ivanova");
+        model.search();
+        model.chooseMatch(model.matches().getFirst());
+        model.openNewVehicle();
+        model.newVehicle().nameProperty().set("Red Cube");
+        model.saveNewVehicle();
+
+        model.changeCustomer();
+        model.chooseMatch(model.matches().getFirst());
+
+        assertThat(model.vehicles()).extracting(OwnedVehicle::name).containsExactly("Blue Cube", "Red Cube");
+    }
+
+    @Test
     void aNameTheCustomerAlreadyHasWarnsAndCanBeKept() {
         chooseIvanova();
         model.openNewVehicle();

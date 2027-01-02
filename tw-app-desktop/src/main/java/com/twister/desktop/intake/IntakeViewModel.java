@@ -195,6 +195,9 @@ public class IntakeViewModel {
         vehicles.clear();
         vehicle.set(null);
         newVehicle.cancel();
+        // The matches are from before the vehicles registered since; until they are read again none can be chosen.
+        matchedQuery = null;
+        search();
     }
 
     public void openNewCustomer() {
