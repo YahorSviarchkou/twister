@@ -137,15 +137,6 @@ public class UserDialog implements SuspendableDialog {
         pinFields.setManaged(false);
     }
 
-    /** What to do when the save is refused because the person changed since the list was read. */
-    public void whenOutdated(Runnable refresh) {
-        model.errorKeyProperty().addListener((observable, before, key) -> {
-            if ("user.stale".equals(key)) {
-                refresh.run();
-            }
-        });
-    }
-
     /** The name and the roles may wait for the same person, a PIN may not. */
     @Override
     public void suspending() {

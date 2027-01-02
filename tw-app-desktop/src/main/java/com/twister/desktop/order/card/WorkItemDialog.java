@@ -162,6 +162,8 @@ public class WorkItemDialog implements SuspendableDialog {
         // One click stores once: the buttons and the window wait while the use case runs.
         saveButton.disableProperty().bind(model.saveBlocked());
         cancelButton.disableProperty().bind(model.busyProperty());
+        createService.disableProperty().bind(model.busyProperty());
+        createSpare.disableProperty().bind(model.busyProperty());
         BusyWindow.holdOpenWhile(root, model.busyProperty());
         model.savedProperty().addListener((observable, before, saved) -> {
             if (saved) {
