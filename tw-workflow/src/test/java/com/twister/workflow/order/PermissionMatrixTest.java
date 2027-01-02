@@ -121,7 +121,9 @@ class PermissionMatrixTest {
             workflow.move(id, item, WorkItemAction.START);
             workflow.move(id, item, WorkItemAction.FINISH);
             return new Prepared(
-                    id, () -> workflow.reopenWorkItem.handle(new ReopenWorkItem(id, item, "Still squeaks")));
+                    id,
+                    () -> workflow.reopenWorkItem.handle(
+                            new ReopenWorkItem(id, item, workflow.stored(id).version(), "Still squeaks")));
         }),
         CHANGE_DUE_DATE(workflow -> {
             OrderId id = workflow.newOrder();

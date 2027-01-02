@@ -16,6 +16,7 @@ public class ReopenWorkItemHandler {
         changes.apply(
                 Permission.WORK_ITEM_CHANGE,
                 command.orderId(),
-                (order, by, at) -> order.reopenWorkItem(command.itemId(), command.reason(), by, at));
+                (order, by, at) ->
+                        order.reopenWorkItem(command.itemId(), command.expectedVersion(), command.reason(), by, at));
     }
 }
