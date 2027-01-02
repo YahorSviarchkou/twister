@@ -173,7 +173,19 @@ public class IntakeView implements UnsavedInput {
     private Label vehicleBrandLabel;
 
     @FXML
+    private Label vehicleModelLabel;
+
+    @FXML
     private Label vehicleYearLabel;
+
+    @FXML
+    private Label vehicleSerialNumberLabel;
+
+    @FXML
+    private Label vehicleColourLabel;
+
+    @FXML
+    private Label vehicleNameRepeated;
 
     @FXML
     private TextField vehicleName;
@@ -189,6 +201,12 @@ public class IntakeView implements UnsavedInput {
 
     @FXML
     private TextField vehicleYear;
+
+    @FXML
+    private TextField vehicleSerialNumber;
+
+    @FXML
+    private TextField vehicleColour;
 
     @FXML
     private Label vehicleError;
@@ -418,11 +436,18 @@ public class IntakeView implements UnsavedInput {
         TypeAndBrandFields.bind(vehicleType, vehicleBrand, vehicleForm.typeAndBrand(), messages);
         vehicleModel.textProperty().bindBidirectional(vehicleForm.modelProperty());
         vehicleYear.textProperty().bindBidirectional(vehicleForm.yearProperty());
+        vehicleSerialNumber.textProperty().bindBidirectional(vehicleForm.serialNumberProperty());
+        vehicleColour.textProperty().bindBidirectional(vehicleForm.colourProperty());
+        vehicleNameRepeated.visibleProperty().bind(vehicleForm.nameRepeatedProperty());
+        vehicleNameRepeated.managedProperty().bind(vehicleNameRepeated.visibleProperty());
         var fields = new FormFields(messages, vehicleError, vehicleForm.errorKeyProperty(), this::vehicleField);
         fields.field(vehicleNameLabel, vehicleName);
         fields.field(vehicleTypeLabel, vehicleType, vehicleType.valueProperty());
         fields.field(vehicleBrandLabel, vehicleBrand, vehicleForm.typeAndBrand().brandNameProperty());
+        fields.field(vehicleModelLabel, vehicleModel);
         fields.field(vehicleYearLabel, vehicleYear);
+        fields.field(vehicleSerialNumberLabel, vehicleSerialNumber);
+        fields.field(vehicleColourLabel, vehicleColour);
         fields.required(vehicleTypeLabel);
         fields.required(vehicleNameLabel);
         fields.submit(saveVehicle, vehicleNeeded, vehicleForm.missingFieldsProperty(), vehicleForm.busyProperty());
@@ -442,6 +467,9 @@ public class IntakeView implements UnsavedInput {
             case String value when value.startsWith("vehicle.name.") -> vehicleName;
             case String value when value.startsWith("vehicleBrand.name.") -> vehicleBrand;
             case "intake.vehicle.year.invalid" -> vehicleYear;
+            case "vehicle.model.tooLong" -> vehicleModel;
+            case "vehicle.serialNumber.tooLong" -> vehicleSerialNumber;
+            case "vehicle.colour.tooLong" -> vehicleColour;
             default -> null;
         };
     }
@@ -450,7 +478,12 @@ public class IntakeView implements UnsavedInput {
         vehicleChoice.getToggles().clear();
         List<Node> tiles = new ArrayList<>();
         for (OwnedVehicle owned : model.vehicles()) {
-            var details = new Label(joined(VehicleTypeNames.of(owned.type(), messages), owned.brand(), owned.model()));
+            var details = new Label(joined(
+                    VehicleTypeNames.of(owned.type(), messages),
+                    owned.brand(),
+                    owned.model(),
+                    owned.colour(),
+                    owned.serialNumber()));
             details.getStyleClass().add("tw-intake-hint");
             var title = new Label(owned.name());
             title.getStyleClass().add("tw-intake-strong");

@@ -15,7 +15,7 @@ import lombok.experimental.SuperBuilder;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
-/** A customer; the vehicles refer to it by {@link TransportEntity#getOwnerId() owner id}. */
+/** A customer; the vehicles refer to it by {@link VehicleEntity#getOwnerId() owner id}. */
 @Table(name = "customers")
 @Entity
 @Getter

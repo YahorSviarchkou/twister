@@ -24,7 +24,7 @@ import java.util.List;
  * @param customerPhone {@code null} if the customer has none
  * @param vehicleName {@code null} when the vehicle is not registered; the same for its other details
  * @param vehicleType the code of the vehicle type, shown through {@code vehicle.type.<code>}; {@code null} if not
- *     given, the same for the brand and the model
+ *     given, the same for the details after it
  * @param jobs the finished work in the order it was added; cancelled and declined work is left out
  * @param diagnosisFee {@code null} if nothing is charged for the diagnosis
  * @param balance the work and the diagnosis fee against what was paid
@@ -43,6 +43,8 @@ public record WorkReceipt(
         String vehicleType,
         String vehicleBrand,
         String vehicleModel,
+        String vehicleColour,
+        String vehicleSerialNumber,
         String complaint,
         List<Job> jobs,
         Money diagnosisFee,

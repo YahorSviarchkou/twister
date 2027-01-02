@@ -23,12 +23,6 @@ import com.twister.persistence.mapper.reference.SpareRepositoryMapper;
 import com.twister.persistence.mapper.reference.SpareRepositoryMapperImpl;
 import com.twister.persistence.mapper.reference.SpareTypeRepositoryMapper;
 import com.twister.persistence.mapper.reference.SpareTypeRepositoryMapperImpl;
-import com.twister.persistence.mapper.reference.TransportBrandRepositoryMapper;
-import com.twister.persistence.mapper.reference.TransportBrandRepositoryMapperImpl;
-import com.twister.persistence.mapper.reference.TransportRepositoryMapper;
-import com.twister.persistence.mapper.reference.TransportRepositoryMapperImpl;
-import com.twister.persistence.mapper.reference.TransportTypeRepositoryMapper;
-import com.twister.persistence.mapper.reference.TransportTypeRepositoryMapperImpl;
 import com.twister.persistence.order.JdbcOrderQueries;
 import com.twister.persistence.order.JdbcOrderRepository;
 import com.twister.persistence.reference.JpaReferenceDao;
@@ -40,9 +34,6 @@ import com.twister.persistence.repository.reference.ServiceTypeRepository;
 import com.twister.persistence.repository.reference.SpareBrandRepository;
 import com.twister.persistence.repository.reference.SpareRepository;
 import com.twister.persistence.repository.reference.SpareTypeRepository;
-import com.twister.persistence.repository.reference.TransportBrandRepository;
-import com.twister.persistence.repository.reference.TransportRepository;
-import com.twister.persistence.repository.reference.TransportTypeRepository;
 import com.twister.persistence.shared.SearchFunctionDataSource;
 import com.twister.persistence.shared.SignedInAuditor;
 import com.twister.persistence.shared.StrictSqliteDialect;
@@ -54,6 +45,16 @@ import com.twister.persistence.shared.migration.NewerDatabaseCheck;
 import com.twister.persistence.shared.transaction.SerialTransactionsConfiguration;
 import com.twister.persistence.stock.JdbcStockMovements;
 import com.twister.persistence.vehicle.JpaVehicleDao;
+import com.twister.persistence.vehicle.VehicleBrandRepository;
+import com.twister.persistence.vehicle.VehicleBrandRepositoryMapper;
+import com.twister.persistence.vehicle.VehicleBrandRepositoryMapperImpl;
+import com.twister.persistence.vehicle.VehicleEntity;
+import com.twister.persistence.vehicle.VehicleRepository;
+import com.twister.persistence.vehicle.VehicleRepositoryMapper;
+import com.twister.persistence.vehicle.VehicleRepositoryMapperImpl;
+import com.twister.persistence.vehicle.VehicleTypeRepository;
+import com.twister.persistence.vehicle.VehicleTypeRepositoryMapper;
+import com.twister.persistence.vehicle.VehicleTypeRepositoryMapperImpl;
 import com.twister.persistence.workshop.JdbcWorkshopSettings;
 import com.twister.workflow.access.AccessEvents;
 import com.twister.workflow.access.AccessSettingsStore;
@@ -97,8 +98,8 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 // Must precede Boot's repository scan, which would register the same repositories again for an app above this package.
 // TODO(discuss): apps now need their own @EntityScan and @EnableJpaRepositories; decide if plugins may add JPA types
 @AutoConfiguration(before = DataJpaRepositoriesAutoConfiguration.class)
-@EnableJpaRepositories(basePackageClasses = CustomerRepository.class)
-@EntityScan(basePackageClasses = AuditableEntity.class)
+@EnableJpaRepositories(basePackageClasses = {CustomerRepository.class, VehicleRepository.class})
+@EntityScan(basePackageClasses = {AuditableEntity.class, VehicleEntity.class})
 @EnableJpaAuditing
 @Import({
     BackupConfiguration.class,
@@ -108,9 +109,9 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
     SpareBrandRepositoryMapperImpl.class,
     SpareRepositoryMapperImpl.class,
     SpareTypeRepositoryMapperImpl.class,
-    TransportBrandRepositoryMapperImpl.class,
-    TransportRepositoryMapperImpl.class,
-    TransportTypeRepositoryMapperImpl.class
+    VehicleBrandRepositoryMapperImpl.class,
+    VehicleRepositoryMapperImpl.class,
+    VehicleTypeRepositoryMapperImpl.class
 })
 public class PersistenceConfiguration {
 
@@ -267,13 +268,13 @@ public class PersistenceConfiguration {
 
     @Bean
     public ReferenceDao<VehicleType> vehicleTypeDao(
-            TransportTypeRepository repository, TransportTypeRepositoryMapper mapper) {
+            VehicleTypeRepository repository, VehicleTypeRepositoryMapper mapper) {
         return new JpaReferenceDao<>(repository, mapper);
     }
 
     @Bean
     public ReferenceDao<VehicleBrand> vehicleBrandDao(
-            TransportBrandRepository repository, TransportBrandRepositoryMapper mapper) {
+            VehicleBrandRepository repository, VehicleBrandRepositoryMapper mapper) {
         return new JpaReferenceDao<>(repository, mapper);
     }
 
@@ -285,7 +286,7 @@ public class PersistenceConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public VehicleDao vehicleDao(TransportRepository repository, TransportRepositoryMapper mapper) {
+    public VehicleDao vehicleDao(VehicleRepository repository, VehicleRepositoryMapper mapper) {
         return new JpaVehicleDao(repository, mapper);
     }
 

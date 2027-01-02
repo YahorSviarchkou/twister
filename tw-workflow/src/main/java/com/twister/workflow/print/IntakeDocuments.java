@@ -22,7 +22,7 @@ import java.time.LocalDateTime;
  * @param customerPhone {@code null} if the customer has none
  * @param vehicleName {@code null} when the vehicle is not registered; the same for its other details
  * @param vehicleType the code of the vehicle type, such as {@code BIKE}, shown through {@code vehicle.type.<code>};
- *     {@code null} if not given, the same for the brand and the model
+ *     {@code null} if not given, the same for the details after it
  * @param intake the condition of the vehicle and what was left with it, as the customer signs for it
  */
 public record IntakeDocuments(
@@ -39,6 +39,8 @@ public record IntakeDocuments(
         String vehicleType,
         String vehicleBrand,
         String vehicleModel,
+        String vehicleColour,
+        String vehicleSerialNumber,
         String complaint,
         IntakeNotes intake,
         LocalDate dueDate) {

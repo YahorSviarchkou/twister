@@ -100,7 +100,7 @@ public class IntakeViewModel {
         accepting = new Operation(background);
         ReadOnlyBooleanProperty busy = accepting.runningProperty();
         newCustomer = new NewCustomerForm(registerCustomer, show, background);
-        newVehicle = new NewVehicleForm(registerVehicle, vehicleChoices, addVehicleBrand, background, clock);
+        newVehicle = new NewVehicleForm(registerVehicle, vehicleChoices, addVehicleBrand, background, clock, vehicles);
         // The customer signs for the notes, so those about one vehicle must not stay for another.
         vehicle.addListener((observable, before, now) -> {
             if (before != null && (now == null || !now.id().equals(before.id()))) {
@@ -195,6 +195,9 @@ public class IntakeViewModel {
         vehicles.clear();
         vehicle.set(null);
         newVehicle.cancel();
+        // The matches are from before the vehicles registered since; until they are read again none can be chosen.
+        matchedQuery = null;
+        search();
     }
 
     public void openNewCustomer() {

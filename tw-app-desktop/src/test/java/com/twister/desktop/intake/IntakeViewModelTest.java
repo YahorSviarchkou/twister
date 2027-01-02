@@ -15,6 +15,7 @@ import com.twister.domain.order.RepairOrder;
 import com.twister.domain.vehicle.VehicleId;
 import com.twister.workflow.customer.CustomerCardTestWorkflow;
 import com.twister.workflow.customer.CustomerMatch;
+import com.twister.workflow.customer.CustomerMatch.OwnedVehicle;
 import com.twister.workflow.customer.ShowCustomer;
 import com.twister.workflow.order.support.SwitchableActor;
 import com.twister.workflow.order.support.TestWorkflow;
@@ -42,7 +43,7 @@ class IntakeViewModelTest {
         long merida =
                 people.addVehicleBrand.handle(new AddVehicleBrand("Merida")).id();
         blueCube = people.registerVehicle.handle(new RegisterVehicle(
-                ivanova, "Blue Cube", null, "Aim", 2022, InMemoryVehicleTypes.BIKE, merida, null, null, null));
+                ivanova, "Blue Cube", null, "Aim", 2022, InMemoryVehicleTypes.BIKE, merida, null, null));
         model.load();
     }
 
@@ -303,12 +304,51 @@ class IntakeViewModelTest {
 
         assertThat(form.errorKeyProperty().get()).isEqualTo("vehicle.name.missing");
 
-        form.nameProperty().set("Blue Cube");
+        form.nameProperty().set("Red Cube");
+        form.colourProperty().set("r".repeat(61));
         model.saveNewVehicle();
 
-        assertThat(form.errorKeyProperty().get()).isEqualTo("vehicle.name.taken");
+        assertThat(form.errorKeyProperty().get()).isEqualTo("vehicle.colour.tooLong");
+        assertThat(form.colourProperty().get()).as("what was typed stays").hasSize(61);
         assertThat(people.vehicles.count()).isEqualTo(1);
         assertThat(model.vehicleProperty().get().id()).isEqualTo(blueCube);
+    }
+
+    @Test
+    void aVehicleRegisteredNowIsThereWhenTheSameCustomerIsChosenAgain() {
+        model.queryProperty().set("Ivanova");
+        model.search();
+        model.chooseMatch(model.matches().getFirst());
+        model.openNewVehicle();
+        model.newVehicle().nameProperty().set("Red Cube");
+        model.saveNewVehicle();
+
+        model.changeCustomer();
+        model.chooseMatch(model.matches().getFirst());
+
+        assertThat(model.vehicles()).extracting(OwnedVehicle::name).containsExactly("Blue Cube", "Red Cube");
+    }
+
+    @Test
+    void aNameTheCustomerAlreadyHasWarnsAndCanBeKept() {
+        chooseIvanova();
+        model.openNewVehicle();
+        var form = model.newVehicle();
+        form.nameProperty().set("blue cube");
+
+        assertThat(form.nameRepeatedProperty().get()).isTrue();
+
+        form.serialNumberProperty().set(" WTU 123-A ");
+        form.colourProperty().set("blue");
+        assertThat(form.hasInput()).isTrue();
+        model.saveNewVehicle();
+
+        OwnedVehicle added = model.vehicleProperty().get();
+        assertThat(added.id()).isNotEqualTo(blueCube);
+        assertThat(added.serialNumber()).isEqualTo("WTU 123-A");
+        assertThat(added.colour()).isEqualTo("blue");
+        assertThat(form.serialNumberProperty().get()).isEmpty();
+        assertThat(form.nameRepeatedProperty().get()).isFalse();
     }
 
     @Test
@@ -581,7 +621,14 @@ class IntakeViewModelTest {
         model.conditionProperty().set("Scratched frame");
         model.itemsLeftProperty().set("Charger");
         model.vehicleProperty()
-                .set(new CustomerMatch.OwnedVehicle(first.id(), "Renamed", first.type(), first.brand(), first.model()));
+                .set(new CustomerMatch.OwnedVehicle(
+                        first.id(),
+                        "Renamed",
+                        first.type(),
+                        first.brand(),
+                        first.model(),
+                        first.colour(),
+                        first.serialNumber()));
         assertThat(model.conditionProperty().get()).as("the same vehicle").isEqualTo("Scratched frame");
 
         model.openNewVehicle();

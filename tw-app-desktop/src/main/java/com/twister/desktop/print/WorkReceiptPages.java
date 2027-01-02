@@ -145,9 +145,16 @@ public class WorkReceiptPages extends DocumentPages<WorkReceipt> {
         if (receipt.customerPhone() != null) {
             fields.add(new Field("print.phone", receipt.customerPhone(), false));
         }
-        String vehicle =
-                vehicle(receipt.vehicleName(), receipt.vehicleType(), receipt.vehicleBrand(), receipt.vehicleModel());
+        String vehicle = vehicle(
+                receipt.vehicleName(),
+                receipt.vehicleType(),
+                receipt.vehicleBrand(),
+                receipt.vehicleModel(),
+                receipt.vehicleColour());
         fields.add(new Field("print.vehicle", vehicle, true));
+        if (receipt.vehicleSerialNumber() != null) {
+            fields.add(new Field("print.vehicle.serialNumber", receipt.vehicleSerialNumber(), false));
+        }
         fields.add(new Field("print.complaint", receipt.complaint(), false));
         fields.add(new Field("print.acceptedAt", times.format(receipt.acceptedAt()), false));
         if (receipt.handedOverAt() != null) {

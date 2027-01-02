@@ -28,7 +28,7 @@ class CustomerIntakeScenarioTest {
                 new RegisterCustomer(" Petrova ", "Anna", "", "+375 (29) 123-45-67", " anna@example.com "));
         VehicleBrandChoice cube = workflow.addVehicleBrand.handle(new AddVehicleBrand("Cube"));
         VehicleId blue = workflow.registerVehicle.handle(new RegisterVehicle(
-                anna, "Blue Cube", null, "Aim", 2022, InMemoryVehicleTypes.BIKE, cube.id(), null, null, null));
+                anna, "Blue Cube", null, "Aim", 2022, InMemoryVehicleTypes.BIKE, cube.id(), "WTU 123-A", "blue"));
         Instant lastVisit = Instant.parse("2026-11-30T09:00:00Z");
         workflow.visits.record(anna, new Visits(3, lastVisit));
 
@@ -42,7 +42,7 @@ class CustomerIntakeScenarioTest {
                         null,
                         "+375291234567",
                         "anna@example.com",
-                        List.of(new OwnedVehicle(blue, "Blue Cube", "BIKE", "Cube", "Aim")),
+                        List.of(new OwnedVehicle(blue, "Blue Cube", "BIKE", "Cube", "Aim", "blue", "WTU 123-A")),
                         3,
                         lastVisit));
         assertThat(found.getFirst().fullName()).isEqualTo("Petrova Anna");
@@ -72,6 +72,51 @@ class CustomerIntakeScenarioTest {
         assertThat(workflow.find.handle(new FindCustomers("Anna", 2)))
                 .extracting(CustomerMatch::surname)
                 .containsExactly("Orlova", "Petrova");
+    }
+
+    @Test
+    void customerIsFoundByTheSerialNumberOfTheirVehicle() {
+        CustomerId anna = register("Petrova", "Anna", null, "+375291234567");
+        CustomerId maria = register("Orlova", "Maria", null, "+375297770000");
+        CustomerId oleg = register("Smirnov", "Oleg", null, null);
+        numbered(maria, "WTU 1234-56");
+        numbered(maria, "WTU 1234-57");
+        numbered(oleg, "SN-99");
+
+        // Digits alone may be a phone, which comes first; with letters it is rather a number on a vehicle.
+        assertThat(found("1234")).containsExactly(anna, maria);
+        assertThat(found("wtu-1234")).containsExactly(maria, anna);
+        assertThat(found("tel. 1234")).as("no such number").containsExactly(anna);
+        assertThat(found("n99")).as("too short for a part of a number").isEmpty();
+        assertThat(found("-")).as("every number with a hyphen").isEmpty();
+    }
+
+    @Test
+    void aWholeSerialNumberComesFirstHoweverShortOrPlain() {
+        CustomerId anna = register("Petrova", "Anna", null, "+375291234567");
+        CustomerId maria = register("Orlova", "Maria", null, null);
+        CustomerId oleg = register("Smirnov", "Oleg", null, null);
+        numbered(maria, "1234");
+        numbered(oleg, "A1");
+        numbered(oleg, "ABCD");
+
+        assertThat(workflow.find.handle(new FindCustomers("1234", 1)))
+                .as("not pushed out by phones")
+                .extracting(CustomerMatch::id)
+                .containsExactly(maria);
+        assertThat(found("a-1")).as("then the phone with a 1").containsExactly(oleg, anna);
+        assertThat(found("abcd")).containsExactly(oleg);
+    }
+
+    private List<CustomerId> found(String text) {
+        return workflow.find.handle(new FindCustomers(text, 10)).stream()
+                .map(CustomerMatch::id)
+                .toList();
+    }
+
+    private void numbered(CustomerId owner, String serialNumber) {
+        workflow.registerVehicle.handle(
+                new RegisterVehicle(owner, "Bike", null, null, null, null, null, serialNumber, null));
     }
 
     @Test

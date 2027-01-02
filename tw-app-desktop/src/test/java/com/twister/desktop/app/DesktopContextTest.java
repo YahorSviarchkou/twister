@@ -610,6 +610,8 @@ class DesktopContextTest {
             "BIKE",
             null,
             null,
+            null,
+            null,
             "Brakes squeal",
             IntakeNotes.NONE,
             LocalDate.of(2026, 12, 10));

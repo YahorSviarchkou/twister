@@ -232,8 +232,8 @@ FROM (VALUES
 
 -- Staging tables: rows with moments as (day, minute), turned into stored instants by one INSERT ... SELECT each.
 CREATE TEMP TABLE sample_customers (id, surname, name, patronymic, phone, email, day, minute);
-CREATE TEMP TABLE sample_vehicles (id, owner_id, name, model, issue_year, type_code, brand_id, description, sku, day,
-                                   minute);
+CREATE TEMP TABLE sample_vehicles (id, owner_id, name, model, issue_year, type_code, brand_id, description,
+                                   serial_number, day, minute);
 CREATE TEMP TABLE sample_orders (id, sequence, customer_id, subject_id, complaint, status, due_days,
                                  diagnosis_findings, diagnosis_fee, diagnosed_by, diagnosed_day, diagnosed_minute,
                                  approval_channel, approved_by, approval_total, approval_recorded_by, approved_day,
@@ -367,7 +367,7 @@ INSERT INTO sample_customers (id, surname, name, patronymic, phone, email, day, 
     ('7be0c843-0660-4834-99e6-49f32a13217a', 'Petrov', 'Dmitry', 'Alexandrovich', '+447700900518', 'dmitry.petrov@example.net', 110, 913);
 
 -- Vehicles: bikes, kick scooters and e-scooters. The type is the code V8 seeds.
-INSERT INTO sample_vehicles (id, owner_id, name, model, issue_year, type_code, brand_id, description, sku, day, minute) VALUES
+INSERT INTO sample_vehicles (id, owner_id, name, model, issue_year, type_code, brand_id, description, serial_number, day, minute) VALUES
     ('6d96725f-af4b-403a-85e1-f40b553acc1a', 'f174d12e-f250-41ca-bb73-f79a08ddc39d', 'Globber One K 125, red', 'One K 125', 2025, 'KICK_SCOOTER', 22, 'Child seat on the rack', NULL, 173, 768),
     ('2c6bedef-3522-4e65-b908-d7d3e537a7d0', 'f174d12e-f250-41ca-bb73-f79a08ddc39d', 'Bianchi Via Nirone 7, blue', 'Via Nirone 7', 2018, 'BIKE', 8, 'Child seat on the rack', 'WTU1610567', 138, 925),
     ('23359933-0e85-4c39-8ac7-0de177412f97', 'f174d12e-f250-41ca-bb73-f79a08ddc39d', 'Kugoo G2 Pro, red', 'G2 Pro', 2024, 'E_SCOOTER', 14, 'Child seat on the rack', 'SN082411774', 94, 605),
@@ -469,7 +469,7 @@ INSERT INTO sample_vehicles (id, owner_id, name, model, issue_year, type_code, b
     ('9b819b4a-34ec-477e-b89b-bf2a9743fbbf', '97eeb8f9-54f0-49bc-b8cb-7abbddeda6c0', 'Segway-Ninebot Max G30, white', 'Max G30', 2020, 'E_SCOOTER', 13, 'Aftermarket LED lights', NULL, 1, 619),
     ('292d30f4-53db-4c64-a77f-9073d8d91843', '37bb1e9c-11e9-4a4a-b9fc-93108e356b1b', 'Decathlon Riverside 500, white', 'Riverside 500', 2023, 'BIKE', 10, NULL, 'WTU4237974', 72, 758);
 
-INSERT INTO sample_vehicles (id, owner_id, name, model, issue_year, type_code, brand_id, description, sku, day, minute) VALUES
+INSERT INTO sample_vehicles (id, owner_id, name, model, issue_year, type_code, brand_id, description, serial_number, day, minute) VALUES
     ('71f5cf2e-9318-455b-8fcf-4bbd8711d216', '95b5ab8a-9cd6-43e1-accb-11979a14162b', 'Segway-Ninebot F40, green', 'F40', 2025, 'E_SCOOTER', 13, NULL, NULL, 58, 682),
     ('42dab554-e80c-4ae0-8c19-6e36ea96b932', '3dc3aea1-72fb-4b9d-80cd-81faeb55b0c4', 'Cube Aim Pro, grey', 'Aim Pro', 2021, 'BIKE', 6, NULL, NULL, 87, 688),
     ('1c990ed5-c10b-4a53-8b80-22d379971e03', 'b375da2d-280b-439c-979b-0d48a2e771fd', 'Kaabo Mantis 10, green', 'Mantis 10', 2017, 'E_SCOOTER', 18, NULL, NULL, 81, 923),
@@ -2456,9 +2456,9 @@ INSERT INTO customers (id, surname, name, patronymic, phone, email, created_at, 
 SELECT id, surname, name, patronymic, phone, email, CASE WHEN day IS NULL THEN NULL WHEN day = 0 THEN strftime('%Y-%m-%dT%H:%M:%S', 'now', '-' || minute || ' minutes') || '.000000000Z' ELSE strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime', 'start of day', '-' || day || ' days', '+' || minute || ' minutes', 'utc') || '.000000000Z' END, 'SYSTEM', 0
 FROM sample_customers;
 
-INSERT INTO vehicles (id, owner_id, name, description, model, issue_year, type_id, brand_id, sku, created_at,
-                      created_by, version)
-SELECT v.id, v.owner_id, v.name, v.description, v.model, v.issue_year, t.id, v.brand_id, v.sku, CASE WHEN v.day IS NULL THEN NULL WHEN v.day = 0 THEN strftime('%Y-%m-%dT%H:%M:%S', 'now', '-' || v.minute || ' minutes') || '.000000000Z' ELSE strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime', 'start of day', '-' || v.day || ' days', '+' || v.minute || ' minutes', 'utc') || '.000000000Z' END, 'SYSTEM', 0
+INSERT INTO vehicles (id, owner_id, name, description, model, issue_year, type_id, brand_id, serial_number,
+                      created_at, created_by, version)
+SELECT v.id, v.owner_id, v.name, v.description, v.model, v.issue_year, t.id, v.brand_id, v.serial_number, CASE WHEN v.day IS NULL THEN NULL WHEN v.day = 0 THEN strftime('%Y-%m-%dT%H:%M:%S', 'now', '-' || v.minute || ' minutes') || '.000000000Z' ELSE strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime', 'start of day', '-' || v.day || ' days', '+' || v.minute || ' minutes', 'utc') || '.000000000Z' END, 'SYSTEM', 0
 FROM sample_vehicles v JOIN vehicle_types t ON t.name = v.type_code;
 
 -- The year of an order number is the local year of its acceptance.

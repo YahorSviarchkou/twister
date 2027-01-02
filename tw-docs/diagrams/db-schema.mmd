@@ -1,4 +1,4 @@
-%% Main SQLite tables through V17 and stock_movements of V24, workshop_settings through V25 (ADR 0009). STRICT tables, UUIDs as text, money as integer minor units,
+%% Main SQLite tables through V17 and stock_movements of V24, vehicles through V26, workshop_settings through V25 (ADR 0009). STRICT tables, UUIDs as text, money as integer minor units,
 %% timestamps as UTC text. Audit columns (created_at, created_by, updated_at, updated_by) left out.
 %% repair_orders.subject_id is the vehicle id without a foreign key: order tables know nothing of vehicles (ADR 0005).
 erDiagram
@@ -23,7 +23,6 @@ erDiagram
   spare_types ||--o{ spares : type
   spare_brands ||--o{ spares : brand
   countries ||--o{ spares : origin
-  countries ||--o{ vehicles : origin
 
   customers {
     text id PK
@@ -37,12 +36,13 @@ erDiagram
   vehicles {
     text id PK
     text owner_id FK
-    text name UK
+    text name "how the workshop tells it apart, may repeat (V26)"
     text model
     integer issue_year
     integer type_id FK
     integer brand_id FK
-    integer country_id FK
+    text serial_number "serial or frame number, optional (V26)"
+    text colour
     integer version
   }
   repair_orders {

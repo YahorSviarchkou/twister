@@ -39,7 +39,7 @@ class CustomerPermissionMatrixTest {
         UPDATE((workflow, anna) ->
                 workflow.update.handle(new UpdateCustomer(anna, "Ivanova", "Anna", null, null, null))),
         REGISTER_VEHICLE((workflow, anna) -> workflow.registerVehicle.handle(
-                new RegisterVehicle(anna, "Blue Cube", null, null, null, null, null, null, null, null))),
+                new RegisterVehicle(anna, "Blue Cube", null, null, null, null, null, null, null))),
         LIST_VEHICLE_CHOICES((workflow, anna) -> workflow.vehicleChoices.handle(new ListVehicleChoices())),
         ADD_VEHICLE_BRAND((workflow, anna) -> workflow.addVehicleBrand.handle(new AddVehicleBrand("Cube")));
 

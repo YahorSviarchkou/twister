@@ -4,15 +4,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.twister.persistence.entity.AuditableEntity;
 import com.twister.persistence.entity.reference.SpareEntity;
-import com.twister.persistence.entity.reference.TransportEntity;
 import com.twister.persistence.mapper.reference.CountryRepositoryMapper;
 import com.twister.persistence.mapper.reference.ServiceTypeRepositoryMapper;
 import com.twister.persistence.mapper.reference.SpareBrandRepositoryMapper;
 import com.twister.persistence.mapper.reference.SpareRepositoryMapper;
 import com.twister.persistence.mapper.reference.SpareTypeRepositoryMapper;
-import com.twister.persistence.mapper.reference.TransportBrandRepositoryMapper;
-import com.twister.persistence.mapper.reference.TransportRepositoryMapper;
-import com.twister.persistence.mapper.reference.TransportTypeRepositoryMapper;
+import com.twister.persistence.vehicle.VehicleBrandRepositoryMapper;
+import com.twister.persistence.vehicle.VehicleEntity;
+import com.twister.persistence.vehicle.VehicleRepositoryMapper;
+import com.twister.persistence.vehicle.VehicleTypeRepositoryMapper;
 import java.util.List;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
@@ -50,19 +50,15 @@ class RepositoryMapperTest {
                 new MapperCase<>(SpareTypeRepositoryMapper.class, EntityFixtures::spareType, DomainFixtures::spareType),
                 new MapperCase<>(SpareRepositoryMapper.class, EntityFixtures::spare, DomainFixtures::spare),
                 new MapperCase<>(
-                        TransportBrandRepositoryMapper.class,
-                        EntityFixtures::transportBrand,
-                        DomainFixtures::vehicleBrand),
+                        VehicleBrandRepositoryMapper.class, EntityFixtures::vehicleBrand, DomainFixtures::vehicleBrand),
                 new MapperCase<>(
-                        TransportTypeRepositoryMapper.class,
-                        EntityFixtures::transportType,
-                        DomainFixtures::vehicleType),
+                        VehicleTypeRepositoryMapper.class, EntityFixtures::vehicleType, DomainFixtures::vehicleType),
                 // The vehicle has no audit fields, so its entity gets them from JPA auditing only.
                 new MapperCase<>(
-                        TransportRepositoryMapper.class,
-                        EntityFixtures::transport,
+                        VehicleRepositoryMapper.class,
+                        EntityFixtures::vehicle,
                         DomainFixtures::vehicle,
-                        EntityFixtures::unauditedTransport));
+                        EntityFixtures::unauditedVehicle));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -113,16 +109,9 @@ class RepositoryMapperTest {
     @Test
     void ignoresCreationAuditOfRelationsWithTheirOwnMapper() {
         SpareEntity spare = context.getBean(SpareRepositoryMapper.class).toEntity(DomainFixtures.spare());
-        TransportEntity vehicle =
-                context.getBean(TransportRepositoryMapper.class).toEntity(DomainFixtures.vehicle());
+        VehicleEntity vehicle = context.getBean(VehicleRepositoryMapper.class).toEntity(DomainFixtures.vehicle());
 
-        Stream.of(
-                        spare.getType(),
-                        spare.getBrand(),
-                        spare.getCountry(),
-                        vehicle.getType(),
-                        vehicle.getBrand(),
-                        vehicle.getCountry())
+        Stream.of(spare.getType(), spare.getBrand(), spare.getCountry(), vehicle.getType(), vehicle.getBrand())
                 .forEach(RepositoryMapperTest::assertNoCreationAudit);
     }
 

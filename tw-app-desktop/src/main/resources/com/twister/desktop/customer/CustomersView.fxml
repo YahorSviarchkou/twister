@@ -22,7 +22,7 @@
         <Insets topRightBottomLeft="24"/>
     </padding>
     <SectionHeader text="%customers.title">
-        <TextField fx:id="search" promptText="%customers.search" prefColumnCount="22"/>
+        <TextField fx:id="search" promptText="%customers.search" prefColumnCount="30"/>
         <Button fx:id="newCustomer" text="%customers.new" onAction="#newCustomer" styleClass="accent"/>
     </SectionHeader>
     <SplitPane fx:id="split" VBox.vgrow="ALWAYS" dividerPositions="0.4" minWidth="0">
@@ -121,6 +121,8 @@
                         <TableColumn fx:id="vehicleTypeColumn" text="%customers.vehicle.column.type"/>
                         <TableColumn fx:id="vehicleBrandColumn" text="%customers.vehicle.column.brand"/>
                         <TableColumn fx:id="vehicleModelColumn" text="%customers.vehicle.column.model"/>
+                        <TableColumn fx:id="vehicleColourColumn" text="%customers.vehicle.column.colour"/>
+                        <TableColumn fx:id="vehicleSerialNumberColumn" text="%customers.vehicle.column.serialNumber"/>
                     </columns>
                 </TableView>
                 <SectionHeader text="%customers.orders"/>

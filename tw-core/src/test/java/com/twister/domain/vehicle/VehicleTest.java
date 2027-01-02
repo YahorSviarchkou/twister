@@ -39,7 +39,7 @@ class VehicleTest {
     }
 
     private static Vehicle vehicle(VehicleId id, CustomerId owner) {
-        return new Vehicle(id, owner, "City bike", null, null, null, null, null, null, null, null);
+        return new Vehicle(id, owner, "City bike", null, null, null, null, null, null, null);
     }
 
     private static <R extends Reference> R named(R reference) {

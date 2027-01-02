@@ -37,7 +37,8 @@ public record CustomerMatch(
     /**
      * One vehicle of the customer.
      *
-     * @param type the name of the vehicle type, {@code null} if not given; the same for brand and model
+     * @param type the name of the vehicle type, {@code null} if not given; the same for the other details
      */
-    public record OwnedVehicle(VehicleId id, String name, String type, String brand, String model) {}
+    public record OwnedVehicle(
+            VehicleId id, String name, String type, String brand, String model, String colour, String serialNumber) {}
 }

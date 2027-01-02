@@ -6,9 +6,9 @@ import com.twister.persistence.entity.reference.ServiceTypeEntity;
 import com.twister.persistence.entity.reference.SpareBrandEntity;
 import com.twister.persistence.entity.reference.SpareEntity;
 import com.twister.persistence.entity.reference.SpareTypeEntity;
-import com.twister.persistence.entity.reference.TransportBrandEntity;
-import com.twister.persistence.entity.reference.TransportEntity;
-import com.twister.persistence.entity.reference.TransportTypeEntity;
+import com.twister.persistence.vehicle.VehicleBrandEntity;
+import com.twister.persistence.vehicle.VehicleEntity;
+import com.twister.persistence.vehicle.VehicleTypeEntity;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
@@ -48,20 +48,20 @@ final class EntityFixtures {
                         .build());
     }
 
-    static TransportTypeEntity transportType() {
+    static VehicleTypeEntity vehicleType() {
         return audited(
                 14,
-                TransportTypeEntity.builder()
+                VehicleTypeEntity.builder()
                         .id(14L)
                         .name("Bicycle")
                         .description("Two wheels")
                         .build());
     }
 
-    static TransportBrandEntity transportBrand() {
+    static VehicleBrandEntity vehicleBrand() {
         return audited(
                 15,
-                TransportBrandEntity.builder()
+                VehicleBrandEntity.builder()
                         .id(15L)
                         .name("Cube")
                         .description("Bike maker")
@@ -102,23 +102,22 @@ final class EntityFixtures {
     static final UUID VEHICLE_ID = UUID.fromString("00000000-0000-0000-0000-000000000022");
     static final UUID OWNER_ID = UUID.fromString("00000000-0000-0000-0000-000000000023");
 
-    static TransportEntity transport() {
-        return audited(22, unauditedTransport());
+    static VehicleEntity vehicle() {
+        return audited(22, unauditedVehicle());
     }
 
-    static TransportEntity unauditedTransport() {
-        return TransportEntity.builder()
+    static VehicleEntity unauditedVehicle() {
+        return VehicleEntity.builder()
                 .id(VEHICLE_ID)
                 .ownerId(OWNER_ID)
                 .name("City bike")
                 .description("Blue frame")
                 .model("Town Pro")
                 .issueYear(2022)
-                .type(transportType())
-                .brand(transportBrand())
-                .country(country())
-                .sku("TR-22")
-                .url("https://example.com/transport")
+                .type(vehicleType())
+                .brand(vehicleBrand())
+                .serialNumber("WTU 22-A")
+                .colour("Blue")
                 .build();
     }
 

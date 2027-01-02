@@ -886,7 +886,7 @@ abstract class CustomersLayoutTest {
                 .handle(new RegisterCustomer(
                         "Montgomery-Wellington", "Alexandra", "Constantinovna", PHONE, "customer@example.com"));
         var bike = context.getBean(RegisterVehicleHandler.class)
-                .handle(new RegisterVehicle(customer, "City bike", null, null, null, null, null, null, null, null));
+                .handle(new RegisterVehicle(customer, "City bike", null, null, null, null, null, null, null));
         var order = context.getBean(AcceptOrderHandler.class)
                 .handle(new AcceptOrder(
                         customer,

@@ -86,7 +86,7 @@ public class CustomerCardTestWorkflow {
 
     /** Registers a vehicle of the customer, with only a name, as the person signed in. */
     public VehicleId vehicle(CustomerId owner, String name) {
-        return registerVehicle.handle(new RegisterVehicle(owner, name, null, null, null, null, null, null, null, null));
+        return registerVehicle.handle(new RegisterVehicle(owner, name, null, null, null, null, null, null, null));
     }
 
     /** Accepts an order for the customer's vehicle, due four days after the clock's day. */

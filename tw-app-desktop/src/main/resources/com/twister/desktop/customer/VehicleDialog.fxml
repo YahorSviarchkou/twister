@@ -17,6 +17,8 @@
     <Label fx:id="nameLabel" text="%vehicleDialog.name" styleClass="tw-field-label"/>
     <TextField fx:id="name" prefColumnCount="28" promptText="%vehicleDialog.name.prompt"/>
     <Label text="%vehicleDialog.name.hint" styleClass="tw-muted" wrapText="true" minHeight="-Infinity"/>
+    <Label fx:id="nameRepeated" text="%vehicle.name.repeated" styleClass="tw-warning" wrapText="true"
+           minHeight="-Infinity"/>
     <HBox spacing="12">
         <VBox spacing="8" HBox.hgrow="ALWAYS">
             <Label fx:id="typeLabel" text="%vehicleDialog.type" styleClass="tw-field-label"/>
@@ -35,6 +37,16 @@
         <VBox spacing="8">
             <Label fx:id="yearLabel" text="%vehicleDialog.year" styleClass="tw-field-label"/>
             <TextField fx:id="year" prefColumnCount="5" styleClass="tw-num"/>
+        </VBox>
+    </HBox>
+    <HBox spacing="12">
+        <VBox spacing="8" HBox.hgrow="ALWAYS">
+            <Label fx:id="serialNumberLabel" text="%vehicle.serialNumber" styleClass="tw-field-label"/>
+            <TextField fx:id="serialNumber" prefColumnCount="18"/>
+        </VBox>
+        <VBox spacing="8">
+            <Label fx:id="colourLabel" text="%vehicle.colour" styleClass="tw-field-label"/>
+            <TextField fx:id="colour" prefColumnCount="10"/>
         </VBox>
     </HBox>
     <Label fx:id="descriptionLabel" text="%vehicleDialog.description" styleClass="tw-field-label"/>

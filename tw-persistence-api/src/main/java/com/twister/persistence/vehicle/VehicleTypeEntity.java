@@ -1,5 +1,6 @@
-package com.twister.persistence.entity.reference;
+package com.twister.persistence.vehicle;
 
+import com.twister.persistence.entity.reference.ReferenceEntity;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 import lombok.EqualsAndHashCode;
@@ -17,4 +18,4 @@ import lombok.experimental.SuperBuilder;
 @NoArgsConstructor
 @ToString(callSuper = true)
 @EqualsAndHashCode(callSuper = true)
-public class TransportTypeEntity extends ReferenceEntity {}
+public class VehicleTypeEntity extends ReferenceEntity {}

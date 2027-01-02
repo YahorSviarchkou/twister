@@ -11,8 +11,6 @@ import com.twister.domain.vehicle.VehicleId;
 import com.twister.domain.vehicle.VehicleType;
 import com.twister.persistence.SqliteJpaTest;
 import com.twister.persistence.SqliteTables;
-import com.twister.persistence.entity.reference.TransportTypeEntity;
-import com.twister.persistence.repository.reference.TransportTypeRepository;
 import com.twister.workflow.dao.CustomerDao;
 import com.twister.workflow.vehicle.VehicleDao;
 import com.twister.workflow.vehicle.VehicleDaoContract;
@@ -37,7 +35,7 @@ class JpaVehicleDaoTest extends VehicleDaoContract {
     private CustomerDao customers;
 
     @Autowired
-    private TransportTypeRepository types;
+    private VehicleTypeRepository types;
 
     @Autowired
     private DataSource dataSource;
@@ -53,8 +51,7 @@ class JpaVehicleDaoTest extends VehicleDaoContract {
                 .id();
         bike = new VehicleType();
         bike.setName("BIKE");
-        bike.setId(
-                types.save(TransportTypeEntity.builder().name("BIKE").build()).getId());
+        bike.setId(types.save(VehicleTypeEntity.builder().name("BIKE").build()).getId());
     }
 
     @Override
@@ -75,7 +72,7 @@ class JpaVehicleDaoTest extends VehicleDaoContract {
     }
 
     @Test
-    void savedVehicleIsFoundByIdAndName() {
+    void savedVehicleIsFoundById() {
         Vehicle saved = vehicles.save(vehicle(anna, "Anna's bike", "Urban-X"));
 
         assertThat(vehicles.findById(saved.id())).hasValueSatisfying(found -> {
@@ -84,16 +81,13 @@ class JpaVehicleDaoTest extends VehicleDaoContract {
             assertThat(found.type().getId()).isEqualTo(bike.getId());
             assertThat(found.type().getName()).isEqualTo("BIKE");
         });
-        assertThat(vehicles.findByName("Anna's bike")).map(Vehicle::id).contains(saved.id());
-        assertThat(vehicles.findByName("Someone's bike")).isEmpty();
     }
 
     @Test
     void changeKeepsTheRowAndCountsTheWrite() {
         Vehicle saved = vehicles.save(vehicle(anna, "Anna's bike", "Urban-X"));
 
-        vehicles.save(
-                new Vehicle(saved.id(), anna, "Anna's bike", "Red", "Urban-Y", 2024, bike, null, null, null, null));
+        vehicles.save(new Vehicle(saved.id(), anna, "Anna's bike", "Red", "Urban-Y", 2024, bike, null, null, null));
 
         assertThat(vehicles.findById(saved.id())).map(Vehicle::model).contains("Urban-Y");
         assertThat(new JdbcTemplate(dataSource)
@@ -113,7 +107,7 @@ class JpaVehicleDaoTest extends VehicleDaoContract {
         Vehicle annasScooter = vehicles.save(vehicle(anna, "Anna's scooter", "Kick-1"));
         vehicles.save(vehicle(oleg, "Oleg's bike", "Trail-3"));
 
-        assertThat(vehicles.find(new VehicleFilter(null, null, null, null, null, null, anna)))
+        assertThat(vehicles.find(VehicleFilter.ownedBy(anna)))
                 .map(Vehicle::id)
                 .containsExactly(annasBike.id(), annasScooter.id());
     }
@@ -125,6 +119,6 @@ class JpaVehicleDaoTest extends VehicleDaoContract {
     }
 
     private Vehicle vehicle(CustomerId owner, String name, String model) {
-        return new Vehicle(VehicleId.newId(), owner, name, null, model, null, bike, null, null, null, null);
+        return new Vehicle(VehicleId.newId(), owner, name, null, model, null, bike, null, null, null);
     }
 }

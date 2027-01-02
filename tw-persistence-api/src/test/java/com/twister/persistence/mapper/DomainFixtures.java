@@ -102,9 +102,8 @@ final class DomainFixtures {
                 2022,
                 vehicleType(),
                 vehicleBrand(),
-                country(),
-                "TR-22",
-                "https://example.com/transport");
+                "WTU 22-A",
+                "Blue");
     }
 
     private static <T extends AuditableModel> T audited(long id, T model) {
