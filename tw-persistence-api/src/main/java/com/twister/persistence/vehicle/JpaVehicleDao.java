@@ -3,15 +3,17 @@ package com.twister.persistence.vehicle;
 import com.twister.domain.vehicle.Vehicle;
 import com.twister.domain.vehicle.VehicleFilter;
 import com.twister.domain.vehicle.VehicleId;
+import com.twister.workflow.shared.StaleDataException;
 import com.twister.workflow.vehicle.VehicleDao;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.Sort;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * {@link VehicleDao} on the {@code vehicles} table. A save copies the vehicle into the stored row, so its audit fields
- * and version stay, and flushes at once, like {@link com.twister.persistence.customer.JpaCustomerDao}.
+ * stay, refuses a copy read before the last change, and flushes at once, like {@link com.twister.persistence.customer.JpaCustomerDao}.
  */
 public class JpaVehicleDao implements VehicleDao {
 
@@ -42,13 +44,15 @@ public class JpaVehicleDao implements VehicleDao {
     @Override
     @Transactional
     public Vehicle save(Vehicle vehicle) {
-        VehicleEntity entity = repository
-                .findById(vehicle.id().value())
-                .map(stored -> {
-                    mapper.update(vehicle, stored);
-                    return stored;
-                })
-                .orElseGet(() -> mapper.toEntity(vehicle));
-        return mapper.toDomain(repository.saveAndFlush(entity));
+        Optional<VehicleEntity> stored = repository.findById(vehicle.id().value());
+        if (vehicle.version() != stored.map(VehicleEntity::getVersion).orElse(0L)) {
+            throw new StaleDataException("vehicle", vehicle.id());
+        }
+        stored.ifPresent(entity -> mapper.update(vehicle, entity));
+        try {
+            return mapper.toDomain(repository.saveAndFlush(stored.orElseGet(() -> mapper.toEntity(vehicle))));
+        } catch (OptimisticLockingFailureException e) {
+            throw new StaleDataException("vehicle", vehicle.id());
+        }
     }
 }
