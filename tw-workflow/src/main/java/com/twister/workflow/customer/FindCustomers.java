@@ -1,10 +1,11 @@
 package com.twister.workflow.customer;
 
 /**
- * The front desk looks for a customer at intake, by phone or by name.
+ * The front desk looks for a customer at intake, by phone, by name or by the serial number of their vehicle.
  *
  * @param query a phone fragment if it has any digit, compared by digits only, so {@code +375 29 123} finds {@code
- *     +375291234567}; otherwise words that each occur in the surname, name or patronymic. Blank finds nobody.
+ *     +375291234567}; otherwise words that each occur in the surname, name or patronymic. A text that may be a serial number, see
+ *     {@link com.twister.workflow.shared.SerialNumbers#maybeIn}, is looked for among the vehicles too. Blank finds nobody.
  * @param limit the most customers to return
  */
 public record FindCustomers(String query, int limit) {

@@ -86,6 +86,8 @@ public class ShowIntakeDocumentsHandler {
                 vehicle.map(Vehicle::type).map(Reference::getName).orElse(null),
                 vehicle.map(Vehicle::brand).map(Reference::getName).orElse(null),
                 vehicle.map(Vehicle::model).orElse(null),
+                vehicle.map(Vehicle::colour).orElse(null),
+                vehicle.map(Vehicle::serialNumber).orElse(null),
                 order.complaint(),
                 card.intake(),
                 order.dueDate());

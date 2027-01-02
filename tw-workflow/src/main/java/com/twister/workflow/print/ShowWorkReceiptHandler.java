@@ -88,6 +88,8 @@ public class ShowWorkReceiptHandler {
                 vehicle.map(Vehicle::type).map(Reference::getName).orElse(null),
                 vehicle.map(Vehicle::brand).map(Reference::getName).orElse(null),
                 vehicle.map(Vehicle::model).orElse(null),
+                vehicle.map(Vehicle::colour).orElse(null),
+                vehicle.map(Vehicle::serialNumber).orElse(null),
                 order.complaint(),
                 finished(card.items()),
                 card.diagnosis() == null || card.diagnosis().fee().equals(Money.ZERO)

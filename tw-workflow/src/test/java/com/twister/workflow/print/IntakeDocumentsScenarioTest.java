@@ -52,7 +52,7 @@ class IntakeDocumentsScenarioTest {
                 .handle(new AddVehicleBrand("Merida"))
                 .id();
         bike = workflow.intake.registerVehicle.handle(new RegisterVehicle(
-                andrei, "Big.Nine 300", null, "Big.Nine", 2021, InMemoryVehicleTypes.BIKE, merida, null, null, null));
+                andrei, "Big.Nine 300", null, "Big.Nine", 2021, InMemoryVehicleTypes.BIKE, merida, null, null));
     }
 
     @Test

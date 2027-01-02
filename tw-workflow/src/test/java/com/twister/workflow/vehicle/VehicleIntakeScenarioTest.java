@@ -44,7 +44,7 @@ class VehicleIntakeScenarioTest {
     void registeredVehicleIsTakenInForRepair() {
         CustomerId owner = workflow.customers.register("Ivanova");
         VehicleId id = register.handle(new RegisterVehicle(
-                owner, "Blue Cube", "Scratched frame", "Aim", 2022, InMemoryVehicleTypes.BIKE, null, null, null, null));
+                owner, "Blue Cube", "Scratched frame", "Aim", 2022, InMemoryVehicleTypes.BIKE, null, null, null));
         OrderId order = accept.handle(
                         new AcceptOrder(owner, id.asSubject(), "Brakes squeal", IntakeNotes.NONE, TestWorkflow.DUE))
                 .id();
@@ -53,8 +53,7 @@ class VehicleIntakeScenarioTest {
         assertThat(vehicle.owner()).isEqualTo(owner);
         assertThat(vehicle.type().getName()).isEqualTo("BIKE");
         assertThat(vehicle.brand()).isNull();
-        assertThat(vehicles.find(new VehicleFilter(null, null, null, null, null, null, owner)))
-                .containsExactly(vehicle);
+        assertThat(vehicles.find(VehicleFilter.ownedBy(owner))).containsExactly(vehicle);
         RepairOrder stored = workflow.stored(order);
         assertThat(stored.subjectId()).isEqualTo(id.asSubject());
         assertThat(stored.customerId()).isEqualTo(owner);
@@ -84,13 +83,30 @@ class VehicleIntakeScenarioTest {
     }
 
     @Test
-    void nameOfAnotherVehicleIsTaken() {
+    void vehiclesMayHaveTheSameName() {
         CustomerId owner = workflow.customers.register("Ivanova");
         register.handle(registration(owner, "Blue Cube"));
 
-        assertThatThrownBy(() -> register.handle(registration(workflow.customers.register("Smirnov"), "Blue Cube")))
+        register.handle(registration(workflow.customers.register("Smirnov"), "Blue Cube"));
+        register.handle(registration(owner, "Blue Cube"));
+
+        assertThat(vehicles.count()).isEqualTo(3);
+        assertThat(vehicles.find(VehicleFilter.ownedBy(owner))).hasSize(2);
+    }
+
+    @Test
+    void serialNumberAndColourAreKeptAndATextThatIsTooLongIsRefused() {
+        CustomerId owner = workflow.customers.register("Ivanova");
+
+        VehicleId id = register.handle(
+                new RegisterVehicle(owner, "Blue Cube", null, null, null, null, null, " WTU 123-A ", " blue "));
+
+        Vehicle vehicle = vehicles.findById(id).orElseThrow();
+        assertThat(vehicle.serialNumber()).isEqualTo("WTU 123-A");
+        assertThat(vehicle.colour()).isEqualTo("blue");
+        assertThatThrownBy(() -> register.handle(registration(owner, "n".repeat(121))))
                 .isInstanceOf(DomainException.class)
-                .satisfies(e -> assertThat(((DomainException) e).messageKey()).isEqualTo("vehicle.name.taken"));
+                .satisfies(e -> assertThat(((DomainException) e).messageKey()).isEqualTo("vehicle.name.tooLong"));
         assertThat(vehicles.count()).isOne();
     }
 
@@ -99,11 +115,11 @@ class VehicleIntakeScenarioTest {
         CustomerId owner = workflow.customers.register("Ivanova");
 
         assertThatThrownBy(() -> register.handle(
-                        new RegisterVehicle(owner, "Blue Cube", null, null, null, 99L, null, null, null, null)))
+                        new RegisterVehicle(owner, "Blue Cube", null, null, null, 99L, null, null, null)))
                 .isInstanceOf(NotFoundException.class)
                 .satisfies(e -> assertThat(((NotFoundException) e).messageKey()).isEqualTo("vehicleType.notFound"));
         assertThatThrownBy(() -> register.handle(new RegisterVehicle(
-                        owner, "Blue Cube", null, null, null, InMemoryVehicleTypes.BIKE, 99L, null, null, null)))
+                        owner, "Blue Cube", null, null, null, InMemoryVehicleTypes.BIKE, 99L, null, null)))
                 .isInstanceOf(NotFoundException.class)
                 .satisfies(e -> assertThat(((NotFoundException) e).messageKey()).isEqualTo("vehicleBrand.notFound"));
         assertThat(vehicles.count()).isZero();
@@ -160,6 +176,6 @@ class VehicleIntakeScenarioTest {
     }
 
     private static RegisterVehicle registration(CustomerId owner, String name) {
-        return new RegisterVehicle(owner, name, null, null, null, null, null, null, null, null);
+        return new RegisterVehicle(owner, name, null, null, null, null, null, null, null);
     }
 }

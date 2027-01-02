@@ -1,9 +1,9 @@
 package com.twister.workflow.vehicle;
 
 import com.twister.domain.access.Permission;
-import com.twister.domain.shared.DomainException;
 import com.twister.domain.vehicle.Vehicle;
 import com.twister.domain.vehicle.VehicleBrand;
+import com.twister.domain.vehicle.VehicleDetails;
 import com.twister.domain.vehicle.VehicleId;
 import com.twister.domain.vehicle.VehicleType;
 import com.twister.workflow.access.AccessPolicy;
@@ -41,31 +41,21 @@ public class RegisterVehicleHandler {
     /**
      * @throws com.twister.workflow.access.AccessDeniedException if the current user may not manage customers
      * @throws NotFoundException if the owner, the type or the brand is not stored
-     * @throws DomainException if the name is missing or taken
+     * @throws com.twister.domain.shared.DomainException if the name is missing or a text is too long
      */
     public VehicleId handle(RegisterVehicle command) {
         access.require(actor.current(), Permission.CUSTOMER_MANAGE);
         if (customers.findById(command.owner()).isEmpty()) {
             throw new NotFoundException("customer", command.owner());
         }
-        if (command.name() == null || command.name().isBlank()) {
-            throw new DomainException("vehicle.name.missing");
-        }
-        if (vehicles.findByName(command.name()).isPresent()) {
-            throw new DomainException("vehicle.name.taken", command.name());
-        }
-        var vehicle = new Vehicle(
-                VehicleId.newId(),
-                command.owner(),
+        var details = new VehicleDetails(
                 command.name(),
-                command.description(),
                 command.model(),
                 command.issueYear(),
-                type(command.typeId()),
-                brand(command.brandId()),
-                command.country(),
-                command.sku(),
-                command.url());
+                command.serialNumber(),
+                command.colour(),
+                command.description());
+        var vehicle = Vehicle.register(command.owner(), details, type(command.typeId()), brand(command.brandId()));
         vehicles.save(vehicle);
         return vehicle.id();
     }

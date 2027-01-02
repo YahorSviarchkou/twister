@@ -1,7 +1,6 @@
 package com.twister.workflow.vehicle;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.vehicle.Vehicle;
@@ -26,15 +25,13 @@ public abstract class VehicleDaoContract {
     protected abstract VehicleType type();
 
     @Test
-    void aSavedVehicleIsFoundByIdAndExactName() {
+    void aSavedVehicleIsFoundById() {
         VehicleDao vehicles = vehicles();
         Vehicle bike = vehicle(owner(), "Anna's bike", "Urban-X", 2022);
 
         vehicles.save(bike);
 
         assertThat(vehicles.findById(bike.id())).contains(bike);
-        assertThat(vehicles.findByName("Anna's bike")).contains(bike);
-        assertThat(vehicles.findByName("anna's bike")).isEmpty();
         assertThat(vehicles.findById(VehicleId.newId())).isEmpty();
     }
 
@@ -53,25 +50,44 @@ public abstract class VehicleDaoContract {
     }
 
     @Test
-    void aNameIsStoredOnceButAVehicleKeepsItsOwn() {
+    void namesMayRepeatAndAChangeTouchesOnlyItsVehicle() {
         VehicleDao vehicles = vehicles();
         CustomerId anna = owner();
         Vehicle bike = vehicles.save(vehicle(anna, "Bike", "Urban-X", 2022));
 
-        assertThatThrownBy(() -> vehicles.save(vehicle(anna, "Bike", "Urban-Y", 2023)))
-                .isInstanceOf(RuntimeException.class);
-        vehicles.save(new Vehicle(bike.id(), anna, "Bike", "Red", "Urban-X", 2022, null, null, null, null, null));
+        Vehicle same = vehicles.save(vehicle(anna, "Bike", "Urban-X", 2022));
+        Vehicle others = vehicles.save(vehicle(owner(), "Bike", "Urban-Y", 2023));
+        vehicles.save(new Vehicle(bike.id(), anna, "Bike", "Red", "Urban-X", 2022, null, null, null, null));
 
-        assertThat(vehicles.find(filter(null, null, null, null)))
-                .singleElement()
-                .satisfies(found -> assertThat(found.description()).isEqualTo("Red"));
+        assertThat(vehicles.find(filter("Bike", null, null, null))).hasSize(3);
+        assertThat(vehicles.findById(bike.id())).map(Vehicle::description).contains("Red");
+        assertThat(vehicles.findById(same.id())).contains(same);
+        assertThat(vehicles.findById(others.id())).contains(others);
+    }
+
+    @Test
+    void findsByAPartOfTheSerialNumberWithoutSpacesHyphensAndCase() {
+        VehicleDao vehicles = vehicles();
+        Vehicle bike = vehicles.save(numbered("WTU-123 456 A"));
+        Vehicle scooter = vehicles.save(numbered("sn123456"));
+        vehicles.save(numbered("WTU 999"));
+        vehicles.save(numbered(null));
+
+        assertThat(vehicles.find(VehicleFilter.withSerialNumber("wtu1234"))).containsExactly(bike);
+        assertThat(vehicles.find(VehicleFilter.withSerialNumber("123-456"))).containsExactlyInAnyOrder(bike, scooter);
+        assertThat(vehicles.find(VehicleFilter.withSerialNumber("%"))).isEmpty();
+        assertThat(vehicles.findById(bike.id())).map(Vehicle::serialNumber).contains("WTU-123 456 A");
+    }
+
+    private Vehicle numbered(String serialNumber) {
+        return new Vehicle(VehicleId.newId(), owner(), "Bike", null, null, null, null, null, serialNumber, "Blue");
     }
 
     @Test
     void findsByTypeAndKeepsItWhenTheReadOneIsChanged() {
         VehicleDao vehicles = vehicles();
         VehicleType type = type();
-        var bike = new Vehicle(VehicleId.newId(), owner(), "Bike", null, null, null, type, null, null, null, null);
+        var bike = new Vehicle(VehicleId.newId(), owner(), "Bike", null, null, null, type, null, null, null);
         vehicles.save(bike);
         vehicles.save(vehicle(owner(), "Other", null, null));
 
@@ -87,6 +103,6 @@ public abstract class VehicleDaoContract {
     }
 
     private static Vehicle vehicle(CustomerId owner, String name, String model, Integer year) {
-        return new Vehicle(VehicleId.newId(), owner, name, null, model, year, null, null, null, null, null);
+        return new Vehicle(VehicleId.newId(), owner, name, null, model, year, null, null, null, null);
     }
 }

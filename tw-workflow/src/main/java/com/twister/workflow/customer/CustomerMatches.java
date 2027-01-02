@@ -40,10 +40,9 @@ class CustomerMatches {
 
     // One query per customer: the callers keep the list short.
     private CustomerMatch match(Customer customer, Visits visits) {
-        List<OwnedVehicle> owned =
-                vehicles.find(new VehicleFilter(null, null, null, null, null, null, customer.id())).stream()
-                        .map(CustomerMatches::owned)
-                        .toList();
+        List<OwnedVehicle> owned = vehicles.find(VehicleFilter.ownedBy(customer.id())).stream()
+                .map(CustomerMatches::owned)
+                .toList();
         return new CustomerMatch(
                 customer.id(),
                 customer.surname(),
@@ -58,7 +57,13 @@ class CustomerMatches {
 
     private static OwnedVehicle owned(Vehicle vehicle) {
         return new OwnedVehicle(
-                vehicle.id(), vehicle.name(), nameOf(vehicle.type()), nameOf(vehicle.brand()), vehicle.model());
+                vehicle.id(),
+                vehicle.name(),
+                nameOf(vehicle.type()),
+                nameOf(vehicle.brand()),
+                vehicle.model(),
+                vehicle.colour(),
+                vehicle.serialNumber());
     }
 
     private static String nameOf(Reference reference) {

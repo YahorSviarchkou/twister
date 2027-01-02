@@ -47,14 +47,14 @@ class VehicleChoicesScenarioTest {
 
         workflow.orders.session.switchTo(SwitchableActor.FRONT_DESK);
         VehicleTypeChoice eScooter = choices.types().getLast();
-        var id = workflow.registerVehicle.handle(new RegisterVehicle(
-                anna, "Grey Kugoo", null, "G2", null, eScooter.id(), merida.id(), null, null, null));
+        var id = workflow.registerVehicle.handle(
+                new RegisterVehicle(anna, "Grey Kugoo", null, "G2", null, eScooter.id(), merida.id(), null, null));
 
         Vehicle vehicle = workflow.vehicles.findById(id).orElseThrow();
         assertThat(vehicle.type().getName()).isEqualTo("E_SCOOTER");
         assertThat(vehicle.brand().getName()).isEqualTo("Merida");
         assertThat(workflow.show.handle(new ShowCustomer(anna)).vehicles())
-                .containsExactly(new OwnedVehicle(id, "Grey Kugoo", "E_SCOOTER", "Merida", "G2"));
+                .containsExactly(new OwnedVehicle(id, "Grey Kugoo", "E_SCOOTER", "Merida", "G2", null, null));
     }
 
     @Test
