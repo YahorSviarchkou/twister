@@ -57,7 +57,7 @@ class CustomerCardScenarioTest {
         VehicleId bike = workflow.vehicle(anna, "Merida Big.Nine");
         var order = workflow.order(anna, bike, "Nothing works");
         workflow.orders.startDiagnosis.handle(new StartDiagnosis(order));
-        workflow.orders.recordDiagnosis.handle(new RecordDiagnosis(order, "Fine", Money.ZERO));
+        workflow.orders.recordDiagnosis.handle(new RecordDiagnosis(order, 0, "Fine", Money.ZERO));
         workflow.orders.closeWithoutRepair.handle(new CloseWithoutRepair(order));
         workflow.orders.clock.advance(Duration.ofDays(1));
         workflow.orders.handOver(order);

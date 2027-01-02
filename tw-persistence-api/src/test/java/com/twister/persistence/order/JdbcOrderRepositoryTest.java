@@ -163,7 +163,7 @@ class JdbcOrderRepositoryTest extends OrderRepositoryContract {
         Instant at = Instant.parse(AT);
         RepairOrder order = orders.get(savedOrder().id());
         order.startDiagnosis(BY, at);
-        order.recordDiagnosis("Worn brake pads", Money.ZERO, BY, at);
+        order.recordDiagnosis(0, "Worn brake pads", Money.ZERO, BY, at);
         order.addWorkItem(SERVICE_TYPE, new Money(3000), List.of(), BY, at);
         order.submitEstimate(ApprovalPolicy.ALWAYS_ASK, BY, at.plusSeconds(60));
         order.approveEstimate(order.version(), ApprovalChannel.PHONE, "Anna Petrova", BY, at.plusSeconds(120));

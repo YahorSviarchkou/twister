@@ -78,7 +78,7 @@ public class ServiceTypeDialogViewModel {
             amount = parsed.get();
         }
         // A blank price goes on as missing, so the use case names the problem.
-        Supplier<Long> action = editing == null ? addWith(amount) : changeWith(editing.id(), amount);
+        Supplier<Long> action = editing == null ? addWith(amount) : changeWith(editing, amount);
         saving.run(
                 action,
                 id -> {
@@ -94,11 +94,11 @@ public class ServiceTypeDialogViewModel {
         return () -> add.handle(command);
     }
 
-    private Supplier<Long> changeWith(long id, Money amount) {
-        var command = new ChangeServiceType(id, name.get(), description.get(), amount);
+    private Supplier<Long> changeWith(ServiceTypeRow seen, Money amount) {
+        var command = new ChangeServiceType(seen.id(), seen.version(), name.get(), description.get(), amount);
         return () -> {
             change.handle(command);
-            return id;
+            return seen.id();
         };
     }
 

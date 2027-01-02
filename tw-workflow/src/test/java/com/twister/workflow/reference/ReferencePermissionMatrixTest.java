@@ -49,7 +49,8 @@ class ReferencePermissionMatrixTest {
         ADD_SERVICE_TYPE(true, test -> test.priceList.add.handle(new AddServiceType("Brakes", null, Money.ZERO))),
         CHANGE_SERVICE_TYPE(
                 true,
-                test -> test.priceList.change.handle(new ChangeServiceType(test.service, "Chain", null, new Money(1)))),
+                test -> test.priceList.change.handle(
+                        new ChangeServiceType(test.service, 0, "Chain", null, new Money(1)))),
         RETIRE_SERVICE_TYPE(true, test -> test.priceList.retire.handle(new RetireServiceType(test.service, true))),
         RETIRE_SPARE(true, test -> test.stock.retire.handle(new RetireSpare(test.spare, true))),
         LIST_SPARES(false, test -> test.stock.list.handle(new ListSpares(null))),
@@ -58,7 +59,7 @@ class ReferencePermissionMatrixTest {
         CHANGE_SPARE(
                 true,
                 test -> test.stock.change.handle(new ChangeSpare(
-                        test.spare, "Chain", null, null, null, new Money(1), new ChangeSpare.Count(2, 1)))),
+                        test.spare, 0, "Chain", null, null, null, new Money(1), new ChangeSpare.Count(2, 1)))),
         ADD_SPARE_TYPE(true, test -> test.stock.addType.handle(new AddSpareType("Chains"))),
         ADD_SPARE_BRAND(true, test -> test.stock.addBrand.handle(new AddSpareBrand("KMC")));
 

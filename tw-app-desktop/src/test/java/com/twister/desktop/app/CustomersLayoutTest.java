@@ -707,7 +707,7 @@ abstract class CustomersLayoutTest {
             onFx(() -> {
                 context.getBean(StartDiagnosisHandler.class).handle(new StartDiagnosis(id));
                 context.getBean(RecordDiagnosisHandler.class)
-                        .handle(new RecordDiagnosis(id, "Nothing to repair", new Money(500)));
+                        .handle(new RecordDiagnosis(id, 0, "Nothing to repair", new Money(500)));
                 context.getBean(CloseWithoutRepairHandler.class).handle(new CloseWithoutRepair(id));
                 return null;
             });
@@ -769,7 +769,8 @@ abstract class CustomersLayoutTest {
             signInAndSeedOnce();
             OrderId ready = acceptAnotherOrder();
             context.getBean(StartDiagnosisHandler.class).handle(new StartDiagnosis(ready));
-            context.getBean(RecordDiagnosisHandler.class).handle(new RecordDiagnosis(ready, "Worn pads", Money.ZERO));
+            context.getBean(RecordDiagnosisHandler.class)
+                    .handle(new RecordDiagnosis(ready, 0, "Worn pads", Money.ZERO));
             context.getBean(CloseWithoutRepairHandler.class).handle(new CloseWithoutRepair(ready));
             return ready;
         });
@@ -938,7 +939,7 @@ abstract class CustomersLayoutTest {
                         LocalDate.now(context.getBean(Clock.class))))
                 .id();
         context.getBean(StartDiagnosisHandler.class).handle(new StartDiagnosis(order));
-        context.getBean(RecordDiagnosisHandler.class).handle(new RecordDiagnosis(order, "Worn pads", Money.ZERO));
+        context.getBean(RecordDiagnosisHandler.class).handle(new RecordDiagnosis(order, 0, "Worn pads", Money.ZERO));
         var service = context.getBean(AddServiceTypeHandler.class)
                 .handle(new AddServiceType("Brake service", null, ESTIMATE));
         context.getBean(AddSpareHandler.class).handle(new AddSpare("Brake pads", null, null, null, ESTIMATE, 4));

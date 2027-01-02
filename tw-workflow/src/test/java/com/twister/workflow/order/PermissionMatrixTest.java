@@ -51,7 +51,7 @@ class PermissionMatrixTest {
             OrderId id = workflow.newOrder();
             workflow.startDiagnosis.handle(new StartDiagnosis(id));
             return new Prepared(
-                    id, () -> workflow.recordDiagnosis.handle(new RecordDiagnosis(id, "Bent rim", new Money(500))));
+                    id, () -> workflow.recordDiagnosis.handle(new RecordDiagnosis(id, 0, "Bent rim", new Money(500))));
         }),
         ADD_WORK_ITEM(workflow -> {
             OrderId id = workflow.diagnosedOrder();

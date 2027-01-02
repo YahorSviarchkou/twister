@@ -84,7 +84,7 @@ class OrderBoardScenarioTest {
     void cardOffersWhatTheOrderAndEachItemAllowNow() {
         OrderId id = intake("Ivanova", "Blue Cube", DUE);
         workflow.startDiagnosis.handle(new StartDiagnosis(id));
-        workflow.recordDiagnosis.handle(new RecordDiagnosis(id, "Worn chain", new Money(500)));
+        workflow.recordDiagnosis.handle(new RecordDiagnosis(id, 0, "Worn chain", new Money(500)));
         WorkItemId chain = workflow.addItem(id, 2_000);
 
         OrderCard card = workflow.openOrder.handle(new OpenOrder(id));
@@ -186,7 +186,7 @@ class OrderBoardScenarioTest {
         workflow.addItem(id, 0);
         assertRefusedAsNamed(id, "order.diagnosis.missing");
 
-        workflow.recordDiagnosis.handle(new RecordDiagnosis(id, "Worn chain", Money.ZERO));
+        workflow.recordDiagnosis.handle(new RecordDiagnosis(id, 0, "Worn chain", Money.ZERO));
         assertThat(card(id).missingForEstimate()).isEmpty();
         assertThat(card(id).actions()).contains(OrderAction.SUBMIT_ESTIMATE);
 

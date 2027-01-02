@@ -12,6 +12,10 @@ public interface SpareDao {
     /** Spares matching every field of the filter that is set, sorted by name; an empty filter matches all. */
     List<Spare> find(SpareFilter filter);
 
-    /** Creates or updates the spare and returns it as stored; a new one gets its id. */
+    /**
+     * Creates or updates the spare and returns it as stored; a new one gets its id.
+     *
+     * @throws com.twister.workflow.shared.StaleDataException if the spare has changed since this copy was read
+     */
     Spare save(Spare spare);
 }

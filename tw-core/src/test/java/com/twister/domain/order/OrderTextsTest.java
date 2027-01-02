@@ -34,11 +34,11 @@ class OrderTextsTest {
     void theFindingsAreLimited() {
         RepairOrder order = TestOrders.inDiagnosis();
 
-        assertRefused("order.diagnosis.tooLong", () -> order.recordDiagnosis(PAGE, Money.ZERO, MECHANIC, NOW));
+        assertRefused("order.diagnosis.tooLong", () -> order.recordDiagnosis(0, PAGE, Money.ZERO, MECHANIC, NOW));
         assertRefused(
                 "order.diagnosis.tooLong",
-                () -> order.recordDiagnosis("\n".repeat(5_000) + "Loose chain", Money.ZERO, MECHANIC, NOW));
-        order.recordDiagnosis("ж".repeat(OrderTexts.FINDINGS_MAX), Money.ZERO, MECHANIC, NOW);
+                () -> order.recordDiagnosis(0, "\n".repeat(5_000) + "Loose chain", Money.ZERO, MECHANIC, NOW));
+        order.recordDiagnosis(0, "ж".repeat(OrderTexts.FINDINGS_MAX), Money.ZERO, MECHANIC, NOW);
 
         assertEquals(
                 OrderTexts.FINDINGS_MAX,
@@ -97,7 +97,7 @@ class OrderTextsTest {
                 s.payments(),
                 s.version()));
 
-        stored.recordDiagnosis(PAGE, new Money(900), MECHANIC, NOW);
+        stored.recordDiagnosis(1, PAGE, new Money(900), MECHANIC, NOW);
 
         assertEquals(PAGE, stored.complaint());
         assertEquals(new Money(900), stored.diagnosis().orElseThrow().fee());

@@ -181,7 +181,7 @@ public class TestWorkflow {
     public OrderId diagnosedOrder() {
         OrderId id = newOrder();
         startDiagnosis.handle(new StartDiagnosis(id));
-        recordDiagnosis.handle(new RecordDiagnosis(id, "Worn chain", new Money(500)));
+        recordDiagnosis.handle(new RecordDiagnosis(id, 0, "Worn chain", new Money(500)));
         return id;
     }
 

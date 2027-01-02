@@ -14,6 +14,7 @@ import com.twister.workflow.access.AccessTestWorkflow;
 import com.twister.workflow.stock.AddSpare;
 import com.twister.workflow.stock.AddSpareBrand;
 import com.twister.workflow.stock.AddSpareType;
+import com.twister.workflow.stock.ChangeSpare;
 import com.twister.workflow.stock.ListSpares;
 import com.twister.workflow.stock.SpareChoice;
 import com.twister.workflow.stock.SpareRow;
@@ -80,7 +81,7 @@ class SpareDialogViewModelTest {
         assertThat(model.stored()).isOne();
         SpareChoice kmc = new SpareChoice(2, "KMC");
         assertThat(spares())
-                .containsExactly(new SpareRow(1, "Chain X9", chains, kmc, null, new Money(175_050), 12, false));
+                .containsExactly(new SpareRow(1, "Chain X9", chains, kmc, null, new Money(175_050), 12, false, 0));
         assertThat(workflow.types.count()).isOne();
     }
 
@@ -103,7 +104,23 @@ class SpareDialogViewModelTest {
 
         assertThat(model.stored()).isEqualTo(chain);
         assertThat(spares())
-                .containsExactly(new SpareRow(chain, "Chain", null, null, null, new Money(2_000), 0, false));
+                .containsExactly(new SpareRow(chain, "Chain", null, null, null, new Money(2_000), 0, false, 1));
+    }
+
+    @Test
+    void aChangeFromAnOutdatedListIsRefusedAndKeepsWhatIsTyped() {
+        long chain = workflow.add.handle(new AddSpare("Chain", null, null, null, new Money(2_000), 5));
+        model.load();
+        model.edit(spares().getFirst());
+        workflow.change.handle(new ChangeSpare(chain, 0, "Chain", null, null, null, new Money(2_500), null));
+
+        model.descriptionProperty().set("Silver");
+        model.save();
+
+        assertThat(model.errorKeyProperty().get()).isEqualTo("spare.stale");
+        assertThat(model.savedProperty().get()).isFalse();
+        assertThat(model.descriptionProperty().get()).isEqualTo("Silver");
+        assertThat(spares()).extracting(SpareRow::price).containsExactly(new Money(2_500));
     }
 
     @Test
@@ -208,7 +225,7 @@ class SpareDialogViewModelTest {
 
     @Test
     void spareWithoutAPriceOpensWithAnEmptyPrice() {
-        model.edit(new SpareRow(4, "Imported", null, null, null, null, 0, false));
+        model.edit(new SpareRow(4, "Imported", null, null, null, null, 0, false, 0));
 
         assertThat(model.priceProperty().get()).isEmpty();
         assertThat(model.typeNameProperty().get()).isEmpty();

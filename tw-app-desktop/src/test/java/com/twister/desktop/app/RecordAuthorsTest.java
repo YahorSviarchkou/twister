@@ -75,7 +75,8 @@ class RecordAuthorsTest {
         assertThat(queryFile("SELECT changed_by FROM workshop_settings")).isEqualTo(id(ANNA));
 
         session.signIn(OLEG);
-        bean(ChangeSpareHandler.class).handle(new ChangeSpare(pads, "Pads", null, null, null, new Money(5_000), null));
+        bean(ChangeSpareHandler.class)
+                .handle(new ChangeSpare(pads, 0, "Pads", null, null, null, new Money(5_000), null));
         bean(ChangeWorkshopHandler.class).handle(workshop("Spica 2", 1));
 
         assertThat(queryFile("SELECT created_by || ' ' || updated_by FROM spares"))

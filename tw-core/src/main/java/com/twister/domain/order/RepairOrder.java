@@ -185,8 +185,11 @@ public final class RepairOrder {
     /**
      * Records or replaces the diagnosis; possible only during diagnosis. The activity log keeps the replaced one, and
      * the same findings and fee again change nothing.
+     *
+     * @param seen the {@link #diagnosisVersion()} the mechanic saw while typing; a report recorded since is not
+     *     replaced
      */
-    public void recordDiagnosis(String findings, Money fee, UserId by, Instant at) {
+    public void recordDiagnosis(int seen, String findings, Money fee, UserId by, Instant at) {
         requireStatus(OrderStatus.DIAGNOSIS, "order.diagnosis.locked");
         var recorded = new DiagnosticReport(findings, fee, by, at);
         if (diagnosis != null
@@ -197,6 +200,9 @@ public final class RepairOrder {
         // Only what is typed now: a longer report stored earlier may still get another fee.
         if (diagnosis == null || !diagnosis.findings().equals(findings)) {
             OrderTexts.checkFindings(findings);
+        }
+        if (seen != diagnosisVersion()) {
+            throw new DomainException("order.diagnosis.changed");
         }
         requireChargesFit(fee, items.stream());
         if (diagnosis != null) {
@@ -528,6 +534,13 @@ public final class RepairOrder {
 
     public Optional<DiagnosticReport> diagnosis() {
         return Optional.ofNullable(diagnosis);
+    }
+
+    /** How many diagnoses were recorded so far, the replaced ones included; zero before the first. */
+    public int diagnosisVersion() {
+        long replaced =
+                activities.stream().filter(DiagnosisReplaced.class::isInstance).count();
+        return (int) replaced + (diagnosis == null ? 0 : 1);
     }
 
     public Optional<Approval> approval() {

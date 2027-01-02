@@ -11,6 +11,7 @@ import com.twister.domain.shared.DomainException;
 import com.twister.domain.shared.Money;
 import com.twister.workflow.access.AccessTestWorkflow;
 import com.twister.workflow.shared.NotFoundException;
+import com.twister.workflow.shared.StaleDataException;
 import java.math.BigDecimal;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,7 +40,7 @@ class PriceListScenarioTest {
                 .extracting(ServiceTypeRow::name)
                 .containsExactly("Диагностика", "Замена цепи", "Настройка тормозов");
         assertThat(workflow.list.handle(new ListServiceTypes("ЦЕПИ")))
-                .containsExactly(new ServiceTypeRow(chain, "Замена цепи", null, new Money(45_000), false));
+                .containsExactly(new ServiceTypeRow(chain, "Замена цепи", null, new Money(45_000), false, 0));
         // Every word must occur, in the name or the description.
         assertThat(workflow.list.handle(new ListServiceTypes("тормоз диск")))
                 .extracting(ServiceTypeRow::name)
@@ -51,13 +52,29 @@ class PriceListScenarioTest {
     void newPriceReplacesTheOldOneAndKeepsTheService() {
         long chain = workflow.add.handle(new AddServiceType("Chain", null, new Money(30_00)));
 
-        workflow.change.handle(new ChangeServiceType(chain, "Chain replacement", "With a new pin", new Money(32_50)));
+        workflow.change.handle(
+                new ChangeServiceType(chain, 0, "Chain replacement", "With a new pin", new Money(32_50)));
 
         assertThat(workflow.list.handle(new ListServiceTypes("")))
                 .containsExactly(
-                        new ServiceTypeRow(chain, "Chain replacement", "With a new pin", new Money(32_50), false));
+                        new ServiceTypeRow(chain, "Chain replacement", "With a new pin", new Money(32_50), false, 1));
         assertThat(workflow.serviceTypes.findById(chain).orElseThrow().getPrice())
                 .isEqualByComparingTo(new BigDecimal("32.50"));
+    }
+
+    @Test
+    void aChangeOfAServiceSomebodyElseChangedMeanwhileIsRefused() {
+        long chain = workflow.add.handle(new AddServiceType("Chain", null, new Money(30_00)));
+        long seen = workflow.list.handle(new ListServiceTypes("")).getFirst().version();
+        workflow.change.handle(new ChangeServiceType(chain, seen, "Chain", null, new Money(35_00)));
+
+        assertThatThrownBy(() -> workflow.change.handle(
+                        new ChangeServiceType(chain, seen, "Chain", "With a new pin", new Money(30_00))))
+                .isInstanceOf(StaleDataException.class)
+                .hasFieldOrPropertyWithValue("messageKey", "serviceType.stale");
+
+        assertThat(workflow.list.handle(new ListServiceTypes("")))
+                .containsExactly(new ServiceTypeRow(chain, "Chain", null, new Money(35_00), false, seen + 1));
     }
 
     @Test
@@ -69,12 +86,12 @@ class PriceListScenarioTest {
                 .isInstanceOf(DomainException.class)
                 .extracting("messageKey")
                 .isEqualTo("serviceType.name.taken");
-        assertThatThrownBy(
-                        () -> workflow.change.handle(new ChangeServiceType(brakes, "замена цепи", null, new Money(1))))
+        assertThatThrownBy(() ->
+                        workflow.change.handle(new ChangeServiceType(brakes, 0, "замена цепи", null, new Money(1))))
                 .extracting("messageKey")
                 .isEqualTo("serviceType.name.taken");
         // A service may change the case of its own name.
-        workflow.change.handle(new ChangeServiceType(chain, "ЗАМЕНА ЦЕПИ", null, new Money(45_000)));
+        workflow.change.handle(new ChangeServiceType(chain, 0, "ЗАМЕНА ЦЕПИ", null, new Money(45_000)));
 
         assertThat(workflow.serviceTypes.count()).isEqualTo(2);
         assertThat(workflow.serviceTypes.findById(chain).orElseThrow().getName())
@@ -94,7 +111,7 @@ class PriceListScenarioTest {
 
     @Test
     void unknownServiceCannotChange() {
-        assertThatThrownBy(() -> workflow.change.handle(new ChangeServiceType(7, "Chain", null, Money.ZERO)))
+        assertThatThrownBy(() -> workflow.change.handle(new ChangeServiceType(7, 0, "Chain", null, Money.ZERO)))
                 .isInstanceOf(NotFoundException.class)
                 .extracting("messageKey")
                 .isEqualTo("serviceType.notFound");
@@ -118,7 +135,7 @@ class PriceListScenarioTest {
 
         assertThat(workflow.list.handle(new ListServiceTypes(""))).isEmpty();
         assertThat(workflow.list.handle(new ListServiceTypes("", true)))
-                .containsExactly(new ServiceTypeRow(chain, "Chain replacement", null, new Money(32_50), true));
+                .containsExactly(new ServiceTypeRow(chain, "Chain replacement", null, new Money(32_50), true, 1));
         assertThatThrownBy(() -> workflow.add.handle(new AddServiceType("CHAIN replacement", null, new Money(1))))
                 .hasFieldOrPropertyWithValue("messageKey", "serviceType.name.retired");
 

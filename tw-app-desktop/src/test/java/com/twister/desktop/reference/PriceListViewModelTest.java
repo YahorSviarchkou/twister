@@ -13,6 +13,7 @@ import com.twister.domain.shared.Money;
 import com.twister.workflow.access.AccessTestWorkflow;
 import com.twister.workflow.access.RolePermissions;
 import com.twister.workflow.reference.AddServiceType;
+import com.twister.workflow.reference.ChangeServiceType;
 import com.twister.workflow.reference.PriceListTestWorkflow;
 import com.twister.workflow.reference.ServiceTypeRow;
 import java.util.ArrayList;
@@ -124,6 +125,20 @@ class PriceListViewModelTest {
 
         assertThat(model.doneKeyProperty().get()).isEqualTo("priceList.saved");
         assertThat(model.services()).hasSize(3);
+    }
+
+    @Test
+    void anEditGivenUpReadsTheListAgainSoTheNextOneStartsFresh() {
+        model.load();
+        ServiceTypeRow seen = model.services().getFirst();
+        model.selectedProperty().set(seen);
+        workflow.change.handle(new ChangeServiceType(seen.id(), seen.version(), seen.name(), null, new Money(1)));
+
+        model.changeGivenUp();
+
+        assertThat(model.selectedProperty().get().id()).isEqualTo(seen.id());
+        assertThat(model.selectedProperty().get().version()).isEqualTo(seen.version() + 1);
+        assertThat(model.doneKeyProperty().get()).isNull();
     }
 
     @Test

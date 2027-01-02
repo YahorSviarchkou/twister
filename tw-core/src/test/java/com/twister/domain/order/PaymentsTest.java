@@ -133,7 +133,7 @@ class PaymentsTest {
         order.startDiagnosis(FRONT_DESK, NOW);
         order.pullEvents();
 
-        order.recordDiagnosis("Worn pads", new Money(500), FRONT_DESK, NOW);
+        order.recordDiagnosis(0, "Worn pads", new Money(500), FRONT_DESK, NOW);
         assertEquals(List.of(new ChargesChanged(order.id(), NOW)), order.pullEvents());
 
         order.addWorkItem(7, new Money(2_000), List.of(), FRONT_DESK, NOW);

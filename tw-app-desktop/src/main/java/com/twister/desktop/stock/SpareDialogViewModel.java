@@ -187,7 +187,14 @@ public class SpareDialogViewModel {
                     new AddSpare(form.name(), typeId, brandId, form.description(), form.price(), form.quantity()));
         }
         change.handle(new ChangeSpare(
-                form.editing().id(), form.name(), typeId, brandId, form.description(), form.price(), form.newCount()));
+                form.editing().id(),
+                form.editing().version(),
+                form.name(),
+                typeId,
+                brandId,
+                form.description(),
+                form.price(),
+                form.newCount()));
         return form.editing().id();
     }
 

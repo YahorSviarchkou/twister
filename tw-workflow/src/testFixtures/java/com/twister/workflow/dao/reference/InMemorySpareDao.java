@@ -3,6 +3,7 @@ package com.twister.workflow.dao.reference;
 import com.twister.domain.reference.Reference;
 import com.twister.domain.reference.Spare;
 import com.twister.payload.SpareFilter;
+import com.twister.workflow.shared.StaleDataException;
 import com.twister.workflow.shared.TextFolding;
 import java.util.Comparator;
 import java.util.List;
@@ -49,8 +50,24 @@ public class InMemorySpareDao implements SpareDao {
         if (row.getId() == null) {
             row.setId(++lastId);
         }
+        countTheChange(row, stored.get(row.getId()));
         stored.put(row.getId(), row);
         return Stored.copy(row);
+    }
+
+    // Like the SQLite adapter, only a real change counts, and the stock is none.
+    private static void countTheChange(Spare row, Spare before) {
+        if (before == null) {
+            return;
+        }
+        if (row.getVersion() != before.getVersion()) {
+            throw new StaleDataException("spare", row.getId());
+        }
+        Spare sameStock =
+                before.toBuilder().warehouseQuantity(row.getWarehouseQuantity()).build();
+        if (!row.equals(sameStock)) {
+            row.setVersion(before.getVersion() + 1);
+        }
     }
 
     public int count() {

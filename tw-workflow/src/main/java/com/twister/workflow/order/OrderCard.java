@@ -93,6 +93,11 @@ public record OrderCard(
                 orderActions);
     }
 
+    /** Which report {@link #diagnosis()} is, counted from one; zero before the first. */
+    public int diagnosisVersion() {
+        return earlierDiagnoses.size() + (diagnosis == null ? 0 : 1);
+    }
+
     /**
      * What still keeps the estimate from going to the customer, as the message keys the order refuses it with and in
      * the order it checks them. Empty once it may be submitted, and outside the diagnosis.

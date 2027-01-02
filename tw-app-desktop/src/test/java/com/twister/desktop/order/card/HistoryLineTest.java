@@ -58,7 +58,7 @@ class HistoryLineTest {
         var id = workflow.diagnosedOrder();
         var before = workflow.openOrder.handle(new OpenOrder(id)).diagnosis();
         workflow.clock.advance(Duration.ofMinutes(1));
-        workflow.recordDiagnosis.handle(new RecordDiagnosis(id, "Bent rotor", new Money(7_00)));
+        workflow.recordDiagnosis.handle(new RecordDiagnosis(id, 1, "Bent rotor", new Money(7_00)));
 
         var line = HistoryLine.of(workflow.openOrder.handle(new OpenOrder(id))).getFirst();
 

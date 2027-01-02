@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.twister.domain.reference.ServiceType;
+import com.twister.workflow.shared.StaleDataException;
 import java.math.BigDecimal;
 import org.junit.jupiter.api.Test;
 
@@ -65,6 +66,39 @@ public abstract class ReferenceDaoContract {
         assertThatThrownBy(() -> references.save(service("Chain"))).isInstanceOf(RuntimeException.class);
 
         assertThat(references.findAll()).hasSize(1);
+    }
+
+    @Test
+    void aChangeFromAnOutdatedCopyIsRefused() {
+        ReferenceDao<ServiceType> references = references();
+        ServiceType seen = references.save(service("Chain"));
+        assertThat(seen.getVersion()).isZero();
+
+        ServiceType changed =
+                references.save(seen.toBuilder().price(new BigDecimal("35.00")).build());
+
+        assertThat(changed.getVersion()).isOne();
+        assertThatThrownBy(() -> references.save(
+                        seen.toBuilder().description("With a new pin").build()))
+                .isInstanceOfSatisfying(
+                        StaleDataException.class,
+                        refused -> assertThat(refused.messageKey()).isEqualTo("serviceType.stale"));
+        assertThat(references.findById(seen.getId())).hasValueSatisfying(stored -> {
+            assertThat(stored.getPrice()).isEqualByComparingTo("35.00");
+            assertThat(stored.getDescription()).isNull();
+            assertThat(stored.getVersion()).isOne();
+        });
+    }
+
+    @Test
+    void savingTheSameAgainIsNoChange() {
+        ReferenceDao<ServiceType> references = references();
+        ServiceType saved = references.save(service("Chain"));
+
+        references.save(saved);
+
+        assertThat(references.findById(saved.getId()).orElseThrow().getVersion())
+                .isZero();
     }
 
     private static ServiceType service(String name) {

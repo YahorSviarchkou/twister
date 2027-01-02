@@ -19,6 +19,7 @@ public class ChangeServiceTypeHandler {
     /**
      * @throws com.twister.workflow.access.AccessDeniedException if the current user may not change the price list
      * @throws NotFoundException if the service does not exist
+     * @throws com.twister.workflow.shared.StaleDataException if the service has changed since the version given
      * @throws com.twister.domain.shared.DomainException if the details are incomplete or the name is taken
      */
     public void handle(ChangeServiceType command) {
@@ -26,6 +27,8 @@ public class ChangeServiceTypeHandler {
         ServiceType stored = serviceTypes
                 .findById(command.id())
                 .orElseThrow(() -> new NotFoundException("serviceType", command.id()));
-        serviceTypes.save(changes.checked(stored, command.name(), command.description(), command.price()));
+        serviceTypes.save(changes.checked(stored, command.name(), command.description(), command.price()).toBuilder()
+                .version(command.version())
+                .build());
     }
 }

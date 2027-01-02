@@ -99,7 +99,7 @@ class ShowSummaryScenarioTest {
     private OrderId waitingOrder(String subjectName, LocalDate dueDate) {
         OrderId id = intake(subjectName, dueDate);
         workflow.startDiagnosis.handle(new StartDiagnosis(id));
-        workflow.recordDiagnosis.handle(new RecordDiagnosis(id, "Worn chain", Money.ZERO));
+        workflow.recordDiagnosis.handle(new RecordDiagnosis(id, 0, "Worn chain", Money.ZERO));
         WorkItemId item = workflow.addItem(id, 2_000);
         workflow.submitEstimate.handle(new SubmitEstimate(id));
         workflow.approveEstimate.handle(

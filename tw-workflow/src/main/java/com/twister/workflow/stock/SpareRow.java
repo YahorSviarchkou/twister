@@ -11,6 +11,7 @@ import com.twister.workflow.shared.Prices;
  * @param price {@code null} for a spare stored without one
  * @param stockQuantity how many are on the shelf, zero if never counted
  * @param retired whether the workshop no longer offers it
+ * @param version to change the spare by, see {@link ChangeSpare}; a repair that moves the stock leaves it as it is
  */
 public record SpareRow(
         long id,
@@ -20,7 +21,8 @@ public record SpareRow(
         String description,
         Money price,
         int stockQuantity,
-        boolean retired) {
+        boolean retired,
+        long version) {
 
     static SpareRow of(Spare spare) {
         return new SpareRow(
@@ -31,7 +33,8 @@ public record SpareRow(
                 spare.getDescription(),
                 Prices.toMoney(spare.getPrice()),
                 stockOf(spare),
-                spare.isRetired());
+                spare.isRetired(),
+                spare.getVersion());
     }
 
     static int stockOf(Spare spare) {

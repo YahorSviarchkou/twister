@@ -129,7 +129,7 @@ class OrderLifecycleTest {
                 .id();
         bean(StartDiagnosisHandler.class).handle(new StartDiagnosis(id));
         bean(RecordDiagnosisHandler.class)
-                .handle(new RecordDiagnosis(id, "Worn brake pads, loose chain", new Money(1_000)));
+                .handle(new RecordDiagnosis(id, 0, "Worn brake pads, loose chain", new Money(1_000)));
         WorkItemId chain =
                 bean(AddWorkItemHandler.class).handle(new AddWorkItem(id, chainService, new Money(3_000), List.of()));
         WorkItemId brakes = bean(AddWorkItemHandler.class)

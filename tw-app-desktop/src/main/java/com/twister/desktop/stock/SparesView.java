@@ -183,12 +183,20 @@ public class SparesView {
     void edit() {
         SpareRow spare = model.selectedProperty().get();
         dialogs.showModal(
-                SpareDialog.class, "spareDialog.title.edit", controller -> controller.edit(spare), this::closed);
+                SpareDialog.class, "spareDialog.title.edit", controller -> controller.edit(spare), this::editClosed);
     }
 
     private void closed(SpareDialog dialog) {
         if (dialog.saved()) {
             model.saved();
+        }
+    }
+
+    private void editClosed(SpareDialog dialog) {
+        if (dialog.saved()) {
+            model.saved();
+        } else {
+            model.changeGivenUp();
         }
     }
 

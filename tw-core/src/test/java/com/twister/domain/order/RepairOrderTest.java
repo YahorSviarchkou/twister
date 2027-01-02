@@ -155,7 +155,7 @@ class RepairOrderTest {
         void diagnosisCanBeReplacedWhileDiagnosing() {
             RepairOrder order = TestOrders.diagnosed();
 
-            order.recordDiagnosis("Worn pads and a bent rotor", new Money(700), MECHANIC, NOW);
+            order.recordDiagnosis(1, "Worn pads and a bent rotor", new Money(700), MECHANIC, NOW);
 
             DiagnosticReport report = order.diagnosis().orElseThrow();
             assertEquals("Worn pads and a bent rotor", report.findings());
@@ -169,11 +169,31 @@ class RepairOrderTest {
             DiagnosticReport first = order.diagnosis().orElseThrow();
             order.pullEvents();
 
-            order.recordDiagnosis(first.findings(), first.fee(), FRONT_DESK, NOW.plusSeconds(5));
+            order.recordDiagnosis(1, first.findings(), first.fee(), FRONT_DESK, NOW.plusSeconds(5));
 
             assertEquals(first, order.diagnosis().orElseThrow());
             assertEquals(List.of(), order.activities());
             assertEquals(List.of(), order.pullEvents());
+        }
+
+        @Test
+        void aDiagnosisIsNotRecordedOverOneTheMechanicHasNotSeen() {
+            RepairOrder order = TestOrders.inDiagnosis();
+            assertEquals(0, order.diagnosisVersion());
+            order.recordDiagnosis(0, "Worn pads", new Money(500), MECHANIC, NOW);
+            order.recordDiagnosis(1, "Worn pads and a bent rotor", new Money(700), FRONT_DESK, NOW);
+            assertEquals(2, order.diagnosisVersion());
+            var before = order.snapshot();
+
+            for (int seen : new int[] {0, 1}) {
+                var refused = assertThrows(
+                        DomainException.class,
+                        () -> order.recordDiagnosis(seen, "Worn pads, loose spokes", Money.ZERO, MECHANIC, NOW));
+                assertEquals("order.diagnosis.changed", refused.messageKey());
+            }
+
+            assertEquals(before, order.snapshot());
+            assertEquals(2, RepairOrder.restore(before).diagnosisVersion());
         }
 
         // Issue 225: items that each fit came to a sum that could not be read back.
@@ -189,7 +209,7 @@ class RepairOrderTest {
             assertTooLarge(() -> order.addWorkItem(1L, huge, List.of(), MECHANIC, NOW));
             assertTooLarge(() -> order.addWorkItem(
                     1L, Money.ZERO, List.of(new PartLine(1L, 10_000, new Money(Long.MAX_VALUE / 2))), MECHANIC, NOW));
-            assertTooLarge(() -> order.recordDiagnosis("Worn pads", half.plus(new Money(1)), MECHANIC, NOW));
+            assertTooLarge(() -> order.recordDiagnosis(1, "Worn pads", half.plus(new Money(1)), MECHANIC, NOW));
             assertTooLarge(() -> order.recordPayment(
                     order.version(),
                     new Payment(PaymentKind.PAYMENT, huge, PaymentMethod.CASH, null, null, FRONT_DESK, NOW)));
@@ -222,8 +242,8 @@ class RepairOrderTest {
             RepairOrder accepted = TestOrders.accepted();
             RepairOrder ready = TestOrders.ready();
 
-            var diagnosis =
-                    assertThrows(DomainException.class, () -> accepted.recordDiagnosis("x", Money.ZERO, MECHANIC, NOW));
+            var diagnosis = assertThrows(
+                    DomainException.class, () -> accepted.recordDiagnosis(0, "x", Money.ZERO, MECHANIC, NOW));
             var items = assertThrows(DomainException.class, () -> addTuneUp(ready));
 
             assertEquals("order.diagnosis.locked", diagnosis.messageKey());
