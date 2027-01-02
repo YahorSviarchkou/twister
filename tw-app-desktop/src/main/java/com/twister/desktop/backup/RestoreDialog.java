@@ -2,6 +2,7 @@ package com.twister.desktop.backup;
 
 import com.twister.desktop.shared.MessageLabels;
 import com.twister.desktop.shared.ui.BusyWindow;
+import com.twister.fx.javafx.dialog.DialogWindow;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
 import java.time.Clock;
@@ -76,7 +77,7 @@ public class RestoreDialog {
     void close() {
         // Without a scene the dialog is closed already.
         if (root.getScene() != null) {
-            root.getScene().getWindow().hide();
+            DialogWindow.close(root);
         }
     }
 }

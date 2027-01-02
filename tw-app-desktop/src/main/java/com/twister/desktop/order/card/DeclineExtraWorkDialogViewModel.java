@@ -7,7 +7,6 @@ import com.twister.domain.order.WorkItemId;
 import com.twister.workflow.order.DeclineExtraWork;
 import com.twister.workflow.order.DeclineExtraWorkHandler;
 import com.twister.workflow.order.OrderCard;
-import java.util.Objects;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
 import javafx.beans.property.ReadOnlyObjectProperty;
@@ -30,7 +29,6 @@ public class DeclineExtraWorkDialogViewModel {
     private final StringProperty errorKey = new SimpleStringProperty();
     private final ReadOnlyBooleanWrapper saved = new ReadOnlyBooleanWrapper();
     private final Operation saving;
-    private Runnable onSaved = () -> {};
     private OrderId orderId;
 
     public DeclineExtraWorkDialogViewModel(DeclineExtraWorkHandler decline, Background background) {
@@ -61,16 +59,10 @@ public class DeclineExtraWorkDialogViewModel {
                 done -> {
                     errorKey.set(null);
                     saved.set(true);
-                    onSaved.run();
                 },
                 refused -> {
                     errorKey.set(refused.messageKey());
                 });
-    }
-
-    /** Called once the decision is stored, even if the window was closed meanwhile. */
-    public void whenSaved(Runnable action) {
-        onSaved = Objects.requireNonNull(action, "action");
     }
 
     /** Whether the decision is being stored now; the window keeps open and its buttons wait. */

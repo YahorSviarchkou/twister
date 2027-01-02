@@ -1,5 +1,6 @@
 package com.twister.desktop.access;
 
+import com.twister.fx.javafx.dialog.DialogWindow;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
 import com.twister.workflow.access.AccessEventKind;
@@ -103,6 +104,6 @@ public class AccessNoticesDialog {
     @FXML
     void ok() {
         acknowledged = true;
-        root.getScene().getWindow().hide();
+        DialogWindow.close(root);
     }
 }

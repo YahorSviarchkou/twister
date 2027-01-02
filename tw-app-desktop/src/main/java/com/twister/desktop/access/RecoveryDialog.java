@@ -3,6 +3,7 @@ package com.twister.desktop.access;
 import com.twister.desktop.shared.MessageLabels;
 import com.twister.desktop.shared.ui.BusyWindow;
 import com.twister.domain.access.RecoveryCode;
+import com.twister.fx.javafx.dialog.DialogWindow;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
 import com.twister.workflow.access.UserTile;
@@ -71,7 +72,7 @@ public class RecoveryDialog {
         BusyWindow.holdOpenWhile(root, model.busyProperty());
         model.recoveredProperty().addListener((observable, before, recovered) -> {
             if (recovered) {
-                root.getScene().getWindow().hide();
+                DialogWindow.close(root);
             }
         });
     }
@@ -101,6 +102,6 @@ public class RecoveryDialog {
         if (model.busyProperty().get()) {
             return;
         }
-        root.getScene().getWindow().hide();
+        DialogWindow.close(root);
     }
 }

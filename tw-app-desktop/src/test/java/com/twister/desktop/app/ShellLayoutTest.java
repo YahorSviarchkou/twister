@@ -4,12 +4,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.twister.desktop.TwisterDesktopApplication;
 import com.twister.desktop.access.DesktopSession;
+import com.twister.desktop.order.OrderReasonDialog;
 import com.twister.desktop.order.OrdersView;
 import com.twister.desktop.shell.ShellView;
 import com.twister.desktop.shell.SideMenuState;
 import com.twister.domain.access.Actor;
 import com.twister.domain.access.Role;
 import com.twister.domain.access.UserId;
+import com.twister.fx.javafx.dialog.DialogWindow;
+import com.twister.fx.javafx.dialog.Dialogs;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.theme.ThemeManager;
 import com.twister.fx.javafx.view.ViewLoader;
@@ -22,8 +25,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
 import javafx.application.Platform;
 import javafx.geometry.Bounds;
@@ -38,6 +43,7 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Text;
 import javafx.stage.Stage;
+import javafx.stage.Window;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -222,6 +228,69 @@ class ShellLayoutTest {
             name.localToScene(name.getLayoutBounds()).getMinX() - sideBounds.getMinX(),
             avatarBounds.getCenterX() - sideBounds.getCenterX()
         };
+    }
+
+    // A save that ends behind the sign-in screen: what follows waits for its person and never reaches another one.
+    @Test
+    void whatFollowsADialogFinishedDuringTheLockIsOnlyForItsPerson() throws Exception {
+        var ivan = new Actor(UserId.newId(), "Ivan Petrov", Set.of(Role.OWNER));
+        var anna = new Actor(UserId.newId(), "Anna Ivanova", Set.of(Role.OWNER));
+
+        assertThat(followedAfterALock(ivan, ivan)).isTrue();
+        assertThat(followedAfterALock(ivan, anna)).isFalse();
+    }
+
+    private boolean followedAfterALock(Actor before, Actor after) throws Exception {
+        var session = context.getBean(DesktopSession.class);
+        var dialogs = context.getBean(Dialogs.class);
+        var stage = call(() -> {
+            context.getBean(ThemeManager.class).apply();
+            var window = new Stage();
+            window.setScene(new Scene(
+                    context.getBean(ViewLoader.class).load(ShellView.class).root(), 1100, 600));
+            window.show();
+            session.signIn(before);
+            return window;
+        });
+        try {
+            var followed = new AtomicBoolean();
+            var opener = new FutureTask<Void>(
+                    () -> dialogs.showModal(
+                            OrderReasonDialog.class, "cancelDialog.title", dialog -> {}, closed -> followed.set(true)),
+                    null);
+            Platform.runLater(opener);
+            call(() -> {
+                var dialog = Window.getWindows().stream()
+                        .filter(window -> window instanceof Stage shown && shown.getOwner() == stage)
+                        .findFirst()
+                        .orElseThrow();
+                Node root = dialog.getScene().getRoot();
+                dialogs.suspend();
+                session.lock();
+                DialogWindow.close(root);
+                return null;
+            });
+            assertThat(opener.isDone()).isFalse();
+            assertThat(followed).isFalse();
+
+            call(() -> {
+                session.signIn(after);
+                return null;
+            });
+            opener.get(10, TimeUnit.SECONDS);
+            return followed.get();
+        } finally {
+            call(() -> {
+                stage.hide();
+                return null;
+            });
+        }
+    }
+
+    private static <T> T call(Callable<T> action) throws Exception {
+        var task = new FutureTask<>(action);
+        Platform.runLater(task);
+        return task.get(30, TimeUnit.SECONDS);
     }
 
     private record UserBlock(

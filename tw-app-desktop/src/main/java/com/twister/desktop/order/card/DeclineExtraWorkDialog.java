@@ -4,6 +4,7 @@ import com.twister.desktop.shared.MessageLabels;
 import com.twister.desktop.shared.ui.BusyWindow;
 import com.twister.desktop.shared.ui.MoneyFormat;
 import com.twister.domain.order.OrderId;
+import com.twister.fx.javafx.dialog.DialogWindow;
 import com.twister.fx.javafx.dialog.SuspendableDialog;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
@@ -68,11 +69,6 @@ public class DeclineExtraWorkDialog implements SuspendableDialog {
         total.setText(MoneyFormat.format(item.total(), messages.locale()));
     }
 
-    /** Called once the decision is stored, even if the window was closed meanwhile. */
-    public void whenSaved(Runnable action) {
-        model.whenSaved(action);
-    }
-
     /** Whether the decision was stored before the window closed. */
     public boolean saved() {
         return model.savedProperty().get();
@@ -88,6 +84,6 @@ public class DeclineExtraWorkDialog implements SuspendableDialog {
         if (model.busyProperty().get()) {
             return;
         }
-        root.getScene().getWindow().hide();
+        DialogWindow.close(root);
     }
 }

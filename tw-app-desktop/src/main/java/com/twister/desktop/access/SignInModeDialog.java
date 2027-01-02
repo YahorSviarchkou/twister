@@ -4,6 +4,7 @@ import com.twister.desktop.shared.MessageLabels;
 import com.twister.desktop.shared.ui.BusyWindow;
 import com.twister.domain.access.RecoveryCode;
 import com.twister.domain.access.SignInMode;
+import com.twister.fx.javafx.dialog.DialogWindow;
 import com.twister.fx.javafx.dialog.Dialogs;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
@@ -147,9 +148,7 @@ public class SignInModeDialog {
         if (model.busyProperty().get()) {
             return;
         }
-        if (root.getScene() != null && root.getScene().getWindow() != null) {
-            root.getScene().getWindow().hide();
-        }
+        DialogWindow.close(root);
     }
 
     private void showNames() {

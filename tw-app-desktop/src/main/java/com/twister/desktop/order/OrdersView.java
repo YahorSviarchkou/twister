@@ -261,11 +261,11 @@ public class OrdersView {
         if (!model.canCancel(row)) {
             return;
         }
-        var dialog = dialogs.showModal(
+        dialogs.showModal(
                 OrderReasonDialog.class,
                 "cancelDialog.title",
-                controller -> controller.forOrder(row.number(), row.status()));
-        dialog.reason().ifPresent(reason -> model.cancel(row, reason));
+                controller -> controller.forOrder(row.number(), row.status()),
+                closed -> closed.reason().ifPresent(reason -> model.cancel(row, reason)));
     }
 
     private void showPreset(OrdersPreset preset) {

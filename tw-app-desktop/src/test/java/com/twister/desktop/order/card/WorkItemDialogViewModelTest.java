@@ -372,7 +372,7 @@ class WorkItemDialogViewModelTest {
                 held,
                 new FxMessages(new StaticMessageSource(), Locale.US));
         List<WorkItemId> told = new ArrayList<>();
-        slow.whenSaved(told::add);
+        slow.savedProperty().addListener(saved -> told.add(slow.added()));
         slow.prepare(order, WorkItemDialogViewModel.Mode.ESTIMATE);
         slow.load();
         held.finishAll();

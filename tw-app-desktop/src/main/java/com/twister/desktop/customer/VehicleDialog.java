@@ -5,6 +5,7 @@ import com.twister.desktop.shared.ui.FormFields;
 import com.twister.desktop.vehicle.TypeAndBrandFields;
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.vehicle.VehicleId;
+import com.twister.fx.javafx.dialog.DialogWindow;
 import com.twister.fx.javafx.dialog.SuspendableDialog;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
@@ -157,7 +158,7 @@ public class VehicleDialog implements SuspendableDialog {
         if (model.busyProperty().get()) {
             return;
         }
-        root.getScene().getWindow().hide();
+        DialogWindow.close(root);
     }
 
     private Node errorField(String key) {

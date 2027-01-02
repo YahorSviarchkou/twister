@@ -1239,7 +1239,7 @@ class OrderCardViewModelTest {
 
         var approve = new ApproveEstimateDialogViewModel(
                 workflow.approveEstimate, workflow.approveExtraWork, workflow.openOrder, held);
-        approve.whenSaved(() -> told.add("approved"));
+        approve.savedProperty().addListener(saved -> told.add("approved"));
         approve.prepareExtraWork(card(), item(first));
         approve.channelProperty().set(ApprovalChannel.PHONE);
         approve.save();
@@ -1252,7 +1252,7 @@ class OrderCardViewModelTest {
         assertThat(held.waiting()).isZero();
 
         var decline = new DeclineExtraWorkDialogViewModel(workflow.declineExtraWork, held);
-        decline.whenSaved(() -> told.add("declined"));
+        decline.savedProperty().addListener(saved -> told.add("declined"));
         decline.prepare(id, item(second));
         decline.save();
         decline.save();

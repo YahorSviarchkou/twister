@@ -5,6 +5,7 @@ import com.twister.desktop.shared.ui.BusyWindow;
 import com.twister.desktop.shared.ui.DateFields;
 import com.twister.desktop.shared.ui.LocalizedDates;
 import com.twister.domain.order.OrderId;
+import com.twister.fx.javafx.dialog.DialogWindow;
 import com.twister.fx.javafx.dialog.SuspendableDialog;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
@@ -103,6 +104,6 @@ public class DueDateDialog implements SuspendableDialog {
         if (model.busyProperty().get()) {
             return;
         }
-        root.getScene().getWindow().hide();
+        DialogWindow.close(root);
     }
 }

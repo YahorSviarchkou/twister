@@ -238,19 +238,23 @@ public class UsersView {
 
     @FXML
     void add() {
-        var dialog = dialogs.showModal(UserDialog.class, "userDialog.title.new", controller -> {});
-        if (dialog.saved()) {
-            model.saved();
-        }
+        dialogs.showModal(UserDialog.class, "userDialog.title.new", controller -> {}, this::closed);
     }
 
     @FXML
     void edit() {
         UserSummary user = model.selectedProperty().get();
-        var dialog = dialogs.showModal(UserDialog.class, "userDialog.title.edit", controller -> {
-            controller.edit(user);
-            controller.whenOutdated(model::load);
-        });
+        dialogs.showModal(
+                UserDialog.class,
+                "userDialog.title.edit",
+                controller -> {
+                    controller.edit(user);
+                    controller.whenOutdated(model::load);
+                },
+                this::closed);
+    }
+
+    private void closed(UserDialog dialog) {
         if (dialog.saved()) {
             model.saved();
         }

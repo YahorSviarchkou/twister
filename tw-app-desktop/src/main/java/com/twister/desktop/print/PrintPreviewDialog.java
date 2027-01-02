@@ -3,6 +3,7 @@ package com.twister.desktop.print;
 import com.twister.desktop.shared.MessageLabels;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.workshop.PaperFormat;
+import com.twister.fx.javafx.dialog.DialogWindow;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
 import java.util.List;
@@ -179,7 +180,7 @@ public class PrintPreviewDialog {
 
     @FXML
     void close() {
-        root.getScene().getWindow().hide();
+        DialogWindow.close(root);
     }
 
     private void bindPaper() {
