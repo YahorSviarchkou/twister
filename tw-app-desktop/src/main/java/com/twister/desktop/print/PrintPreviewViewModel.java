@@ -5,12 +5,14 @@ import com.twister.domain.access.Permission;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.workshop.PaperFormat;
 import com.twister.workflow.access.AccessPolicy;
-import com.twister.workflow.print.IntakeDocuments;
 import com.twister.workflow.print.ShowIntakeDocuments;
 import com.twister.workflow.print.ShowIntakeDocumentsHandler;
+import com.twister.workflow.print.ShowWorkReceipt;
+import com.twister.workflow.print.ShowWorkReceiptHandler;
 import com.twister.workflow.shared.CurrentActor;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.ObjectProperty;
@@ -28,20 +30,21 @@ import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
 
 /**
- * The preview of the intake receipt and the order tag before they go to a printer, never automatically. The paper
+ * The preview of the documents of an order before they go to a printer, never automatically. The paper
  * starts as the workshop's setting and may be switched for this print; the printer starts as the system's default.
  */
 @Component
 @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
 public class PrintPreviewViewModel {
 
-    private final ShowIntakeDocumentsHandler show;
+    private final ShowIntakeDocumentsHandler showIntake;
+    private final ShowWorkReceiptHandler showWork;
     private final Printers printers;
     private final CurrentActor actor;
     private final AccessPolicy access;
     private final Background background;
 
-    private final ReadOnlyObjectWrapper<IntakeDocuments> documents = new ReadOnlyObjectWrapper<>();
+    private final ReadOnlyObjectWrapper<PrintedDocument> document = new ReadOnlyObjectWrapper<>();
     private final ObjectProperty<PaperFormat> paperFormat = new SimpleObjectProperty<>(PaperFormat.A4);
     private final ObservableList<String> printerNames = FXCollections.observableArrayList();
     private final ObjectProperty<String> printer = new SimpleObjectProperty<>();
@@ -50,35 +53,49 @@ public class PrintPreviewViewModel {
     private final ReadOnlyBooleanWrapper printed = new ReadOnlyBooleanWrapper();
     private final StringProperty errorKey = new SimpleStringProperty();
     private final BooleanBinding workshopMissing;
+    private final BooleanBinding currencyMissing;
     private final BooleanBinding canPrint;
 
     public PrintPreviewViewModel(
-            ShowIntakeDocumentsHandler show,
+            ShowIntakeDocumentsHandler showIntake,
+            ShowWorkReceiptHandler showWork,
             Printers printers,
             CurrentActor actor,
             AccessPolicy access,
             Background background) {
-        this.show = show;
+        this.showIntake = showIntake;
+        this.showWork = showWork;
         this.printers = printers;
         this.actor = actor;
         this.access = access;
         this.background = background;
         workshopMissing = Bindings.createBooleanBinding(
-                () -> documents.get() != null && !documents.get().workshopSetUp(), documents);
-        canPrint = documents.isNotNull().and(printer.isNotNull());
+                () -> document.get() != null && document.get().workshop() == null, document);
+        currencyMissing = Bindings.createBooleanBinding(
+                () -> document.get() != null && document.get().currencyMissing(), document);
+        canPrint = document.isNotNull().and(printer.isNotNull());
         printer.addListener((observable, before, now) -> checkRoll());
         paperFormat.addListener((observable, before, now) -> checkRoll());
     }
 
     /**
-     * Reads the order's documents and the printers of this PC.
+     * Reads the intake receipt and the tag of the order, and the printers of this PC.
      *
      * @param reprint whether the receipt is marked as printed again
      */
     public void prepare(OrderId orderId, boolean reprint) {
+        prepare(() -> new PrintedDocument.Intake(showIntake.handle(new ShowIntakeDocuments(orderId, reprint))));
+    }
+
+    /** Reads the receipt of the order's completed work and the printers of this PC. */
+    public void prepareWorkReceipt(OrderId orderId) {
+        prepare(() -> new PrintedDocument.Work(showWork.handle(new ShowWorkReceipt(orderId))));
+    }
+
+    private void prepare(Supplier<PrintedDocument> read) {
         background.run(
                 () -> new Loaded(
-                        show.handle(new ShowIntakeDocuments(orderId, reprint)),
+                        read.get(),
                         access.allows(actor.current(), Permission.WORKSHOP_MANAGE),
                         printers.names(),
                         printers.defaultName()),
@@ -92,16 +109,16 @@ public class PrintPreviewViewModel {
             return;
         }
         errorKey.set(null);
-        switch (printers.print(printer.get(), paperFormat.get(), documents.get())) {
+        switch (printers.print(printer.get(), paperFormat.get(), document.get())) {
             case PRINTED -> printed.set(true);
             case FAILED -> errorKey.set("print.failed");
             case TOO_LONG -> errorKey.set("print.tooLong");
         }
     }
 
-    /** The documents as read, {@code null} before. */
-    public ReadOnlyObjectProperty<IntakeDocuments> documentsProperty() {
-        return documents.getReadOnlyProperty();
+    /** The document as read, {@code null} before. */
+    public ReadOnlyObjectProperty<PrintedDocument> documentProperty() {
+        return document.getReadOnlyProperty();
     }
 
     /** The paper of this print, the workshop's setting until switched. */
@@ -121,6 +138,11 @@ public class PrintPreviewViewModel {
     /** True when the owner has not filled in the workshop's details: the documents print without a header. */
     public BooleanBinding workshopMissingProperty() {
         return workshopMissing;
+    }
+
+    /** True when the amounts print without a currency, as the owner has chosen none. */
+    public BooleanBinding currencyMissingProperty() {
+        return currencyMissing;
     }
 
     /** Whether the person may fill the details in themselves, on the workshop screen. */
@@ -148,13 +170,14 @@ public class PrintPreviewViewModel {
     }
 
     private void show(Loaded loaded) {
+        errorKey.set(null);
         mayOpenWorkshop.set(loaded.mayOpenWorkshop());
         printerNames.setAll(loaded.printers());
-        paperFormat.set(loaded.documents().paperFormat());
+        paperFormat.set(loaded.document().paperFormat());
         printer.set(loaded.defaultPrinter()
                 .filter(loaded.printers()::contains)
                 .orElse(loaded.printers().isEmpty() ? null : loaded.printers().getFirst()));
-        documents.set(loaded.documents());
+        document.set(loaded.document());
     }
 
     private void checkRoll() {
@@ -164,7 +187,7 @@ public class PrintPreviewViewModel {
     }
 
     private record Loaded(
-            IntakeDocuments documents,
+            PrintedDocument document,
             boolean mayOpenWorkshop,
             List<String> printers,
             Optional<String> defaultPrinter) {}

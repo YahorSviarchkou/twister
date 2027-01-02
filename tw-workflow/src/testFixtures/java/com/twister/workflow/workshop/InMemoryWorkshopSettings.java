@@ -20,6 +20,6 @@ public class InMemoryWorkshopSettings implements WorkshopSettings {
         if (workshop.version() != stored.version()) {
             throw new StaleDataException("workshop", workshop.version());
         }
-        stored = new Workshop(workshop.details(), workshop.paperFormat(), stored.version() + 1);
+        stored = new Workshop(workshop.details(), workshop.paperFormat(), workshop.currency(), stored.version() + 1);
     }
 }

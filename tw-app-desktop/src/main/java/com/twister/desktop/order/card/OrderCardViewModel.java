@@ -41,6 +41,7 @@ import com.twister.workflow.order.StartDiagnosis;
 import com.twister.workflow.order.StartDiagnosisHandler;
 import com.twister.workflow.order.SubmitEstimate;
 import com.twister.workflow.order.SubmitEstimateHandler;
+import com.twister.workflow.print.WorkReceipt;
 import com.twister.workflow.shared.CurrentActor;
 import com.twister.workflow.stock.PartShortage;
 import java.util.Collection;
@@ -137,6 +138,7 @@ public class OrderCardViewModel {
     private final ReadOnlyBooleanWrapper mayChangeItems = new ReadOnlyBooleanWrapper();
     private final ReadOnlyObjectWrapper<WorkItemDialogViewModel.Mode> itemMode = new ReadOnlyObjectWrapper<>();
     private final ReadOnlyBooleanWrapper mayTellCustomer = new ReadOnlyBooleanWrapper();
+    private final ReadOnlyBooleanWrapper hasWorkReceipt = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper mayTakePayment = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper mayDecideExtraWork = new ReadOnlyBooleanWrapper();
     private final ReadOnlyIntegerWrapper pendingProposals = new ReadOnlyIntegerWrapper();
@@ -604,6 +606,11 @@ public class OrderCardViewModel {
         return diagnosisBusy.getReadOnlyProperty();
     }
 
+    /** Whether the work is done, so that its receipt can be printed. */
+    public ReadOnlyBooleanProperty hasWorkReceiptProperty() {
+        return hasWorkReceipt.getReadOnlyProperty();
+    }
+
     /** Whether the person may record payments, which an order takes in every status. */
     public ReadOnlyBooleanProperty mayTakePaymentProperty() {
         return mayTakePayment.getReadOnlyProperty();
@@ -748,6 +755,7 @@ public class OrderCardViewModel {
                 && status != OrderStatus.CANCELLED);
         mayChangeItems.set(granted.contains(Permission.WORK_ITEM_CHANGE));
         mayTellCustomer.set(status == OrderStatus.READY && granted.contains(Permission.ORDER_HAND_OVER));
+        hasWorkReceipt.set(WorkReceipt.availableFor(status));
         mayTakePayment.set(granted.contains(Permission.ORDER_TAKE_PAYMENT));
         if (!granted.contains(Permission.ORDER_DIAGNOSE)) {
             itemMode.set(null);

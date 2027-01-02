@@ -186,6 +186,11 @@ public class PaymentDialog implements SuspendableDialog {
         model.whenSaved(action);
     }
 
+    /** Whether the change was stored before the window closed. */
+    public boolean saved() {
+        return model.savedProperty().get();
+    }
+
     @FXML
     void save() {
         model.save();

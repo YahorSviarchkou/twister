@@ -43,7 +43,9 @@ class WorkshopScenarioTest {
                 "  ",
                 "770123456789",
                 "Хранение — 30 дней.\n",
+                null,
                 PaperFormat.ROLL_80,
+                null,
                 0));
 
         var expected = new Workshop(
@@ -54,8 +56,10 @@ class WorkshopScenarioTest {
                         null,
                         null,
                         "770123456789",
-                        "Хранение — 30 дней."),
+                        "Хранение — 30 дней.",
+                        null),
                 PaperFormat.ROLL_80,
+                null,
                 1);
         assertThat(saved).isEqualTo(expected);
         session.actor = MECHANIC;
@@ -86,8 +90,8 @@ class WorkshopScenarioTest {
         assertThatThrownBy(() -> workflow.change.handle(change("Spica", null, 0)))
                 .extracting("messageKey")
                 .isEqualTo("workshop.paperFormat.missing");
-        assertThatThrownBy(() -> workflow.change.handle(
-                        new ChangeWorkshop("Spica", null, "1".repeat(41), null, null, null, null, PaperFormat.A4, 0)))
+        assertThatThrownBy(() -> workflow.change.handle(new ChangeWorkshop(
+                        "Spica", null, "1".repeat(41), null, null, null, null, null, PaperFormat.A4, null, 0)))
                 .extracting("messageKey")
                 .isEqualTo("workshop.phone.tooLong");
 
@@ -102,6 +106,6 @@ class WorkshopScenarioTest {
     }
 
     private static ChangeWorkshop change(String name, PaperFormat paperFormat, long version) {
-        return new ChangeWorkshop(name, null, null, null, null, null, null, paperFormat, version);
+        return new ChangeWorkshop(name, null, null, null, null, null, null, null, paperFormat, null, version);
     }
 }

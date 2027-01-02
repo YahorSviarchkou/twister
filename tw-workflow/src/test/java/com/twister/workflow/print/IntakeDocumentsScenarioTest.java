@@ -201,7 +201,9 @@ class IntakeDocumentsScenarioTest {
                 null,
                 null,
                 "We keep the bike for 30 days.",
+                null,
                 format,
+                null,
                 0));
         workflow.intake.orders.session.switchTo(FRONT_DESK);
     }

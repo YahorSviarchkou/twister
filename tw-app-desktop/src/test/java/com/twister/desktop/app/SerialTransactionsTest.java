@@ -212,7 +212,8 @@ class SerialTransactionsTest {
     }
 
     private static Workshop workshop(String name, long version) {
-        return new Workshop(new WorkshopDetails(name, null, null, null, null, null, null), PaperFormat.A4, version);
+        return new Workshop(
+                new WorkshopDetails(name, null, null, null, null, null, null, null), PaperFormat.A4, null, version);
     }
 
     /** A use case that reads the workshop, then saves it under a new name: the shape that conflicts in WAL mode. */

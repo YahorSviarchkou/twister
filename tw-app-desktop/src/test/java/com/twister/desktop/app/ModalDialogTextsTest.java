@@ -649,7 +649,8 @@ abstract class ModalDialogTextsTest {
             var scene = new Scene(root, 1040, 760);
             themes.style(scene);
             root.applyCss();
-            for (String warning : List.of("#noPrinters", "#rollMissing", "#workshopMissing", "#error")) {
+            for (String warning :
+                    List.of("#noPrinters", "#rollMissing", "#settingsMissing", "#workshopMissing", "#error")) {
                 Node node = root.lookup(warning);
                 node.visibleProperty().unbind();
                 node.setVisible(true);

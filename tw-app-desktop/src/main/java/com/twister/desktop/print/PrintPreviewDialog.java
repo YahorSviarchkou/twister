@@ -5,7 +5,6 @@ import com.twister.domain.order.OrderId;
 import com.twister.domain.workshop.PaperFormat;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
-import com.twister.workflow.print.IntakeDocuments;
 import java.util.List;
 import javafx.beans.binding.Bindings;
 import javafx.beans.value.ObservableValue;
@@ -32,7 +31,7 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.transform.Scale;
 
-/** The print preview of the intake documents; see {@link PrintPreviewViewModel}. Open it through {@link PrintPreview}. */
+/** The print preview of a document; see {@link PrintPreviewViewModel}. Open it through {@link PrintPreview}. */
 @FxView
 public class PrintPreviewDialog {
 
@@ -73,7 +72,13 @@ public class PrintPreviewDialog {
     private Label rollMissing;
 
     @FXML
-    private VBox workshopMissing;
+    private VBox settingsMissing;
+
+    @FXML
+    private Label workshopMissing;
+
+    @FXML
+    private Label currencyMissing;
 
     @FXML
     private Hyperlink openWorkshop;
@@ -100,16 +105,18 @@ public class PrintPreviewDialog {
     void initialize() {
         printer.setItems(model.printerNames());
         printer.valueProperty().bindBidirectional(model.printerProperty());
-        showWhen(noPrinters, model.documentsProperty().isNotNull().and(Bindings.isEmpty(model.printerNames())));
+        showWhen(noPrinters, model.documentProperty().isNotNull().and(Bindings.isEmpty(model.printerNames())));
         bindPaper();
         bindZoom();
         showWhen(rollMissing, model.rollMissingProperty());
+        showWhen(settingsMissing, model.workshopMissingProperty().or(model.currencyMissingProperty()));
         showWhen(workshopMissing, model.workshopMissingProperty());
+        showWhen(currencyMissing, model.currencyMissingProperty());
         showWhen(openWorkshop, model.mayOpenWorkshopProperty());
         MessageLabels.bind(error, model.errorKeyProperty(), messages);
         showWhen(error, model.errorKeyProperty().isNotNull());
         print.disableProperty().bind(model.canPrintProperty().not());
-        model.documentsProperty().addListener((observable, before, now) -> showPages());
+        model.documentProperty().addListener((observable, before, now) -> showPages());
         // The pages are styled in this window, so they wait for it.
         root.sceneProperty().addListener((observable, before, now) -> showPages());
         model.paperFormatProperty().addListener((observable, before, now) -> showPages());
@@ -126,9 +133,17 @@ public class PrintPreviewDialog {
         });
     }
 
-    /** @param reprint whether the receipt is marked as printed again */
+    /**
+     * For the intake receipt and the order tag.
+     *
+     * @param reprint whether the receipt is marked as printed again
+     */
     public void prepare(OrderId orderId, boolean reprint) {
         model.prepare(orderId, reprint);
+    }
+
+    public void prepareWorkReceipt(OrderId orderId) {
+        model.prepareWorkReceipt(orderId);
     }
 
     /** Whether the printer took the documents before the window closed. */
@@ -223,22 +238,17 @@ public class PrintPreviewDialog {
 
     private void showPages() {
         pages.getChildren().clear();
-        IntakeDocuments documents = model.documentsProperty().get();
-        if (documents == null || root.getScene() == null) {
+        PrintedDocument document = model.documentProperty().get();
+        if (document == null || root.getScene() == null) {
             return;
         }
         PaperFormat format = model.paperFormatProperty().get();
         boolean a4Paper = format == PaperFormat.A4;
-        double margin = a4Paper ? IntakePages.A4_MARGIN : ROLL_MARGIN;
-        double width = a4Paper ? IntakePages.A4_WIDTH - 2 * margin : IntakePages.ROLL_WIDTH;
-        double height = a4Paper ? IntakePages.A4_HEIGHT - 2 * margin : Double.MAX_VALUE;
-        List<Region> shown = new IntakePages(messages)
-                .build(
-                        documents,
-                        format,
-                        width,
-                        height,
-                        page -> pages.getChildren().add(sheet(page, margin)));
+        double margin = a4Paper ? DocumentPages.A4_MARGIN : ROLL_MARGIN;
+        double width = a4Paper ? DocumentPages.A4_WIDTH - 2 * margin : DocumentPages.ROLL_WIDTH;
+        double height = a4Paper ? DocumentPages.A4_HEIGHT - 2 * margin : Double.MAX_VALUE;
+        List<Region> shown = document.pages(
+                messages, format, width, height, page -> pages.getChildren().add(sheet(page, margin)));
         double tallest = shown.stream()
                 .mapToDouble(page -> page.getBoundsInParent().getHeight())
                 .max()

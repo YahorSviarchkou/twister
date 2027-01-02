@@ -19,7 +19,7 @@ The data is in `%LOCALAPPDATA%\Twister`. To open the folder, paste this into the
 2. Run it. Windows warns about an unknown publisher, as the file is not signed yet: choose "More info", then "Run anyway". If Smart App Control blocks it with no such choice, stop and ask the developer.
 3. Start Twister and enter the owner's name and PIN.
 4. Save the **recovery code**. It is shown once and is the way back if the only owner forgets the PIN. Keep it on paper or in a password manager.
-5. Fill in the workshop's details in Settings, add the staff and print a test receipt.
+5. Fill in the workshop's details in Settings, with the currency and the warranty, add the staff and print a test receipt.
 
 ## Backup copies
 
@@ -67,6 +67,16 @@ Keep the setup file of the version you had.
 6. Look at the last orders. Everything entered before the update must be there.
 
 If there is no copy from right before the update, stop: choose "Quit", move the files back from `after-update`, install the newer version again and ask the developer.
+
+## Payment and the work receipt
+
+Twister is not connected to a payment terminal or a cash register. It only notes what was paid.
+
+1. Before the customer pays, you can open the order and press "Work receipt": the page shows the work, the parts and what is still to pay.
+2. Take the payment as you always do, and give the customer the slip of your terminal or till.
+3. Press "Hand over" and enter the amount and how it was paid. Twister then offers the work receipt with the payment on it. You can also print it later from the order.
+
+The work receipt is not a fiscal receipt and says so. Ask your accountant which document your workshop has to give for a payment.
 
 ## Spares in stock
 

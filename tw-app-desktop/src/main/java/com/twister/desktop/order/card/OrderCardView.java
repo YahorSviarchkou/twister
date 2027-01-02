@@ -114,6 +114,9 @@ public class OrderCardView implements UnsavedInput {
     private Button print;
 
     @FXML
+    private Button printWork;
+
+    @FXML
     private Button returnToDiagnosis;
 
     @FXML
@@ -309,6 +312,8 @@ public class OrderCardView implements UnsavedInput {
         stepsBox.managedProperty().bind(stepsBox.visibleProperty());
         // Showing the card already took ORDER_VIEW, which is all a reprint needs.
         print.disableProperty().bind(model.cardProperty().isNull());
+        printWork.visibleProperty().bind(model.hasWorkReceiptProperty());
+        printWork.managedProperty().bind(printWork.visibleProperty());
         setUpEstimateTable();
         setUpItemsTable();
         setUpPaymentsTable();
@@ -409,6 +414,11 @@ public class OrderCardView implements UnsavedInput {
     @FXML
     void print() {
         printPreview.openAgain(model.orderId());
+    }
+
+    @FXML
+    void printWork() {
+        printPreview.openWorkReceipt(model.orderId());
     }
 
     @FXML
@@ -714,7 +724,9 @@ public class OrderCardView implements UnsavedInput {
             }
             case CANCEL -> model.endDiagnosis(this::askReasonAndCancel);
             case HAND_OVER -> {
-                takeMoney(PaymentDialogViewModel.Mode.HAND_OVER, model::handedOver);
+                if (takeMoney(PaymentDialogViewModel.Mode.HAND_OVER, model::handedOver)) {
+                    offerWorkReceipt(card.order().id());
+                }
             }
             default -> throw new IllegalStateException("The order takes " + action + " by itself");
         }
@@ -739,14 +751,23 @@ public class OrderCardView implements UnsavedInput {
         takeMoney(PaymentDialogViewModel.Mode.CORRECTION, model::paymentRecorded);
     }
 
-    private void takeMoney(PaymentDialogViewModel.Mode mode, Runnable onSaved) {
+    // The customer leaves with the slip of the workshop's terminal and this receipt.
+    private void offerWorkReceipt(OrderId id) {
+        if (dialogs.confirm("print.work.offer", "print.work.offer.do", "print.work.offer.leave")) {
+            printPreview.openWorkReceipt(id);
+        }
+    }
+
+    /** @return whether it was stored before the window closed */
+    private boolean takeMoney(PaymentDialogViewModel.Mode mode, Runnable onSaved) {
         OrderCard card = model.cardProperty().get();
-        dialogs.showModal(PaymentDialog.class, "paymentDialog.title." + mode.name(), controller -> {
+        var dialog = dialogs.showModal(PaymentDialog.class, "paymentDialog.title." + mode.name(), controller -> {
             controller.prepare(mode, card);
             controller.whenChangedMeanwhile(
                     () -> model.changedMeanwhile(card.order().id()));
             controller.whenSaved(onSaved);
         });
+        return dialog.saved();
     }
 
     private OrderCardViewModel.UnsavedDiagnosis askAboutUnsavedDiagnosis() {

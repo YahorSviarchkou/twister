@@ -1,12 +1,11 @@
 package com.twister.desktop.print;
 
 import com.twister.domain.workshop.PaperFormat;
-import com.twister.workflow.print.IntakeDocuments;
 import java.util.List;
 import java.util.Optional;
 
 /**
- * The printers of this PC by name, and printing the intake documents on one of them. An interface so that the preview
+ * The printers of this PC by name, and printing a document on one of them. An interface so that the preview
  * can be tested without printers.
  */
 public interface Printers {
@@ -21,11 +20,11 @@ public interface Printers {
     boolean offersRoll(String printer);
 
     /**
-     * Sends the documents to the printer as one job.
+     * Sends the pages to the printer as one job.
      *
      * @return what became of it; nothing is printed unless it is {@link Outcome#PRINTED}
      */
-    Outcome print(String printer, PaperFormat format, IntakeDocuments documents);
+    Outcome print(String printer, PaperFormat format, PrintedDocument document);
 
     enum Outcome {
         PRINTED,

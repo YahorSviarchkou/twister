@@ -14,6 +14,7 @@ import com.twister.workflow.access.AccessTestWorkflow;
 import com.twister.workflow.access.RolePermissions;
 import com.twister.workflow.workshop.ChangeWorkshop;
 import com.twister.workflow.workshop.WorkshopTestWorkflow;
+import java.util.Currency;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -41,6 +42,8 @@ class WorkshopViewModelTest {
         model.nameProperty().set("Велосервис «Спица»");
         model.addressProperty().set("ул. Лесная, 14");
         model.intakeTermsProperty().set("Хранение — 30 дней.\nГарантия — 30 дней.");
+        model.warrantyProperty().set("30 дней на работы.");
+        model.currencyProperty().set(Currency.getInstance("BYN"));
         model.paperFormatProperty().set(PaperFormat.ROLL_80);
         model.save();
 
@@ -55,15 +58,27 @@ class WorkshopViewModelTest {
                                 null,
                                 null,
                                 null,
-                                "Хранение — 30 дней.\nГарантия — 30 дней."),
+                                "Хранение — 30 дней.\nГарантия — 30 дней.",
+                                "30 дней на работы."),
                         PaperFormat.ROLL_80,
+                        Currency.getInstance("BYN"),
                         1));
     }
 
     @Test
     void showsTheStoredWorkshopAndSavesAgainOverIt() {
         workflow.change.handle(new ChangeWorkshop(
-                "Spica", null, "+7 495 120-44-80", null, "spica.example", "7701", null, PaperFormat.ROLL_80, 0));
+                "Spica",
+                null,
+                "+7 495 120-44-80",
+                null,
+                "spica.example",
+                "7701",
+                null,
+                null,
+                PaperFormat.ROLL_80,
+                null,
+                0));
 
         model.load();
 
@@ -121,7 +136,8 @@ class WorkshopViewModelTest {
     void saveOverAnotherOwnersChangeIsRefused() {
         model.load();
         // Another owner saves first, at another desk.
-        workflow.change.handle(new ChangeWorkshop("Other", null, null, null, null, null, null, PaperFormat.A4, 0));
+        workflow.change.handle(
+                new ChangeWorkshop("Other", null, null, null, null, null, null, null, PaperFormat.A4, null, 0));
         model.nameProperty().set("Spica");
 
         model.save();
@@ -170,5 +186,35 @@ class WorkshopViewModelTest {
 
         assertThat(slow.savingProperty().get()).isFalse();
         assertThat(slow.errorKeyProperty().get()).as("not refused as outdated").isNull();
+    }
+
+    @Test
+    void theCurrenciesAreThoseInUseWithTwoDecimals() {
+        assertThat(WorkshopViewModel.currencies())
+                .extracting(Currency::getCurrencyCode)
+                .contains("AMD", "BYN", "EUR", "GBP", "GEL", "KZT", "RUB", "USD", "UZS")
+                .doesNotContain("JPY", "KWD", "BYR", "RUR")
+                .doesNotHaveDuplicates()
+                .isSorted();
+    }
+
+    @Test
+    void whatIsTypedWhileItIsStoredStaysForTheNextSave() {
+        var held = new HeldBackground();
+        var slow = new WorkshopViewModel(workflow.show, workflow.change, new RolePermissions(), session, held);
+        slow.load();
+        held.finishAll();
+        slow.nameProperty().set("Velo");
+        slow.warrantyProperty().set("30 days");
+        slow.save();
+
+        slow.warrantyProperty().set("90 days");
+        held.finishAll();
+
+        assertThat(slow.warrantyProperty().get()).isEqualTo("90 days");
+        slow.save();
+        held.finishAll();
+        assertThat(slow.errorKeyProperty().get()).isNull();
+        assertThat(workflow.settings.load().details().warranty()).isEqualTo("90 days");
     }
 }

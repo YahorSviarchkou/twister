@@ -649,6 +649,44 @@ abstract class CustomersLayoutTest {
         });
     }
 
+    // The receipt of the work is offered beside the intake documents once the work is done, and not before.
+    @Test
+    void theCardOfAReadyOrderPrintsTheWorkReceipt() throws Exception {
+        OrderId id = onFx(() -> {
+            signInAndSeedOnce();
+            return acceptAnotherOrder();
+        });
+        try {
+            var scene = show(OrderCardView.class, card -> card.show(id), SCREEN_WIDTH, SCREEN_HEIGHT);
+            Parent root = scene.getRoot();
+            await(() -> !root.lookup("#print").isDisabled());
+            assertThat(onFx(() -> root.lookup("#printWork").isVisible())).isFalse();
+
+            onFx(() -> {
+                context.getBean(StartDiagnosisHandler.class).handle(new StartDiagnosis(id));
+                context.getBean(RecordDiagnosisHandler.class)
+                        .handle(new RecordDiagnosis(id, "Nothing to repair", new Money(500)));
+                context.getBean(CloseWithoutRepairHandler.class).handle(new CloseWithoutRepair(id));
+                return null;
+            });
+            await(() -> root.lookup("#printWork").isVisible());
+            onFx(() -> {
+                root.applyCss();
+                root.layout();
+                visibleTexts(root.lookup("#printWork").getParent()).forEach(CustomersLayoutTest::assertWholeText);
+                return null;
+            });
+
+            var preview = show(PrintPreviewDialog.class, dialog -> dialog.prepareWorkReceipt(id), 1040, 760);
+            await(() -> preview.getRoot().lookup("#pages .tw-print-totals") != null);
+        } finally {
+            onFx(() -> {
+                forgetOrder(id);
+                return null;
+            });
+        }
+    }
+
     // A mechanic has no action yet at all, so nothing but the missing findings can bring the button.
     @Test
     void aMechanicSeesTheEstimateButtonBeforeAnythingIsFound() throws Exception {

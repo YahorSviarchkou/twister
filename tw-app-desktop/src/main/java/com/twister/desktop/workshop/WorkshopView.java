@@ -9,8 +9,10 @@ import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
 import com.twister.fx.javafx.view.View;
 import com.twister.fx.javafx.view.ViewLoader;
+import java.util.Currency;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 import javafx.application.Platform;
 import javafx.beans.InvalidationListener;
 import javafx.beans.Observable;
@@ -20,6 +22,7 @@ import javafx.fxml.FXML;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextArea;
@@ -31,6 +34,7 @@ import javafx.scene.input.KeyCodeCombination;
 import javafx.scene.input.KeyCombination;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.VBox;
+import javafx.util.StringConverter;
 
 /**
  * The settings screen: the workshop's details and print settings (see {@link WorkshopViewModel}), the copies of the
@@ -89,7 +93,13 @@ public class WorkshopView {
     private TextInputControl website;
 
     @FXML
+    private ComboBox<Currency> currency;
+
+    @FXML
     private TextArea intakeTerms;
+
+    @FXML
+    private TextArea warranty;
 
     @FXML
     private ToggleButton a4;
@@ -116,6 +126,8 @@ public class WorkshopView {
         address.textProperty().bindBidirectional(model.addressProperty());
         website.textProperty().bindBidirectional(model.websiteProperty());
         intakeTerms.textProperty().bindBidirectional(model.intakeTermsProperty());
+        warranty.textProperty().bindBidirectional(model.warrantyProperty());
+        bindCurrency();
         bindPaperFormat();
         MessageLabels.bind(error, model.errorKeyProperty(), messages);
         for (Node workshopPart : List.of(detailsPanel, printPanel, save)) {
@@ -130,7 +142,8 @@ public class WorkshopView {
                 "email", email,
                 "address", address,
                 "website", website,
-                "intakeTerms", intakeTerms);
+                "intakeTerms", intakeTerms,
+                "warranty", warranty);
         model.errorField()
                 .addListener((observable, before, field) ->
                         fields.forEach((key, input) -> input.pseudoClassStateChanged(DANGER, key.equals(field))));
@@ -207,6 +220,37 @@ public class WorkshopView {
     private static void shownWhile(Node node, ObservableBooleanValue shown) {
         node.visibleProperty().bind(shown);
         node.managedProperty().bind(node.visibleProperty());
+    }
+
+    private void bindCurrency() {
+        currency.setConverter(new StringConverter<>() {
+            @Override
+            public String toString(Currency shown) {
+                return shown == null
+                        ? ""
+                        : messages.get(
+                                "workshopScreen.currency.item",
+                                shown.getCurrencyCode(),
+                                shown.getDisplayName(messages.locale()));
+            }
+
+            @Override
+            public Currency fromString(String text) {
+                throw new UnsupportedOperationException("The list is not editable");
+            }
+        });
+        currency.getItems().setAll(WorkshopViewModel.currencies());
+        currency.valueProperty().bindBidirectional(model.currencyProperty());
+        // The list is long: a letter goes to the next code that starts with it.
+        currency.addEventHandler(KeyEvent.KEY_TYPED, event -> {
+            List<Currency> all = currency.getItems();
+            int from = all.indexOf(currency.getValue()) + 1;
+            IntStream.range(0, all.size())
+                    .mapToObj(step -> all.get((from + step) % all.size()))
+                    .filter(next -> next.getCurrencyCode().substring(0, 1).equalsIgnoreCase(event.getCharacter()))
+                    .findFirst()
+                    .ifPresent(currency::setValue);
+        });
     }
 
     private void bindPaperFormat() {
