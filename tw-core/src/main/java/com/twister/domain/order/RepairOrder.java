@@ -309,9 +309,12 @@ public final class RepairOrder {
      * Takes a finished work item back into work until the vehicle is handed over; a ready order is in progress again.
      * Its price, its approval and the payments stay.
      *
+     * @param expectedVersion the order's {@link #version()} the user saw, else {@code order.stale}: the item may have
+     *     been reopened and finished again meanwhile
      * @param reason why, for the history
      */
-    public void reopenWorkItem(WorkItemId itemId, String reason, UserId by, Instant at) {
+    public void reopenWorkItem(WorkItemId itemId, long expectedVersion, String reason, UserId by, Instant at) {
+        requireVersion(expectedVersion);
         WorkItem item = item(itemId);
         if (reason == null || reason.isBlank()) {
             throw new DomainException("order.reopen.reason");
@@ -627,6 +630,13 @@ public final class RepairOrder {
                 .anyMatch(change -> change.from() == OrderStatus.DIAGNOSIS && change.to() != OrderStatus.CANCELLED);
         if (diagnosed && diagnosis == null) {
             throw inconsistent("no diagnosis after the diagnosis");
+        }
+        boolean repaired = false;
+        for (StatusChange<OrderStatus> change : history) {
+            repaired |= change.to() == OrderStatus.IN_PROGRESS;
+            if (repaired && change.to() == OrderStatus.DIAGNOSIS) {
+                throw inconsistent("back in the diagnosis after the repair");
+            }
         }
         boolean approved = history.stream()
                 .anyMatch(change -> change.from() == OrderStatus.APPROVAL && change.to() == OrderStatus.IN_PROGRESS);

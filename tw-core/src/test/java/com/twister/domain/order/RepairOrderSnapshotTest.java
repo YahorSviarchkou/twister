@@ -246,7 +246,8 @@ class RepairOrderSnapshotTest {
                 () -> {
                     RepairOrder order = TestOrders.ready();
                     order.recordCustomerTold(ContactChannel.PHONE, FRONT_DESK, NOW);
-                    order.reopenWorkItem(order.items().getFirst().id(), "Brake still squeaks", MECHANIC, NOW);
+                    order.reopenWorkItem(
+                            order.items().getFirst().id(), order.version(), "Brake still squeaks", MECHANIC, NOW);
                     return order;
                 },
                 () -> {
@@ -431,6 +432,24 @@ class RepairOrderSnapshotTest {
                     with(inProgress, inProgress.diagnosis(), null, inProgress.items(), inProgress.history()));
             assertInconsistent(
                     with(waiting, waiting.diagnosis(), inProgress.approval(), waiting.items(), waiting.history()));
+        }
+
+        @Test
+        void aRepairedOrderIsNotBackInTheDiagnosis() {
+            RepairOrder.Snapshot base = TestOrders.ready().snapshot();
+
+            assertInconsistent(with(
+                    base,
+                    base.diagnosis(),
+                    base.approval(),
+                    List.of(),
+                    orderHistory(
+                            OrderStatus.ACCEPTED,
+                            OrderStatus.DIAGNOSIS,
+                            OrderStatus.APPROVAL,
+                            OrderStatus.IN_PROGRESS,
+                            OrderStatus.READY,
+                            OrderStatus.DIAGNOSIS)));
         }
 
         @Test

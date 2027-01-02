@@ -1034,7 +1034,7 @@ class RepairOrderTest {
             order.pullEvents();
             assertEquals(Set.of(WorkItemAction.REOPEN), order.availableActions(brakes.id()));
 
-            order.reopenWorkItem(brakes.id(), "Still squeaks", MECHANIC, NOW);
+            order.reopenWorkItem(brakes.id(), order.version(), "Still squeaks", MECHANIC, NOW);
 
             assertEquals(OrderStatus.IN_PROGRESS, order.status());
             assertEquals(WorkItemStatus.IN_PROGRESS, brakes.status());
@@ -1065,7 +1065,7 @@ class RepairOrderTest {
             move(order, order.items().getLast(), WorkItemAction.WAIT_FOR_PARTS);
             assertEquals(OrderStatus.WAITING_FOR_PARTS, order.status());
 
-            order.reopenWorkItem(brakes.id(), "Finished by mistake", MECHANIC, NOW);
+            order.reopenWorkItem(brakes.id(), order.version(), "Finished by mistake", MECHANIC, NOW);
 
             assertEquals(OrderStatus.IN_PROGRESS, order.status());
         }
@@ -1075,18 +1075,27 @@ class RepairOrderTest {
             RepairOrder order = TestOrders.ready();
             WorkItem brakes = order.items().getFirst();
 
-            assertRefused("order.reopen.reason", () -> order.reopenWorkItem(brakes.id(), " ", MECHANIC, NOW));
+            assertRefused(
+                    "order.reopen.reason",
+                    () -> order.reopenWorkItem(brakes.id(), order.version(), " ", MECHANIC, NOW));
             assertRefused("order.reopen.reason", () -> move(order, brakes, WorkItemAction.REOPEN));
             assertEquals(OrderStatus.READY, order.status());
 
+            assertRefused(
+                    "order.stale",
+                    () -> order.reopenWorkItem(brakes.id(), order.version() + 1, "Squeaks", MECHANIC, NOW));
+
             order.handOver(order.version(), null, "Pays on Friday", FRONT_DESK, NOW);
-            assertRefused("order.items.locked", () -> order.reopenWorkItem(brakes.id(), "Squeaks", MECHANIC, NOW));
+            assertRefused(
+                    "order.items.locked",
+                    () -> order.reopenWorkItem(brakes.id(), order.version(), "Squeaks", MECHANIC, NOW));
             assertEquals(Set.of(), order.availableActions(brakes.id()));
 
             RepairOrder working = TestOrders.inProgress();
             assertRefused(
                     "order.workItem.stale",
-                    () -> working.reopenWorkItem(working.items().getFirst().id(), "Squeaks", MECHANIC, NOW));
+                    () -> working.reopenWorkItem(
+                            working.items().getFirst().id(), working.version(), "Squeaks", MECHANIC, NOW));
         }
 
         @Test
