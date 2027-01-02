@@ -7,6 +7,8 @@ public enum Permission {
     ORDER_ACCEPT,
     ORDER_DIAGNOSE,
     ORDER_APPROVE_ESTIMATE,
+    /** Take an estimate, or an order closed without repair, back to the diagnosis. */
+    ORDER_RETURN_TO_DIAGNOSIS,
     ORDER_CANCEL,
     /** Give the vehicle back, and record what the customer pays then. */
     ORDER_HAND_OVER,

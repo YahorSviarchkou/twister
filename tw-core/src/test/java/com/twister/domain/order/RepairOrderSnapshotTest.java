@@ -233,6 +233,23 @@ class RepairOrderSnapshotTest {
                     return order;
                 },
                 () -> {
+                    RepairOrder order = TestOrders.awaitingApproval();
+                    order.declineEstimate(order.version(), "Too expensive", FRONT_DESK, NOW);
+                    order.returnToDiagnosis(order.version(), "Agreed after all", FRONT_DESK, NOW);
+                    return order;
+                },
+                () -> {
+                    RepairOrder order = TestOrders.awaitingApproval();
+                    order.returnToDiagnosis(order.version(), "Wrong price", FRONT_DESK, NOW);
+                    return order;
+                },
+                () -> {
+                    RepairOrder order = TestOrders.ready();
+                    order.recordCustomerTold(ContactChannel.PHONE, FRONT_DESK, NOW);
+                    order.reopenWorkItem(order.items().getFirst().id(), "Brake still squeaks", MECHANIC, NOW);
+                    return order;
+                },
+                () -> {
                     RepairOrder order = TestOrders.inDiagnosis();
                     order.cancel(order.version(), "Customer took the bike back", FRONT_DESK, NOW);
                     return order;

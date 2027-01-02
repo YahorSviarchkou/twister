@@ -5,6 +5,7 @@ import static com.twister.domain.order.WorkItemAction.CANCEL;
 import static com.twister.domain.order.WorkItemAction.DECLINE;
 import static com.twister.domain.order.WorkItemAction.FINISH;
 import static com.twister.domain.order.WorkItemAction.PARTS_ARRIVED;
+import static com.twister.domain.order.WorkItemAction.REOPEN;
 import static com.twister.domain.order.WorkItemAction.START;
 import static com.twister.domain.order.WorkItemAction.WAIT_FOR_PARTS;
 import static com.twister.domain.order.WorkItemStatus.CANCELLED;
@@ -35,7 +36,7 @@ class WorkItemTransitionsTest {
             CREATED, Map.of(START, IN_PROGRESS, WAIT_FOR_PARTS, WAITING_FOR_PARTS, CANCEL, CANCELLED),
             WAITING_FOR_PARTS, Map.of(PARTS_ARRIVED, IN_PROGRESS, CANCEL, CANCELLED),
             IN_PROGRESS, Map.of(FINISH, DONE, WAIT_FOR_PARTS, WAITING_FOR_PARTS, CANCEL, CANCELLED),
-            DONE, Map.of(),
+            DONE, Map.of(REOPEN, IN_PROGRESS),
             DECLINED, Map.of(),
             CANCELLED, Map.of());
 
