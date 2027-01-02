@@ -43,6 +43,7 @@ import com.twister.workflow.order.AddWorkItemHandler;
 import com.twister.workflow.order.CloseWithoutRepair;
 import com.twister.workflow.order.CloseWithoutRepairHandler;
 import com.twister.workflow.order.DueFilter;
+import com.twister.workflow.order.PersonAction;
 import com.twister.workflow.order.RecordDiagnosis;
 import com.twister.workflow.order.RecordDiagnosisHandler;
 import com.twister.workflow.order.ShowBoard;
@@ -763,6 +764,17 @@ abstract class CustomersLayoutTest {
                     .contains(messages.get("users.pin.set"), messages.get("users.activity.diagnosis"), "Worn pads");
             return null;
         });
+
+        // What is stored while the screen is shown, as after a quick way back from an order, appears by itself.
+        OrderId another = onFx(this::acceptAnotherOrder);
+        try {
+            await(() -> ((ListView<?>) root.lookup("#activity"))
+                    .getItems().stream()
+                            .map(PersonAction.class::cast)
+                            .anyMatch(action -> action.orderId().equals(another)));
+        } finally {
+            forgetOrder(another);
+        }
     }
 
     /** Accepts one more order of the seeded customer; {@link #forgetOrder} it in the end. */

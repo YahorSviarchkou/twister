@@ -1,8 +1,10 @@
 package com.twister.desktop.access;
 
+import com.twister.desktop.order.OrdersChangedRelay;
 import com.twister.desktop.shared.OrderOpener;
 import com.twister.desktop.workshop.WorkshopView;
 import com.twister.domain.access.Role;
+import com.twister.domain.order.OrderId;
 import com.twister.fx.javafx.dialog.Dialogs;
 import com.twister.fx.javafx.dialog.Notifier;
 import com.twister.fx.javafx.i18n.FxMessages;
@@ -13,6 +15,8 @@ import com.twister.workflow.order.PersonAction;
 import java.time.Clock;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
+import java.util.Set;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.fxml.FXML;
@@ -43,6 +47,8 @@ public class UsersView {
     private final Notifier notifier;
     private final FxMessages messages;
     private final OrderOpener orders;
+    private final OrdersChangedRelay relay;
+    private final Consumer<Set<OrderId>> ordersChanged = changed -> reloadActivity();
     private final Clock clock;
 
     @FXML
@@ -141,11 +147,19 @@ public class UsersView {
             }
         });
         root.sceneProperty().addListener((observable, before, scene) -> {
-            if (before == null && scene != null) {
+            if (scene == null) {
+                relay.unsubscribe(ordersChanged);
+            } else if (before == null) {
+                // A change started on the order card may still be on its way when this screen is back.
+                relay.subscribe(ordersChanged);
                 model.loadActivity();
             }
         });
         model.load();
+    }
+
+    private void reloadActivity() {
+        model.loadActivity();
     }
 
     private void showDetails(UserSummary user) {
