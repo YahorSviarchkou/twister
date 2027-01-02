@@ -1,7 +1,7 @@
-package com.twister.persistence.repository.reference;
+package com.twister.persistence.vehicle;
 
-import com.twister.persistence.entity.reference.TransportTypeEntity;
+import com.twister.persistence.repository.reference.ReferenceRepository;
 import org.springframework.stereotype.Repository;
 
 @Repository
-public interface TransportTypeRepository extends ReferenceRepository<TransportTypeEntity> {}
+public interface VehicleTypeRepository extends ReferenceRepository<VehicleTypeEntity> {}

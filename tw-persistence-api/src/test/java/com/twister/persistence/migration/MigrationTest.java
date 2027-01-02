@@ -297,14 +297,50 @@ class MigrationTest {
                     .isInstanceOf(SQLException.class);
             assertThatThrownBy(() -> statement.executeUpdate(vehicle("v3", "c1", "Odd scooter", 99)))
                     .isInstanceOf(SQLException.class);
-            assertThatThrownBy(() -> statement.executeUpdate(vehicle("v4", "c1", "Anna's bike", bike)))
-                    .isInstanceOf(SQLException.class);
             assertThatThrownBy(() -> statement.executeUpdate("INSERT INTO service_types (name, price, created_at,"
                             + " created_by) VALUES ('Brakes', -1, '2026-12-05T10:00:00.000000000Z', 'SYSTEM')"))
                     .isInstanceOf(SQLException.class);
         }
 
         assertThat(query("SELECT id FROM vehicles")).containsExactly("v1");
+    }
+
+    @Test
+    void ownedVehiclesKeepWhatTheOldCatalogueFieldsHeldAndMayShareAName() throws SQLException {
+        flyway("25").migrate();
+        try (var connection = DriverManager.getConnection(url);
+                var statement = connection.createStatement()) {
+            statement.executeUpdate("INSERT INTO customers (id, surname, name, created_at, created_by, version)"
+                    + " VALUES ('c1', 'Petrova', 'Anna', '2026-12-05T10:00:00.000000000Z', 'SYSTEM', 0)");
+            statement.executeUpdate("INSERT INTO countries (id, name, created_at, created_by)"
+                    + " VALUES (1, 'Germany', '2026-12-05T10:00:00.000000000Z', 'SYSTEM')");
+            statement.executeUpdate(vehicle("v1", "c1", "Blue Merida", null));
+            statement.executeUpdate("INSERT INTO vehicles (id, owner_id, name, description, model, issue_year, type_id,"
+                    + " country_id, sku, url, created_at, created_by, updated_at, updated_by, version)"
+                    + " SELECT 'v2', 'c1', 'City bike', 'Scratched', 'Urban', 2022, id, 1, ' WTU 1 ', 'example.com',"
+                    + " '2026-12-05T10:00:00.000000000Z', 'a1', '2026-12-06T10:00:00.000000000Z', 'a2', 4"
+                    + " FROM vehicle_types WHERE name = 'BIKE'");
+        }
+
+        flyway().migrate();
+
+        assertThat(query("SELECT v.id || '|' || v.name || '|' || v.description || '|' || v.model || '|' || v.issue_year"
+                        + " || '|' || t.name || '|' || v.serial_number || '|' || v.created_by || '|' || v.updated_by"
+                        + " || '|' || v.version FROM vehicles v JOIN vehicle_types t ON t.id = v.type_id"))
+                .containsExactly("v2|City bike|Scratched; Germany; example.com|Urban|2022|BIKE|WTU 1|a1|a2|4");
+        assertThat(query("SELECT id FROM vehicles WHERE description IS NULL AND serial_number IS NULL"))
+                .containsExactly("v1");
+        assertThat(query("SELECT * FROM pragma_foreign_key_check")).isEmpty();
+        assertThat(query("SELECT name FROM pragma_table_list WHERE name LIKE 'vehicles%'"))
+                .containsExactly("vehicles");
+        assertThat(query("SELECT name FROM pragma_index_list('vehicles') WHERE origin = 'c' ORDER BY name"))
+                .containsExactly("vehicles_brand_idx", "vehicles_owner_idx", "vehicles_type_idx");
+        try (var connection = DriverManager.getConnection(url);
+                var statement = connection.createStatement()) {
+            statement.executeUpdate(vehicle("v3", "c1", "Blue Merida", null));
+        }
+        assertThat(query("SELECT id FROM vehicles WHERE name = 'Blue Merida' ORDER BY id"))
+                .containsExactly("v1", "v3");
     }
 
     @Test

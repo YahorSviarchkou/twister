@@ -1,4 +1,4 @@
-package com.twister.persistence.gen.specification;
+package com.twister.persistence.vehicle;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -6,16 +6,7 @@ import com.twister.domain.customer.CustomerId;
 import com.twister.domain.vehicle.VehicleFilter;
 import com.twister.persistence.SqliteJpaTest;
 import com.twister.persistence.entity.CustomerEntity;
-import com.twister.persistence.entity.reference.CountryEntity;
-import com.twister.persistence.entity.reference.TransportBrandEntity;
-import com.twister.persistence.entity.reference.TransportEntity;
-import com.twister.persistence.entity.reference.TransportTypeEntity;
 import com.twister.persistence.repository.CustomerRepository;
-import com.twister.persistence.repository.reference.CountryRepository;
-import com.twister.persistence.repository.reference.TransportBrandRepository;
-import com.twister.persistence.repository.reference.TransportRepository;
-import com.twister.persistence.repository.reference.TransportTypeRepository;
-import com.twister.persistence.repository.specification.TransportSpecification;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -30,23 +21,22 @@ import org.springframework.test.context.TestConstructor;
 @RequiredArgsConstructor
 @TestConstructor(autowireMode = TestConstructor.AutowireMode.ALL)
 @SqliteJpaTest
-class TransportSpecificationTest {
+class VehicleSpecificationTest {
 
-    private final TransportRepository transportRepository;
-    private final TransportBrandRepository brandRepository;
-    private final TransportTypeRepository typeRepository;
-    private final CountryRepository countryRepository;
+    private final VehicleRepository repository;
+    private final VehicleBrandRepository brandRepository;
+    private final VehicleTypeRepository typeRepository;
     private final CustomerRepository customerRepository;
 
     private Relations matching;
     private Relations other;
-    private TransportEntity target;
+    private VehicleEntity target;
 
     @BeforeEach
     void setUp() {
         other = saveRelations("Other");
         matching = saveRelations("Matching");
-        target = transportRepository.save(matchingTransport());
+        target = repository.save(matchingVehicle());
     }
 
     @ParameterizedTest
@@ -77,7 +67,7 @@ class TransportSpecificationTest {
             expected.add(saveDecoy(field).getId());
         }
         // An unconditional inner join would drop this one.
-        TransportEntity withoutRelations = transportRepository.save(TransportEntity.builder()
+        VehicleEntity withoutRelations = repository.save(VehicleEntity.builder()
                 .id(UUID.randomUUID())
                 .ownerId(matching.owner())
                 .name("Bare")
@@ -89,13 +79,13 @@ class TransportSpecificationTest {
 
     @Test
     void textFiltersIgnoreCaseInAnyAlphabetAndTakeWildcardsLiterally() {
-        TransportEntity bike = transportRepository.save(TransportEntity.builder()
+        VehicleEntity bike = repository.save(VehicleEntity.builder()
                 .id(UUID.randomUUID())
                 .ownerId(matching.owner())
                 .name("Велосипед Stels Ёж")
                 .model("Навигатор-Ё")
                 .build());
-        TransportEntity wildcards = transportRepository.save(TransportEntity.builder()
+        VehicleEntity wildcards = repository.save(VehicleEntity.builder()
                 .id(UUID.randomUUID())
                 .ownerId(matching.owner())
                 .name("Велосипед_100%")
@@ -116,13 +106,13 @@ class TransportSpecificationTest {
     }
 
     private List<UUID> search(VehicleFilter filter) {
-        return transportRepository.findAll(TransportSpecification.search(filter)).stream()
-                .map(TransportEntity::getId)
+        return repository.findAll(VehicleSpecification.search(filter)).stream()
+                .map(VehicleEntity::getId)
                 .toList();
     }
 
-    private TransportEntity matchingTransport() {
-        return TransportEntity.builder()
+    private VehicleEntity matchingVehicle() {
+        return VehicleEntity.builder()
                 .id(UUID.randomUUID())
                 .ownerId(matching.owner())
                 .name("City Cruiser")
@@ -130,23 +120,20 @@ class TransportSpecificationTest {
                 .issueYear(2022)
                 .brand(matching.brand())
                 .type(matching.type())
-                .country(matching.country())
+                .serialNumber("WTU-12 345 A")
                 .build();
     }
 
-    private TransportEntity saveDecoy(FilterField field) {
-        TransportEntity decoy = matchingTransport();
-        // Names are unique; this one still matches the name filter.
-        decoy.setName("City Cruiser " + field);
+    private VehicleEntity saveDecoy(FilterField field) {
+        VehicleEntity decoy = matchingVehicle();
         field.differ.accept(decoy, other);
-        return transportRepository.save(decoy);
+        return repository.save(decoy);
     }
 
     private Relations saveRelations(String name) {
         return new Relations(
-                brandRepository.save(TransportBrandEntity.builder().name(name).build()),
-                typeRepository.save(TransportTypeEntity.builder().name(name).build()),
-                countryRepository.save(CountryEntity.builder().name(name).build()),
+                brandRepository.save(VehicleBrandEntity.builder().name(name).build()),
+                typeRepository.save(VehicleTypeEntity.builder().name(name).build()),
                 customerRepository
                         .save(CustomerEntity.builder()
                                 .id(UUID.randomUUID())
@@ -157,7 +144,7 @@ class TransportSpecificationTest {
                         .getId());
     }
 
-    private record Relations(TransportBrandEntity brand, TransportTypeEntity type, CountryEntity country, UUID owner) {}
+    private record Relations(VehicleBrandEntity brand, VehicleTypeEntity type, UUID owner) {}
 
     @RequiredArgsConstructor
     private enum FilterField {
@@ -171,15 +158,15 @@ class TransportSpecificationTest {
         VEHICLE_TYPE(
                 (decoy, other) -> decoy.setType(other.type()),
                 (filter, target) -> filter.vehicleTypeId(target.getType().getId())),
-        COUNTRY(
-                (decoy, other) -> decoy.setCountry(other.country()),
-                (filter, target) -> filter.countryId(target.getCountry().getId())),
+        SERIAL_NUMBER(
+                (decoy, other) -> decoy.setSerialNumber("WTU-99 999 A"),
+                (filter, target) -> filter.serialNumber("tu 123-45a")),
         OWNER(
                 (decoy, other) -> decoy.setOwnerId(other.owner()),
                 (filter, target) -> filter.owner(new CustomerId(target.getOwnerId())));
 
-        private final BiConsumer<TransportEntity, Relations> differ;
-        private final BiConsumer<FilterBuilder, TransportEntity> select;
+        private final BiConsumer<VehicleEntity, Relations> differ;
+        private final BiConsumer<FilterBuilder, VehicleEntity> select;
     }
 
     /** {@link VehicleFilter} has no builder; this one lets each filter field set only its own value. */
@@ -190,7 +177,7 @@ class TransportSpecificationTest {
         private Long brandId;
         private Long vehicleTypeId;
         private Integer issueYear;
-        private Long countryId;
+        private String serialNumber;
         private CustomerId owner;
 
         void name(String value) {
@@ -213,8 +200,8 @@ class TransportSpecificationTest {
             issueYear = value;
         }
 
-        void countryId(Long value) {
-            countryId = value;
+        void serialNumber(String value) {
+            serialNumber = value;
         }
 
         void owner(CustomerId value) {
@@ -222,7 +209,7 @@ class TransportSpecificationTest {
         }
 
         VehicleFilter build() {
-            return new VehicleFilter(name, model, brandId, vehicleTypeId, issueYear, countryId, owner);
+            return new VehicleFilter(name, model, brandId, vehicleTypeId, issueYear, serialNumber, owner);
         }
     }
 }

@@ -1,10 +1,11 @@
-package com.twister.persistence.repository.specification;
+package com.twister.persistence.vehicle;
 
 import com.twister.domain.vehicle.VehicleFilter;
-import com.twister.persistence.entity.reference.CountryEntity;
-import com.twister.persistence.entity.reference.TransportBrandEntity;
-import com.twister.persistence.entity.reference.TransportEntity;
-import com.twister.persistence.entity.reference.TransportTypeEntity;
+import com.twister.persistence.repository.specification.TextSearch;
+import com.twister.persistence.shared.SearchFolding;
+import com.twister.workflow.shared.SerialNumbers;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.Expression;
 import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.Predicate;
 import java.util.ArrayList;
@@ -12,9 +13,9 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.domain.Specification;
 
-public final class TransportSpecification {
+public final class VehicleSpecification {
 
-    public static Specification<TransportEntity> search(VehicleFilter filter) {
+    public static Specification<VehicleEntity> search(VehicleFilter filter) {
         return ((root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
 
@@ -25,17 +26,18 @@ public final class TransportSpecification {
                     .ifPresent(model -> predicates.add(TextSearch.contains(cb, root.get("model"), model)));
 
             Optional.ofNullable(filter.brandId()).ifPresent(brandId -> {
-                Join<TransportEntity, TransportBrandEntity> brandJoin = root.join("brand");
+                Join<VehicleEntity, VehicleBrandEntity> brandJoin = root.join("brand");
                 predicates.add(cb.equal(brandJoin.get("id"), brandId));
             });
 
-            Optional.ofNullable(filter.countryId()).ifPresent(countryId -> {
-                Join<TransportEntity, CountryEntity> countryJoin = root.join("country");
-                predicates.add(cb.equal(countryJoin.get("id"), countryId));
-            });
+            Optional.ofNullable(filter.serialNumber())
+                    .ifPresent(number -> predicates.add(cb.like(
+                            serialNumberKey(cb, root.get("serialNumber")),
+                            SearchFolding.containsPattern(SerialNumbers.key(number)),
+                            SearchFolding.ESCAPE)));
 
             Optional.ofNullable(filter.vehicleTypeId()).ifPresent(vehicleTypeId -> {
-                Join<TransportEntity, TransportTypeEntity> typeJoin = root.join("type");
+                Join<VehicleEntity, VehicleTypeEntity> typeJoin = root.join("type");
                 predicates.add(cb.equal(typeJoin.get("id"), vehicleTypeId));
             });
 
@@ -47,5 +49,15 @@ public final class TransportSpecification {
 
             return cb.and(predicates.toArray(new Predicate[0]));
         });
+    }
+
+    /** The column as {@link SerialNumbers#key} compares it. */
+    private static Expression<String> serialNumberKey(CriteriaBuilder cb, Expression<String> column) {
+        Expression<String> folded = cb.function(SearchFolding.FUNCTION, String.class, column);
+        return without(cb, without(cb, folded, SerialNumbers.SPACE), SerialNumbers.HYPHEN);
+    }
+
+    private static Expression<String> without(CriteriaBuilder cb, Expression<String> text, String part) {
+        return cb.function("replace", String.class, text, cb.literal(part), cb.literal(""));
     }
 }

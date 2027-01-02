@@ -3,10 +3,6 @@ package com.twister.persistence.vehicle;
 import com.twister.domain.vehicle.Vehicle;
 import com.twister.domain.vehicle.VehicleFilter;
 import com.twister.domain.vehicle.VehicleId;
-import com.twister.persistence.entity.reference.TransportEntity;
-import com.twister.persistence.mapper.reference.TransportRepositoryMapper;
-import com.twister.persistence.repository.reference.TransportRepository;
-import com.twister.persistence.repository.specification.TransportSpecification;
 import com.twister.workflow.vehicle.VehicleDao;
 import java.util.List;
 import java.util.Optional;
@@ -19,12 +15,12 @@ import org.springframework.transaction.annotation.Transactional;
  */
 public class JpaVehicleDao implements VehicleDao {
 
-    private static final Sort BY_NAME = Sort.by("name");
+    private static final Sort BY_NAME = Sort.by("name", "id");
 
-    private final TransportRepository repository;
-    private final TransportRepositoryMapper mapper;
+    private final VehicleRepository repository;
+    private final VehicleRepositoryMapper mapper;
 
-    public JpaVehicleDao(TransportRepository repository, TransportRepositoryMapper mapper) {
+    public JpaVehicleDao(VehicleRepository repository, VehicleRepositoryMapper mapper) {
         this.repository = repository;
         this.mapper = mapper;
     }
@@ -37,14 +33,8 @@ public class JpaVehicleDao implements VehicleDao {
 
     @Override
     @Transactional(readOnly = true)
-    public Optional<Vehicle> findByName(String name) {
-        return repository.findByName(name).map(mapper::toDomain);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
     public List<Vehicle> find(VehicleFilter filter) {
-        return repository.findAll(TransportSpecification.search(filter), BY_NAME).stream()
+        return repository.findAll(VehicleSpecification.search(filter), BY_NAME).stream()
                 .map(mapper::toDomain)
                 .toList();
     }
@@ -52,7 +42,7 @@ public class JpaVehicleDao implements VehicleDao {
     @Override
     @Transactional
     public Vehicle save(Vehicle vehicle) {
-        TransportEntity entity = repository
+        VehicleEntity entity = repository
                 .findById(vehicle.id().value())
                 .map(stored -> {
                     mapper.update(vehicle, stored);

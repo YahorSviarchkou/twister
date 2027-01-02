@@ -1,4 +1,4 @@
-package com.twister.persistence.entity.reference;
+package com.twister.persistence.vehicle;
 
 import com.twister.persistence.entity.AuditableEntity;
 import jakarta.persistence.Column;
@@ -27,7 +27,7 @@ import org.hibernate.type.SqlTypes;
 @NoArgsConstructor
 @ToString(callSuper = true)
 @EqualsAndHashCode(callSuper = true)
-public class TransportEntity extends AuditableEntity {
+public class VehicleEntity extends AuditableEntity {
 
     // The domain assigns the id. UUIDs are text in SQLite (tw-docs/adr/0009), the same on every database.
     @Id
@@ -51,19 +51,15 @@ public class TransportEntity extends AuditableEntity {
 
     @ManyToOne
     @JoinColumn(name = "type_id")
-    private TransportTypeEntity type;
+    private VehicleTypeEntity type;
 
     @ManyToOne
     @JoinColumn(name = "brand_id")
-    private TransportBrandEntity brand;
+    private VehicleBrandEntity brand;
 
-    @ManyToOne
-    @JoinColumn(name = "country_id")
-    private CountryEntity country;
+    private String serialNumber;
 
-    private String sku;
-
-    private String url;
+    private String colour;
 
     /** Counts the writes; {@code null} marks a row that is not stored yet. */
     @Version

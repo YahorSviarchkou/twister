@@ -1,9 +1,8 @@
-package com.twister.persistence.mapper.reference;
+package com.twister.persistence.vehicle;
 
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.vehicle.Vehicle;
 import com.twister.domain.vehicle.VehicleId;
-import com.twister.persistence.entity.reference.TransportEntity;
 import com.twister.persistence.mapper.RepositoryMapper;
 import java.util.UUID;
 import org.mapstruct.Mapper;
@@ -13,9 +12,8 @@ import org.mapstruct.MappingTarget;
 /** The vehicle has no audit fields: JPA auditing fills them in the entity. */
 @Mapper(
         componentModel = "spring",
-        uses = {CountryRepositoryMapper.class, TransportTypeRepositoryMapper.class, TransportBrandRepositoryMapper.class
-        })
-public interface TransportRepositoryMapper extends RepositoryMapper<TransportEntity, Vehicle> {
+        uses = {VehicleTypeRepositoryMapper.class, VehicleBrandRepositoryMapper.class})
+public interface VehicleRepositoryMapper extends RepositoryMapper<VehicleEntity, Vehicle> {
 
     @Mapping(target = "ownerId", source = "owner")
     @Mapping(target = "createdAt", ignore = true)
@@ -24,11 +22,11 @@ public interface TransportRepositoryMapper extends RepositoryMapper<TransportEnt
     @Mapping(target = "updatedBy", ignore = true)
     @Mapping(target = "version", ignore = true)
     @Override
-    TransportEntity toEntity(Vehicle domain);
+    VehicleEntity toEntity(Vehicle domain);
 
     @Mapping(target = "owner", source = "ownerId")
     @Override
-    Vehicle toDomain(TransportEntity entity);
+    Vehicle toDomain(VehicleEntity entity);
 
     /** Copies the vehicle into a stored row, keeping its id, version and audit fields. */
     @Mapping(target = "id", ignore = true)
@@ -38,7 +36,7 @@ public interface TransportRepositoryMapper extends RepositoryMapper<TransportEnt
     @Mapping(target = "createdBy", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
     @Mapping(target = "updatedBy", ignore = true)
-    void update(Vehicle domain, @MappingTarget TransportEntity entity);
+    void update(Vehicle domain, @MappingTarget VehicleEntity entity);
 
     default UUID fromVehicleId(VehicleId id) {
         return id == null ? null : id.value();
