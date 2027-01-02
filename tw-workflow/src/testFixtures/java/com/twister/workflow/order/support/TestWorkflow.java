@@ -54,6 +54,8 @@ import com.twister.workflow.order.ShowSummaryHandler;
 import com.twister.workflow.order.StartDiagnosis;
 import com.twister.workflow.order.StartDiagnosisHandler;
 import com.twister.workflow.order.SubmitEstimateHandler;
+import com.twister.workflow.stock.InMemoryStockMovements;
+import com.twister.workflow.stock.PartsStock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -107,6 +109,7 @@ public class TestWorkflow {
     public final InMemoryReferenceDao<ServiceType> serviceTypes = new InMemoryReferenceDao<>();
 
     public final InMemorySpareDao spares = new InMemorySpareDao();
+    public final InMemoryStockMovements stockMovements = new InMemoryStockMovements();
     public final ShowBoardHandler showBoard;
     public final FindOrderHandler find;
     public final ShowSummaryHandler showSummary;
@@ -123,6 +126,7 @@ public class TestWorkflow {
         OrderRepository store = repository == null ? orders : repository;
         var changes = new OrderChanges(store, events, session, clock, access);
         accept = new AcceptOrderHandler(store, customers, subjects, events, session, clock, access);
+        var stock = new PartsStock(spares, stockMovements);
         startDiagnosis = new StartDiagnosisHandler(changes);
         recordDiagnosis = new RecordDiagnosisHandler(changes);
         var offered = new OfferedWork(serviceTypes, spares);
@@ -136,8 +140,8 @@ public class TestWorkflow {
         declineEstimate = new DeclineEstimateHandler(changes);
         returnToDiagnosis = new ReturnToDiagnosisHandler(changes);
         cancel = new CancelOrderHandler(changes);
-        changeWorkItem = new ChangeWorkItemStatusHandler(changes);
-        reopenWorkItem = new ReopenWorkItemHandler(changes);
+        changeWorkItem = new ChangeWorkItemStatusHandler(changes, stock);
+        reopenWorkItem = new ReopenWorkItemHandler(changes, stock);
         handOver = new HandOverOrderHandler(changes);
         recordPayment = new RecordPaymentHandler(changes);
         changeDueDate = new ChangeDueDateHandler(changes, clock);
