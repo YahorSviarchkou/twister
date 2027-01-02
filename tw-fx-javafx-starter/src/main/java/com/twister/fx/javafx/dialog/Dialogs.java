@@ -132,6 +132,27 @@ public class Dialogs {
      * @return the controller, to read the result from
      */
     public <C> C showModal(Class<C> controllerType, String titleKey, Consumer<? super C> prepare) {
+        return showAndWait(controllerType, titleKey, prepare).controller();
+    }
+
+    /**
+     * As {@link #showModal(Class, String, Consumer)}, with what follows the dialog. For a {@link SuspendableDialog}:
+     * what follows is left out if the dialog was {@linkplain #discardSuspended discarded}, as somebody else is at the
+     * screen then, and waits for the person if the dialog finished while it was suspended.
+     *
+     * @param onClosed receives the controller, to read the result from
+     */
+    public <C> void showModal(
+            Class<C> controllerType, String titleKey, Consumer<? super C> prepare, Consumer<? super C> onClosed) {
+        Closed<C> closed = showAndWait(controllerType, titleKey, prepare);
+        if (!closed.discarded()) {
+            onClosed.accept(closed.controller());
+        }
+    }
+
+    private record Closed<C>(C controller, boolean discarded) {}
+
+    private <C> Closed<C> showAndWait(Class<C> controllerType, String titleKey, Consumer<? super C> prepare) {
         FxThread.check();
         String title = messages.get(titleKey);
         View<C> view = views.load(controllerType);
@@ -175,7 +196,7 @@ public class Dialogs {
             // A node can be the root of one scene only, and a cached view comes back.
             scene.setRoot(new Region());
         }
-        return view.controller();
+        return new Closed<>(view.controller(), modal.isDiscarded());
     }
 
     /**
@@ -212,7 +233,7 @@ public class Dialogs {
         List.copyOf(modals).forEach(OpenModal::resume);
     }
 
-    /** Ends the suspended dialogs as if the user had closed them: what was typed there is not for the next person. */
+    /** Ends the suspended dialogs for good: neither what was typed there nor what follows is for the next person. */
     public void discardSuspended() {
         FxThread.check();
         List.copyOf(modals).reversed().stream().filter(OpenModal::isSuspended).forEach(OpenModal::close);

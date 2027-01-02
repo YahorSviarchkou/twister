@@ -12,6 +12,8 @@ import com.twister.fx.javafx.theme.ThemeMode;
 import com.twister.fx.javafx.view.View;
 import com.twister.fx.javafx.view.ViewLoader;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.FutureTask;
@@ -108,6 +110,72 @@ class DialogsTest {
     }
 
     @Test
+    void aDialogThatFinishedWhileSuspendedEndsOnResumeAndItsOpenerGoesOn() throws Exception {
+        showOwner();
+        var root = Fx.call(Pane::new);
+        when(views.load(Kept.class)).thenReturn(Fx.call(() -> new View<>(root, new Kept())));
+        var closed = new ArrayList<Kept>();
+        var opener = open(Kept.class, closed);
+        Fx.run(dialogs::suspend);
+
+        Fx.run(() -> DialogWindow.close(root));
+        Fx.run(() -> assertThat(Window.getWindows()).hasSize(1));
+        assertThat(opener.isDone()).as("waits for the person").isFalse();
+
+        Fx.run(dialogs::resume);
+        opener.get(Fx.TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        assertThat(closed).hasSize(1);
+        Fx.run(() -> assertThat(Window.getWindows()).hasSize(1));
+    }
+
+    @Test
+    void nothingFollowsADialogThatFinishedButWasDiscarded() throws Exception {
+        showOwner();
+        var root = Fx.call(Pane::new);
+        when(views.load(Kept.class)).thenReturn(Fx.call(() -> new View<>(root, new Kept())));
+        var closed = new ArrayList<Kept>();
+        var opener = open(Kept.class, closed);
+        Fx.run(dialogs::suspend);
+        Fx.run(() -> DialogWindow.close(root));
+
+        Fx.run(dialogs::discardSuspended);
+
+        opener.get(Fx.TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        assertThat(closed).isEmpty();
+    }
+
+    @Test
+    void anAnswerThatComesAfterTheDialogWasDiscardedIsHarmless() throws Exception {
+        showOwner();
+        var root = Fx.call(Pane::new);
+        when(views.load(Kept.class)).thenReturn(Fx.call(() -> new View<>(root, new Kept())));
+        var closed = new ArrayList<Kept>();
+        var opener = open(Kept.class, closed);
+        Fx.run(dialogs::suspend);
+        Fx.run(dialogs::discardSuspended);
+        opener.get(Fx.TIMEOUT_SECONDS, TimeUnit.SECONDS);
+
+        Fx.run(() -> DialogWindow.close(root));
+
+        assertThat(closed).isEmpty();
+        Fx.run(() -> assertThat(Window.getWindows()).hasSize(1));
+    }
+
+    @Test
+    void aDialogThatClosesItselfOnTheScreenIsFollowedAtOnce() throws Exception {
+        showOwner();
+        var root = Fx.call(Pane::new);
+        when(views.load(Kept.class)).thenReturn(Fx.call(() -> new View<>(root, new Kept())));
+        var closed = new ArrayList<Kept>();
+        var opener = open(Kept.class, closed);
+
+        Fx.run(() -> DialogWindow.close(root));
+
+        opener.get(Fx.TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        assertThat(closed).hasSize(1);
+    }
+
+    @Test
     void aDialogThatIsNotKeptClosesWithWhatLiesOverIt() throws Exception {
         showOwner();
         when(views.load(Object.class)).thenReturn(Fx.call(() -> new View<>(new Pane(), new Object())));
@@ -150,6 +218,15 @@ class DialogsTest {
 
         openerOfInner.get(Fx.TIMEOUT_SECONDS, TimeUnit.SECONDS);
         opener.get(Fx.TIMEOUT_SECONDS, TimeUnit.SECONDS);
+    }
+
+    /** As {@link #open(Class)}, and collects the dialogs something follows. */
+    private <C> FutureTask<Void> open(Class<C> controller, List<C> closed) throws Exception {
+        var opener =
+                new FutureTask<Void>(() -> dialogs.showModal(controller, INFO_TITLE, opened -> {}, closed::add), null);
+        Platform.runLater(opener);
+        Fx.run(() -> {});
+        return opener;
     }
 
     /** Opens the dialog over the one opened last and returns once it is on the screen. */
