@@ -7,6 +7,7 @@ import com.twister.desktop.shared.DirectBackground;
 import com.twister.desktop.shared.HeldBackground;
 import com.twister.domain.customer.CustomerId;
 import com.twister.domain.vehicle.Vehicle;
+import com.twister.domain.vehicle.VehicleBrand;
 import com.twister.domain.vehicle.VehicleId;
 import com.twister.workflow.customer.CustomerCardTestWorkflow;
 import com.twister.workflow.customer.CustomerMatch.OwnedVehicle;
@@ -198,6 +199,29 @@ class VehicleDialogViewModelTest {
         outdated.save();
         assertThat(outdated.errorKeyProperty().get()).isEqualTo("vehicle.stale");
         assertThat(outdated.savedProperty().get()).isNull();
+    }
+
+    @Test
+    void aBrandThatDiffersOnlyInCaseFromAnotherStaysTheSame() {
+        var older = new VehicleBrand();
+        older.setName("MERIDA");
+        workflow.vehicleBrands.save(older);
+        for (String brand : List.of("Merida", "MERIDA")) {
+            var fresh = newModel(new DirectBackground());
+            fresh.forOwner(anna, List.of());
+            fresh.load();
+            fresh.nameProperty().set("Bike");
+            fresh.typeAndBrand().brandNameProperty().set(brand);
+
+            fresh.save();
+
+            assertThat(workflow.vehicles
+                            .findById(fresh.savedProperty().get())
+                            .orElseThrow()
+                            .brand()
+                            .getName())
+                    .isEqualTo(brand);
+        }
     }
 
     private VehicleDialogViewModel newModel(Background background) {

@@ -110,9 +110,14 @@ public class TypeAndBrand {
             return null;
         }
         String wanted = typed.toLowerCase(Locale.ROOT);
-        return picked.knownBrands().stream()
+        List<VehicleBrandChoice> sameName = picked.knownBrands().stream()
                 .filter(brand -> brand.name().toLowerCase(Locale.ROOT).equals(wanted))
+                .toList();
+        // Brands stored long ago may differ only in case; saving a vehicle must not move it to the other one.
+        return sameName.stream()
+                .filter(brand -> brand.name().equals(typed))
                 .findFirst()
+                .or(() -> sameName.stream().findFirst())
                 .orElseGet(() -> addBrand.handle(new AddVehicleBrand(typed)));
     }
 
