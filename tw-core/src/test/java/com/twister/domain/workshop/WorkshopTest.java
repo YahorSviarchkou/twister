@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.twister.domain.shared.DomainException;
+import java.util.Currency;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class WorkshopTest {
@@ -23,15 +25,32 @@ class WorkshopTest {
 
     @Test
     void savedDetailsSetTheWorkshopUp() {
-        var details = new WorkshopDetails("Spica", null, null, null, null, null, null);
+        var details = new WorkshopDetails("Spica", null, null, null, null, null, null, null);
 
-        assertTrue(new Workshop(details, PaperFormat.ROLL_80, 1).isSetUp());
+        assertTrue(new Workshop(details, PaperFormat.ROLL_80, null, 1).isSetUp());
     }
 
     @Test
     void needsAPaperFormat() {
-        var error = assertThrows(DomainException.class, () -> new Workshop(null, null, 0));
+        var error = assertThrows(DomainException.class, () -> new Workshop(null, null, null, 0));
 
         assertEquals("workshop.paperFormat.missing", error.messageKey());
+    }
+
+    // Amounts are stored with two decimals (tw-docs/adr/0012).
+    @Test
+    void takesOnlyACurrencyWithTwoDecimals() {
+        assertEquals(
+                "BYN",
+                new Workshop(null, PaperFormat.A4, Currency.getInstance("BYN"), 0)
+                        .currency()
+                        .getCurrencyCode());
+
+        for (String code : List.of("JPY", "KWD")) {
+            Currency currency = Currency.getInstance(code);
+            assertFalse(Workshop.supports(currency));
+            var error = assertThrows(DomainException.class, () -> new Workshop(null, PaperFormat.A4, currency, 0));
+            assertEquals("workshop.currency.decimals", error.messageKey());
+        }
     }
 }
