@@ -70,7 +70,9 @@ if [ "$gradle" = yes ]; then
   # the build in every other Gradle home.
   roots="[\"$home/gradle-home\",\"$home/tmp\"]"
   gradle_env=",JAVA_HOME=\"$home/jdk\",GRADLE_USER_HOME=\"$home/gradle-home\""
-  gradle_env+=",GRADLE_OPTS=\"-Dorg.gradle.java.installations.paths=$home/jdk\""
+  # The daemon ends a minute after the last build: while it lives, the fill
+  # script cannot replace the Gradle home.
+  gradle_env+=",GRADLE_OPTS=\"-Dorg.gradle.java.installations.paths=$home/jdk -Dorg.gradle.daemon.idletimeout=60000\""
   gradle_env+=",JAVA_TOOL_OPTIONS=\"-Dmaven.repo.local=$home/m2-empty -Djava.io.tmpdir=$home/tmp\""
   gradle_env+=",TEMP=\"$home/tmp\",TMP=\"$home/tmp\""
 fi
