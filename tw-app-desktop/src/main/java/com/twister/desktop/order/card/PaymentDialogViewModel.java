@@ -79,7 +79,6 @@ public class PaymentDialogViewModel {
                     && after.get().isOwed(),
             mode,
             after);
-    private Runnable onSaved = () -> {};
     private Runnable onChangedMeanwhile = () -> {};
 
     public PaymentDialogViewModel(
@@ -124,7 +123,6 @@ public class PaymentDialogViewModel {
                     busy.set(false);
                     errorKey.set(null);
                     saved.set(true);
-                    onSaved.run();
                 },
                 refused -> {
                     errorKey.set(refused.messageKey());
@@ -201,11 +199,6 @@ public class PaymentDialogViewModel {
     /** Called when the save was refused because the order changed meanwhile, so that the card shows it too. */
     public void whenChangedMeanwhile(Runnable action) {
         onChangedMeanwhile = Objects.requireNonNull(action, "action");
-    }
-
-    /** Called once the change is stored, even if the window was closed meanwhile. */
-    public void whenSaved(Runnable action) {
-        onSaved = Objects.requireNonNull(action, "action");
     }
 
     public ReadOnlyObjectProperty<Mode> modeProperty() {

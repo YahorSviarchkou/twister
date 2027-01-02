@@ -9,13 +9,14 @@ import com.twister.desktop.stock.SpareDialog;
 import com.twister.domain.order.OrderId;
 import com.twister.domain.order.WorkItemId;
 import com.twister.domain.shared.Money;
+import com.twister.fx.javafx.dialog.DialogWindow;
 import com.twister.fx.javafx.dialog.Dialogs;
 import com.twister.fx.javafx.dialog.SuspendableDialog;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
 import com.twister.workflow.reference.ServiceTypeRow;
 import com.twister.workflow.stock.SpareRow;
-import java.util.function.Consumer;
+import java.util.Optional;
 import java.util.function.Function;
 import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
@@ -161,6 +162,8 @@ public class WorkItemDialog implements SuspendableDialog {
         // One click stores once: the buttons and the window wait while the use case runs.
         saveButton.disableProperty().bind(model.saveBlocked());
         cancelButton.disableProperty().bind(model.busyProperty());
+        createService.disableProperty().bind(model.busyProperty());
+        createSpare.disableProperty().bind(model.busyProperty());
         BusyWindow.holdOpenWhile(root, model.busyProperty());
         model.savedProperty().addListener((observable, before, saved) -> {
             if (saved) {
@@ -183,27 +186,28 @@ public class WorkItemDialog implements SuspendableDialog {
         model.whenChangedMeanwhile(action);
     }
 
-    /** Whether the item was added before the window closed. */
-    public boolean saved() {
-        return model.savedProperty().get();
-    }
-
-    /** Called with the stored item once the use case succeeded, even if the window was closed meanwhile. */
-    public void whenSaved(Consumer<WorkItemId> action) {
-        model.whenSaved(action);
+    /** The item, if it was added before the window closed. */
+    public Optional<WorkItemId> added() {
+        return Optional.ofNullable(model.added());
     }
 
     @FXML
     void createService() {
-        var dialog = dialogs.showModal(ServiceTypeDialog.class, "serviceTypeDialog.title.new", controller -> {});
         // Reloaded even unsaved: a save that finished after the window was closed still fills the list.
-        model.reloadChoices(dialog.saved() ? dialog.stored() : null, null);
+        dialogs.showModal(
+                ServiceTypeDialog.class,
+                "serviceTypeDialog.title.new",
+                controller -> {},
+                closed -> model.reloadChoices(closed.saved() ? closed.stored() : null, null));
     }
 
     @FXML
     void createSpare() {
-        var dialog = dialogs.showModal(SpareDialog.class, "spareDialog.title.new", controller -> {});
-        model.reloadChoices(null, dialog.saved() ? dialog.stored() : null);
+        dialogs.showModal(
+                SpareDialog.class,
+                "spareDialog.title.new",
+                controller -> {},
+                closed -> model.reloadChoices(null, closed.saved() ? closed.stored() : null));
     }
 
     @FXML
@@ -222,7 +226,7 @@ public class WorkItemDialog implements SuspendableDialog {
         if (model.busyProperty().get()) {
             return;
         }
-        root.getScene().getWindow().hide();
+        DialogWindow.close(root);
     }
 
     /** Shows the empty state in place of the picker while the list behind it is empty. */

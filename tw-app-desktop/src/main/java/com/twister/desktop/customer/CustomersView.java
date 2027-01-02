@@ -327,9 +327,11 @@ public class CustomersView {
 
     @FXML
     void newCustomer() {
-        dialogs.showModal(CustomerDialog.class, "customerDialog.title.new", dialog -> {})
-                .saved()
-                .ifPresent(model::customerSaved);
+        dialogs.showModal(
+                CustomerDialog.class,
+                "customerDialog.title.new",
+                dialog -> {},
+                closed -> closed.saved().ifPresent(model::customerSaved));
     }
 
     @FXML
@@ -338,9 +340,11 @@ public class CustomersView {
         if (customer == null) {
             return;
         }
-        dialogs.showModal(CustomerDialog.class, "customerDialog.title.edit", dialog -> dialog.edit(customer))
-                .saved()
-                .ifPresentOrElse(model::customerSaved, model::changeGivenUp);
+        dialogs.showModal(
+                CustomerDialog.class,
+                "customerDialog.title.edit",
+                dialog -> dialog.edit(customer),
+                closed -> closed.saved().ifPresentOrElse(model::customerSaved, model::changeGivenUp));
     }
 
     @FXML
@@ -350,11 +354,10 @@ public class CustomersView {
             return;
         }
         dialogs.showModal(
-                        VehicleDialog.class,
-                        "vehicleDialog.title.new",
-                        dialog -> dialog.forOwner(customer.id(), customer.vehicles()))
-                .saved()
-                .ifPresent(model::vehicleAdded);
+                VehicleDialog.class,
+                "vehicleDialog.title.new",
+                dialog -> dialog.forOwner(customer.id(), customer.vehicles()),
+                closed -> closed.saved().ifPresent(model::vehicleAdded));
     }
 
     @FXML
@@ -365,11 +368,10 @@ public class CustomersView {
             return;
         }
         dialogs.showModal(
-                        VehicleDialog.class,
-                        "vehicleDialog.title.edit",
-                        dialog -> dialog.edit(vehicle, customer.vehicles()))
-                .saved()
-                .ifPresentOrElse(model::vehicleChanged, model::changeGivenUp);
+                VehicleDialog.class,
+                "vehicleDialog.title.edit",
+                dialog -> dialog.edit(vehicle, customer.vehicles()),
+                closed -> closed.saved().ifPresentOrElse(model::vehicleChanged, model::changeGivenUp));
     }
 
     @FXML

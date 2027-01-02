@@ -10,12 +10,15 @@ final class OpenModal {
     private final Stage stage;
     private final Object controller;
     private boolean suspended;
+    private boolean finished;
+    private boolean discarded;
     private boolean waiting;
     private boolean over;
 
     OpenModal(Stage stage, Object controller) {
         this.stage = stage;
         this.controller = controller;
+        stage.getProperties().put(OpenModal.class, this);
     }
 
     /** As {@link Stage#showAndWait}, except that a suspended window does not end the wait. */
@@ -49,8 +52,29 @@ final class OpenModal {
     void resume() {
         if (suspended) {
             suspended = false;
-            stage.show();
+            if (finished) {
+                end();
+            } else {
+                stage.show();
+            }
         }
+    }
+
+    /**
+     * The dialog closes itself. Out of sight it only notes that: whoever opened it may go on with another window, which
+     * must wait until the person is back.
+     */
+    void finish() {
+        if (suspended) {
+            finished = true;
+        } else {
+            stage.hide();
+        }
+    }
+
+    /** Whether the wait ended while the window was suspended, so that its person never came back to it. */
+    boolean isDiscarded() {
+        return discarded;
     }
 
     void hide() {
@@ -59,6 +83,7 @@ final class OpenModal {
 
     /** Ends the wait whether the window is on the screen or suspended. */
     void close() {
+        discarded = suspended;
         suspended = false;
         stage.hide();
         end();

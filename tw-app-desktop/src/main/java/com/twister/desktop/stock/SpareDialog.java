@@ -5,6 +5,7 @@ import com.twister.desktop.shared.ui.FormFields;
 import com.twister.desktop.shared.ui.MoneyFormat;
 import com.twister.desktop.shared.ui.NumberField;
 import com.twister.domain.shared.Money;
+import com.twister.fx.javafx.dialog.DialogWindow;
 import com.twister.fx.javafx.dialog.SuspendableDialog;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
@@ -137,7 +138,7 @@ public class SpareDialog implements SuspendableDialog {
         if (model.busyProperty().get()) {
             return;
         }
-        root.getScene().getWindow().hide();
+        DialogWindow.close(root);
     }
 
     // Typed text reaches the model at once, not only when the box commits it. The value is bound too: an editable

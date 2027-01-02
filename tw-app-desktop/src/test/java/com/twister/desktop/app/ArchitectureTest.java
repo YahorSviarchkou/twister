@@ -19,6 +19,8 @@ import com.tngtech.archunit.library.freeze.FreezingArchRule;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
+import javafx.stage.Stage;
+import javafx.stage.Window;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -184,6 +186,23 @@ class ArchitectureTest {
                 .should()
                 .dependOnClassesThat()
                 .resideInAPackage("com.twister.workflow")
+                .check(importedClasses);
+    }
+
+    // Hidden directly, a dialog whose save ends while the app is locked would come back; see DialogWindow.
+    @Test
+    void dialogsCloseThemselvesThroughDialogWindow() {
+        noClasses()
+                .that()
+                .resideInAPackage(DESKTOP)
+                .and()
+                .haveSimpleNameEndingWith("Dialog")
+                .should()
+                .callMethod(Window.class, "hide")
+                .orShould()
+                .callMethod(Stage.class, "hide")
+                .orShould()
+                .callMethod(Stage.class, "close")
                 .check(importedClasses);
     }
 

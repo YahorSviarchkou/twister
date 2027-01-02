@@ -224,7 +224,7 @@ class PaymentDialogViewModelTest {
                 workflow.openOrder,
                 new DirectBackground(),
                 new FxMessages(new StaticMessageSource(), Locale.ENGLISH));
-        dialog.whenSaved(saves::incrementAndGet);
+        dialog.savedProperty().addListener(saved -> saves.incrementAndGet());
         dialog.whenChangedMeanwhile(refreshes::incrementAndGet);
         dialog.prepare(mode, card(id));
         return dialog;

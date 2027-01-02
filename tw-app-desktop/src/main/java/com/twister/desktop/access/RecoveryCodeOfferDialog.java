@@ -1,5 +1,6 @@
 package com.twister.desktop.access;
 
+import com.twister.fx.javafx.dialog.DialogWindow;
 import com.twister.fx.javafx.view.FxView;
 import javafx.fxml.FXML;
 import javafx.scene.layout.VBox;
@@ -21,11 +22,11 @@ public class RecoveryCodeOfferDialog {
     @FXML
     void create() {
         accepted = true;
-        root.getScene().getWindow().hide();
+        DialogWindow.close(root);
     }
 
     @FXML
     void later() {
-        root.getScene().getWindow().hide();
+        DialogWindow.close(root);
     }
 }

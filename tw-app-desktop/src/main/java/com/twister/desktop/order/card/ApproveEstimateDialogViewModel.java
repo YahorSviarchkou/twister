@@ -55,7 +55,6 @@ public class ApproveEstimateDialogViewModel {
     private final StringProperty errorKey = new SimpleStringProperty();
     private final ReadOnlyBooleanWrapper saved = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper busy = new ReadOnlyBooleanWrapper();
-    private Runnable onSaved = () -> {};
     private Runnable onChangedMeanwhile = () -> {};
     private OrderId orderId;
     private long expectedVersion;
@@ -119,7 +118,6 @@ public class ApproveEstimateDialogViewModel {
                     busy.set(false);
                     errorKey.set(null);
                     saved.set(true);
-                    onSaved.run();
                 },
                 refused -> {
                     errorKey.set(refused.messageKey());
@@ -163,11 +161,6 @@ public class ApproveEstimateDialogViewModel {
     /** Called when the approval was refused because the order changed meanwhile, so that the card shows it too. */
     public void whenChangedMeanwhile(Runnable action) {
         onChangedMeanwhile = Objects.requireNonNull(action, "action");
-    }
-
-    /** Called once the approval is stored, even if the window was closed meanwhile. */
-    public void whenSaved(Runnable action) {
-        onSaved = Objects.requireNonNull(action, "action");
     }
 
     /** Whether the approval is being stored now; the window keeps open and its buttons wait. */

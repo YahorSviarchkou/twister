@@ -433,30 +433,37 @@ public class OrderCardView implements UnsavedInput {
             return;
         }
         OrderId id = model.orderId();
-        // The card hears of a stored item when the use case is done, not when the window closes.
-        dialogs.showModal(WorkItemDialog.class, OrderCardViewModel.itemDialogTitleKey(mode), controller -> {
-            controller.prepare(id, mode);
-            controller.whenChangedMeanwhile(() -> model.changedMeanwhile(id));
-            controller.whenSaved(added -> {
-                if (mode == WorkItemDialogViewModel.Mode.EXTRA_WORK) {
-                    model.extraWorkProposed(added);
-                } else {
-                    model.itemAdded();
-                }
-            });
-        });
+        dialogs.showModal(
+                WorkItemDialog.class,
+                OrderCardViewModel.itemDialogTitleKey(mode),
+                controller -> {
+                    controller.prepare(id, mode);
+                    controller.whenChangedMeanwhile(() -> model.changedMeanwhile(id));
+                },
+                closed -> closed.added().ifPresent(added -> {
+                    if (mode == WorkItemDialogViewModel.Mode.EXTRA_WORK) {
+                        model.extraWorkProposed(added);
+                    } else {
+                        model.itemAdded();
+                    }
+                }));
     }
 
     @FXML
     void changeDueDate() {
         BoardRow order = model.cardProperty().get().order();
-        var dialog = dialogs.showModal(DueDateDialog.class, "dueDateDialog.title", controller -> {
-            controller.prepare(order.id(), order.dueDate());
-            controller.whenChangedMeanwhile(() -> model.changedMeanwhile(order.id()));
-        });
-        if (dialog.saved()) {
-            model.dueDateChanged();
-        }
+        dialogs.showModal(
+                DueDateDialog.class,
+                "dueDateDialog.title",
+                controller -> {
+                    controller.prepare(order.id(), order.dueDate());
+                    controller.whenChangedMeanwhile(() -> model.changedMeanwhile(order.id()));
+                },
+                closed -> {
+                    if (closed.saved()) {
+                        model.dueDateChanged();
+                    }
+                });
     }
 
     // Watches only while on screen: the navigator keeps the screens behind it, which need not read anything.
@@ -696,37 +703,46 @@ public class OrderCardView implements UnsavedInput {
                 }
             }
             case DECLINE_ESTIMATE -> {
-                var dialog = dialogs.showModal(
+                dialogs.showModal(
                         OrderReasonDialog.class,
                         "declineEstimateDialog.title",
                         controller ->
-                                controller.forDeclinedEstimate(card.order().number()));
-                dialog.reason()
-                        .ifPresent(reason -> model.declineEstimate(card.order().version(), reason));
+                                controller.forDeclinedEstimate(card.order().number()),
+                        closed -> closed.reason()
+                                .ifPresent(reason ->
+                                        model.declineEstimate(card.order().version(), reason)));
             }
             case RETURN_TO_DIAGNOSIS -> {
-                var dialog = dialogs.showModal(
+                dialogs.showModal(
                         OrderReasonDialog.class,
                         "returnToDiagnosisDialog.title",
                         controller -> controller.forReturnToDiagnosis(
-                                card.order().number(), card.order().status()));
-                dialog.reason()
-                        .ifPresent(
-                                reason -> model.returnToDiagnosis(card.order().version(), reason));
+                                card.order().number(), card.order().status()),
+                        closed -> closed.reason()
+                                .ifPresent(reason ->
+                                        model.returnToDiagnosis(card.order().version(), reason)));
             }
             case APPROVE_ESTIMATE -> {
-                dialogs.showModal(ApproveEstimateDialog.class, "approveDialog.title", controller -> {
-                    controller.prepare(card);
-                    controller.whenChangedMeanwhile(
-                            () -> model.changedMeanwhile(card.order().id()));
-                    controller.whenSaved(model::approved);
-                });
+                dialogs.showModal(
+                        ApproveEstimateDialog.class,
+                        "approveDialog.title",
+                        controller -> {
+                            controller.prepare(card);
+                            controller.whenChangedMeanwhile(
+                                    () -> model.changedMeanwhile(card.order().id()));
+                        },
+                        closed -> {
+                            if (closed.saved()) {
+                                model.approved();
+                            }
+                        });
             }
             case CANCEL -> model.endDiagnosis(this::askReasonAndCancel);
             case HAND_OVER -> {
-                if (takeMoney(PaymentDialogViewModel.Mode.HAND_OVER, model::handedOver)) {
+                takeMoney(PaymentDialogViewModel.Mode.HAND_OVER, () -> {
+                    model.handedOver();
                     offerWorkReceipt(card.order().id());
-                }
+                });
             }
             default -> throw new IllegalStateException("The order takes " + action + " by itself");
         }
@@ -734,11 +750,11 @@ public class OrderCardView implements UnsavedInput {
 
     private void askReasonAndCancel() {
         BoardRow order = model.cardProperty().get().order();
-        var dialog = dialogs.showModal(
+        dialogs.showModal(
                 OrderReasonDialog.class,
                 "cancelDialog.title",
-                controller -> controller.forOrder(order.number(), order.status()));
-        dialog.reason().ifPresent(reason -> model.cancel(order.version(), reason));
+                controller -> controller.forOrder(order.number(), order.status()),
+                closed -> closed.reason().ifPresent(reason -> model.cancel(order.version(), reason)));
     }
 
     @FXML
@@ -758,16 +774,21 @@ public class OrderCardView implements UnsavedInput {
         }
     }
 
-    /** @return whether it was stored before the window closed */
-    private boolean takeMoney(PaymentDialogViewModel.Mode mode, Runnable onSaved) {
+    private void takeMoney(PaymentDialogViewModel.Mode mode, Runnable onSaved) {
         OrderCard card = model.cardProperty().get();
-        var dialog = dialogs.showModal(PaymentDialog.class, "paymentDialog.title." + mode.name(), controller -> {
-            controller.prepare(mode, card);
-            controller.whenChangedMeanwhile(
-                    () -> model.changedMeanwhile(card.order().id()));
-            controller.whenSaved(onSaved);
-        });
-        return dialog.saved();
+        dialogs.showModal(
+                PaymentDialog.class,
+                "paymentDialog.title." + mode.name(),
+                controller -> {
+                    controller.prepare(mode, card);
+                    controller.whenChangedMeanwhile(
+                            () -> model.changedMeanwhile(card.order().id()));
+                },
+                closed -> {
+                    if (closed.saved()) {
+                        onSaved.run();
+                    }
+                });
     }
 
     private OrderCardViewModel.UnsavedDiagnosis askAboutUnsavedDiagnosis() {
@@ -785,27 +806,37 @@ public class OrderCardView implements UnsavedInput {
 
     private void approveExtraWork(OrderCard.Item item) {
         OrderCard card = model.cardProperty().get();
-        dialogs.showModal(ApproveEstimateDialog.class, "approveDialog.extraWork.title", controller -> {
-            controller.prepareExtraWork(card, item);
-            controller.whenSaved(model::extraWorkApproved);
-        });
+        dialogs.showModal(
+                ApproveEstimateDialog.class,
+                "approveDialog.extraWork.title",
+                controller -> controller.prepareExtraWork(card, item),
+                closed -> {
+                    if (closed.saved()) {
+                        model.extraWorkApproved();
+                    }
+                });
     }
 
     private void declineExtraWork(OrderCard.Item item) {
         OrderId id = model.orderId();
-        dialogs.showModal(DeclineExtraWorkDialog.class, "declineDialog.title", controller -> {
-            controller.prepare(id, item);
-            controller.whenSaved(model::extraWorkDeclined);
-        });
+        dialogs.showModal(
+                DeclineExtraWorkDialog.class,
+                "declineDialog.title",
+                controller -> controller.prepare(id, item),
+                closed -> {
+                    if (closed.saved()) {
+                        model.extraWorkDeclined();
+                    }
+                });
     }
 
     private void changeItem(OrderCardViewModel.ShownItem shown, WorkItemAction action) {
         if (action == WorkItemAction.REOPEN) {
-            var dialog = dialogs.showModal(
+            dialogs.showModal(
                     OrderReasonDialog.class,
                     "reopenItemDialog.title",
-                    controller -> controller.forReopenedItem(serviceName(shown.item())));
-            dialog.reason().ifPresent(reason -> model.reopenItem(shown, reason));
+                    controller -> controller.forReopenedItem(serviceName(shown.item())),
+                    closed -> closed.reason().ifPresent(reason -> model.reopenItem(shown, reason)));
             return;
         }
         if (action == WorkItemAction.CANCEL

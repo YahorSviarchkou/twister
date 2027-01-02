@@ -2,6 +2,7 @@ package com.twister.desktop.access;
 
 import com.twister.desktop.shared.MessageLabels;
 import com.twister.desktop.shared.ui.BusyWindow;
+import com.twister.fx.javafx.dialog.DialogWindow;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
 import com.twister.workflow.access.UserSummary;
@@ -50,7 +51,7 @@ public class OwnerChangeDialog {
         BusyWindow.holdOpenWhile(root, model.busyProperty());
         model.savedProperty().addListener((observable, before, saved) -> {
             if (saved) {
-                root.getScene().getWindow().hide();
+                DialogWindow.close(root);
             }
         });
     }
@@ -75,6 +76,6 @@ public class OwnerChangeDialog {
         if (model.busyProperty().get()) {
             return;
         }
-        root.getScene().getWindow().hide();
+        DialogWindow.close(root);
     }
 }

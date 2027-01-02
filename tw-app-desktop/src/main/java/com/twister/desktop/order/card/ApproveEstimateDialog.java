@@ -5,6 +5,7 @@ import com.twister.desktop.shared.ui.BusyWindow;
 import com.twister.desktop.shared.ui.MoneyFormat;
 import com.twister.desktop.shared.ui.MoneyLabel;
 import com.twister.domain.order.ApprovalChannel;
+import com.twister.fx.javafx.dialog.DialogWindow;
 import com.twister.fx.javafx.dialog.SuspendableDialog;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
@@ -161,11 +162,6 @@ public class ApproveEstimateDialog implements SuspendableDialog {
         model.whenChangedMeanwhile(action);
     }
 
-    /** Called once the approval is stored, even if the window was closed meanwhile. */
-    public void whenSaved(Runnable action) {
-        model.whenSaved(action);
-    }
-
     /** For one proposed extra work item instead of the estimate: shows the item's service, parts and total. */
     public void prepareExtraWork(OrderCard card, OrderCard.Item item) {
         model.prepareExtraWork(card, item);
@@ -186,6 +182,6 @@ public class ApproveEstimateDialog implements SuspendableDialog {
         if (model.busyProperty().get()) {
             return;
         }
-        root.getScene().getWindow().hide();
+        DialogWindow.close(root);
     }
 }

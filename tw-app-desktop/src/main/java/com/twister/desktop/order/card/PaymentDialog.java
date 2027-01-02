@@ -7,6 +7,7 @@ import com.twister.desktop.shared.ui.NumberField;
 import com.twister.domain.order.Balance;
 import com.twister.domain.order.PaymentMethod;
 import com.twister.domain.shared.Money;
+import com.twister.fx.javafx.dialog.DialogWindow;
 import com.twister.fx.javafx.dialog.SuspendableDialog;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
@@ -181,11 +182,6 @@ public class PaymentDialog implements SuspendableDialog {
         model.whenChangedMeanwhile(action);
     }
 
-    /** Called once the change is stored, even if the window was closed meanwhile. */
-    public void whenSaved(Runnable action) {
-        model.whenSaved(action);
-    }
-
     /** Whether the change was stored before the window closed. */
     public boolean saved() {
         return model.savedProperty().get();
@@ -201,7 +197,7 @@ public class PaymentDialog implements SuspendableDialog {
         if (model.busyProperty().get()) {
             return;
         }
-        root.getScene().getWindow().hide();
+        DialogWindow.close(root);
     }
 
     private String money(Money money) {

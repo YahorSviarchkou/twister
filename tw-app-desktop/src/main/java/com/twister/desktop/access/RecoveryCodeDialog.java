@@ -4,6 +4,7 @@ import com.twister.desktop.shared.MessageLabels;
 import com.twister.desktop.shared.ui.BusyWindow;
 import com.twister.domain.access.RecoveryCode;
 import com.twister.domain.access.UserId;
+import com.twister.fx.javafx.dialog.DialogWindow;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
 import javafx.animation.PauseTransition;
@@ -142,8 +143,6 @@ public class RecoveryCodeDialog {
     }
 
     private void close() {
-        if (root.getScene() != null && root.getScene().getWindow() != null) {
-            root.getScene().getWindow().hide();
-        }
+        DialogWindow.close(root);
     }
 }

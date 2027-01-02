@@ -137,10 +137,7 @@ public class PriceListView {
 
     @FXML
     void add() {
-        var dialog = dialogs.showModal(ServiceTypeDialog.class, "serviceTypeDialog.title.new", controller -> {});
-        if (dialog.saved()) {
-            model.saved();
-        }
+        dialogs.showModal(ServiceTypeDialog.class, "serviceTypeDialog.title.new", controller -> {}, this::closed);
     }
 
     @FXML
@@ -175,8 +172,14 @@ public class PriceListView {
     @FXML
     void edit() {
         ServiceTypeRow service = model.selectedProperty().get();
-        var dialog = dialogs.showModal(
-                ServiceTypeDialog.class, "serviceTypeDialog.title.edit", controller -> controller.edit(service));
+        dialogs.showModal(
+                ServiceTypeDialog.class,
+                "serviceTypeDialog.title.edit",
+                controller -> controller.edit(service),
+                this::closed);
+    }
+
+    private void closed(ServiceTypeDialog dialog) {
         if (dialog.saved()) {
             model.saved();
         }

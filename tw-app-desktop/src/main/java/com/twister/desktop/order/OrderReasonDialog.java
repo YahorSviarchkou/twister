@@ -5,6 +5,7 @@ import com.twister.domain.order.OrderNumber;
 import com.twister.domain.order.OrderStatus;
 import com.twister.domain.order.OrderTexts;
 import com.twister.domain.shared.DomainException;
+import com.twister.fx.javafx.dialog.DialogWindow;
 import com.twister.fx.javafx.dialog.SuspendableDialog;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
@@ -110,6 +111,6 @@ public class OrderReasonDialog implements SuspendableDialog {
 
     @FXML
     void close() {
-        root.getScene().getWindow().hide();
+        DialogWindow.close(root);
     }
 }

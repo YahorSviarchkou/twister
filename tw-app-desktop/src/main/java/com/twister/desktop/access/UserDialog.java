@@ -3,6 +3,7 @@ package com.twister.desktop.access;
 import com.twister.desktop.shared.ui.BusyWindow;
 import com.twister.desktop.shared.ui.FormFields;
 import com.twister.domain.access.Role;
+import com.twister.fx.javafx.dialog.DialogWindow;
 import com.twister.fx.javafx.dialog.SuspendableDialog;
 import com.twister.fx.javafx.i18n.FxMessages;
 import com.twister.fx.javafx.view.FxView;
@@ -136,15 +137,6 @@ public class UserDialog implements SuspendableDialog {
         pinFields.setManaged(false);
     }
 
-    /** What to do when the save is refused because the person changed since the list was read. */
-    public void whenOutdated(Runnable refresh) {
-        model.errorKeyProperty().addListener((observable, before, key) -> {
-            if ("user.stale".equals(key)) {
-                refresh.run();
-            }
-        });
-    }
-
     /** The name and the roles may wait for the same person, a PIN may not. */
     @Override
     public void suspending() {
@@ -166,7 +158,7 @@ public class UserDialog implements SuspendableDialog {
         if (model.busyProperty().get()) {
             return;
         }
-        root.getScene().getWindow().hide();
+        DialogWindow.close(root);
     }
 
     private Node errorField(String key) {

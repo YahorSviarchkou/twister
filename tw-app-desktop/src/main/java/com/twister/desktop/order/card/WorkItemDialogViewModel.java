@@ -26,7 +26,6 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Consumer;
 import java.util.function.ToLongFunction;
 import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.ObjectProperty;
@@ -95,7 +94,6 @@ public class WorkItemDialogViewModel {
     private final ReadOnlyBooleanWrapper saved = new ReadOnlyBooleanWrapper();
     private final Operation saving;
     private final BooleanBinding saveBlocked;
-    private Consumer<WorkItemId> onSaved = item -> {};
     private Runnable onChangedMeanwhile = () -> {};
     private OrderId orderId;
     private Mode mode = Mode.ESTIMATE;
@@ -239,7 +237,6 @@ public class WorkItemDialogViewModel {
                     added = item;
                     errorKey.set(null);
                     saved.set(true);
-                    onSaved.accept(item);
                 },
                 refused -> {
                     errorKey.set(refused.messageKey());
@@ -251,14 +248,6 @@ public class WorkItemDialogViewModel {
                         load();
                     }
                 });
-    }
-
-    /**
-     * Called with the stored item once the use case succeeded, even if the window was closed meanwhile, so that the
-     * card reads the order again.
-     */
-    public void whenSaved(Consumer<WorkItemId> action) {
-        onSaved = Objects.requireNonNull(action, "action");
     }
 
     /** Called when a save was refused because someone else saved the order first. */

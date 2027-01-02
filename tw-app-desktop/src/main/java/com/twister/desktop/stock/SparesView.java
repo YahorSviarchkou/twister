@@ -147,10 +147,7 @@ public class SparesView {
 
     @FXML
     void add() {
-        var dialog = dialogs.showModal(SpareDialog.class, "spareDialog.title.new", controller -> {});
-        if (dialog.saved()) {
-            model.saved();
-        }
+        dialogs.showModal(SpareDialog.class, "spareDialog.title.new", controller -> {}, this::closed);
     }
 
     @FXML
@@ -185,8 +182,11 @@ public class SparesView {
     @FXML
     void edit() {
         SpareRow spare = model.selectedProperty().get();
-        var dialog =
-                dialogs.showModal(SpareDialog.class, "spareDialog.title.edit", controller -> controller.edit(spare));
+        dialogs.showModal(
+                SpareDialog.class, "spareDialog.title.edit", controller -> controller.edit(spare), this::closed);
+    }
+
+    private void closed(SpareDialog dialog) {
         if (dialog.saved()) {
             model.saved();
         }
