@@ -210,8 +210,10 @@ class IntakePagesTest {
 
     @Test
     void theLongestComplaintStaysReadableOnBothPapers() throws Exception {
+        // Lines that use up the characters too, and wrap on the roll.
         String words = "Переключатели проскакивают под нагрузкой. ".repeat(40);
-        String lines = "Переключатели проскакивают\n".repeat(OrderTexts.COMPLAINT_LINES_MAX);
+        int line = OrderTexts.COMPLAINT_MAX / OrderTexts.COMPLAINT_LINES_MAX - 1;
+        String lines = (words.substring(0, line) + "\n").repeat(OrderTexts.COMPLAINT_LINES_MAX);
         for (String complaint : List.of(words.substring(0, OrderTexts.COMPLAINT_MAX), lines.strip())) {
             var documents = documents(SPITSA, null, complaint);
             double scale = onFx(() ->
