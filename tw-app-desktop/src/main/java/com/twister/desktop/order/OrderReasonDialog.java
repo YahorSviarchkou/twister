@@ -14,11 +14,11 @@ import javafx.scene.control.TextArea;
 import javafx.scene.layout.VBox;
 
 /**
- * Asks why an order is cancelled or why the customer declined its estimate; the reason is required and goes into the
- * order's history.
+ * Asks for the reason of a step that ends an order or takes it back; the reason is required and goes into the order's
+ * history.
  */
 @FxView
-public class CancelOrderDialog implements SuspendableDialog {
+public class OrderReasonDialog implements SuspendableDialog {
 
     private final FxMessages messages;
     private String confirmed;
@@ -35,7 +35,7 @@ public class CancelOrderDialog implements SuspendableDialog {
     @FXML
     private Button ok;
 
-    public CancelOrderDialog(FxMessages messages) {
+    public OrderReasonDialog(FxMessages messages) {
         this.messages = messages;
     }
 
@@ -54,6 +54,26 @@ public class CancelOrderDialog implements SuspendableDialog {
     public void forDeclinedEstimate(OrderNumber number) {
         prompt.setText(messages.get("declineEstimateDialog.prompt", number.toString()));
         ok.setText(messages.get("declineEstimateDialog.confirm"));
+    }
+
+    /** @param status where the order goes back from: an estimate in approval, or a ready order nothing was done on */
+    public void forReturnToDiagnosis(OrderNumber number, OrderStatus status) {
+        String key = status == OrderStatus.APPROVAL
+                ? "returnToDiagnosisDialog.promptInApproval"
+                : "returnToDiagnosisDialog.prompt";
+        undo(messages.get(key, number.toString()), "returnToDiagnosisDialog.confirm");
+    }
+
+    public void forReopenedItem(String serviceName) {
+        undo(messages.get("reopenItemDialog.prompt", serviceName), "reopenItemDialog.confirm");
+    }
+
+    // Nothing is lost by these steps, so the button does not warn.
+    private void undo(String text, String confirmKey) {
+        prompt.setText(text);
+        ok.setText(messages.get(confirmKey));
+        ok.getStyleClass().remove("danger");
+        ok.getStyleClass().add("accent");
     }
 
     /** The reason the user confirmed, empty if they closed the window instead. */

@@ -9,7 +9,7 @@ import com.twister.desktop.access.OwnerChangeDialog;
 import com.twister.desktop.access.SignInModeDialog;
 import com.twister.desktop.access.UserDialog;
 import com.twister.desktop.intake.IntakeView;
-import com.twister.desktop.order.CancelOrderDialog;
+import com.twister.desktop.order.OrderReasonDialog;
 import com.twister.desktop.order.card.DeclineExtraWorkDialog;
 import com.twister.desktop.order.card.PaymentDialog;
 import com.twister.desktop.order.card.PaymentDialogViewModel;
@@ -591,7 +591,7 @@ abstract class ModalDialogTextsTest {
     void theReasonAndTheNoteKeepThreeRowsInTheLowestWindow() throws Exception {
         var views = context.getBean(ViewLoader.class);
         var themes = context.getBean(ThemeManager.class);
-        Map<Class<?>, String> areas = Map.of(CancelOrderDialog.class, "#reason", DeclineExtraWorkDialog.class, "#note");
+        Map<Class<?>, String> areas = Map.of(OrderReasonDialog.class, "#reason", DeclineExtraWorkDialog.class, "#note");
 
         Map<String, Double> hidden = call(() -> {
             themes.apply();

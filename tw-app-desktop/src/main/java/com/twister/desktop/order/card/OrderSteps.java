@@ -39,7 +39,10 @@ final class OrderSteps {
             if (!passedThrough || !latest.containsKey(stepFor(entry.to()))) {
                 latest.put(stepFor(entry.to()), entry);
             }
-            if (entry.to() == READY && entry.from() == DIAGNOSIS) {
+            if (entry.to() == DIAGNOSIS) {
+                // Back from "no repair": the steps left out then are ahead again.
+                skipped.clear();
+            } else if (entry.to() == READY && entry.from() == DIAGNOSIS) {
                 skipped.addAll(List.of(APPROVAL, IN_PROGRESS));
             } else if (entry.to() == READY && entry.from() == APPROVAL) {
                 skipped.add(IN_PROGRESS);

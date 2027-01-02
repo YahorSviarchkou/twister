@@ -627,6 +627,8 @@ abstract class CustomersLayoutTest {
             root.applyCss();
             root.layout();
             assertThat(root.lookup("#cancelOrder").isVisible()).isTrue();
+            assertThat(root.lookup("#returnToDiagnosis").isVisible()).isTrue();
+            visibleTexts(root.lookup("#returnToDiagnosis").getParent()).forEach(CustomersLayoutTest::assertWholeText);
             var messages = context.getBean(FxMessages.class);
             var buttons = (Pane) root.lookup("#actionsBox");
             assertThat(buttons.getChildren())
@@ -701,6 +703,8 @@ abstract class CustomersLayoutTest {
             onFx(() -> {
                 card.getRoot().applyCss();
                 card.getRoot().layout();
+                assertThat(card.getRoot().lookup("#returnToDiagnosis").isVisible())
+                        .isTrue();
                 visibleTexts((Parent) card.getRoot().lookup("#actionsBox").getParent())
                         .forEach(CustomersLayoutTest::assertWholeText);
                 visibleTexts((Parent) card.getRoot().lookup("#summary")).forEach(CustomersLayoutTest::assertWholeText);
