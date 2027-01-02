@@ -1,5 +1,7 @@
 package com.twister.workflow.print;
 
+import static com.twister.workflow.print.PrintedNames.joined;
+
 import com.twister.domain.access.Permission;
 import com.twister.domain.reference.Reference;
 import com.twister.domain.vehicle.Vehicle;
@@ -21,8 +23,6 @@ import java.time.LocalDateTime;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -99,9 +99,5 @@ public class ShowIntakeDocumentsHandler {
         }
         String first = name.substring(0, name.offsetByCodePoints(0, 1));
         return first.toUpperCase(Locale.ROOT) + ".";
-    }
-
-    private static String joined(String... parts) {
-        return Stream.of(parts).filter(Objects::nonNull).collect(Collectors.joining(" "));
     }
 }

@@ -23,8 +23,8 @@ public class ChangeWorkshopHandler {
     /**
      * @return the workshop as stored, with its new version
      * @throws com.twister.workflow.access.AccessDeniedException if the current user may not change the workshop
-     * @throws com.twister.domain.shared.DomainException if a detail is missing or too long, or the paper format is
-     *     missing
+     * @throws com.twister.domain.shared.DomainException if a detail is missing or too long, the paper format is
+     *     missing, or the currency does not have two decimals
      * @throws com.twister.workflow.shared.StaleDataException if someone saved the workshop since the owner opened it
      */
     public Workshop handle(ChangeWorkshop command) {
@@ -36,8 +36,9 @@ public class ChangeWorkshopHandler {
                 command.email(),
                 command.website(),
                 command.taxId(),
-                command.intakeTerms());
-        settings.save(new Workshop(details, command.paperFormat(), command.version()));
+                command.intakeTerms(),
+                command.warranty());
+        settings.save(new Workshop(details, command.paperFormat(), command.currency(), command.version()));
         return settings.load();
     }
 }

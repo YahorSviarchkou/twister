@@ -39,7 +39,17 @@ class WorkshopPermissionMatrixTest {
         CHANGE_WORKSHOP(
                 true,
                 test -> test.workflow.change.handle(new ChangeWorkshop(
-                        "Other", null, null, null, null, null, null, PaperFormat.ROLL_80, test.stored.version())));
+                        "Other",
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        PaperFormat.ROLL_80,
+                        null,
+                        test.stored.version())));
 
         private final boolean changes;
         private final Consumer<WorkshopPermissionMatrixTest> action;
@@ -65,7 +75,7 @@ class WorkshopPermissionMatrixTest {
     void ownerSetsTheWorkshopUp() {
         session.actor = OWNER;
         stored = workflow.change.handle(
-                new ChangeWorkshop("Spica", null, null, null, null, null, null, PaperFormat.A4, 0));
+                new ChangeWorkshop("Spica", null, null, null, null, null, null, null, PaperFormat.A4, null, 0));
     }
 
     @ParameterizedTest(name = "{0} by {1}: allowed {2}")
