@@ -185,6 +185,9 @@ public class CustomersView {
     private Button addVehicle;
 
     @FXML
+    private Button editVehicle;
+
+    @FXML
     private TableView<OwnedVehicle> vehiclesTable;
 
     @FXML
@@ -296,6 +299,8 @@ public class CustomersView {
         visibleWhen(newCustomer, model.mayManageProperty());
         visibleWhen(edit, model.mayManageProperty());
         visibleWhen(addVehicle, model.mayManageProperty());
+        visibleWhen(editVehicle, model.mayManageProperty());
+        editVehicle.disableProperty().bind(model.selectedVehicleProperty().isNull());
         visibleWhen(newOrder, model.mayStartOrderProperty());
         ordersTable.setRowFactory(view -> orderRow());
         ordersTable.setOnKeyPressed(key -> {
@@ -335,7 +340,7 @@ public class CustomersView {
         }
         dialogs.showModal(CustomerDialog.class, "customerDialog.title.edit", dialog -> dialog.edit(customer))
                 .saved()
-                .ifPresent(model::customerSaved);
+                .ifPresentOrElse(model::customerSaved, model::changeGivenUp);
     }
 
     @FXML
@@ -346,10 +351,25 @@ public class CustomersView {
         }
         dialogs.showModal(
                         VehicleDialog.class,
-                        "vehicleDialog.title",
+                        "vehicleDialog.title.new",
                         dialog -> dialog.forOwner(customer.id(), customer.vehicles()))
                 .saved()
                 .ifPresent(model::vehicleAdded);
+    }
+
+    @FXML
+    void editVehicle() {
+        CustomerMatch customer = model.selectedProperty().get();
+        OwnedVehicle vehicle = model.selectedVehicleProperty().get();
+        if (customer == null || vehicle == null) {
+            return;
+        }
+        dialogs.showModal(
+                        VehicleDialog.class,
+                        "vehicleDialog.title.edit",
+                        dialog -> dialog.edit(vehicle, customer.vehicles()))
+                .saved()
+                .ifPresentOrElse(model::vehicleChanged, model::changeGivenUp);
     }
 
     @FXML

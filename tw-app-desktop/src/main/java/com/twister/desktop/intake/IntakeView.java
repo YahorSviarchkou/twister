@@ -466,7 +466,7 @@ public class IntakeView implements UnsavedInput {
         return switch (key) {
             case String value when value.startsWith("vehicle.name.") -> vehicleName;
             case String value when value.startsWith("vehicleBrand.name.") -> vehicleBrand;
-            case "intake.vehicle.year.invalid" -> vehicleYear;
+            case "vehicle.year.invalid" -> vehicleYear;
             case "vehicle.model.tooLong" -> vehicleModel;
             case "vehicle.serialNumber.tooLong" -> vehicleSerialNumber;
             case "vehicle.colour.tooLong" -> vehicleColour;

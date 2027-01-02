@@ -107,6 +107,7 @@
                     </FlowPane>
                 </VBox>
                 <SectionHeader text="%customers.vehicles">
+                    <Button fx:id="editVehicle" text="%customers.vehicle.edit" onAction="#editVehicle"/>
                     <Button fx:id="addVehicle" text="%customers.vehicle.add" onAction="#addVehicle"/>
                 </SectionHeader>
                 <TableView fx:id="vehiclesTable" prefHeight="150">

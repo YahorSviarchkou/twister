@@ -297,7 +297,7 @@ class IntakeViewModelTest {
 
         model.saveNewVehicle();
 
-        assertThat(form.errorKeyProperty().get()).isEqualTo("intake.vehicle.year.invalid");
+        assertThat(form.errorKeyProperty().get()).isEqualTo("vehicle.year.invalid");
 
         form.yearProperty().set("");
         model.saveNewVehicle();
@@ -627,8 +627,11 @@ class IntakeViewModelTest {
                         first.type(),
                         first.brand(),
                         first.model(),
+                        first.issueYear(),
                         first.colour(),
-                        first.serialNumber()));
+                        first.serialNumber(),
+                        first.description(),
+                        first.version()));
         assertThat(model.conditionProperty().get()).as("the same vehicle").isEqualTo("Scratched frame");
 
         model.openNewVehicle();

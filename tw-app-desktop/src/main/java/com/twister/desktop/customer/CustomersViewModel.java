@@ -201,13 +201,32 @@ public class CustomersViewModel {
 
     /** After the vehicle dialog registered a vehicle of the customer picked: shows it and picks it. */
     public void vehicleAdded(VehicleId id) {
+        vehicleStored(id, "customers.vehicle.added");
+    }
+
+    /** After the vehicle dialog changed a vehicle of the customer picked: shows it as stored. */
+    public void vehicleChanged(VehicleId id) {
+        vehicleStored(id, "customers.vehicle.saved");
+    }
+
+    private void vehicleStored(VehicleId id, String done) {
         CustomerMatch customer = selected.get();
         if (customer == null) {
             return;
         }
         doneKey.set(null);
-        doneKey.set("customers.vehicle.added");
+        doneKey.set(done);
         readCustomer(customer.id(), id);
+    }
+
+    /**
+     * After a dialog was closed without saving a change. It may have been refused because its data was out of date, so
+     * the customer is read again: otherwise the dialog would open with the same old data.
+     */
+    public void changeGivenUp() {
+        if (selected.get() != null) {
+            readCustomer(selected.get().id(), null);
+        }
     }
 
     /**

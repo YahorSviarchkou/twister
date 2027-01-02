@@ -20,7 +20,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.VBox;
 
-/** The window to add a vehicle to a customer; see {@link VehicleDialogViewModel}. */
+/** The window to add a vehicle to a customer or to change one; see {@link VehicleDialogViewModel}. */
 @FxView
 public class VehicleDialog implements SuspendableDialog {
 
@@ -136,7 +136,13 @@ public class VehicleDialog implements SuspendableDialog {
         model.forOwner(owner, vehicles);
     }
 
-    /** The vehicle registered before the window closed, if any. */
+    /** @param vehicles all of the same customer */
+    public void edit(OwnedVehicle vehicle, List<OwnedVehicle> vehicles) {
+        model.edit(vehicle, vehicles);
+        submit.setText(messages.get("form.saveChanges"));
+    }
+
+    /** The vehicle stored before the window closed, if any. */
     public Optional<VehicleId> saved() {
         return Optional.ofNullable(model.savedProperty().get());
     }
@@ -158,7 +164,7 @@ public class VehicleDialog implements SuspendableDialog {
         return switch (key) {
             case String value when value.startsWith("vehicle.name.") -> name;
             case String value when value.startsWith("vehicleBrand.name.") -> brand;
-            case "vehicleDialog.year.invalid" -> year;
+            case "vehicle.year.invalid" -> year;
             case "vehicle.model.tooLong" -> vehicleModel;
             case "vehicle.serialNumber.tooLong" -> serialNumber;
             case "vehicle.colour.tooLong" -> colour;

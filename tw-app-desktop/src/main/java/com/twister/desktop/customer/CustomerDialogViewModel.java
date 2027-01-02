@@ -41,7 +41,7 @@ public class CustomerDialogViewModel {
             new RequiredField(
                     "customerDialog.surname", surname.map(String::isBlank).orElse(true)),
             new RequiredField("customerDialog.name", name.map(String::isBlank).orElse(true)));
-    private CustomerId editing;
+    private CustomerMatch editing;
 
     public CustomerDialogViewModel(
             RegisterCustomerHandler register, UpdateCustomerHandler update, Background background) {
@@ -52,7 +52,7 @@ public class CustomerDialogViewModel {
 
     /** Changes this customer instead of registering a new one. */
     public void edit(CustomerMatch customer) {
-        editing = customer.id();
+        editing = customer;
         surname.set(customer.surname());
         name.set(customer.name());
         patronymic.set(orEmpty(customer.patronymic()));
@@ -75,13 +75,19 @@ public class CustomerDialogViewModel {
     }
 
     private CustomerId store(Form form) {
-        if (form.id() == null) {
+        if (form.editing() == null) {
             return register.handle(
                     new RegisterCustomer(form.surname(), form.name(), form.patronymic(), form.phone(), form.email()));
         }
         update.handle(new UpdateCustomer(
-                form.id(), form.surname(), form.name(), form.patronymic(), form.phone(), form.email()));
-        return form.id();
+                form.editing().id(),
+                form.editing().version(),
+                form.surname(),
+                form.name(),
+                form.patronymic(),
+                form.phone(),
+                form.email()));
+        return form.editing().id();
     }
 
     private static String orEmpty(String text) {
@@ -89,7 +95,8 @@ public class CustomerDialogViewModel {
     }
 
     /** The form as it was when saved, so the background work does not read properties of the FX thread. */
-    private record Form(CustomerId id, String surname, String name, String patronymic, String phone, String email) {}
+    private record Form(
+            CustomerMatch editing, String surname, String name, String patronymic, String phone, String email) {}
 
     /** Whether the form is being stored now; the window keeps open and its buttons wait. */
     public ReadOnlyBooleanProperty busyProperty() {

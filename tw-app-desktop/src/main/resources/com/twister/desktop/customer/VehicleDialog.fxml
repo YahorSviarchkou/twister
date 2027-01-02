@@ -22,7 +22,7 @@
     <HBox spacing="12">
         <VBox spacing="8" HBox.hgrow="ALWAYS">
             <Label fx:id="typeLabel" text="%vehicleDialog.type" styleClass="tw-field-label"/>
-            <ComboBox fx:id="type" maxWidth="Infinity"/>
+            <ComboBox fx:id="type" minWidth="-Infinity" maxWidth="Infinity"/>
         </VBox>
         <VBox spacing="8" HBox.hgrow="ALWAYS">
             <Label fx:id="brandLabel" text="%vehicleDialog.brand" styleClass="tw-field-label"/>

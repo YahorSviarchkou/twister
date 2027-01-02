@@ -34,6 +34,8 @@ public class TypeAndBrand {
     private final ObservableList<VehicleTypeChoice> types = FXCollections.observableArrayList();
     private final ObservableList<String> brandNames = FXCollections.observableArrayList();
     private List<VehicleBrandChoice> knownBrands = List.of();
+    // The code of a stored type that is picked as soon as the types are loaded.
+    private String storedType;
 
     public TypeAndBrand(ListVehicleChoicesHandler choices, AddVehicleBrandHandler addBrand, Background background) {
         this.choices = choices;
@@ -65,7 +67,29 @@ public class TypeAndBrand {
                                 .filter(choice -> choice.id() == picked.id())
                                 .findFirst()
                                 .orElse(null));
+        pickStoredType();
         brandNames.setAll(loaded.brands().stream().map(VehicleBrandChoice::name).toList());
+    }
+
+    /**
+     * Starts with what a vehicle has, before or after the types are loaded.
+     *
+     * @param typeCode {@code null} for no type; the same for the brand
+     */
+    public void start(String typeCode, String brand) {
+        storedType = typeCode;
+        pickStoredType();
+        brandName.set(brand == null ? "" : brand);
+    }
+
+    private void pickStoredType() {
+        types.stream()
+                .filter(choice -> choice.code().equals(storedType))
+                .findFirst()
+                .ifPresent(choice -> {
+                    type.set(choice);
+                    storedType = null;
+                });
     }
 
     /** What is picked now, read on the FX thread for a save that runs in the background. */
