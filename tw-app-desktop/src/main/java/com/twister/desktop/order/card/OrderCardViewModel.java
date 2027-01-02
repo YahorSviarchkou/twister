@@ -154,8 +154,8 @@ public class OrderCardViewModel {
     private OrderCard.Diagnosis shownDiagnosis;
     private int shownDiagnosisVersion;
     private Draft storing;
-    // What is typed was refused because of a newer report; it stays in sight until the person opens the order again.
-    private boolean outdatedDraft;
+    // Opening the order shows the stored report; a refresh behind the person's back leaves what is typed.
+    private boolean openedAnew;
     private Supplier<UnsavedDiagnosis> askAboutUnsaved = () -> UnsavedDiagnosis.KEEP_EDITING;
     // Reads overlap when an action and a change announced by another screen arrive together; the latest one wins.
     private int latestLoad;
@@ -198,14 +198,14 @@ public class OrderCardViewModel {
         orderId = Objects.requireNonNull(id, "id");
         shownDiagnosis = null;
         shownDiagnosisVersion = 0;
-        outdatedDraft = false;
+        openedAnew = true;
         load();
     }
 
     /** Reads the order again, for example when the card comes back on screen. */
     public void reload() {
         if (orderId != null) {
-            outdatedDraft = false;
+            openedAnew = true;
             load();
         }
     }
@@ -330,7 +330,7 @@ public class OrderCardViewModel {
     private void takeDiagnosis(OrderCard read) {
         shownDiagnosis = read.diagnosis();
         shownDiagnosisVersion = read.diagnosisVersion();
-        outdatedDraft = false;
+        openedAnew = false;
         showStoredDiagnosis();
     }
 
@@ -769,7 +769,6 @@ public class OrderCardViewModel {
         fee.set(storing.fee());
         shownDiagnosis = storing.shown();
         shownDiagnosisVersion = storing.seen();
-        outdatedDraft = DIAGNOSIS_CHANGED.equals(key);
         diagnosisErrorKey.set(key);
     }
 
@@ -810,12 +809,24 @@ public class OrderCardViewModel {
                 .sorted()
                 .toList());
         history.setAll(HistoryLine.of(read));
-        // Typing is kept while the stored report stays the same, so a refresh does not wipe it. Once the person cannot
-        // store it any more, it would only look stored.
-        if (!mayDiagnose.get() || (!outdatedDraft && !Objects.equals(read.diagnosis(), shownDiagnosis))) {
-            takeDiagnosis(read);
-        }
+        showDiagnosis(read);
         card.set(read);
+    }
+
+    /**
+     * Typing is kept, also when somebody else recorded a report meanwhile: then the person is told, and the report is
+     * refused as it was typed without seeing the other one. Once the person cannot store it any more, it would only
+     * look stored.
+     */
+    private void showDiagnosis(OrderCard read) {
+        boolean changed = !Objects.equals(read.diagnosis(), shownDiagnosis);
+        if (!mayDiagnose.get() || (changed && (openedAnew || !diagnosisUnsaved()))) {
+            takeDiagnosis(read);
+        } else if (changed && !diagnosisBusy.get()) {
+            // While a report is being stored the change may be that report; the answer to it tells.
+            diagnosisErrorKey.set(DIAGNOSIS_CHANGED);
+        }
+        openedAnew = false;
     }
 
     private void fail(String key) {

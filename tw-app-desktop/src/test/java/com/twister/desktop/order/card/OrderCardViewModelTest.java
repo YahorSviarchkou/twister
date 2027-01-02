@@ -159,7 +159,7 @@ class OrderCardViewModelTest {
     }
 
     @Test
-    void aRefreshKeepsTheFindingsBeingTypedUntilTheStoredReportChanges() {
+    void aRefreshKeepsTheFindingsBeingTyped() {
         OrderId id = workflow.diagnosedOrder();
         model.open(id);
         assertThat(model.findingsProperty().get()).isEqualTo("Worn chain");
@@ -369,6 +369,48 @@ class OrderCardViewModelTest {
         model.findingsProperty().set("Somebody else's report, and a bent hanger");
         model.recordDiagnosis();
         assertThat(card().diagnosis().findings()).isEqualTo("Somebody else's report, and a bent hanger");
+    }
+
+    @Test
+    void aReportThatArrivesWhileTypingIsAnnouncedAndLeavesTheTyping() {
+        OrderId id = workflow.diagnosedOrder();
+        model.open(id);
+        model.feeProperty().set("30");
+        workflow.recordDiagnosis.handle(new RecordDiagnosis(id, 1, "Somebody else's report", Money.ZERO));
+
+        model.ordersChanged(Set.of(id));
+
+        assertThat(model.diagnosisErrorKeyProperty().get()).isEqualTo("order.diagnosis.changed");
+        assertThat(model.feeProperty().get()).isEqualTo("30");
+        // A check of the typing in between does not make the next save pass.
+        model.findingsProperty().set("x".repeat(4_001));
+        model.recordDiagnosis();
+        assertThat(model.diagnosisErrorKeyProperty().get()).isEqualTo("order.diagnosis.tooLong");
+        model.ordersChanged(Set.of(id));
+        model.findingsProperty().set("Worn chain");
+        model.recordDiagnosis();
+        assertThat(model.diagnosisErrorKeyProperty().get()).isEqualTo("order.diagnosis.changed");
+        assertThat(model.feeProperty().get()).isEqualTo("30");
+
+        // Back from another screen.
+        model.reload();
+        assertThat(model.diagnosisErrorKeyProperty().get()).isNull();
+        assertThat(model.findingsProperty().get()).isEqualTo("Somebody else's report");
+    }
+
+    @Test
+    void aReportThatArrivesWhileNothingIsTypedIsShown() {
+        OrderId id = workflow.diagnosedOrder();
+        model.open(id);
+        workflow.recordDiagnosis.handle(new RecordDiagnosis(id, 1, "Somebody else's report", Money.ZERO));
+
+        model.ordersChanged(Set.of(id));
+
+        assertThat(model.diagnosisErrorKeyProperty().get()).isNull();
+        assertThat(model.findingsProperty().get()).isEqualTo("Somebody else's report");
+        model.feeProperty().set("30");
+        model.recordDiagnosis();
+        assertThat(card().diagnosis().fee()).isEqualTo(new Money(30_00));
     }
 
     /** Anything else on the order may change while the mechanic types. */
