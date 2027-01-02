@@ -95,9 +95,15 @@ machine:
 
 1. Copy a JDK 25 to `<home>/jdk`, so that `<home>/jdk/bin/java.exe` exists.
 2. Optional, to download less: copy `~/.gradle/wrapper/dists` and
-   `~/.gradle/caches/modules-2` to `<home>/gradle-home/wrapper/dists` and
-   `<home>/gradle-home/caches/modules-2`.
+   `~/.gradle/caches/modules-2` to `<home>/gradle-owner/wrapper/dists` and
+   `<home>/gradle-owner/caches/modules-2`.
 3. Run `bash .claude/scripts/codex-gradle-fill.sh` from the repository root.
+
+The script runs Gradle as the owner on `<home>/gradle-owner`, which the sandbox
+cannot write, and mirrors it to `<home>/gradle-home`, the home `wrench` uses.
+Never run Gradle as the owner on `gradle-home`: the sandbox may have changed it.
+For the same reason review what `wrench` wrote, build files first, before you
+run the fill script or any Gradle task on that checkout.
 
 Run the fill script again after dependency or plugin changes. mavenLocal
 points at the empty `<home>/m2-empty`, so artifacts the build would take from
