@@ -398,7 +398,7 @@ public class OrderCardViewModel {
         if (shown.orderId().equals(orderId)) {
             act(
                     id -> reopenWorkItem.handle(
-                            new ReopenWorkItem(id, shown.item().id(), reason)),
+                            new ReopenWorkItem(id, shown.item().id(), shown.version(), reason)),
                     loaded -> doneKey.set("orderCard.item.reopened"));
         }
     }

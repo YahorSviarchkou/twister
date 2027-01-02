@@ -40,8 +40,9 @@ final class OrderSteps {
                 latest.put(stepFor(entry.to()), entry);
             }
             if (entry.to() == DIAGNOSIS) {
-                // Back from "no repair": the steps left out then are ahead again.
+                // Started or taken back: whatever followed an earlier diagnosis is ahead again.
                 skipped.clear();
+                latest.keySet().removeIf(step -> PATH.indexOf(step) > PATH.indexOf(DIAGNOSIS));
             } else if (entry.to() == READY && entry.from() == DIAGNOSIS) {
                 skipped.addAll(List.of(APPROVAL, IN_PROGRESS));
             } else if (entry.to() == READY && entry.from() == APPROVAL) {

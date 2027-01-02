@@ -136,6 +136,19 @@ class OrderStepsTest {
     }
 
     @Test
+    void anEstimateSubmittedAgainShowsItsOwnApprovalStepNotTheWithdrawnOne() {
+        var id = estimateInApproval();
+        advance();
+        workflow.returnToDiagnosis.handle(
+                new ReturnToDiagnosis(id, workflow.stored(id).version(), "Wrong price"));
+        workflow.approveWithoutCallBelow(1_000_000);
+        advance();
+        workflow.submitEstimate.handle(new SubmitEstimate(id));
+
+        assertThat(steps(id).get(2)).isEqualTo(new OrderStep(APPROVAL, DONE, workflow.clock.instant(), "Owner", false));
+    }
+
+    @Test
     void closingWithoutRepairSkipsApprovalAndInProgress() {
         var id = workflow.diagnosedOrder();
         advance();
