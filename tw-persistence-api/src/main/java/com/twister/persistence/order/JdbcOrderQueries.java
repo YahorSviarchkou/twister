@@ -122,7 +122,11 @@ public class JdbcOrderQueries implements OrderQueries {
                     + " WHERE r.order_id = o.id AND r.to_status = 'READY' ORDER BY r.position DESC LIMIT 1) END"
                     + " AS ready_since,"
                     + " CASE o.status WHEN 'READY' THEN (SELECT t.changed_at FROM order_activities t"
-                    + " WHERE t.order_id = o.id AND t.kind = 'CUSTOMER_TOLD' ORDER BY t.position DESC LIMIT 1) END"
+                    + " WHERE t.order_id = o.id AND t.kind = 'CUSTOMER_TOLD' AND t.changed_at > coalesce("
+                    // What they were told before the order went back into work no longer holds.
+                    + "(SELECT b.changed_at FROM order_status_changes b WHERE b.order_id = o.id"
+                    + " AND b.from_status = 'READY' ORDER BY b.position DESC LIMIT 1), '')"
+                    + " ORDER BY t.position DESC LIMIT 1) END"
                     + " AS told_at,"
                     + " (" + OVERDUE + ") AS overdue";
     private static final String FROM = " FROM repair_orders o JOIN customers c ON c.id = o.customer_id";
