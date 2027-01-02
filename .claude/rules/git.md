@@ -10,7 +10,8 @@ See `tw-docs/adr/0008-github-issues-as-tracker.md` (supersedes 0007).
 - Never force-push.
 - "Ask first" means the owner has to request it; one request is enough. A
   permission prompt is a separate safeguard: `.claude/settings.json` prompts
-  for commands that can lose work and allows only listing branches and
+  for commands that can lose work, also when the option comes late
+  (`git commit -a --amend`), and allows only listing branches and
   `git branch -d`. Push, pull, merge, cherry-pick, revert, deleting or
   renaming branches (`git branch -D/-m/-M`) and deleting remote branches
   are left unlisted there, so they prompt by default and may be allowed

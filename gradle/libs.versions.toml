@@ -1,6 +1,8 @@
 [versions]
 java = "25"
-# TODO(discuss): 27.0.1.1 was published on 2026-11-17, after 27.0.1. Move to it?
+# 27 gets fixes until March 2027, then JavaFX 28 takes its place. 28 runs on JDK 25: every test of the starter and the
+# desktop passed on 28-ea+12 on 2027-01-02. TODO(tw-256): move to 28 when it is released, before the season.
+# 27.0.1.1 has the classes of 27.0.1 with rebuilt native libraries, no reason to change.
 # With a new version, renew tw-app-desktop/src/windows/licenses/javafx from the sources of that version.
 javafx = "27.0.1"
 javafx-plugin = "0.1.0"

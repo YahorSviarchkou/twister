@@ -32,8 +32,9 @@ values; change them there and in this table together.
 - Set a 600000 ms timeout, or run in the background.
 - `wrench` runs the module `check` itself with `gradlew.bat --offline`, using
   the sandbox Gradle setup below. When the check fails for want of a cached
-  dependency, a Claude agent runs `codex-gradle-fill.sh` and the check, fixes
-  trivial failures (Spotless, imports, obvious slips) and reports back;
+  dependency, a Claude agent reviews and commits the work, runs
+  `codex-gradle-fill.sh` and the check, fixes trivial failures (Spotless,
+  imports, obvious slips) and reports back;
   anything non-trivial goes back to Claude. Claude reviews the final diff,
   including any change under `.claude/`.
 - The allow rule matches the command text, so check changes to
@@ -95,9 +96,18 @@ machine:
 
 1. Copy a JDK 25 to `<home>/jdk`, so that `<home>/jdk/bin/java.exe` exists.
 2. Optional, to download less: copy `~/.gradle/wrapper/dists` and
-   `~/.gradle/caches/modules-2` to `<home>/gradle-home/wrapper/dists` and
-   `<home>/gradle-home/caches/modules-2`.
-3. Run `bash .claude/scripts/codex-gradle-fill.sh` from the repository root.
+   `~/.gradle/caches/modules-2` to `<home>/gradle-owner/wrapper/dists` and
+   `<home>/gradle-owner/caches/modules-2`.
+3. Run `bash .claude/scripts/codex-gradle-fill.sh` from the root of a clean
+   checkout or worktree.
+
+The script runs Gradle as the owner on `<home>/gradle-owner`, which the sandbox
+cannot write, and puts a copy of it in the place of `<home>/gradle-home`, the
+home `wrench` uses. It needs a clean checkout and changes nothing when the
+check fails.
+Never run Gradle as the owner on `gradle-home`: the sandbox may have changed it.
+For the same reason review what `wrench` wrote, build files first, before you
+run the fill script or any Gradle task on that checkout.
 
 Run the fill script again after dependency or plugin changes. mavenLocal
 points at the empty `<home>/m2-empty`, so artifacts the build would take from
