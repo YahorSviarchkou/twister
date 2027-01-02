@@ -156,7 +156,7 @@ class ServiceBookScenarioTest {
         var orders = workflow.orders;
         orders.session.switchTo(MECHANIC);
         orders.startDiagnosis.handle(new StartDiagnosis(id));
-        orders.recordDiagnosis.handle(new RecordDiagnosis(id, "Worn brake pads, stretched chain", new Money(500)));
+        orders.recordDiagnosis.handle(new RecordDiagnosis(id, 0, "Worn brake pads, stretched chain", new Money(500)));
         WorkItemId chain = orders.addWorkItem.handle(new AddWorkItem(id, CHAIN, new Money(3_000), List.of()));
         WorkItemId brakes = orders.addWorkItem.handle(
                 new AddWorkItem(id, BRAKES, new Money(2_000), List.of(new PartLine(PADS, 2, new Money(1_250)))));

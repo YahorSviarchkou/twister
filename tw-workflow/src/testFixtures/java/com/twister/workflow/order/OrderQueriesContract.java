@@ -590,13 +590,14 @@ public abstract class OrderQueriesContract {
     void cardShowsEarlierDiagnosesWithStaffNames() {
         RepairOrder order = accepted(ANNA, MONDAY, TODAY);
         order.startDiagnosis(MECHANIC, MONDAY);
-        order.recordDiagnosis("Worn pads", new Money(500), MECHANIC, MONDAY.plusSeconds(60));
-        order.recordDiagnosis("Worn pads, bent rotor", new Money(700), FRONT_DESK, MONDAY.plusSeconds(120));
+        order.recordDiagnosis(0, "Worn pads", new Money(500), MECHANIC, MONDAY.plusSeconds(60));
+        order.recordDiagnosis(1, "Worn pads, bent rotor", new Money(700), FRONT_DESK, MONDAY.plusSeconds(120));
         orders().save(order);
 
         OrderCard card = queries().details(order.id(), TODAY).orElseThrow();
 
         assertThat(card.diagnosis().findings()).isEqualTo("Worn pads, bent rotor");
+        assertThat(card.diagnosisVersion()).isEqualTo(2).isEqualTo(order.diagnosisVersion());
         assertThat(card.earlierDiagnoses())
                 .containsExactly(new OrderCard.EarlierDiagnosis(
                         new OrderCard.Diagnosis("Worn pads", new Money(500), MECHANIC, "Oleg", MONDAY.plusSeconds(60)),
@@ -675,8 +676,8 @@ public abstract class OrderQueriesContract {
     void whatAPersonDidIsListedAcrossOrdersNewestFirst() {
         RepairOrder first = accepted(ANNA, MONDAY, TODAY);
         first.startDiagnosis(MECHANIC, MONDAY.plusSeconds(10));
-        first.recordDiagnosis("Worn pads", Money.ZERO, MECHANIC, MONDAY.plusSeconds(20));
-        first.recordDiagnosis("Worn pads, bent rotor", new Money(700), FRONT_DESK, MONDAY.plusSeconds(30));
+        first.recordDiagnosis(0, "Worn pads", Money.ZERO, MECHANIC, MONDAY.plusSeconds(20));
+        first.recordDiagnosis(1, "Worn pads, bent rotor", new Money(700), FRONT_DESK, MONDAY.plusSeconds(30));
         first.addWorkItem(BRAKES, new Money(3_000), List.of(), MECHANIC, MONDAY.plusSeconds(40));
         first.submitEstimate(ApprovalPolicy.ALWAYS_ASK, MECHANIC, MONDAY.plusSeconds(50));
         first.approveEstimate(first.version(), ApprovalChannel.PHONE, "Anna", FRONT_DESK, MONDAY.plusSeconds(60));
@@ -743,7 +744,7 @@ public abstract class OrderQueriesContract {
     void anOrderAtTheLimitOfAmountsIsRead() {
         RepairOrder order = accepted(ANNA, MONDAY, TODAY);
         order.startDiagnosis(MECHANIC, MONDAY);
-        order.recordDiagnosis("Worn pads", Money.ZERO, MECHANIC, MONDAY);
+        order.recordDiagnosis(0, "Worn pads", Money.ZERO, MECHANIC, MONDAY);
         WorkItem dropped = order.addWorkItem(BRAKES, Money.LIMIT, List.of(), MECHANIC, MONDAY);
         order.changeWorkItem(dropped.id(), dropped.status(), WorkItemAction.CANCEL, order.version(), MECHANIC, MONDAY);
         order.addWorkItem(BRAKES, Money.LIMIT, List.of(), MECHANIC, MONDAY);
@@ -866,7 +867,7 @@ public abstract class OrderQueriesContract {
     private List<WorkItem> estimated(RepairOrder accepted) {
         RepairOrder order = orders().get(accepted.id());
         order.startDiagnosis(MECHANIC, MONDAY.plusSeconds(60));
-        order.recordDiagnosis("Worn brake pads, loose chain", new Money(1_500), MECHANIC, MONDAY.plusSeconds(90));
+        order.recordDiagnosis(0, "Worn brake pads, loose chain", new Money(1_500), MECHANIC, MONDAY.plusSeconds(90));
         WorkItem brakes = order.addWorkItem(
                 BRAKES,
                 new Money(3_000),
@@ -894,7 +895,7 @@ public abstract class OrderQueriesContract {
     /** Diagnosed and closed without repair at {@code at}; not stored. */
     private static RepairOrder ready(RepairOrder order, Instant at) {
         order.startDiagnosis(MECHANIC, MONDAY);
-        order.recordDiagnosis("Worn pads", Money.ZERO, MECHANIC, MONDAY);
+        order.recordDiagnosis(0, "Worn pads", Money.ZERO, MECHANIC, MONDAY);
         order.closeWithoutRepair(MECHANIC, at);
         return order;
     }
@@ -909,7 +910,7 @@ public abstract class OrderQueriesContract {
     private RepairOrder readyOrder(LocalDate dueDate) {
         RepairOrder order = accepted(ANNA, MONDAY, dueDate);
         order.startDiagnosis(MECHANIC, MONDAY.plusSeconds(60));
-        order.recordDiagnosis("Nothing wrong", Money.ZERO, MECHANIC, MONDAY.plusSeconds(90));
+        order.recordDiagnosis(0, "Nothing wrong", Money.ZERO, MECHANIC, MONDAY.plusSeconds(90));
         order.closeWithoutRepair(MECHANIC, MONDAY.plusSeconds(120));
         orders().save(order);
         return orders().get(order.id());
@@ -919,7 +920,7 @@ public abstract class OrderQueriesContract {
     private RepairOrder charged(LocalDate dueDate) {
         RepairOrder order = accepted(ANNA, MONDAY, dueDate);
         order.startDiagnosis(MECHANIC, MONDAY.plusSeconds(60));
-        order.recordDiagnosis("Nothing wrong", new Money(500), MECHANIC, MONDAY.plusSeconds(90));
+        order.recordDiagnosis(0, "Nothing wrong", new Money(500), MECHANIC, MONDAY.plusSeconds(90));
         order.closeWithoutRepair(MECHANIC, MONDAY.plusSeconds(120));
         orders().save(order);
         return orders().get(order.id());

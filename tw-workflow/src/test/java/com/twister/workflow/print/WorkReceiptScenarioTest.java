@@ -144,7 +144,7 @@ class WorkReceiptScenarioTest {
     }
 
     private void diagnosis(long fee) {
-        orders.recordDiagnosis.handle(new RecordDiagnosis(order, "Worn pads", new Money(fee)));
+        orders.recordDiagnosis.handle(new RecordDiagnosis(order, 0, "Worn pads", new Money(fee)));
     }
 
     private void repair(WorkItemId finished, WorkItemId cancelled) {

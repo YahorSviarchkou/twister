@@ -1,6 +1,8 @@
 package com.twister.workflow.dao.reference;
 
 import com.twister.domain.reference.Reference;
+import com.twister.domain.reference.ServiceType;
+import com.twister.workflow.shared.StaleDataException;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -37,8 +39,24 @@ public class InMemoryReferenceDao<T extends Reference> implements ReferenceDao<T
         if (row.getId() == null) {
             row.setId(++lastId);
         }
+        if (row instanceof ServiceType service) {
+            countTheChange(service, (ServiceType) stored.get(row.getId()));
+        }
         stored.put(row.getId(), row);
         return Stored.copy(row);
+    }
+
+    // Like the SQLite adapter, only a real change counts.
+    private static void countTheChange(ServiceType row, ServiceType before) {
+        if (before == null) {
+            return;
+        }
+        if (row.getVersion() != before.getVersion()) {
+            throw new StaleDataException("serviceType", row.getId());
+        }
+        if (!row.equals(before)) {
+            row.setVersion(before.getVersion() + 1);
+        }
     }
 
     public int count() {

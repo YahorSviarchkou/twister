@@ -47,7 +47,7 @@ class IntakeToHandOverScenarioTest {
         // The mechanic diagnoses it and puts together the estimate.
         workflow.session.switchTo(MECHANIC);
         workflow.startDiagnosis.handle(new StartDiagnosis(id));
-        workflow.recordDiagnosis.handle(new RecordDiagnosis(id, "Worn brake pads, loose chain", new Money(1_000)));
+        workflow.recordDiagnosis.handle(new RecordDiagnosis(id, 0, "Worn brake pads, loose chain", new Money(1_000)));
         WorkItemId chain = workflow.addWorkItem.handle(new AddWorkItem(id, 7, new Money(3_000), List.of()));
         WorkItemId brakes = workflow.addWorkItem.handle(
                 new AddWorkItem(id, 8, new Money(2_000), List.of(new PartLine(42, 2, new Money(4_500)))));

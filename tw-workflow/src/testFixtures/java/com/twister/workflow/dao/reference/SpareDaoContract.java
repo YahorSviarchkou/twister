@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.twister.domain.reference.Spare;
 import com.twister.payload.SpareFilter;
+import com.twister.workflow.shared.StaleDataException;
 import java.math.BigDecimal;
 import org.junit.jupiter.api.Test;
 
@@ -72,6 +73,42 @@ public abstract class SpareDaoContract {
         assertThatThrownBy(() -> spares.save(spare("Chain", "Titanium"))).isInstanceOf(RuntimeException.class);
 
         assertThat(spares.find(ALL)).hasSize(1);
+    }
+
+    @Test
+    void aChangeFromAnOutdatedCopyIsRefused() {
+        SpareDao spares = spares();
+        Spare seen = spares.save(spare("Chain", "Steel"));
+        assertThat(seen.getVersion()).isZero();
+
+        Spare changed =
+                spares.save(seen.toBuilder().price(new BigDecimal("14.00")).build());
+
+        assertThat(changed.getVersion()).isOne();
+        assertThatThrownBy(
+                        () -> spares.save(seen.toBuilder().description("Silver").build()))
+                .isInstanceOfSatisfying(
+                        StaleDataException.class,
+                        refused -> assertThat(refused.messageKey()).isEqualTo("spare.stale"));
+        assertThat(spares.findById(seen.getId())).hasValueSatisfying(stored -> {
+            assertThat(stored.getPrice()).isEqualByComparingTo("14.00");
+            assertThat(stored.getDescription()).isNull();
+            assertThat(stored.getVersion()).isOne();
+        });
+    }
+
+    /** Repairs take parts all day; the details an owner is editing stay up to date. */
+    @Test
+    void movingTheStockLeavesTheVersion() {
+        SpareDao spares = spares();
+        Spare saved = spares.save(spare("Chain", "Steel"));
+
+        spares.save(saved.toBuilder().warehouseQuantity(4).build());
+
+        assertThat(spares.findById(saved.getId())).hasValueSatisfying(stored -> {
+            assertThat(stored.getWarehouseQuantity()).isEqualTo(4);
+            assertThat(stored.getVersion()).isZero();
+        });
     }
 
     private static Spare spare(String name, String material) {

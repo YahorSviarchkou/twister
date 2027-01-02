@@ -75,7 +75,7 @@ public abstract class OrderRepositoryContract {
         Instant at = Instant.parse("2026-12-05T10:00:00.123456789Z");
         RepairOrder order = newOrder(orders);
         order.startDiagnosis(BY, at);
-        order.recordDiagnosis("Worn brake pads, loose chain", new Money(1500), BY, at);
+        order.recordDiagnosis(0, "Worn brake pads, loose chain", new Money(1500), BY, at);
         WorkItem brakes = order.addWorkItem(
                 SERVICE_TYPE, new Money(3000), List.of(new PartLine(SPARE, 2, new Money(1250))), BY, at);
         WorkItem chain = order.addWorkItem(OTHER_SERVICE_TYPE, new Money(2000), List.of(), BY, at);
@@ -138,11 +138,11 @@ public abstract class OrderRepositoryContract {
         OrderRepository orders = repository();
         RepairOrder order = newOrder(orders);
         order.startDiagnosis(BY, AT);
-        order.recordDiagnosis("Worn brake pads", new Money(500), BY, AT);
+        order.recordDiagnosis(0, "Worn brake pads", new Money(500), BY, AT);
         orders.save(order);
 
         RepairOrder loaded = orders.get(order.id());
-        loaded.recordDiagnosis("Bent rotor", Money.ZERO, BY, AT.plusSeconds(60));
+        loaded.recordDiagnosis(1, "Bent rotor", Money.ZERO, BY, AT.plusSeconds(60));
         orders.save(loaded);
 
         assertThat(orders.get(order.id()).activities())
@@ -160,7 +160,7 @@ public abstract class OrderRepositoryContract {
         Instant proposedAt = AT.plusSeconds(300);
         Instant approvedAt = AT.plusSeconds(360);
         order.startDiagnosis(BY, AT);
-        order.recordDiagnosis("Worn brake pads", Money.ZERO, BY, AT);
+        order.recordDiagnosis(0, "Worn brake pads", Money.ZERO, BY, AT);
         order.addWorkItem(SERVICE_TYPE, new Money(3000), List.of(), BY, AT);
         order.submitEstimate(ApprovalPolicy.ALWAYS_ASK, BY, AT.plusSeconds(60));
         order.approveEstimate(order.version(), ApprovalChannel.PHONE, "Anna Petrova", BY, AT.plusSeconds(120));
@@ -195,7 +195,7 @@ public abstract class OrderRepositoryContract {
         OrderRepository orders = repository();
         RepairOrder order = newOrder(orders);
         order.startDiagnosis(BY, AT);
-        order.recordDiagnosis("Flat tyre", Money.ZERO, BY, AT);
+        order.recordDiagnosis(0, "Flat tyre", Money.ZERO, BY, AT);
         order.addWorkItem(SERVICE_TYPE, new Money(800), List.of(), BY, AT);
         order.submitEstimate(new ApprovalPolicy(new Money(1000)), BY, AT);
 

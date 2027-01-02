@@ -11,6 +11,7 @@ import com.twister.domain.shared.Money;
 import com.twister.payload.SpareFilter;
 import com.twister.workflow.access.AccessTestWorkflow;
 import com.twister.workflow.shared.NotFoundException;
+import com.twister.workflow.shared.StaleDataException;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Set;
@@ -51,7 +52,7 @@ class SpareScenarioTest {
         // Words may match the name, the type and the brand, in any case.
         assertThat(workflow.list.handle(new ListSpares("SHIMANO цепь")))
                 .containsExactly(new SpareRow(
-                        hg54, "Цепь CN-HG54, 116 зв.", chains, shimano, null, new Money(2_190_00), 6, false));
+                        hg54, "Цепь CN-HG54, 116 зв.", chains, shimano, null, new Money(2_190_00), 6, false, 0));
         assertThat(workflow.list.handle(new ListSpares("колодки")))
                 .extracting(SpareRow::name)
                 .containsExactly("Колодки B01S");
@@ -65,7 +66,7 @@ class SpareScenarioTest {
         long chain =
                 workflow.spares.find(SpareFilter.builder().build()).getFirst().getId();
 
-        workflow.change.handle(new ChangeSpare(chain, "Chain", null, null, page, new Money(1), count(3, 0)));
+        workflow.change.handle(new ChangeSpare(chain, 0, "Chain", null, null, page, new Money(1), count(3, 0)));
 
         assertThat(workflow.spares.findById(chain).orElseThrow())
                 .returns(3, Spare::getWarehouseQuantity)
@@ -82,14 +83,14 @@ class SpareScenarioTest {
         workflow.spares.save(withSku);
 
         workflow.change.handle(
-                new ChangeSpare(chain, "Chain X9, 116 links", null, null, "Silver", new Money(18_00), count(5, 3)));
+                new ChangeSpare(chain, 1, "Chain X9, 116 links", null, null, "Silver", new Money(18_00), count(5, 3)));
 
         Spare stored = workflow.spares.findById(chain).orElseThrow();
         assertThat(stored.getSku()).isEqualTo("X9-116");
         assertThat(stored.getPrice()).isEqualByComparingTo(new BigDecimal("18.00"));
         assertThat(workflow.list.handle(new ListSpares("x9-116")))
-                .containsExactly(
-                        new SpareRow(chain, "Chain X9, 116 links", null, null, "Silver", new Money(18_00), 5, false));
+                .containsExactly(new SpareRow(
+                        chain, "Chain X9, 116 links", null, null, "Silver", new Money(18_00), 5, false, 2));
     }
 
     @Test
@@ -109,15 +110,15 @@ class SpareScenarioTest {
         assertThatThrownBy(() -> workflow.add.handle(new AddSpare("ЦЕПЬ x9", null, null, null, new Money(1), 1)))
                 .extracting("messageKey")
                 .isEqualTo("spare.name.taken");
-        assertThatThrownBy(() ->
-                        workflow.change.handle(new ChangeSpare(pads, "цепь X9", null, null, null, new Money(1), null)))
+        assertThatThrownBy(() -> workflow.change.handle(
+                        new ChangeSpare(pads, 0, "цепь X9", null, null, null, new Money(1), null)))
                 .extracting("messageKey")
                 .isEqualTo("spare.name.taken");
         assertThatThrownBy(() -> workflow.change.handle(
-                        new ChangeSpare(chain, "Цепь X9", null, null, null, new Money(1), count(-1, 1))))
+                        new ChangeSpare(chain, 0, "Цепь X9", null, null, null, new Money(1), count(-1, 1))))
                 .extracting("messageKey")
                 .isEqualTo("spare.quantity.negative");
-        workflow.change.handle(new ChangeSpare(chain, "ЦЕПЬ X9", null, null, null, new Money(1), count(0, 1)));
+        workflow.change.handle(new ChangeSpare(chain, 0, "ЦЕПЬ X9", null, null, null, new Money(1), count(0, 1)));
 
         assertThat(workflow.spares.count()).isEqualTo(2);
         assertThat(workflow.spares.findById(chain).orElseThrow().getWarehouseQuantity())
@@ -132,22 +133,37 @@ class SpareScenarioTest {
         workflow.spares.save(afterRepair);
 
         // Only the price was changed.
-        workflow.change.handle(new ChangeSpare(chain, "Chain", null, null, null, new Money(2), null));
+        workflow.change.handle(new ChangeSpare(chain, 0, "Chain", null, null, null, new Money(2), null));
         assertThat(workflow.list.handle(new ListSpares("chain")))
-                .containsExactly(new SpareRow(chain, "Chain", null, null, null, new Money(2), 3, false));
+                .containsExactly(new SpareRow(chain, "Chain", null, null, null, new Money(2), 3, false, 1));
 
         assertThatThrownBy(() -> workflow.change.handle(
-                        new ChangeSpare(chain, "Chain", null, null, null, new Money(3), count(9, 5))))
+                        new ChangeSpare(chain, 1, "Chain", null, null, null, new Money(3), count(9, 5))))
                 .isInstanceOfSatisfying(StaleStockException.class, stale -> {
                     assertThat(stale.messageKey()).isEqualTo("spare.quantity.stale");
                     assertThat(stale.current()).isEqualTo(3);
                 });
         assertThat(workflow.list.handle(new ListSpares("chain")))
-                .containsExactly(new SpareRow(chain, "Chain", null, null, null, new Money(2), 3, false));
+                .containsExactly(new SpareRow(chain, "Chain", null, null, null, new Money(2), 3, false, 1));
 
-        workflow.change.handle(new ChangeSpare(chain, "Chain", null, null, null, new Money(3), count(9, 3)));
+        workflow.change.handle(new ChangeSpare(chain, 1, "Chain", null, null, null, new Money(3), count(9, 3)));
         assertThat(workflow.list.handle(new ListSpares("chain")))
-                .containsExactly(new SpareRow(chain, "Chain", null, null, null, new Money(3), 9, false));
+                .containsExactly(new SpareRow(chain, "Chain", null, null, null, new Money(3), 9, false, 2));
+    }
+
+    @Test
+    void aChangeOfASpareSomebodyElseChangedMeanwhileIsRefused() {
+        long chain = workflow.add.handle(new AddSpare("Chain", null, null, null, new Money(1), 5));
+        workflow.change.handle(new ChangeSpare(chain, 0, "Chain X9", null, null, null, new Money(2), count(3, 5)));
+
+        // Refused for the details and not for the count, which would only send the owner to the shelf first.
+        assertThatThrownBy(() -> workflow.change.handle(
+                        new ChangeSpare(chain, 0, "Chain", null, null, "Silver", new Money(1), count(9, 5))))
+                .isInstanceOf(StaleDataException.class)
+                .hasFieldOrPropertyWithValue("messageKey", "spare.stale");
+
+        assertThat(workflow.list.handle(new ListSpares("")))
+                .containsExactly(new SpareRow(chain, "Chain X9", null, null, null, new Money(2), 3, false, 1));
     }
 
     @Test
@@ -159,8 +175,8 @@ class SpareScenarioTest {
         assertThatThrownBy(() -> workflow.add.handle(new AddSpare("Chain", null, 7L, null, new Money(1), 1)))
                 .extracting("messageKey")
                 .isEqualTo("spareBrand.notFound");
-        assertThatThrownBy(
-                        () -> workflow.change.handle(new ChangeSpare(7, "Chain", null, null, null, Money.ZERO, null)))
+        assertThatThrownBy(() ->
+                        workflow.change.handle(new ChangeSpare(7, 0, "Chain", null, null, null, Money.ZERO, null)))
                 .extracting("messageKey")
                 .isEqualTo("spare.notFound");
         assertThat(workflow.spares.count()).isZero();
@@ -209,12 +225,12 @@ class SpareScenarioTest {
                 .extracting(SpareRow::name)
                 .containsExactly("Cassette");
         assertThat(workflow.list.handle(new ListSpares("chain", true)))
-                .containsExactly(new SpareRow(chain, "Chain X9", null, null, null, new Money(17_50), 3, true));
+                .containsExactly(new SpareRow(chain, "Chain X9", null, null, null, new Money(17_50), 3, true, 1));
         assertThatThrownBy(() -> workflow.add.handle(new AddSpare("chain x9", null, null, null, new Money(1), 0)))
                 .hasFieldOrPropertyWithValue("messageKey", "spare.name.retired");
 
         // Editing does not offer it again by the way.
-        workflow.change.handle(new ChangeSpare(chain, "Chain X9", null, null, null, new Money(18_00), count(2, 3)));
+        workflow.change.handle(new ChangeSpare(chain, 1, "Chain X9", null, null, null, new Money(18_00), count(2, 3)));
         assertThat(workflow.list.handle(new ListSpares("chain"))).isEmpty();
 
         workflow.retire.handle(new RetireSpare(chain, false));
