@@ -25,7 +25,8 @@ import java.time.LocalDate;
  * @param pendingProposals how many extra work items still await the customer's decision, that is, are
  *     {@link com.twister.domain.order.WorkItemStatus#PROPOSED proposed}
  * @param readySince when the order became ready, {@code null} unless it is waiting to be collected
- * @param toldAt when the customer was last told so, {@code null} if nobody has, or unless the order is ready
+ * @param toldAt when the customer was last told so, {@code null} if nobody has since the order last became ready, or
+ *     unless it is ready
  * @param version the stored order's {@link com.twister.domain.order.RepairOrder#version() version} when it was read;
  *     commands that cannot be undone send it back, so that they apply only to the order the user saw
  */

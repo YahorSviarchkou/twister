@@ -84,6 +84,13 @@ class PermissionMatrixTest {
                     () -> workflow.declineEstimate.handle(
                             new DeclineEstimate(id, workflow.stored(id).version(), "Too expensive")));
         }),
+        RETURN_TO_DIAGNOSIS(workflow -> {
+            OrderId id = estimated(workflow);
+            return new Prepared(
+                    id,
+                    () -> workflow.returnToDiagnosis.handle(
+                            new ReturnToDiagnosis(id, workflow.stored(id).version(), "Wrong price")));
+        }),
         APPROVE_EXTRA_WORK(workflow -> {
             OrderId id = approved(workflow);
             WorkItemId item = workflow.proposeExtraWork(id, 600);
@@ -107,6 +114,14 @@ class PermissionMatrixTest {
                     new ApproveEstimate(id, workflow.stored(id).version(), ApprovalChannel.PHONE, "Customer"));
             WorkItemId item = workflow.stored(id).items().getFirst().id();
             return new Prepared(id, () -> workflow.move(id, item, WorkItemAction.START));
+        }),
+        REOPEN_WORK_ITEM(workflow -> {
+            OrderId id = approved(workflow);
+            WorkItemId item = workflow.stored(id).items().getFirst().id();
+            workflow.move(id, item, WorkItemAction.START);
+            workflow.move(id, item, WorkItemAction.FINISH);
+            return new Prepared(
+                    id, () -> workflow.reopenWorkItem.handle(new ReopenWorkItem(id, item, "Still squeaks")));
         }),
         CHANGE_DUE_DATE(workflow -> {
             OrderId id = workflow.newOrder();
@@ -164,12 +179,14 @@ class PermissionMatrixTest {
                         DECLINE_EXTRA_WORK,
                         CANCEL,
                         HAND_OVER,
-                        RECORD_PAYMENT -> true;
+                        RECORD_PAYMENT,
+                        RETURN_TO_DIAGNOSIS -> true;
                 default -> false;
             };
+            boolean mechanic = !frontDesk || useCase == UseCase.RETURN_TO_DIAGNOSIS;
             rows.add(Arguments.of(useCase, "owner", OWNER, true));
             rows.add(Arguments.of(useCase, "front desk", FRONT_DESK, frontDesk));
-            rows.add(Arguments.of(useCase, "mechanic", MECHANIC, !frontDesk));
+            rows.add(Arguments.of(useCase, "mechanic", MECHANIC, mechanic));
             // Two roles give the union of their permissions.
             rows.add(Arguments.of(useCase, "front desk and mechanic", FRONT_DESK_AND_MECHANIC, true));
         }

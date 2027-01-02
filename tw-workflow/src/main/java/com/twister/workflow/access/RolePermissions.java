@@ -7,6 +7,7 @@ import static com.twister.domain.access.Permission.ORDER_APPROVE_ESTIMATE;
 import static com.twister.domain.access.Permission.ORDER_CANCEL;
 import static com.twister.domain.access.Permission.ORDER_DIAGNOSE;
 import static com.twister.domain.access.Permission.ORDER_HAND_OVER;
+import static com.twister.domain.access.Permission.ORDER_RETURN_TO_DIAGNOSIS;
 import static com.twister.domain.access.Permission.ORDER_TAKE_PAYMENT;
 import static com.twister.domain.access.Permission.ORDER_VIEW;
 import static com.twister.domain.access.Permission.REFERENCES_VIEW;
@@ -39,6 +40,7 @@ public class RolePermissions implements AccessPolicy {
                         ORDER_VIEW,
                         ORDER_ACCEPT,
                         ORDER_APPROVE_ESTIMATE,
+                        ORDER_RETURN_TO_DIAGNOSIS,
                         ORDER_CANCEL,
                         ORDER_HAND_OVER,
                         ORDER_TAKE_PAYMENT,
@@ -47,7 +49,13 @@ public class RolePermissions implements AccessPolicy {
                         REFERENCES_VIEW));
         permissions.put(
                 Role.MECHANIC,
-                EnumSet.of(ORDER_VIEW, ORDER_DIAGNOSE, WORK_ITEM_CHANGE, CUSTOMER_VIEW, REFERENCES_VIEW));
+                EnumSet.of(
+                        ORDER_VIEW,
+                        ORDER_DIAGNOSE,
+                        ORDER_RETURN_TO_DIAGNOSIS,
+                        WORK_ITEM_CHANGE,
+                        CUSTOMER_VIEW,
+                        REFERENCES_VIEW));
     }
 
     @Override

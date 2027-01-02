@@ -631,6 +631,24 @@ public abstract class OrderQueriesContract {
     }
 
     @Test
+    void whatTheCustomerWasToldBeforeTheOrderWentBackNoLongerCounts() {
+        RepairOrder order = ready(accepted(ANNA, MONDAY, TODAY), MONDAY.plusSeconds(60));
+        order.recordCustomerTold(ContactChannel.PHONE, FRONT_DESK, MONDAY.plusSeconds(120));
+        order.returnToDiagnosis(order.version(), "Agreed after all", FRONT_DESK, MONDAY.plusSeconds(180));
+        order.closeWithoutRepair(MECHANIC, MONDAY.plusSeconds(240));
+        orders().save(order);
+
+        assertThat(onlyRow(order).readySince()).isEqualTo(MONDAY.plusSeconds(240));
+        assertThat(onlyRow(order).toldAt()).isNull();
+        assertThat(queries().details(order.id(), TODAY).orElseThrow().told()).hasSize(1);
+
+        RepairOrder stored = orders().get(order.id());
+        stored.recordCustomerTold(ContactChannel.PHONE, FRONT_DESK, MONDAY.plusSeconds(300));
+        orders().save(stored);
+        assertThat(onlyRow(order).toldAt()).isEqualTo(MONDAY.plusSeconds(300));
+    }
+
+    @Test
     void amongReadyOrdersTheOneThatHasWaitedLongestComesFirst() {
         RepairOrder dueFirst = ready(accepted(ANNA, MONDAY, TODAY), MONDAY.plusSeconds(200));
         RepairOrder waitsLonger = ready(accepted(MARIA, MONDAY, TODAY.plusDays(5)), MONDAY.plusSeconds(100));
