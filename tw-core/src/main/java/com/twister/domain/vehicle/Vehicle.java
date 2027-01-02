@@ -11,6 +11,8 @@ import java.util.Objects;
  * @param name how the workshop tells it apart; customers may have vehicles of the same name
  * @param serialNumber the serial or frame number, {@code null} if not given; the same for the other details
  * @param type bike, kick scooter or e-scooter, as reference data
+ * @param version the number of stored changes this copy was read after, zero for one not stored yet; storage refuses a
+ *     copy that is out of date
  */
 public record Vehicle(
         VehicleId id,
@@ -22,7 +24,8 @@ public record Vehicle(
         VehicleType type,
         VehicleBrand brand,
         String serialNumber,
-        String colour) {
+        String colour,
+        long version) {
 
     public Vehicle {
         Objects.requireNonNull(id, "id");
@@ -31,8 +34,27 @@ public record Vehicle(
 
     /** A vehicle registered now, with details that were just checked. */
     public static Vehicle register(CustomerId owner, VehicleDetails details, VehicleType type, VehicleBrand brand) {
+        return of(VehicleId.newId(), owner, details, type, brand, 0);
+    }
+
+    /**
+     * The same vehicle with every detail replaced by what was typed and just checked.
+     *
+     * @param seen the version the person saw while typing
+     */
+    public Vehicle change(VehicleDetails details, VehicleType type, VehicleBrand brand, long seen) {
+        return of(id, owner, details, type, brand, seen);
+    }
+
+    private static Vehicle of(
+            VehicleId id,
+            CustomerId owner,
+            VehicleDetails details,
+            VehicleType type,
+            VehicleBrand brand,
+            long version) {
         return new Vehicle(
-                VehicleId.newId(),
+                id,
                 owner,
                 details.name(),
                 details.description(),
@@ -41,6 +63,7 @@ public record Vehicle(
                 type,
                 brand,
                 details.serialNumber(),
-                details.colour());
+                details.colour(),
+                version);
     }
 }
