@@ -7,9 +7,12 @@ stateDiagram-v2
   Diagnosis --> Ready: no repair needed (diagnosis, no items)
   Approval --> InProgress: customer approved / below threshold
   Approval --> Ready: customer declined (items cancelled, diagnosis charged)
+  Approval --> Diagnosis: estimate taken back (reason)
+  Ready --> Diagnosis: closed without repair by mistake, or the customer changed their mind (reason)
   InProgress --> WaitingForParts: all open items wait for parts (auto)
   WaitingForParts --> InProgress: no open items or some no longer wait (auto)
   InProgress --> Ready: all active items done and no pending proposal (auto)
+  Ready --> InProgress: finished item reopened (auto)
   Ready --> HandedOver: handed over (a debt needs a reason)
   Accepted --> Cancelled
   Diagnosis --> Cancelled

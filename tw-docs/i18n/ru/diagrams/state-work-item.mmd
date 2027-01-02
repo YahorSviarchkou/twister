@@ -17,6 +17,7 @@ stateDiagram-v2
   InProgress --> WaitingForParts: в ходе работы выяснилось, что детали нет
   WaitingForParts --> InProgress: запчасти поступили
   InProgress --> Done: завершить работу
+  Done --> InProgress: вернуть в работу (с причиной, до выдачи)
   Created --> Cancelled
   WaitingForParts --> Cancelled
   InProgress --> Cancelled
