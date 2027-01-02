@@ -23,5 +23,10 @@ public interface CustomerDao {
     /** How many customers are registered. */
     int count();
 
+    /**
+     * Creates or updates the customer with its id and returns it as stored, with the version of this change.
+     *
+     * @throws com.twister.workflow.shared.StaleDataException if the stored customer has another version than this one
+     */
     Customer save(Customer customer);
 }

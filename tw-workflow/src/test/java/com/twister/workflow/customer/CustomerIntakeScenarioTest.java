@@ -9,6 +9,7 @@ import com.twister.domain.shared.DomainException;
 import com.twister.domain.vehicle.VehicleId;
 import com.twister.workflow.customer.CustomerMatch.OwnedVehicle;
 import com.twister.workflow.shared.NotFoundException;
+import com.twister.workflow.shared.StaleDataException;
 import com.twister.workflow.vehicle.AddVehicleBrand;
 import com.twister.workflow.vehicle.InMemoryVehicleTypes;
 import com.twister.workflow.vehicle.RegisterVehicle;
@@ -42,9 +43,11 @@ class CustomerIntakeScenarioTest {
                         null,
                         "+375291234567",
                         "anna@example.com",
-                        List.of(new OwnedVehicle(blue, "Blue Cube", "BIKE", "Cube", "Aim", "blue", "WTU 123-A")),
+                        List.of(new OwnedVehicle(
+                                blue, "Blue Cube", "BIKE", "Cube", "Aim", 2022, "blue", "WTU 123-A", null, 0)),
                         3,
-                        lastVisit));
+                        lastVisit,
+                        0));
         assertThat(found.getFirst().fullName()).isEqualTo("Petrova Anna");
     }
 
@@ -162,10 +165,25 @@ class CustomerIntakeScenarioTest {
     void updateReplacesTheDetailsAndKeepsTheOwnPhone() {
         CustomerId anna = register("Petrova", "Anna", "Sergeevna", "+375291234567");
 
-        workflow.update.handle(new UpdateCustomer(anna, "Ivanova", "Anna", null, "+375 29 123 45 67", "a@b.by"));
+        workflow.update.handle(new UpdateCustomer(anna, 0, "Ivanova", "Anna", null, "+375 29 123 45 67", "a@b.by"));
 
         assertThat(workflow.customers.findById(anna))
-                .contains(new Customer(anna, "Ivanova", "Anna", null, "+375291234567", "a@b.by"));
+                .contains(new Customer(anna, "Ivanova", "Anna", null, "+375291234567", "a@b.by", 1));
+    }
+
+    @Test
+    void updateFromAnOutdatedCopyIsRefused() {
+        CustomerId anna = register("Petrova", "Anna", null, "+375291234567");
+        workflow.update.handle(new UpdateCustomer(anna, 0, "Ivanova", "Anna", null, "+375291234567", null));
+
+        assertThatThrownBy(() -> workflow.update.handle(
+                        new UpdateCustomer(anna, 0, "Petrova", "Anna", null, "+375290000000", null)))
+                .isInstanceOf(StaleDataException.class)
+                .satisfies(e -> assertThat(((DomainException) e).messageKey()).isEqualTo("customer.stale"));
+        assertThat(workflow.customers.findById(anna).orElseThrow().surname()).isEqualTo("Ivanova");
+
+        workflow.update.handle(new UpdateCustomer(anna, 1, "Ivanova", "Anna", null, "+375290000000", null));
+        assertThat(workflow.customers.findById(anna).orElseThrow().phone()).isEqualTo("+375290000000");
     }
 
     @Test
@@ -174,10 +192,10 @@ class CustomerIntakeScenarioTest {
         CustomerId maria = register("Orlova", "Maria", null, "+375297654321");
 
         assertThatThrownBy(() -> workflow.update.handle(
-                        new UpdateCustomer(maria, "Orlova", "Maria", null, "+375291234567", null)))
+                        new UpdateCustomer(maria, 0, "Orlova", "Maria", null, "+375291234567", null)))
                 .isInstanceOf(DomainException.class)
                 .satisfies(e -> assertThat(((DomainException) e).messageKey()).isEqualTo("customer.phone.taken"));
-        assertThatThrownBy(() -> workflow.update.handle(new UpdateCustomer(anna, "Petrova", "", null, null, null)))
+        assertThatThrownBy(() -> workflow.update.handle(new UpdateCustomer(anna, 0, "Petrova", "", null, null, null)))
                 .isInstanceOf(DomainException.class)
                 .satisfies(e -> assertThat(((DomainException) e).messageKey()).isEqualTo("customer.name.missing"));
         assertThat(workflow.customers.findById(maria).orElseThrow().phone()).isEqualTo("+375297654321");
@@ -185,7 +203,7 @@ class CustomerIntakeScenarioTest {
 
     @Test
     void unknownCustomerIsNotUpdated() {
-        var command = new UpdateCustomer(CustomerId.newId(), "Petrova", "Anna", null, null, null);
+        var command = new UpdateCustomer(CustomerId.newId(), 0, "Petrova", "Anna", null, null, null);
 
         assertThatThrownBy(() -> workflow.update.handle(command))
                 .isInstanceOf(NotFoundException.class)

@@ -4,6 +4,7 @@ import com.twister.domain.customer.Customer;
 import com.twister.domain.customer.CustomerFilter;
 import com.twister.domain.customer.CustomerId;
 import com.twister.workflow.dao.CustomerDao;
+import com.twister.workflow.shared.StaleDataException;
 import com.twister.workflow.shared.TextFolding;
 import java.time.Clock;
 import java.time.Instant;
@@ -86,9 +87,26 @@ public class InMemoryCustomerDao implements CustomerDao {
 
     @Override
     public Customer save(Customer customer) {
-        stored.put(customer.id(), customer);
-        registrations.computeIfAbsent(customer.id(), id -> new Registration(clock.instant(), registered++));
-        return customer;
+        Customer before = stored.get(customer.id());
+        if (customer.version() != (before == null ? 0 : before.version())) {
+            throw new StaleDataException("customer", customer.id());
+        }
+        // Like the SQLite adapter, only a real change counts.
+        Customer saved = before == null || before.equals(customer) ? customer : next(customer);
+        stored.put(saved.id(), saved);
+        registrations.computeIfAbsent(saved.id(), id -> new Registration(clock.instant(), registered++));
+        return saved;
+    }
+
+    private static Customer next(Customer customer) {
+        return new Customer(
+                customer.id(),
+                customer.surname(),
+                customer.name(),
+                customer.patronymic(),
+                customer.phone(),
+                customer.email(),
+                customer.version() + 1);
     }
 
     /** For a test whose customer is gone; the app deletes nobody. */
