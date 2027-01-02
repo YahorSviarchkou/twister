@@ -667,6 +667,9 @@ class MigrationTest {
             assertThatThrownBy(() -> statement.executeUpdate(workshop(1, "NULL", "'A4'")))
                     .isInstanceOf(SQLException.class);
             statement.executeUpdate(workshop(1, "'Spica'", "'A4'"));
+            assertThatThrownBy(() -> statement.executeUpdate("UPDATE workshop_settings SET currency = 'Br'"))
+                    .isInstanceOf(SQLException.class);
+            statement.executeUpdate("UPDATE workshop_settings SET currency = 'BYN'");
         }
 
         assertThat(query("SELECT id || ' ' || name || ' ' || paper_format FROM workshop_settings"))
